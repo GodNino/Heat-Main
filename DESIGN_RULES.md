@@ -45,6 +45,7 @@ Known, intentional exceptions: the round arrows that move between dishes are rou
 - Light: lime #C7F23A, page #F1F1EC, surface #FBFBF8, text #1B1C1A, muted #62645D, pass #17803F, fail #D42A1C.
 - Lime has the same value in light and dark. Text on lime is always dark.
 - Every screen must work in light AND dark, with the same layout. Only token values change.
+- Section colours (agreed Dec 2026, Tonight): each floor section has its own soft colour, `--sec-1` … `--sec-7` (purple, teal, coral, blue, amber, pink, green; section 8 starts again), with a fill, a line and an ink value for light and dark. Use them only to tell sections apart (tables on the map, the section number in Tonight's team). Tables in no section stay faint grey. Never use them for buttons or selection: that stays lime and dark.
 
 ## Cards
 

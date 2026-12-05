@@ -4090,3 +4090,72 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root .sched-grid tr.sched-side-row > td { height:auto; padding:14px 16px; background:var(--c-surface-2); border-left:0; }
 :root:root:root:root:root:root:root:root .sched-grid tr.sched-side-row .section-chip { margin:0 14px 0 0; vertical-align:middle; }
 :root:root:root:root:root:root:root:root .sched-grid tr.sched-side-row .muted { font-size:12px; vertical-align:middle; }
+
+/* ===== Tonight, one screen (Dec 2026): side work and sections together. Each section has its own soft colour
+   (--sec-1 … --sec-7: purple, teal, coral, blue, amber, pink, green; section 8 starts again), used only for the
+   tables of that section on the map and its number in Tonight's team. Tables in no section are faint grey. One
+   control line (day, service, More, Send); on a phone the team list and the map take turns (Team / Map).
+   To undo, revert the commit that added this block. ===== */
+:root { --sec-1-fill:#26215C; --sec-1-line:#AFA9EC; --sec-1-ink:#CECBF6; --sec-2-fill:#04342C; --sec-2-line:#5DCAA5; --sec-2-ink:#9FE1CB; --sec-3-fill:#4A1B0C; --sec-3-line:#F0997B; --sec-3-ink:#F5C4B3; --sec-4-fill:#042C53; --sec-4-line:#85B7EB; --sec-4-ink:#B5D4F4; --sec-5-fill:#412402; --sec-5-line:#EF9F27; --sec-5-ink:#FAC775; --sec-6-fill:#4B1528; --sec-6-line:#ED93B1; --sec-6-ink:#F4C0D1; --sec-7-fill:#173404; --sec-7-line:#97C459; --sec-7-ink:#C0DD97; }
+:root[data-theme="light"] { --sec-1-fill:#EEEDFE; --sec-1-line:#534AB7; --sec-1-ink:#3C3489; --sec-2-fill:#E1F5EE; --sec-2-line:#0F6E56; --sec-2-ink:#085041; --sec-3-fill:#FAECE7; --sec-3-line:#993C1D; --sec-3-ink:#712B13; --sec-4-fill:#E6F1FB; --sec-4-line:#185FA5; --sec-4-ink:#0C447C; --sec-5-fill:#FAEEDA; --sec-5-line:#854F0B; --sec-5-ink:#633806; --sec-6-fill:#FBEAF0; --sec-6-line:#993556; --sec-6-ink:#72243E; --sec-7-fill:#EAF3DE; --sec-7-line:#3B6D11; --sec-7-ink:#27500A; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --sec-1-fill:#EEEDFE; --sec-1-line:#534AB7; --sec-1-ink:#3C3489; --sec-2-fill:#E1F5EE; --sec-2-line:#0F6E56; --sec-2-ink:#085041; --sec-3-fill:#FAECE7; --sec-3-line:#993C1D; --sec-3-ink:#712B13; --sec-4-fill:#E6F1FB; --sec-4-line:#185FA5; --sec-4-ink:#0C447C; --sec-5-fill:#FAEEDA; --sec-5-line:#854F0B; --sec-5-ink:#633806; --sec-6-fill:#FBEAF0; --sec-6-line:#993556; --sec-6-ink:#72243E; --sec-7-fill:#EAF3DE; --sec-7-line:#3B6D11; --sec-7-ink:#27500A; } }
+:root:root:root:root:root:root:root:root .tone-1 { --sec-fill:var(--sec-1-fill); --sec-line:var(--sec-1-line); --sec-ink:var(--sec-1-ink); }
+:root:root:root:root:root:root:root:root .tone-2 { --sec-fill:var(--sec-2-fill); --sec-line:var(--sec-2-line); --sec-ink:var(--sec-2-ink); }
+:root:root:root:root:root:root:root:root .tone-3 { --sec-fill:var(--sec-3-fill); --sec-line:var(--sec-3-line); --sec-ink:var(--sec-3-ink); }
+:root:root:root:root:root:root:root:root .tone-4 { --sec-fill:var(--sec-4-fill); --sec-line:var(--sec-4-line); --sec-ink:var(--sec-4-ink); }
+:root:root:root:root:root:root:root:root .tone-5 { --sec-fill:var(--sec-5-fill); --sec-line:var(--sec-5-line); --sec-ink:var(--sec-5-ink); }
+:root:root:root:root:root:root:root:root .tone-6 { --sec-fill:var(--sec-6-fill); --sec-line:var(--sec-6-line); --sec-ink:var(--sec-6-ink); }
+:root:root:root:root:root:root:root:root .tone-7 { --sec-fill:var(--sec-7-fill); --sec-line:var(--sec-7-line); --sec-ink:var(--sec-7-ink); }
+:root:root:root:root:root:root:root:root .tn-bar { display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin:0 0 14px; }
+:root:root:root:root:root:root:root:root .tn-bar .floor-bar, :root:root:root:root:root:root:root:root .tn-bar .category-tabs { margin:0; }
+:root:root:root:root:root:root:root:root .tn-space { flex:1; }
+:root:root:root:root:root:root:root:root .tn-more { position:relative; }
+:root:root:root:root:root:root:root:root .tn-more > summary { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 12px; border:1px solid var(--c-text); border-radius:999px; background:transparent; color:var(--c-text); font-size:12px; font-weight:600; list-style:none; cursor:pointer; }
+:root:root:root:root:root:root:root:root .tn-more > summary::-webkit-details-marker { display:none; }
+:root:root:root:root:root:root:root:root .tn-more[open] > summary { background:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root .tn-more-list { position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:grid; gap:6px; min-width:240px; padding:14px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); box-shadow:0 8px 24px rgb(0 0 0 / .18); }
+:root:root:root:root:root:root:root:root .tn-more-list > * { width:100%; justify-content:flex-start; }
+:root:root:root:root:root:root:root:root .fs-table.free rect, :root:root:root:root:root:root:root:root .fs-table.free circle { fill:var(--c-surface-2); stroke:var(--c-line-5); stroke-width:1; }
+:root:root:root:root:root:root:root:root .fs-table.free > text { fill:var(--c-muted); }
+:root:root:root:root:root:root:root:root .fs-table.in rect, :root:root:root:root:root:root:root:root .fs-table.in circle { fill:var(--sec-fill); stroke:var(--sec-line); stroke-width:1.5; }
+:root:root:root:root:root:root:root:root .fs-table.in > text { fill:var(--sec-ink); }
+:root:root:root:root:root:root:root:root .fs-table.in.sel rect, :root:root:root:root:root:root:root:root .fs-table.in.sel circle { fill:var(--sec-fill); stroke:var(--sec-line); stroke-width:4; }
+:root:root:root:root:root:root:root:root .fs-table.in.sel > text { fill:var(--sec-ink); }
+:root:root:root:root:root:root:root:root .fs-table.in .fs-badge circle, :root:root:root:root:root:root:root:root .fs-table.in.sel .fs-badge circle { fill:var(--sec-line); stroke:var(--c-surface); stroke-width:2; }
+:root:root:root:root:root:root:root:root .fs-table.in .fs-badge text, :root:root:root:root:root:root:root:root .fs-table.in.sel .fs-badge text { fill:var(--c-surface); }
+:root:root:root:root:root:root:root:root .tn-legend { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px 14px; font-size:12px; }
+:root:root:root:root:root:root:root:root .tn-legend > span:nth-child(2) { margin-left:-8px; }
+:root:root:root:root:root:root:root:root .tn-free-dot { width:14px; height:14px; border-radius:4px; border:1px solid var(--c-line-5); background:var(--c-surface-2); }
+:root:root:root:root:root:root:root:root .tn-team { gap:6px; }
+:root:root:root:root:root:root:root:root .tn-list { display:grid; }
+:root:root:root:root:root:root:root:root .tn-list .swb-sub { margin:0 -16px; }
+:root:root:root:root:root:root:root:root .tn-row { display:grid; grid-template-columns:32px minmax(0,1fr); align-items:start; gap:12px; width:auto; min-height:52px; margin:0 -8px; padding:10px 8px; border:0; border-radius:12px; background:transparent; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root .tn-row + .tn-row { border-top:1px solid var(--c-line-5); border-radius:0 0 12px 12px; }
+:root:root:root:root:root:root:root:root .tn-row[aria-pressed="true"] { background:var(--c-surface-hover); border-radius:12px; border-top-color:transparent; }
+:root:root:root:root:root:root:root:root .tn-row[aria-pressed="true"] + .tn-row { border-top-color:transparent; }
+:root:root:root:root:root:root:root:root .tn-n { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; border:1.5px solid var(--sec-line); background:var(--sec-fill); color:var(--sec-ink); font-size:14px; font-weight:700; }
+:root:root:root:root:root:root:root:root .tn-n.tone-none { border-color:var(--c-line-5); background:var(--c-surface-2); color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root .tn-main { display:grid; gap:2px; min-width:0; }
+:root:root:root:root:root:root:root:root .tn-line { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; }
+:root:root:root:root:root:root:root:root .tn-line b { font-size:14px; font-weight:600; }
+:root:root:root:root:root:root:root:root .tn-aside { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root .tn-tables { margin:0; font-size:12px; font-weight:600; color:var(--c-text-2); }
+:root:root:root:root:root:root:root:root .tn-sub { display:block; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root .tn-jobs { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root .tn-closer { display:inline-block; margin-right:6px; padding:0 8px; border:1px solid var(--c-line-5); border-radius:999px; font-size:11px; font-weight:600; line-height:18px; color:var(--c-text); }
+:root:root:root:root:root:root:root:root .tn-covers { display:inline-flex; flex-wrap:wrap; gap:6px; }
+:root:root:root:root:root:root:root:root .tn-dot { display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 4px; border-radius:999px; border:1px solid var(--sec-line); background:var(--sec-fill); color:var(--sec-ink); font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root:root .tn-post-word { font-size:12px; color:var(--c-text-2); }
+:root:root:root:root:root:root:root:root .tn-phase { display:grid; gap:6px; }
+:root:root:root:root:root:root:root:root .tn-phase small { font-size:11px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root .tn-switch, :root:root:root:root:root:root:root:root .tn-phone-only { display:none; }
+@media (max-width: 1100px) {
+  :root:root:root:root:root:root:root:root .tn-switch { display:flex; margin:0 0 14px; }
+  :root:root:root:root:root:root:root:root .tn-phone-only { display:block; }
+  :root:root:root:root:root:root:root:root .tn-grid[data-pane="team"] .tn-map { display:none; }
+  :root:root:root:root:root:root:root:root .tn-grid[data-pane="map"] .tn-side { display:none; }
+}
+@media (max-width: 600px) {
+  :root:root:root:root:root:root:root:root .tn-space { display:none; }
+  :root:root:root:root:root:root:root:root .tn-more-list { right:auto; left:0; }
+}
