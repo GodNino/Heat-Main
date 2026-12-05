@@ -83,3 +83,15 @@ test("every sentence the Allergy check can write has a Spanish version", async (
     assert.ok(es && es !== reason, `no Spanish for: ${reason}`);
   }
 });
+
+test("Tonight, one screen, speaks Spanish", () => {
+  for (const [en, es] of [
+    ["Tonight's team", "El equipo de hoy"],
+    ["Create section 4 for Ana", "Crear sección 4 para Ana"],
+    ["3 of 20 tables", "3 de 20 mesas"],
+    ["1 server · 2 S.A.s", "1 mesero · 2 S.A."],
+    ["4 of 9 side work jobs named, not sent yet.", "4 de 9 tareas de side work asignadas, todavía sin enviar."],
+    ["Side work sent at 4:12 PM. Changes go out as you make them.", "Side work enviado a las 4:12 PM. Los cambios salen al momento."],
+    ["Closes", "Cierra"],
+  ]) assert.equal(translateText(en), es);
+});

@@ -1,16 +1,18 @@
 "use client";
-// Tonight > Sections: the manager draws tonight's sections on the restaurant's floor map and gives
-// each one its server and S.A.s. Tap tables (they turn lime), tap Create section, then tap the
-// section and the people. An S.A. can cover two sections ("1/2"). Posts without tables (hot and cold
-// runner) sit under the list.
+// Tonight: one screen for the night. The floor map shows each section's tables in its own soft colour (tables
+// in no section stay grey), and Tonight's team has one row per person with everything about their night:
+// section, tables, S.A., side work, and whether they close. Tap a row to change it; tap free tables (they turn
+// lime), then Create section. An S.A. can cover two sections ("1/2"). Posts without tables (hot and cold
+// runner) sit at the end of the list. One Send gives the team both the sections and the side work.
 //
 // The map is the restaurant's floor_maps row (058). Sections are saved, on every change, as the rows
 // of that service's floor plan (050), which My shift already shows to each server and S.A.
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Copy, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
-import { closers, roleOf, type OnShift, type SideRoles } from "@/lib/sidework-plan";
+import { closers, roleOf, type OnShift, type Phase, type SideRoles } from "@/lib/sidework-plan";
+import { byTableNumber, jobsByPhase, PHASES, sectionTone } from "@/lib/tonight-team";
 import { localDate, type FloorRow } from "./floor-plan";
 import { DownloadSheet } from "./sheet-download";
 import { photoLinks, shrinkPhoto } from "./photos";
@@ -71,41 +73,10 @@ function placeTag(layout: FloorLayout, ts: Table[], w: number, taken: [number, n
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
 const dayBefore = (day: string, days: number) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() - days); return localDate(d); };
 
-// The outline around a group of tables: each table padded into a rounded box, and neighbours joined by a
-// thick round band (the shortest links that connect them all), drawn twice, the outer copy in ink and the
-// inner one in the fill, so only the outside edge shows as a line. It hugs the tables instead of a straight
-// polygon that would cross other tables.
-const PAD = 14, LINK = 210, NEAR = 130;
-function Outline({tables, className}: {tables: Table[]; className: string}) {
-  if (!tables.length) return null;
-  const links: [Table, Table][] = [];
-  const joined = new Set<string>([tables[0].id]);
-  while (joined.size < tables.length) {
-    let best: [Table, Table] | null = null, bestD = Infinity;
-    for (const a of tables) if (joined.has(a.id)) for (const b of tables) if (!joined.has(b.id)) {
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (d < bestD) { bestD = d; best = [a, b]; }
-    }
-    if (!best) break;
-    joined.add(best[1].id);
-    if (bestD <= LINK) links.push(best);
-  }
-  // Close neighbours are joined too, so a block of tables reads as one area, without notches between them.
-  for (let i = 0; i < tables.length; i++) for (let j = i + 1; j < tables.length; j++) {
-    const a = tables[i], b = tables[j];
-    if (Math.hypot(a.x - b.x, a.y - b.y) <= NEAR && !links.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) links.push([a, b]);
-  }
-  const shape = (grow: number) => <>
-    {tables.map(t => { const [w, h] = dimsOf(t); const p = PAD + grow; return <rect key={t.id} x={t.x - w - p} y={t.y - h - p} width={2 * (w + p)} height={2 * (h + p)} rx={Math.min(w, h) + p} />; })}
-    {links.map(([a, b]) => { const band = 2 * (Math.min(...dimsOf(a), ...dimsOf(b)) + PAD + grow); return <line key={`${a.id}-${b.id}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={band} strokeLinecap="round" />; })}
-  </>;
-  return <g className={`fs-outline ${className}`} aria-hidden="true"><g className="fs-outline-edge">{shape(2)}</g><g className="fs-outline-fill">{shape(0)}</g></g>;
-}
-
 // Where a section's tables are, in words: their numbers, then the counters by name.
 function whereOf(layout: FloorLayout, ids: string[]) {
   const tables = ids.map(id => layout.tables.find(t => t.id === id)).filter((t): t is Table => !!t && !isFixture(t));
-  const numbers = tables.filter(t => t.label).map(t => t.label);
+  const numbers = tables.filter(t => t.label).map(t => t.label).sort(byTableNumber);
   const groups = [...new Set(tables.filter(t => !t.label && t.group).map(t => t.group!))];
   return [...numbers, ...groups].join(", ");
 }
@@ -125,10 +96,27 @@ function fromRows(rows: FloorRow[]): Section[] {
   return sections;
 }
 
-export function FloorSections({restaurantId, day, service, people, roles = {}, onOpenSchedule}: {restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void}) {
+// What Tonight (app/sidework-tonight.tsx) hands this screen about side work: the jobs a person can be given,
+// the ones they have, a tap to give or take one, and the send. Side work stays Tonight's; this only shows it
+// on each person's row, so a manager sees and changes someone's whole night in one place.
+export type TonightJob = {key: string; title: string; phase: Phase};
+export type TonightSidework = {
+  jobsFor: (userId: string) => TonightJob[];
+  given: (userId: string) => TonightJob[];
+  toggle: (job: TonightJob, userId: string) => Promise<void>;
+  // Side work given on this screen that isn't sent yet.
+  waiting: boolean;
+  // One sentence about side work for the line under the screen ("4 of 9 jobs named, not sent yet.").
+  status: string;
+  send: () => Promise<boolean>;
+};
+
+export function FloorSections({restaurantId, day, service, people, roles = {}, onOpenSchedule, toolbar, sidework}: {restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; toolbar?: ReactNode; sidework?: TonightSidework}) {
   const [layout, setLayout] = useState<FloorLayout | null>(null);
   const [sections, setSections] = useState<Section[]>([]);
   const [drawing, setDrawing] = useState<Set<string>>(new Set());
+  // What's open under the list: a section ("3"), a post ("post-Hot runner"), a server with no section
+  // ("srv-<id>") or an S.A. ("sa-<id>").
   const [selected, setSelected] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -138,6 +126,9 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   // When tonight's sections were sent to the team (059); until then nobody sees them in My shift.
   const [postedAt, setPostedAt] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // On a phone the team list and the map take turns; on a computer both show and this does nothing.
+  const [pane, setPane] = useState<"team" | "map">("team");
+  const more = useRef<HTMLDetailsElement>(null);
 
   const explain = (e: unknown) => {
     const text = e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e);
@@ -163,7 +154,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   }, [restaurantId, day, service]);
   useEffect(() => { void load(); }, [load]);
 
-  const servers = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "server").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people]);
+  const servers = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "server").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
   const sas = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "sa").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
   const closing = useMemo(() => new Set([...closers(servers), ...closers(sas)]), [servers, sas]);
 
@@ -179,17 +170,27 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
 
   // Send: the sections show in each person's My shift and everyone named in them gets a notification.
   async function sendSections() {
-    if (!supabase || !layout || sending) return;
-    setSending(true); setError(""); setSaved("");
+    if (!supabase || !layout) return false;
     const {data: who} = await supabase.auth.getUser();
     const now = new Date().toISOString();
     const res = await supabase.from("floor_plans").upsert({restaurant_id: restaurantId, service_date: day, service, rows: toRows(layout, sections), posted_at: now, updated_by: who.user?.id, updated_at: now}, {onConflict: "restaurant_id,service_date,service"}).select("id").single();
-    setSending(false);
-    if (res.error) { setError(/posted_at|42703/.test(res.error.message) ? "Sending sections needs database update 059." : explain(res.error)); return; }
+    if (res.error) { setError(/posted_at|42703/.test(res.error.message) ? "Sending sections needs database update 059." : explain(res.error)); return false; }
     setPostedAt(now);
     const id = (res.data as {id: string} | null)?.id;
     if (id) notify("sections_posted", id);
-    setSaved("Sent. Each server and S.A. sees their section in My shift.");
+    return true;
+  }
+
+  const onMap = sections.filter(s => !isPost(s));
+  const sectionsWaiting = !postedAt && onMap.length > 0;
+  const sideworkWaiting = !!sidework?.waiting;
+  // One Send for the whole night: the sections (if not sent yet) and the side work given since the last send.
+  async function sendAll() {
+    if (sending) return;
+    setSending(true); setError(""); setSaved("");
+    const ok = (sectionsWaiting ? await sendSections() : true) && (sideworkWaiting && sidework ? await sidework.send() : true);
+    setSending(false);
+    if (ok) setSaved("Sent. Everyone sees their section and side work on their phone and gets a notification.");
   }
 
   // Copy the sections from the same service a week ago; people not working tonight are left out.
@@ -206,12 +207,17 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     await save(copied);
   }
 
-  const onMap = sections.filter(s => !isPost(s));
   const nextNumber = Math.max(0, ...onMap.map(s => s.n)) + 1;
   const keyOf = (s: Section) => isPost(s) ? `post-${s.name}` : String(s.n);
   const current = sections.find(s => keyOf(s) === selected) ?? null;
   const sectionOf = (id: string) => onMap.find(s => s.tables.includes(id));
-  const saCovers = (id: string) => sections.filter(s => s.sas.some(h => h.id === id)).map(s => isPost(s) ? s.name : String(s.n));
+  const sectionOfServer = (id: string) => onMap.find(s => s.server?.id === id);
+  const covers = (id: string) => sections.filter(s => s.sas.some(h => h.id === id));
+  const freeServers = servers.filter(p => !sectionOfServer(p.user_id));
+  const pickedServer = selected?.startsWith("srv-") ? servers.find(p => `srv-${p.user_id}` === selected) ?? null : null;
+  const pickedSA = selected?.startsWith("sa-") ? sas.find(p => `sa-${p.user_id}` === selected) ?? null : null;
+  const nameOf = (p: {name: string}) => p.name || "Team member";
+  const choose = (key: string) => { setDrawing(new Set()); setSaved(""); setSelected(x => x === key ? null : key); };
 
   // A free table goes into the section being drawn. A table already in a section can't be picked again:
   // tapping it opens its section instead (delete that section to draw its tables again). The bar and the host
@@ -224,13 +230,14 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     if (own) { setDrawing(new Set()); setSelected(String(own.n)); return; }
     setDrawing(d => { const next = new Set(d); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
+  // A new section takes the tables being drawn; when a server without a section is open, it's theirs.
   async function createSection() {
     if (!drawing.size) return;
     const taken = [...drawing];
     const next = sections.map(s => ({...s, tables: s.tables.filter(t => !drawing.has(t))})).filter(s => isPost(s) || s.tables.length);
-    next.push({n: nextNumber, name: "", tables: taken, server: null, sas: []});
+    next.push({n: nextNumber, name: "", tables: taken, server: pickedServer ? {id: pickedServer.user_id, name: nameOf(pickedServer)} : null, sas: []});
     next.sort((a, b) => (isPost(a) ? 1 : 0) - (isPost(b) ? 1 : 0) || a.n - b.n);
-    setDrawing(new Set()); setSelected(String(nextNumber));
+    setDrawing(new Set()); setSelected(String(nextNumber)); setPane("team");
     await save(next);
   }
   async function deleteSection(s: Section) {
@@ -255,24 +262,25 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     return true;
   }
 
-  if (loading) return <p className="muted py-6" role="status">Loading the floor map…</p>;
-  if (editing) return <><Notice text={error} error /><MapEditor restaurantId={restaurantId} start={layout ?? EMPTY_MAP} onCancel={() => setEditing(false)} onSave={saveMap} /></>;
-  if (!layout) return <><Notice text={error} error />{!error && <div className="swb-card"><p className="muted text-sm">This restaurant has no floor map yet. Place your tables once, then you draw tonight&apos;s sections on it here.</p>
-    <div><button type="button" className="btn secondary" onClick={() => setEditing(true)}>Create the floor map</button></div></div>}</>;
-
-  // Each section's tag, in the free spot nearest its tables. (No outline: each table carries its section's number.)
-  const placed: [number, number, number, number][] = [];
-  // The tag is one line, the section's number and its server; the S.A.s are in the list next to the map.
-  const tagWidth = (s: Section) => (s.server?.name ?? "Pick-up").length * 8 + 44;
-  const shapes = onMap.map(s => ({s, ts: s.tables.map(id => layout.tables.find(t => t.id === id)).filter((t): t is Table => !!t)})).filter(x => x.ts.length).map(({s, ts}) => {
-    const others = layout.tables.filter(t => !s.tables.includes(t.id) && !isFixture(t));
-    const w = tagWidth(s), spot = placeTag(layout, ts, w, placed, others);
-    placed.push([spot[0] - w / 2 - 4, spot[1] - 17, spot[0] + w / 2 + 4, spot[1] + 17]);
-    return {s, spot};
-  });
+  // The top line: the day and service (from Tonight), then More and the one lime button.
+  const closeMore = () => { if (more.current) more.current.open = false; };
+  const bar = (printable: boolean) => <div className="tn-bar">
+    {toolbar}
+    <span className="tn-space" />
+    <details className="tn-more" ref={more}>
+      <summary className="tn-more-btn" aria-label="More"><MoreHorizontal size={16} aria-hidden="true" /><span>More</span></summary>
+      <div className="tn-more-list" onClick={e => { if ((e.target as HTMLElement).closest("button")) closeMore(); }}>
+        {printable && <DownloadSheet variant="button" buttonLabel="Print sections" busyLabel="Preparing the sections" label="Download tonight's sections to print" build={printSections} />}
+        <button type="button" className="btn secondary" onClick={() => {setSaved(""); setEditing(true);}}>{layout ? "Edit map" : "Create the floor map"}</button>
+        {layout && <button type="button" className="btn secondary" onClick={() => void copyLastWeek()}>Copy sections from a week ago</button>}
+      </div>
+    </details>
+    {(sectionsWaiting || sideworkWaiting) && !drawing.size && <button type="button" className="btn" disabled={sending} onClick={() => void sendAll()}>{sending ? "Sending…" : "Send to the team"}</button>}
+  </div>;
 
   // The sheet to pin up on the floor: the map with each section, and the list of who works what.
   const printSections = async () => {
+    if (!layout) throw new Error("This restaurant has no floor map yet.");
     const named = await supabase?.from("restaurants").select("name").eq("id", restaurantId).maybeSingle();
     const restaurant = (named?.data as {name: string} | null)?.name ?? "";
     const title = `${new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"})} · ${service}`;
@@ -282,106 +290,174 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
       entry.covers.push(isPost(s) ? s.name : String(s.n));
       helpers.set(h.id, entry);
     }
+    // Each section's tag on the printed map, in the free spot nearest its tables.
+    const placed: [number, number, number, number][] = [];
+    const tags = onMap.map(s => ({s, ts: s.tables.map(id => layout.tables.find(t => t.id === id)).filter((t): t is Table => !!t)})).filter(x => x.ts.length).map(({s, ts}) => {
+      const others = layout.tables.filter(t => !s.tables.includes(t.id) && !isFixture(t));
+      const w = (s.server?.name ?? "Pick-up").length * 8 + 44, spot = placeTag(layout, ts, w, placed, others);
+      placed.push([spot[0] - w / 2 - 4, spot[1] - 17, spot[0] + w / 2 + 4, spot[1] + 17]);
+      return {n: s.n, name: s.server?.name ?? "Pick-up", x: spot[0], y: spot[1]};
+    });
     return sectionsSheet({
       title, day, service, width: layout.width, height: layout.height,
       tables: layout.tables.map(t => { const [hw, hh] = dimsOf(t); return {label: isFixture(t) ? (t.label || (t.shape === "bar" ? "BAR" : "HOST")) : t.label, x: t.x, y: t.y, round: isRound(t), hw, hh, section: sectionOf(t.id)?.n ?? null, fixture: isFixture(t)}; }),
-      tags: shapes.map(({s, spot: [x, y]}) => ({n: s.n, name: s.server?.name ?? "Pick-up", x, y})),
+      tags,
       sections: onMap.map(s => ({n: s.n, server: s.server?.name ?? "Pick-up", sas: s.sas.map(h => h.name), where: whereOf(layout, s.tables)})),
       helpers: [...helpers.values()].map(h => ({name: h.name, covers: h.covers.join("/")})),
     }, {restaurant});
   };
 
-  return <><Notice text={error} error /><div className="swb-grid fs-grid">
-    <section className="swb-card fs-map" aria-label="Floor map">
-      <div className="swb-card-head"><p className="section-chip">Floor map</p><span className="muted text-xs">{drawing.size ? "Drawing a section" : "Tap tables to draw a section"}</span></div>
-      <div className="fs-scroll">
-        <svg viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label="Floor map with tonight's sections">
-          {layout.walls.map((d, i) => <path key={i} className="fs-wall" d={d} />)}
-          {layout.labels.map((l, i) => <text key={i} className="fs-area" x={l.x} y={l.y}>{l.text}</text>)}
-          {/* Each section's outline, and the one growing around the tables being picked. */}
-          {onMap.map(s => { const ts = s.tables.map(id => layout.tables.find(t => t.id === id)).filter((t): t is Table => !!t);
-            return <Outline key={`o-${s.n}`} tables={ts} className={selected === String(s.n) && !drawing.size ? "sel" : ""} />; })}
-          {drawing.size > 0 && <Outline tables={layout.tables.filter(t => drawing.has(t.id))} className="drawing" />}
-          {layout.tables.map(t => {
-            const own = sectionOf(t.id);
-            const cls = drawing.has(t.id) ? " drawing" : own ? (selected === String(own.n) ? " in sel" : " in") : "";
-            return <g key={t.id} className={`fs-table${cls}`} role="button" tabIndex={0} aria-label={`Table ${t.label || t.group || t.id}`} aria-pressed={drawing.has(t.id)}
-              onClick={() => tapTable(t.id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapTable(t.id); } }}>
-              <TableMark t={t} />
-              {/* Which section the table is in: a small number on its corner. */}
-              {own && !drawing.has(t.id) && (() => { const [w, h] = dimsOf(t); const c = isRound(t) ? 0.7 : 1;
-                return <g className="fs-badge" data-no-translate><circle cx={t.x + w * c} cy={t.y - h * c} r={10} /><text x={t.x + w * c} y={t.y - h * c}>{own.n}</text></g>; })()}
-            </g>;
-          })}
-          {shapes.map(({s, spot: [x, y]}) => {
-            const name = s.server?.name ?? "Pick-up", helpers = s.sas.map(h => h.name).join(" · ") || "No S.A.";
-            const w = tagWidth(s);
-            return <g key={`tag-${s.n}`} className="fs-tag" onClick={() => { if (!drawing.size) setSelected(String(s.n)); }} data-no-translate>
-              <title>{helpers}</title>
-              <rect x={x - w / 2} y={y - 13} width={w} height={26} rx={13} />
-              <circle cx={x - w / 2 + 13} cy={y} r={9} /><text className="fs-tag-n" x={x - w / 2 + 13} y={y}>{s.n}</text>
-              <text className="fs-tag-name" x={x - w / 2 + 28} y={y}>{name}</text>
-            </g>;
-          })}
-        </svg>
-      </div>
-      <div className="fs-foot">
-        <span className="muted text-xs">{drawing.size ? <><b data-no-translate>{whereOf(layout, [...drawing])}</b></> : saved || (postedAt ? `Sent at ${clock(postedAt)}. Changes go out as you make them.` : "Tap free tables to draw a section. Tap a table that's already in one to open its section.")}</span>
-        <span className="fs-actions">
-          {drawing.size > 0 && <button type="button" className="btn secondary" onClick={() => setDrawing(new Set())}>Cancel</button>}
-          {drawing.size > 0 ? <button type="button" className="btn" onClick={() => void createSection()}>{`Create section ${nextNumber}`}</button>
-            : <><DownloadSheet variant="button" buttonLabel="Print" busyLabel="Preparing the sections" label="Download tonight's sections to print" build={printSections} />
-              <button type="button" className="btn secondary" onClick={() => {setSaved(""); setEditing(true);}}>Edit map</button><button type="button" className="btn secondary" onClick={() => void copyLastWeek()}>Copy from a week ago</button>
-              {/* The one lime button while nobody is drawing. Once sent, changes go out as they're made. */}
-              {!postedAt && <button type="button" className="btn" disabled={sending || !onMap.length} onClick={() => void sendSections()}>{sending ? "Sending…" : "Send to the team"}</button>}</>}
-        </span>
-      </div>
-    </section>
+  if (loading) return <>{bar(false)}<p className="muted py-6" role="status">Loading the floor map…</p></>;
+  if (editing) return <><Notice text={error} error /><MapEditor restaurantId={restaurantId} start={layout ?? EMPTY_MAP} onCancel={() => setEditing(false)} onSave={saveMap} /></>;
 
-    <div className="fs-side">
-      <section className="swb-card" aria-label="Tonight's sections">
-        <div className="swb-card-head"><b>Tonight&apos;s sections</b><span className="swb-count">{onMap.length}</span></div>
-        {onMap.length ? null : <p className="muted text-sm">No sections yet. Tap tables on the map, then Create section.</p>}
-        <div className="fs-list">
-          {sections.map((s, i) => <div key={keyOf(s)}>
-            {isPost(s) && (i === 0 || !isPost(sections[i - 1])) && <p className="swb-sub">Posts without tables</p>}
-            <button type="button" className="fs-row" aria-pressed={selected === keyOf(s) && !drawing.size} onClick={() => { setDrawing(new Set()); setSelected(keyOf(s)); }}>
-              <span className={`fs-n${isPost(s) ? " post" : ""}`}>{isPost(s) ? s.name[0] : s.n}</span>
-              <span className="fs-what"><b>{isPost(s) ? s.name : `Section ${s.n}`}</b><small data-no-translate>{isPost(s) ? "" : whereOf(layout, s.tables)}</small></span>
-              <span className="fs-who" data-no-translate>{isPost(s) ? "" : s.server?.name ?? "Pick-up"}<small>{s.sas.map(h => h.name).join(", ")}</small></span>
-            </button>
-          </div>)}
-        </div>
-      </section>
+  // Side work for one person, by part of the shift: each job a chip, pressed when it's theirs.
+  const jobsPicker = (userId: string) => {
+    if (!sidework) return null;
+    const all = sidework.jobsFor(userId), mine = new Set(sidework.given(userId).map(j => j.key));
+    return <div className="fs-people">
+      <span className="fs-plabel">Side work</span>
+      {all.length ? PHASES.map(([phase, label]) => {
+        const here = all.filter(j => j.phase === phase);
+        return here.length ? <div key={phase} className="tn-phase"><small>{label}</small><div className="fs-chips">
+          {here.map(j => <button key={j.key} type="button" className="fs-chip" aria-pressed={mine.has(j.key)} onClick={() => void sidework.toggle(j, userId)}><span data-no-translate>{j.title}</span></button>)}
+        </div></div> : null;
+      }) : <p className="muted text-xs">No side work set up for tonight yet (Setup).</p>}
+    </div>;
+  };
+  // A person's side work under their name, by part of the shift; the job names are the restaurant's own words.
+  const jobsLineOf = (userId: string) => {
+    const parts = sidework ? jobsByPhase(sidework.given(userId)) : [];
+    return parts.length ? <small className="tn-jobs">{parts.map((p, i) => <span key={p.phase}>{i > 0 && " · "}<span>{p.label}</span>{": "}<span data-no-translate>{p.titles.join(", ")}</span></span>)}</small> : null;
+  };
+  const closerTag = (id: string) => closing.has(id) ? <span className="tn-closer">Closes</span> : null;
+  const tablesOf = (s: Section) => layout ? whereOf(layout, s.tables) : "";
+  const free = layout ? layout.tables.filter(t => !isFixture(t) && !sectionOf(t.id)).length : 0;
+  const total = layout ? layout.tables.filter(t => !isFixture(t)).length : 0;
 
-      <section className="swb-card" aria-label="Who works it">
-        <div className="swb-card-head"><b>{current ? (isPost(current) ? current.name : `Section ${current.n}: who works it?`) : "Pick a section"}</b>
-          {current && !isPost(current) && <button type="button" className="icon-chip" aria-label={`Delete section ${current.n}`} title="Delete section" onClick={() => void deleteSection(current)}><Trash2 size={14} /></button>}</div>
-        {!current ? <p className="muted text-sm">Tap a section on the map or in the list.</p> : <>
-          {!isPost(current) && <div className="fs-people">
-            <span className="fs-plabel">Server</span>
-            <div className="fs-chips">
-              {servers.map(p => { const other = onMap.find(s => s.server?.id === p.user_id && s !== current);
-                return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={current.server?.id === p.user_id} onClick={() => void setServer(current, current.server?.id === p.user_id ? null : {id: p.user_id, name: p.name || "Team member"})}>
-                  <span data-no-translate>{p.name || "Team member"}{closing.has(p.user_id) ? " ©" : ""}</span><small>{other ? String(other.n) : clock(p.starts_at)}</small></button>; })}
-              <button type="button" className="fs-chip" aria-pressed={!current.server} onClick={() => void setServer(current, null)}>Pick-up</button>
-            </div>
-            {!servers.length && <><p className="muted text-xs">No servers on the published schedule for this service. Which positions count as servers is set in Schedule, Settings.</p>
-              {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}</>}
-          </div>}
-          <div className="fs-people">
-            <span className="fs-plabel">{isPost(current) ? "S.A." : "S.A. (one can cover two sections)"}</span>
-            <div className="fs-chips">
-              {sas.map(p => { const covers = saCovers(p.user_id);
-                return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={current.sas.some(h => h.id === p.user_id)} onClick={() => void toggleSA(current, {id: p.user_id, name: p.name || "Team member"})}>
-                  <span data-no-translate>{p.name || "Team member"}{closing.has(p.user_id) ? " ©" : ""}</span><small data-no-translate>{covers.length ? covers.join("/") : clock(p.starts_at)}</small></button>; })}
-            </div>
-            {!sas.length && <p className="muted text-xs">No S.A.s on the published schedule for this service.</p>}
-          </div>
-        </>}
-      </section>
+  const map = layout ? <section className="swb-card fs-map tn-map" aria-label="Floor map">
+    <div className="swb-card-head"><p className="section-chip">Floor</p>
+      <span className="muted text-xs">{drawing.size ? "Drawing a section" : pickedServer ? <>{"Tap tables for "}<span data-no-translate>{nameOf(pickedServer)}</span></> : "Tap free tables to draw a section"}</span></div>
+    <div className="fs-scroll">
+      <svg viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label="Floor map with tonight's sections">
+        {layout.walls.map((d, i) => <path key={i} className="fs-wall" d={d} />)}
+        {layout.labels.map((l, i) => <text key={i} className="fs-area" x={l.x} y={l.y}>{l.text}</text>)}
+        {layout.tables.map(t => {
+          const own = sectionOf(t.id);
+          // A table in a section wears its section's colour; the open section is drawn darker.
+          const cls = drawing.has(t.id) ? " drawing" : own ? ` in tone-${sectionTone(own.n)}${selected === String(own.n) ? " sel" : ""}` : isFixture(t) ? "" : " free";
+          return <g key={t.id} className={`fs-table${cls}`} role="button" tabIndex={0} aria-label={`Table ${t.label || t.group || t.id}`} aria-pressed={drawing.has(t.id)}
+            onClick={() => tapTable(t.id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapTable(t.id); } }}>
+            <TableMark t={t} />
+            {/* Which section the table is in: a small number on its corner. */}
+            {own && !drawing.has(t.id) && (() => { const [w, h] = dimsOf(t); const c = isRound(t) ? 0.7 : 1;
+              return <g className="fs-badge" data-no-translate><circle cx={t.x + w * c} cy={t.y - h * c} r={10} /><text x={t.x + w * c} y={t.y - h * c}>{own.n}</text></g>; })()}
+          </g>;
+        })}
+      </svg>
     </div>
-  </div></>;
+    <div className="fs-foot">
+      {drawing.size ? <>
+        <span className="muted text-xs"><b data-no-translate>{whereOf(layout, [...drawing])}</b></span>
+        <span className="fs-actions"><button type="button" className="btn secondary" onClick={() => setDrawing(new Set())}>Cancel</button>
+          <button type="button" className="btn" onClick={() => void createSection()}>{pickedServer ? `Create section ${nextNumber} for ${nameOf(pickedServer)}` : `Create section ${nextNumber}`}</button></span>
+      </> : <span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span>
+        <span className="muted">{`${free} of ${total} tables`}</span></span>}
+    </div>
+  </section> : <section className="swb-card tn-map"><p className="muted text-sm">This restaurant has no floor map yet. Place your tables once, then you draw tonight&apos;s sections on it here.</p>
+    <div><button type="button" className="btn secondary" onClick={() => setEditing(true)}>Create the floor map</button></div></section>;
+
+  // Everyone on tonight, one row each: sections in order (with their server), servers without a section yet,
+  // the S.A.s, then the posts without tables (runners).
+  const row = (key: string, badge: ReactNode, name: ReactNode, aside: ReactNode, lines: ReactNode) =>
+    <button key={key} type="button" className="tn-row" aria-pressed={selected === key && !drawing.size} onClick={() => choose(key)}>
+      {badge}<span className="tn-main"><span className="tn-line"><b>{name}</b>{aside && <span className="tn-aside">{aside}</span>}</span>{lines}</span>
+    </button>;
+  const coverBadges = (id: string) => covers(id).map(s => isPost(s) ? <span key={s.name} className="tn-post-word">{s.name}</span>
+    : <span key={s.n} className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>);
+  const team = <section className="swb-card tn-team" aria-label="Tonight's team">
+    <div className="swb-card-head"><b>Tonight&apos;s team</b><span className="muted text-xs">{`${servers.length} ${servers.length === 1 ? "server" : "servers"} · ${sas.length} ${sas.length === 1 ? "S.A." : "S.A.s"}`}</span></div>
+    {!people.length && <><p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
+      {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}</>}
+    <div className="tn-list">
+      {onMap.map(s => row(String(s.n), <span className={`tn-n tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>,
+        s.server ? <span data-no-translate>{s.server.name || "Team member"}</span> : <span>Pick-up</span>,
+        s.sas.length ? <span data-no-translate>{s.sas.map(h => h.name).join(", ")}</span> : <span>No S.A.</span>,
+        <><span className="tn-tables" data-no-translate>{tablesOf(s)}</span>{s.server && <span className="tn-sub">{closerTag(s.server.id)}{jobsLineOf(s.server.id)}</span>}</>))}
+      {freeServers.map(p => row(`srv-${p.user_id}`, <span className="tn-n tone-none" aria-hidden="true">–</span>, <span data-no-translate>{nameOf(p)}</span>, <span>No section yet</span>,
+        <span className="tn-sub">{closerTag(p.user_id)}{jobsLineOf(p.user_id)}</span>))}
+      {sas.length > 0 && <p className="swb-sub">S.A.s</p>}
+      {sas.map(p => row(`sa-${p.user_id}`, <span className="tn-n tone-none" aria-hidden="true" data-no-translate>{nameOf(p).trim()[0]?.toUpperCase()}</span>, <span data-no-translate>{nameOf(p)}</span>,
+        covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : <span>Not placed yet</span>,
+        <span className="tn-sub">{closerTag(p.user_id)}{jobsLineOf(p.user_id)}</span>))}
+      <p className="swb-sub">Runners</p>
+      {sections.filter(isPost).map(s => row(keyOf(s), <span className="tn-n tone-none" aria-hidden="true">{s.name[0]}</span>, <span>{s.name}</span>,
+        s.sas.length ? <span data-no-translate>{s.sas.map(h => h.name).join(", ")}</span> : <span>Nobody yet</span>, null))}
+    </div>
+  </section>;
+
+  // Under the list: everything about what's open, changed with taps.
+  const saChips = (s: Section) => <div className="fs-people">
+    <span className="fs-plabel">{isPost(s) ? "S.A." : "S.A. (one can cover two sections)"}</span>
+    <div className="fs-chips">
+      {sas.map(p => { const theirs = covers(p.user_id).filter(x => x !== s);
+        return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === p.user_id)} onClick={() => void toggleSA(s, {id: p.user_id, name: nameOf(p)})}>
+          <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{theirs.length ? theirs.map(x => isPost(x) ? x.name : String(x.n)).join("/") : clock(p.starts_at)}</small></button>; })}
+    </div>
+    {!sas.length && <p className="muted text-xs">No S.A.s on the published schedule for this service.</p>}
+  </div>;
+  const editor = selected && !drawing.size ? <section className="swb-card tn-editor" aria-label="Who works it">
+    {current && !isPost(current) && <>
+      <div className="swb-card-head"><b>{`Section ${current.n}`}</b>
+        <button type="button" className="icon-chip" aria-label={`Delete section ${current.n}`} title="Delete section" onClick={() => void deleteSection(current)}><Trash2 size={14} /></button></div>
+      <p className="tn-tables" data-no-translate>{tablesOf(current)}</p>
+      <div className="fs-people">
+        <span className="fs-plabel">Server</span>
+        <div className="fs-chips">
+          {servers.map(p => { const other = onMap.find(s => s.server?.id === p.user_id && s !== current);
+            return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={current.server?.id === p.user_id} onClick={() => void setServer(current, current.server?.id === p.user_id ? null : {id: p.user_id, name: nameOf(p)})}>
+              <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{other ? String(other.n) : clock(p.starts_at)}</small></button>; })}
+          <button type="button" className="fs-chip" aria-pressed={!current.server} onClick={() => void setServer(current, null)}>Pick-up</button>
+        </div>
+        {!servers.length && <p className="muted text-xs">No servers on the published schedule for this service. Which positions count as servers is set in Schedule, Settings.</p>}
+      </div>
+      {saChips(current)}
+      {current.server && jobsPicker(current.server.id)}
+    </>}
+    {current && isPost(current) && <><div className="swb-card-head"><b>{current.name}</b></div>{saChips(current)}</>}
+    {pickedServer && <>
+      <div className="swb-card-head"><b data-no-translate>{nameOf(pickedServer)}</b></div>
+      <p className="muted text-sm">No section yet. Tap free tables on the map, then Create section: it&apos;s theirs.</p>
+      <div className="tn-phone-only"><button type="button" className="btn secondary" onClick={() => setPane("map")}>Open the map</button></div>
+      {jobsPicker(pickedServer.user_id)}
+    </>}
+    {pickedSA && <>
+      <div className="swb-card-head"><b data-no-translate>{nameOf(pickedSA)}</b></div>
+      <div className="fs-people">
+        <span className="fs-plabel">Helps in</span>
+        <div className="fs-chips">
+          {sections.map(s => <button key={keyOf(s)} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === pickedSA.user_id)} onClick={() => void toggleSA(s, {id: pickedSA.user_id, name: nameOf(pickedSA)})}>
+            {isPost(s) ? <span>{s.name}</span> : <><span>{`Section ${s.n}`}</span><small data-no-translate>{s.server?.name ?? ""}</small></>}</button>)}
+        </div>
+        {!onMap.length && <p className="muted text-xs">No sections yet. Draw them on the map first.</p>}
+      </div>
+      {jobsPicker(pickedSA.user_id)}
+    </>}
+  </section> : null;
+
+  const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);
+  return <div className="tn">
+    {bar(!!layout)}
+    <Notice text={error} error />
+    <div className="category-tabs tn-switch" role="group" aria-label="Show">
+      <button type="button" aria-pressed={pane === "team"} onClick={() => setPane("team")}>Team</button>
+      <button type="button" aria-pressed={pane === "map"} onClick={() => setPane("map")}>Map</button>
+    </div>
+    <div className="swb-grid fs-grid tn-grid" data-pane={pane}>
+      {map}
+      <div className="fs-side tn-side">{team}{editor}</div>
+    </div>
+    {status.map(line => <p key={line} className="muted mt-3 text-xs">{line}</p>)}
+  </div>;
 }
 
 // Edit map: drag tables to move them, add tables, and change a table's number, shape or area. Nothing is
