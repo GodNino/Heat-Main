@@ -165,6 +165,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   }
 
   const asJob = (c: Card): TonightJob => ({key: c.key, title: c.title, phase: c.phase});
+  const serverKeys = new Set(cardsOf("server").map(c => c.key)), saKeys = new Set(cardsOf("sa").map(c => c.key));
   const sidework: TonightSidework = {
     jobsFor: userId => cardsOf(roleOfPerson(userId)).map(asJob),
     given: userId => cardsOf(roleOfPerson(userId)).filter(c => lines.some(l => keyOfLine(l) === c.key && l.user_id === userId)).map(asJob),
@@ -174,6 +175,8 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
       const card = cardsOf(roleOfPerson(userId)).find(c => c.key === job.key);
       if (card) await giveTo(card, userId);
     },
+    open: allCards.filter(c => !lines.some(l => keyOfLine(l) === c.key)).map(c => ({...asJob(c), who: serverKeys.has(c.key) && saKeys.has(c.key) ? "both" as const : serverKeys.has(c.key) ? "server" as const : "sa" as const})),
+    total: allCards.length,
     waiting: !isSent && draft.length > 0,
     status: isSent && sentAt ? `Side work sent at ${clock(sentAt)}. Changes go out as you make them.`
       : allCards.length ? `${named} of ${allCards.length} side work jobs named, not sent yet.` : "",

@@ -4173,3 +4173,19 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .tn-item.open .tn-chev { transform:rotate(180deg); }
 :root:root:root:root:root:root:root:root:root .tn-editor { display:grid; gap:14px; padding:0 8px 16px 52px; }
 @media (max-width: 600px) { :root:root:root:root:root:root:root:root:root .tn-editor { padding:0 8px 16px; } }
+
+/* ===== Tonight, side work as a board: Still to give (the jobs nobody has yet) above Tonight's team, and each
+   person's jobs as chips on their row with an x to put one back. With a job picked, the people who can do it
+   are highlighted and the rest are faded. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root .tn-give { gap:10px; }
+:root:root:root:root:root:root:root:root:root:root .tn-mine { display:flex; flex-wrap:wrap; gap:6px; padding:0 8px 12px 52px; margin-top:-4px; }
+:root:root:root:root:root:root:root:root:root:root .tn-job-on { display:inline-flex; align-items:center; height:30px; padding:0 4px 0 12px; border-radius:999px; background:var(--c-surface-hover); font-size:12px; font-weight:600; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root .tn-job-on button { display:grid; place-items:center; width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:var(--c-muted); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root .tn-job-on button:hover { color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root .tn-none { font-size:12px; color:var(--c-muted); line-height:30px; }
+:root:root:root:root:root:root:root:root:root:root .tn-item.ready { background:var(--c-surface-2); outline:1.5px solid var(--c-text); outline-offset:-1.5px; }
+:root:root:root:root:root:root:root:root:root:root .tn-item.ready + .tn-item { border-top-color:transparent; }
+:root:root:root:root:root:root:root:root:root:root .tn-item.ready .tn-chev { color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root .tn-item.dim { opacity:.45; }
+:root:root:root:root:root:root:root:root:root:root .tn-item.dim .tn-row { cursor:default; }
+@media (max-width: 600px) { :root:root:root:root:root:root:root:root:root:root .tn-mine { padding-left:8px; } }

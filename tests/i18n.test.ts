@@ -95,3 +95,13 @@ test("Tonight, one screen, speaks Spanish", () => {
     ["Closes", "Cierra"],
   ]) assert.equal(translateText(en), es);
 });
+
+test("Tonight's side work board speaks Spanish", () => {
+  for (const [en, es] of [
+    ["Still to give", "Por asignar"],
+    ["4 of 9 left", "4 de 9 por asignar"],
+    ["Tap a job, then the person who does it.", "Toca una tarea y luego a la persona que la hace."],
+    ["Now tap who does", "Ahora toca quién hace"],
+    ["No side work yet", "Sin side work todavía"],
+  ]) assert.equal(translateText(en), es);
+});
