@@ -105,3 +105,9 @@ test("Tonight's side work board speaks Spanish", () => {
     ["No side work yet", "Sin side work todavía"],
   ]) assert.equal(translateText(en), es);
 });
+
+test("deleting a section asks first, in Spanish too", () => {
+  assert.equal(translateText("Delete section 3? Its tables go back to free and nobody works it."), "¿Borrar la sección 3? Sus mesas quedan libres y nadie la trabaja.");
+  assert.equal(translateText("Keep the section"), "Mantener la sección");
+  assert.equal(translateText("Delete"), "Eliminar");
+});
