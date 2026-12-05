@@ -12,7 +12,7 @@ import {
   dayTotals, defaultShift, formatHours, hoursByPerson, initials, isLive, movedShift, positionAfterDrop, kindOf, readSettings, shiftHours, shiftLabel, shiftTimes, shortTime, stepClock, weekDays, weekStart,
   changeWindowOpen, canSchedule, isKitchen, KITCHEN_POSITIONS, type ScheduleAccess, type ScheduleSettings, type Shift, type ShiftChange, type ShiftKind, type ShiftPreset, type TimeOff, type Unavailability, type Warning,
 } from "@/lib/schedule";
-import { scheduleSheet } from "@/lib/sheets";
+import { scheduleSheet, scheduleWorkbook } from "@/lib/sheets";
 import { roleOf } from "@/lib/sidework-plan";
 import type { PushEvent } from "@/lib/push-messages";
 import { notify } from "./notifications";
@@ -449,14 +449,14 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     {shift.on_call && <small className={`sched-oncall ${shift.on_call_status ?? "waiting"}`}>{onCallText(shift)}</small>}
     {warnings.length > 0 && <small className="sched-warn"><AlertTriangle size={12} aria-hidden="true" />{WARNING_TEXT[warnings[0]]}</small>}
   </>;
-  // The week on paper: everyone the screen would list (whatever is typed in the search), in the same order.
-  const printWeek = async () => {
+  // The week on paper or in Excel: everyone the screen would list (whatever is typed in the search), in the same order.
+  const downloadWeek = async (choice: string) => {
     const list = (canManage ? people : people.filter(p => hours.has(p.user_id))).filter(inSide);
     const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
     const ordered = [...list].sort(viewBy === "hours" ? (a, b) => (hours.get(b.user_id) ?? 0) - (hours.get(a.user_id) ?? 0) || byName(a, b)
       : viewBy === "position" ? (a, b) => positionRank(a.role) - positionRank(b.role) || a.role.localeCompare(b.role) || byName(a, b) : byName);
     const week = sideShifts;
-    return scheduleSheet({
+    const input = {
       week: side === "all" ? weekHeading(start) : `${weekHeading(start)} · ${side === "boh" ? "BOH" : "FOH"}`, start: dayKey(start),
       days: days.map(day => day.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"}).replace(",", "")),
       rows: ordered.map(person => {
@@ -473,7 +473,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
       totals: days.map(day => { const t = dayTotals(week, day); return {hours: formatHours(t.hours), people: t.people}; }),
       total: formatHours(week.reduce((sum, s) => sum + countedHours(s), 0)),
       drafts: week.filter(s => !s.published).length,
-    }, {restaurant: restaurantName});
+    };
+    return choice === "xlsx" ? scheduleWorkbook(input, {restaurant: restaurantName}) : scheduleSheet(input, {restaurant: restaurantName});
   };
   const conflicts = warningsOf.size;
   const total = sideShifts.reduce((sum, s) => sum + countedHours(s), 0);
@@ -490,7 +491,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           <b>{weekHeading(start)}</b>
           <button type="button" className="sched-icon" aria-label="Next week" onClick={() => setStart(addDays(start, 7))}><ChevronRight size={17} /></button>
         </div>
-        {shifts && shifts.length > 0 && <DownloadSheet variant="button" buttonLabel="Print" busyLabel="Preparing the schedule" label="Download this week's schedule to print" build={printWeek} />}
+        {shifts && shifts.length > 0 && <DownloadSheet variant="button" buttonLabel="Download" busyLabel="Preparing the schedule" label="Download this week's schedule" question="Which file?" build={downloadWeek}
+          choices={[{key: "xlsx", title: "Excel", hint: "Opens in Excel or Google Sheets, to edit or print."}, {key: "pdf", title: "PDF", hint: "Ready to print and post on the wall."}]} />}
       </div>
       {canManage && <div className="sched-actions">
         <div className={`sched-more-items ${moreOpen ? "open" : ""}`}>
