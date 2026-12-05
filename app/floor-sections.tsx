@@ -8,11 +8,11 @@
 // The map is the restaurant's floor_maps row (058). Sections are saved, on every change, as the rows
 // of that service's floor plan (050), which My shift already shows to each server and S.A.
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ChevronDown, Copy, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { closers, roleOf, type OnShift, type Phase, type SideRoles } from "@/lib/sidework-plan";
-import { byTableNumber, jobsByPhase, PHASES, sectionTone } from "@/lib/tonight-team";
+import { byTableNumber, PHASES, sectionTone } from "@/lib/tonight-team";
 import { localDate, type FloorRow } from "./floor-plan";
 import { DownloadSheet } from "./sheet-download";
 import { photoLinks, shrinkPhoto } from "./photos";
@@ -104,6 +104,10 @@ export type TonightSidework = {
   jobsFor: (userId: string) => TonightJob[];
   given: (userId: string) => TonightJob[];
   toggle: (job: TonightJob, userId: string) => Promise<void>;
+  // The jobs nobody has yet, and who can do each: servers, S.A.s or both (during the shift).
+  open: (TonightJob & {who: "server" | "sa" | "both"})[];
+  // How many jobs there are tonight in all.
+  total: number;
   // Side work given on this screen that isn't sent yet.
   waiting: boolean;
   // One sentence about side work for the line under the screen ("4 of 9 jobs named, not sent yet.").
@@ -128,6 +132,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const [sending, setSending] = useState(false);
   // On a phone the team list and the map take turns; on a computer both show and this does nothing.
   const [pane, setPane] = useState<"team" | "map">("team");
+  // The job tapped in Still to give, waiting for the person who does it.
+  const [job, setJob] = useState<TonightJob | null>(null);
   const more = useRef<HTMLDetailsElement>(null);
 
   const explain = (e: unknown) => {
@@ -137,7 +143,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
 
   const load = useCallback(async () => {
     if (!supabase) return;
-    setLoading(true); setError(""); setSaved(""); setDrawing(new Set()); setSelected(null);
+    setLoading(true); setError(""); setSaved(""); setDrawing(new Set()); setSelected(null); setJob(null);
     try {
       const [map, plan] = await Promise.all([
         supabase.from("floor_maps").select("layout").eq("restaurant_id", restaurantId).maybeSingle(),
@@ -310,25 +316,43 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   if (loading) return <>{bar(false)}<p className="muted py-6" role="status">Loading the floor map…</p></>;
   if (editing) return <><Notice text={error} error /><MapEditor restaurantId={restaurantId} start={layout ?? EMPTY_MAP} onCancel={() => setEditing(false)} onSave={saveMap} /></>;
 
-  // Side work for one person, by part of the shift: each job a chip, pressed when it's theirs.
-  const jobsPicker = (userId: string) => {
+  // Side work as a board: the jobs nobody has yet sit in Still to give; tap one, then the person who does it.
+  // Each person's jobs show on their row, and the x puts a job back.
+  const canTake = (userId: string) => !!job && !!sidework?.jobsFor(userId).some(j => j.key === job.key);
+  async function giveJob(userId: string) {
+    if (!job || !sidework) return;
+    const j = job;
+    setJob(null);
+    if (canTake(userId)) await sidework.toggle(j, userId);
+  }
+  const pickJob = (j: TonightJob) => { setSelected(null); setDrawing(new Set()); setJob(x => x?.key === j.key ? null : j); };
+  const order = (j: TonightJob) => PHASES.findIndex(([phase]) => phase === j.phase);
+  const jobsOf = (userId: string) => {
     if (!sidework) return null;
-    const all = sidework.jobsFor(userId), mine = new Set(sidework.given(userId).map(j => j.key));
-    return <div className="fs-people">
-      <span className="fs-plabel">Side work</span>
-      {all.length ? PHASES.map(([phase, label]) => {
-        const here = all.filter(j => j.phase === phase);
-        return here.length ? <div key={phase} className="tn-phase"><small>{label}</small><div className="fs-chips">
-          {here.map(j => <button key={j.key} type="button" className="fs-chip" aria-pressed={mine.has(j.key)} onClick={() => void sidework.toggle(j, userId)}><span data-no-translate>{j.title}</span></button>)}
-        </div></div> : null;
-      }) : <p className="muted text-xs">No side work set up for tonight yet (Setup).</p>}
+    const mine = sidework.given(userId).sort((a, b) => order(a) - order(b));
+    return <div className="tn-mine">
+      {mine.length ? mine.map(j => <span key={j.key} className="tn-job-on"><span data-no-translate>{j.title}</span>
+        <button type="button" aria-label={`Take ${j.title} off`} onClick={() => void sidework.toggle(j, userId)}><X size={12} aria-hidden="true" /></button></span>)
+        : <span className="tn-none">No side work yet</span>}
     </div>;
   };
-  // A person's side work under their name, by part of the shift; the job names are the restaurant's own words.
-  const jobsLineOf = (userId: string) => {
-    const parts = sidework ? jobsByPhase(sidework.given(userId)) : [];
-    return parts.length ? <small className="tn-jobs">{parts.map((p, i) => <span key={p.phase}>{i > 0 && " · "}<span>{p.label}</span>{": "}<span data-no-translate>{p.titles.join(", ")}</span></span>)}</small> : null;
-  };
+  const stillToGive = sidework ? (() => {
+    const groups: {key: string; who: "server" | "sa" | "both"; phase: Phase; label: ReactNode; jobs: TonightJob[]}[] = [];
+    for (const [phase, phaseLabel] of PHASES) for (const who of ["server", "sa", "both"] as const) {
+      const here = sidework.open.filter(j => j.phase === phase && j.who === who);
+      if (here.length) groups.push({key: `${phase}-${who}`, who, phase, jobs: here,
+        label: who === "both" ? <span>{phaseLabel}</span> : <><span>{who === "server" ? "Servers" : "S.A.s"}</span>{" · "}<span>{phaseLabel}</span></>});
+    }
+    return <section className="swb-card tn-give" aria-label="Still to give">
+      <div className="swb-card-head"><b>Still to give</b><span className="muted text-xs">{`${sidework.open.length} of ${sidework.total} left`}</span></div>
+      {!sidework.total ? <p className="muted text-sm">No side work set up for tonight yet (Setup).</p>
+        : !sidework.open.length ? <p className="muted text-sm">Every job has a name.</p>
+        : groups.map(g => <div key={g.key} className="tn-phase"><small>{g.label}</small><div className="fs-chips">
+          {g.jobs.map(j => <button key={j.key} type="button" className="fs-chip" aria-pressed={job?.key === j.key} onClick={() => pickJob(j)}><span data-no-translate>{j.title}</span></button>)}
+        </div></div>)}
+      {sidework.total > 0 && sidework.open.length > 0 && <p className="muted text-xs">{job ? <>{"Now tap who does "}<span data-no-translate>{job.title}</span></> : "Tap a job, then the person who does it."}</p>}
+    </section>;
+  })() : null;
   const closerTag = (id: string) => closing.has(id) ? <span className="tn-closer">Closes</span> : null;
   const tablesOf = (s: Section) => layout ? whereOf(layout, s.tables) : "";
   const free = layout ? layout.tables.filter(t => !isFixture(t) && !sectionOf(t.id)).length : 0;
@@ -379,7 +403,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   </div>;
   const editor = () => !selected || drawing.size ? null : <div className="tn-editor" role="group" aria-label="Who works it">
     {current && !isPost(current) && <>
-      {current.server && jobsPicker(current.server.id)}
       <div className="fs-people">
         <span className="fs-plabel">Server</span>
         <div className="fs-chips">
@@ -395,12 +418,10 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     </>}
     {current && isPost(current) && saChips(current)}
     {pickedServer && <>
-      {jobsPicker(pickedServer.user_id)}
       <p className="muted text-sm">No section yet. Tap free tables on the map, then Create section: it&apos;s theirs.</p>
       <div className="tn-phone-only"><button type="button" className="btn secondary" onClick={() => setPane("map")}>Open the map</button></div>
     </>}
     {pickedSA && <>
-      {jobsPicker(pickedSA.user_id)}
       <div className="fs-people">
         <span className="fs-plabel">Helps in</span>
         <div className="fs-chips">
@@ -414,13 +435,19 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
 
   // Everyone on tonight, one row each: sections in order (with their server), servers without a section yet,
   // the S.A.s, then the posts without tables (runners).
-  const row = (key: string, badge: ReactNode, name: ReactNode, aside: ReactNode, lines: ReactNode) => {
-    const open = selected === key && !drawing.size;
-    return <div key={key} className={`tn-item${open ? " open" : ""}`}>
-      <button type="button" className="tn-row" aria-pressed={open} aria-expanded={open} onClick={() => choose(key)}>
+  // A row: tap it to open what can change about it under it, or, with a job picked, to give that job to this person.
+  const row = (key: string, badge: ReactNode, name: ReactNode, aside: ReactNode, lines: ReactNode, userId?: string) => {
+    const open = selected === key && !drawing.size && !job;
+    const giving = !!job && !!userId;
+    const fits = giving && canTake(userId!);
+    return <div key={key} className={`tn-item${open ? " open" : ""}${job ? fits ? " ready" : " dim" : ""}`}>
+      <button type="button" className="tn-row" aria-pressed={open} aria-expanded={job ? undefined : open} disabled={!!job && !fits}
+        aria-label={fits ? `Give ${job!.title} to this person` : undefined}
+        onClick={() => fits ? void giveJob(userId!) : choose(key)}>
         {badge}<span className="tn-main"><span className="tn-line"><b>{name}</b>{aside && <span className="tn-aside">{aside}</span>}</span>{lines}</span>
-        <ChevronDown className="tn-chev" size={16} aria-hidden="true" />
+        {fits ? <Plus className="tn-chev" size={16} aria-hidden="true" /> : <ChevronDown className="tn-chev" size={16} aria-hidden="true" />}
       </button>
+      {userId && jobsOf(userId)}
       {open && editor()}
     </div>;
   };
@@ -434,13 +461,13 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
       {onMap.map(s => row(String(s.n), <span className={`tn-n tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>,
         s.server ? <span data-no-translate>{s.server.name || "Team member"}</span> : <span>Pick-up</span>,
         s.sas.length ? <span data-no-translate>{s.sas.map(h => h.name).join(", ")}</span> : <span>No S.A.</span>,
-        <><span className="tn-tables" data-no-translate>{tablesOf(s)}</span>{s.server && <span className="tn-sub">{closerTag(s.server.id)}{jobsLineOf(s.server.id)}</span>}</>))}
+        <><span className="tn-tables" data-no-translate>{tablesOf(s)}</span>{s.server && closing.has(s.server.id) && <span className="tn-sub">{closerTag(s.server.id)}</span>}</>, s.server?.id))}
       {freeServers.map(p => row(`srv-${p.user_id}`, <span className="tn-n tone-none" aria-hidden="true">–</span>, <span data-no-translate>{nameOf(p)}</span>, <span>No section yet</span>,
-        <span className="tn-sub">{closerTag(p.user_id)}{jobsLineOf(p.user_id)}</span>))}
+        closing.has(p.user_id) ? <span className="tn-sub">{closerTag(p.user_id)}</span> : null, p.user_id))}
       {sas.length > 0 && <p className="swb-sub">S.A.s</p>}
       {sas.map(p => row(`sa-${p.user_id}`, <span className="tn-n tone-none" aria-hidden="true" data-no-translate>{nameOf(p).trim()[0]?.toUpperCase()}</span>, <span data-no-translate>{nameOf(p)}</span>,
         covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : <span>Not placed yet</span>,
-        <span className="tn-sub">{closerTag(p.user_id)}{jobsLineOf(p.user_id)}</span>))}
+        closing.has(p.user_id) ? <span className="tn-sub">{closerTag(p.user_id)}</span> : null, p.user_id))}
       <p className="swb-sub">Runners</p>
       {sections.filter(isPost).map(s => row(keyOf(s), <span className="tn-n tone-none" aria-hidden="true">{s.name[0]}</span>, <span>{s.name}</span>,
         s.sas.length ? <span data-no-translate>{s.sas.map(h => h.name).join(", ")}</span> : <span>Nobody yet</span>, null))}
@@ -457,7 +484,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     </div>
     <div className="swb-grid fs-grid tn-grid" data-pane={pane}>
       {map}
-      <div className="fs-side tn-side">{team}</div>
+      <div className="fs-side tn-side">{stillToGive}{team}</div>
     </div>
     {status.map(line => <p key={line} className="muted mt-3 text-xs">{line}</p>)}
   </div>;
