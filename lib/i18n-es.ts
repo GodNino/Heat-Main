@@ -203,6 +203,15 @@ const PHRASES: Record<string, string> = {
   "A matching note, cross-contamination risk, or possible recipe source is recorded. Do not offer this item for any of the selected allergies.": "Hay una coincidencia, riesgo de contaminación cruzada o un posible ingrediente registrado. No ofrezcas este plato para ninguna de las alergias elegidas.",
   "Shared equipment or preparation is recorded for a selected allergy. The allergen is not a recorded ingredient, but contact is possible. Do not offer without checking with the kitchen first.": "Hay equipo o preparación compartida para una alergia elegida. El alérgeno no es ingrediente, pero puede haber contacto. No lo ofrezcas sin consultar antes con cocina.",
   "Information is incomplete. Do not recommend these items until the kitchen checks them.": "La información está incompleta. No recomiendes estos platos hasta que cocina los revise.",
+  // The Allergy check's fixed sentences (lib/allergies.ts) and the bar's version of the card notes.
+  "Allergens for this wine or sake have not been entered. Wines usually contain sulfites and some are fined with egg or fish — ask the bar team before offering.": "Los alérgenos de este vino o sake no están registrados. Casi todos los vinos tienen sulfitos y algunos se clarifican con huevo o pescado: pregunta al bar antes de ofrecerlo.",
+  "Cocktail allergens have not been entered by the manager. Ask the bar team to verify ingredients and preparation for every selected allergy.": "El manager no ha registrado los alérgenos de este cóctel. Pide al bar que revise los ingredientes y la preparación para cada alergia elegida.",
+  "Allergen or ingredient information is incomplete. Ask the kitchen before offering this dish.": "La información de alérgenos o ingredientes está incompleta. Pregunta a la cocina antes de ofrecer este plato.",
+  "Allergen or ingredient information is incomplete. Ask the kitchen to check every selected allergy before offering this dish.": "La información de alérgenos o ingredientes está incompleta. Pide a la cocina que revise cada alergia elegida antes de ofrecer este plato.",
+  "Select at least one allergy to check this dish.": "Elige al menos una alergia para revisar este plato.",
+  "Recipe mentions nuts; nut type needs confirmation.": "La receta menciona nueces; hay que confirmar de qué tipo.",
+  "Confirm all guest allergies and preparation with the bar. Notes marked with ! indicate cross-contamination (CC).": "Confirma todas las alergias del cliente y la preparación con el bar. Las notas con ! indican contaminación cruzada (CC).",
+  "This checks what the cards record, nothing more. Always confirm with the bar before offering.": "Esto revisa solo lo que dicen las fichas. Confirma siempre con el bar antes de ofrecer.",
 
   // ── Pre-shift (manager) ──
   "Today’s pre-shift": "Pre-turno de hoy", "Not posted yet": "Todavía no se publicó", "Checking today’s board…": "Revisando el pre-turno de hoy…",
@@ -856,12 +865,16 @@ const ALLERGENS: Record<string, string> = {
   "Sulfites": "Sulfitos", "Sulphites": "Sulfitos", "Lupin": "Altramuz", "Allium": "Allium (ajo o cebolla)", "Garlic": "Ajo", "Onion": "Cebolla", "Corn": "Maíz",
   "Alcohol": "Alcohol", "Capsaicin": "Capsaicina", "Capsaicin / peppers": "Capsaicina / chiles", "Avocado": "Aguacate", "Cilantro": "Cilantro",
   "Cucumber": "Pepino", "Ginger": "Jengibre", "Mushroom / truffle": "Hongos / trufa", "Spice": "Picante", "Sunflower": "Girasol", "Vegan": "Vegano", "Vegetarian": "Vegetariano", "Pork": "Cerdo", "Beef": "Res", "Coconut": "Coco",
+  "Honey": "Miel", "Pineapple": "Piña", "Cinnamon": "Canela", "Nightshade": "Solanáceas",
 };
 
-// The three-letter codes on allergen badges (lib/allergies.ts), in Spanish.
+// The three-letter codes on allergen badges (lib/allergies.ts), in Spanish. Every code there has one here, so none
+// falls through to an ordinary word (PIN, pineapple, once showed as FIJAR from "Pin" a chat message). No Spanish code
+// repeats an English code that means something else: HON is honey in English, so mushrooms (hongos) are HGO.
 const CODES: Record<string, string> = {
   SHL: "MAR", FSH: "PES", GLU: "GLU", ALL: "ALL", SES: "AJN", PNT: "MAN", NUT: "NUE", EGG: "HUE", DAI: "LAC", SOY: "SOY", PRK: "CER",
-  MSH: "HON", SUN: "GIR", CIL: "CIL", MUS: "MOS", AVO: "AGU", SPI: "PIC", COC: "COC", GNG: "JEN", CAP: "CHI", NONE: "NADA", NOTE: "NOTA",
+  MSH: "HGO", SUN: "GIR", CIL: "CIL", MUS: "MOS", AVO: "AGU", SPI: "PIC", COC: "COC", GNG: "JEN", CAP: "CHI", NONE: "NADA", NOTE: "NOTA",
+  NSH: "SOL", PIN: "PIÑ", CUC: "PEP", HON: "MIE", CIN: "CAN", SUL: "SUL",
 };
 
 const MONTHS: Record<string, string> = {Jan: "ene", Feb: "feb", Mar: "mar", Apr: "abr", May: "may", Jun: "jun", Jul: "jul", Aug: "ago", Sep: "sep", Oct: "oct", Nov: "nov", Dec: "dic"};
@@ -871,8 +884,34 @@ const DAYS: Record<string, string> = {Sunday: "domingo", Monday: "lunes", Tuesda
 const DAYS_SHORT: Record<string, string> = {Sun: "dom", Mon: "lun", Tue: "mar", Wed: "mié", Thu: "jue", Fri: "vie", Sat: "sáb"};
 const lower = (text: string) => (translateCore(text) ?? text).toLowerCase();
 
+// The Allergy check's own sentences (lib/allergies.ts) name an allergen inside them, as "Fish: …" in front or
+// "possible tree nuts source" in lowercase. A name HEAT doesn't know (a manager's own label) stays as written.
+const allergenEs = (name: string) => {
+  const key = Object.keys(ALLERGENS).find(k => k.toLowerCase() === name.toLowerCase());
+  if (!key) return name;
+  return name === name.toLowerCase() ? ALLERGENS[key].toLowerCase() : ALLERGENS[key];
+};
+const allergenList = (names: string, joiner: string) => names.split(joiner).map(allergenEs).join(joiner);
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+const ALLERGY_PREFIX = new RegExp(`^(${Object.keys(ALLERGENS).sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")}): (.+)$`);
+const ALLERGY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // "Fish: <reason>": the allergy the reason belongs to, then the reason (a sentence below, or the manager's note).
+  [ALLERGY_PREFIX, m => `${ALLERGENS[m[1]]}: ${translateCore(m[2]) ?? m[2]}`],
+  [/^Possible (.+) source in the recorded ingredients or recipe; confirm the exact component with the kitchen\.$/, m => `Posible fuente de ${allergenEs(m[1])} en los ingredientes o la receta registrados; confirma el componente exacto con la cocina.`],
+  [/^No (.+) match in the recorded notes or checked recipe terms\. This does not establish that the dish is safe\.$/, m => `Sin coincidencia de ${allergenEs(m[1])} en las notas registradas ni en la receta revisada. Esto no quiere decir que el plato sea seguro.`],
+  [/^(.+) — nut type unspecified$/, m => `${translateCore(m[1]) ?? m[1]} — sin decir qué tipo de nuez`],
+  [/^(.+) — allium recorded without saying which one; confirm with the kitchen$/, m => `${translateCore(m[1]) ?? m[1]} — allium registrado sin decir cuál; confirma con la cocina`],
+  [/^Recorded as having no allergens\. Confirm preparation with the (bar|kitchen) before offering\.$/, m => `Registrado sin alérgenos. Confirma la preparación con ${m[1] === "bar" ? "el bar" : "la cocina"} antes de ofrecerlo.`],
+  [/^No recorded match for any selected allergy \((.+)\)\. Confirm all selected allergies and preparation with the kitchen before offering\.$/, m => `Sin coincidencia registrada para ninguna alergia elegida (${allergenList(m[1], ", ")}). Confirma todas las alergias elegidas y la preparación con la cocina antes de ofrecerlo.`],
+  // The Allergy screen's own counters.
+  [/^Clear selections \((\d+)\)$/, m => `Borrar selección (${m[1]})`],
+  [/^(.+) · (\d+) (.+) checked$/, m => `${allergenList(m[1], " + ")} · ${m[2]} ${lower(m[3])} revisados`],
+  [/^(\d+) do not offer · (\d+) cross-contamination risk · (\d+) need review · (\d+) with no allergen found$/, m => `${m[1]} no ofrecer · ${m[2]} con riesgo de contaminación cruzada · ${m[3]} por revisar · ${m[4]} sin alérgeno encontrado`],
+];
+
 // Sentences with a name or a number inside: the automatic quiz's questions, and a few counters.
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  ...ALLERGY_PATTERNS,
   [/^(\d+) of (\d+) jobs named · (Servers|S\.A\.s)$/, m => `${m[1]} de ${m[2]} tareas con nombre · ${m[3] === "Servers" ? "Meseros" : "S.A."}`],
   [/^Sent (\d{1,2}:\d\d ?[AP]M) · changes go out as you make them$/, m => `Enviado ${m[1]} · los cambios salen al momento`],
   [/^(.+) is selected: tap a job\.$/, m => `${m[1]} seleccionado: toca una tarea.`],

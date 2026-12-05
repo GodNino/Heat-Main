@@ -26,3 +26,60 @@ test("what a restaurant writes, and anything unknown, is left exactly as it is",
   assert.equal(translateText("Thin-sliced yellowtail dressed at the pass with citrus soy."), null);
   assert.equal(translateText("   "), null);
 });
+
+test("every allergen badge code has its own Spanish code, and none means two things", async () => {
+  const {allergenCode} = await import("../lib/allergies.ts");
+  // One note per code in lib/allergies.ts.
+  const notes = ["Shellfish", "Fish", "Gluten", "Garlic", "Sesame", "Peanuts", "Tree nuts", "Egg", "Dairy", "Soy", "Pork", "Mushroom", "Sunflower",
+    "Cilantro", "Mustard", "Avocado", "Spicy", "Coconut", "Ginger", "Chili", "Nightshade", "Pineapple", "Cucumber", "Honey", "Cinnamon", "Sulfites"];
+  const english = new Set(notes.map(allergenCode));
+  const spanish = new Map<string, string>();
+  for (const code of english) {
+    const es = translateText(code);
+    assert.ok(es && /^[A-ZÑ]{3}$/.test(es), `${code} has no Spanish code (got ${es})`);
+    assert.ok(!spanish.has(es!), `${code} and ${spanish.get(es!)} share the Spanish code ${es}`);
+    spanish.set(es!, code);
+  }
+  assert.equal(translateText("PIN"), "PIÑ", "pineapple, not the chat word FIJAR");
+  assert.equal(translateText("HON"), "MIE", "honey is miel");
+  assert.equal(translateText("MSH"), "HGO", "mushrooms never show HON, which is honey in English");
+  for (const [es, code] of spanish) if (english.has(es)) assert.equal(es, code, `Spanish ${es} reads as a different English code`);
+});
+
+test("the Allergy check's names and reasons read in Spanish", () => {
+  for (const [en, es] of [["Honey", "Miel"], ["Pineapple", "Piña"], ["Cinnamon", "Canela"], ["Nightshade", "Solanáceas"]]) assert.equal(translateText(en), es);
+  assert.equal(translateText("Fish: Possible fish source in the recorded ingredients or recipe; confirm the exact component with the kitchen."),
+    "Pescado: Posible fuente de pescado en los ingredientes o la receta registrados; confirma el componente exacto con la cocina.");
+  assert.equal(translateText("Tree nuts: Possible tree nuts source in the recorded ingredients or recipe; confirm the exact component with the kitchen."),
+    "Frutos de árbol: Posible fuente de frutos de árbol en los ingredientes o la receta registrados; confirma el componente exacto con la cocina.");
+  assert.equal(translateText("Gluten: Gluten (cross-contamination)"), "Gluten: Gluten (contaminación cruzada)");
+  assert.equal(translateText("Shellfish: Shellfish"), "Mariscos: Mariscos");
+  assert.equal(translateText("Fish: fish"), "Pescado: fish", "the manager's own note stays as written");
+  assert.equal(translateText("Tree nuts: Recipe mentions nuts; nut type needs confirmation."), "Frutos de árbol: La receta menciona nueces; hay que confirmar de qué tipo.");
+  assert.equal(translateText("Recorded as having no allergens. Confirm preparation with the bar before offering."), "Registrado sin alérgenos. Confirma la preparación con el bar antes de ofrecerlo.");
+  assert.equal(translateText("Clear selections (2)"), "Borrar selección (2)");
+  assert.equal(translateText("Gluten + Fish · 70 dishes checked"), "Gluten + Pescado · 70 platos revisados");
+  assert.equal(translateText("3 do not offer · 1 cross-contamination risk · 0 need review · 7 with no allergen found"), "3 no ofrecer · 1 con riesgo de contaminación cruzada · 0 por revisar · 7 sin alérgeno encontrado");
+  assert.equal(translateText("Confirm all guest allergies and preparation with the bar. Notes marked with ! indicate cross-contamination (CC)."),
+    "Confirma todas las alergias del cliente y la preparación con el bar. Las notas con ! indican contaminación cruzada (CC).");
+});
+
+test("every sentence the Allergy check can write has a Spanish version", async () => {
+  const {assessAllergies} = await import("../lib/allergies.ts");
+  const item = (over: object) => ({id: "x", restaurant_id: "r", name: "Dish", description: "", photo_path: null, content_type: "food", ingredients: ["rice"], allergens: [], ...over}) as never;
+  const cases = [
+    assessAllergies(item({ingredients: ["salmon", "rice"], allergens: ["Soy"]}), ["Fish"]),
+    assessAllergies(item({allergens: ["Nuts"], ingredients: ["walnut crumble"]}), ["Peanuts"]),
+    assessAllergies(item({allergens: ["Allium"]}), ["Garlic"]),
+    assessAllergies(item({allergens: ["None"]}), ["Egg"]),
+    assessAllergies(item({allergens: ["Soy"]}), ["Egg", "Fish"]),
+    assessAllergies(item({allergens: []}), ["Egg"]),
+    assessAllergies(item({content_type: "wine", allergens: []}), ["Sulfites"]),
+    assessAllergies(item({content_type: "cocktails", allergens: []}), ["Egg"]),
+    assessAllergies(item({}), []),
+  ];
+  for (const reason of cases.flatMap(c => c.reasons)) {
+    const es = translateText(reason);
+    assert.ok(es && es !== reason, `no Spanish for: ${reason}`);
+  }
+});

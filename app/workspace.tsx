@@ -80,7 +80,8 @@ import { Locations, setUpLibraries, type Organization } from "./locations";
 import { BrandDashboard, ManagerDashboard, MyActivity } from "./dashboards";
 import { Tour, tourSeen, tourSteps } from "./tour";
 import { ShiftReports } from "./shift-report";
-import { LanguageSwitch, currentLang, setLang } from "./language";
+import { LanguageSwitch, currentLang, setLang, useLang } from "./language";
+import { translateText } from "@/lib/i18n-es";
 import { NotificationSwitch, notify } from "./notifications";
 import { GettingStarted } from "./getting-started";
 import { DishMedia, DishVideoEditor } from "./dish-video";
@@ -118,7 +119,12 @@ function AllergyView({items, loading, refresh, shift, restaurantName, memory, on
   const setContentType = (type: ContentType) => onMemory(current => ({...current, type}));
   const cardRows = useCardRows();
   const menuItems = items.filter(item => contentTypeOf(item) === contentType);
-  const options = menuAllergies(menuItems);
+  // In Spanish the choices are sorted by the Spanish name on screen, so "Ajo" comes before "Cerdo".
+  const lang = useLang();
+  const spanish = (name: string) => translateText(name) ?? name;
+  const options = lang === "es" ? menuAllergies(menuItems).sort((a, b) => spanish(a).localeCompare(spanish(b), "es")) : menuAllergies(menuItems);
+  // Drinks are checked with the bar, food with the kitchen.
+  const checker = contentType === "food" ? "kitchen" : "bar";
   const allergies = selectedAllergies.filter(allergy => options.includes(allergy));
   // Results follow the restaurant's own section order, not the order the database returns.
   const {namesFor, labelFor} = useTaxonomy();
@@ -145,11 +151,11 @@ function AllergyView({items, loading, refresh, shift, restaurantName, memory, on
     />
     <div className="library-switch mb-4" aria-label="Content type">{CONTENT_TYPES.map(type => <button key={type} type="button" aria-pressed={contentType === type} onClick={() => {if (type !== contentType) {setContentType(type);setSelectedAllergies([]);setResultFilter("all");}}}>{labelFor(type).name}</button>)}</div>
     {/* A safety warning is never hidden behind the (i): it stays on screen. */}
-    <p className="allergy-confirm mb-4" role="note">This checks what the cards record, nothing more. Always confirm with the kitchen before offering.</p>
+    <p className="allergy-confirm mb-4" role="note">{`This checks what the cards record, nothing more. Always confirm with the ${checker} before offering.`}</p>
     {loading ? <p role="status" className="muted py-8">Loading allergen information…</p> : <>
-      <fieldset className="panel allergy-picker p-5"><legend className="font-semibold">Allergens and dietary flags in this menu</legend><p className="muted mb-4 text-sm">Select as many as needed. Tap a selected allergy again to remove it.</p><div className="allergy-choices">{options.map(option => <button key={option} type="button" aria-pressed={allergies.includes(option)} className={`allergy-choice ${allergies.includes(option) ? "selected" : ""}`} onClick={() => {setSelectedAllergies(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option]);setResultFilter("all");}}>{option}</button>)}</div>{allergies.length > 0 && <button type="button" className="btn secondary mt-4" onClick={() => {setSelectedAllergies([]);setResultFilter("all");}}>Clear selections ({allergies.length})</button>}{!options.length && <p className="muted">No allergen information is available. Ask the manager to complete the menu records.</p>}</fieldset>
+      <fieldset className="panel allergy-picker p-5"><legend className="font-semibold">Allergens and dietary flags in this menu</legend><p className="muted mb-4 text-sm">Select as many as needed. Tap a selected allergy again to remove it.</p><div className="allergy-choices">{options.map(option => <button key={option} type="button" aria-pressed={allergies.includes(option)} className={`allergy-choice ${allergies.includes(option) ? "selected" : ""}`} onClick={() => {setSelectedAllergies(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option]);setResultFilter("all");}}>{option}</button>)}</div>{allergies.length > 0 && <button type="button" className="btn secondary mt-4" onClick={() => {setSelectedAllergies([]);setResultFilter("all");}}>{`Clear selections (${allergies.length})`}</button>}{!options.length && <p className="muted">No allergen information is available. Ask the manager to complete the menu records.</p>}</fieldset>
       {!allergies.length ? <p className="muted py-8">{`Choose one or more allergies above to see ${labelFor(contentType).item_many} results.`}</p> : <>
-        <div className="my-7" aria-live="polite"><InfoRow info={<>{results.filter(r => r.status === "avoid").length} do not offer · {results.filter(r => r.status === "cross-contact").length} cross-contamination risk · {results.filter(r => r.status === "unknown").length} need review · {results.filter(r => r.status === "no-match").length} with no allergen found</>}><h2 className="text-xl font-semibold">{allergies.join(" + ")} · {results.length} {labelFor(contentType).item_many} checked</h2></InfoRow></div>
+        <div className="my-7" aria-live="polite"><InfoRow info={`${results.filter(r => r.status === "avoid").length} do not offer · ${results.filter(r => r.status === "cross-contact").length} cross-contamination risk · ${results.filter(r => r.status === "unknown").length} need review · ${results.filter(r => r.status === "no-match").length} with no allergen found`}><h2 className="text-xl font-semibold">{`${allergies.join(" + ")} · ${results.length} ${labelFor(contentType).item_many} checked`}</h2></InfoRow></div>
         <label htmlFor="allergy-result-filter">Show results</label><select className="mb-7" id="allergy-result-filter" value={resultFilter} onChange={e => setResultFilter(e.target.value)}><option value="all">All results</option>{groups.map(g => <option key={g.status} value={g.status}>{g.title} ({results.filter(r=>r.status===g.status).length})</option>)}</select>
         {groups.filter(g => resultFilter === "all" || resultFilter === g.status).map(group => <section className="mb-9" key={group.status} aria-label={group.title}>
           <InfoRow info={group.detail} className="mb-4"><h3 className="text-lg font-semibold" style={{color:group.color}}>{group.title} ({results.filter(r=>r.status===group.status).length})</h3></InfoRow>
@@ -698,7 +704,7 @@ export function DishCard({ item, score, shift }: { item: MenuItem; score?: Progr
           <h3>Allergens</h3>
           {item.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note)) ? <p className="mt-2 text-sm">No allergens recorded. The kitchen or bar checked this item. Confirm preparation before offering.</p> : item.allergens.length ? <ul>{item.allergens.map((note,i)=>{const badge=allergenBadge(note);return <li key={i} className={badge.cc?'cross-contact':''}><strong>{badge.code}</strong><span aria-hidden="true"> · </span>{badge.text}</li>;})}</ul> : <p className="mt-2 text-sm">Allergen information not yet provided. Manager review required.</p>}
           {item.details?.reviewed_by && <p className="allergen-reviewed">Reviewed by {item.details.reviewed_by}{item.details.reviewed_on ? ` · ${new Date(`${item.details.reviewed_on}T12:00:00Z`).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"})}` : ""}</p>}
-          <p className="dish-allergen-help">Confirm all guest allergies and preparation with the kitchen. Notes marked with ! indicate cross-contamination (CC).</p>
+          <p className="dish-allergen-help">{`Confirm all guest allergies and preparation with the ${contentTypeOf(item) === "food" ? "kitchen" : "bar"}. Notes marked with ! indicate cross-contamination (CC).`}</p>
         </section>
         {recipes.length>0&&!off.has("sauce")&&<section className="sauce-breakdown"><h3>Sauce breakdown</h3>{recipes.map((recipe,i)=><div className="sauce-recipe" key={i}><h4>{recipe.name}</h4><p>{recipe.details}</p></div>)}</section>}
 
