@@ -111,3 +111,21 @@ test("deleting a section asks first, in Spanish too", () => {
   assert.equal(translateText("Keep the section"), "Mantener la sección");
   assert.equal(translateText("Delete"), "Eliminar");
 });
+
+test("Tonight's side work grid speaks Spanish", () => {
+  for (const [en, es] of [
+    ["Side work", "Side work"],
+    ["Sections", "Secciones"],
+    ["Free", "Libres"],
+    ["All given", "Todas asignadas"],
+    ["Move from someone", "Pasar de otra persona"],
+    ["Give Ana Pérez a job", "Darle una tarea a Ana Pérez"],
+    ["Servers · 12", "Meseros · 12"],
+    ["S.A.s · 8", "S.A. · 8"],
+    ["Copy last Saturday", "Copiar el sábado pasado"],
+    ["5 jobs copied from last Saturday. Look them over, then send.", "5 tareas copiadas del sábado pasado. Revísalas y luego envía."],
+    ["1 job copied from last Monday. Look them over, then send.", "1 tarea copiada del lunes pasado. Revísalas y luego envía."],
+    ["No side work from last Friday to copy.", "No hay side work del viernes pasado para copiar."],
+    ["20 of 24 left", "20 de 24 por asignar"],
+  ]) assert.equal(translateText(en), es);
+});

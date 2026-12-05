@@ -1,7 +1,8 @@
 "use client";
 // Tonight: one screen for the night (app/floor-sections.tsx draws it). This file owns the day and service,
 // and the side work: who does which opening, during-the-shift and closing job. The jobs a person can be
-// given show on their row in Tonight's team; tap one and it's theirs. Nothing is handed out on its own.
+// given show in their cells of the side work grid; tap one and it's theirs. Nothing is handed out on its
+// own, except when the manager copies last week's: then each free job goes to whoever had it a week ago.
 //
 // Until it's sent, the side work is only on this screen. Sending gives every job to its people, the same
 // assignments side work has always used (checklist_assignments, one row per person on a job), so each
@@ -133,6 +134,33 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     setSent(s => s.filter(a => a.id !== line.key));
   }
 
+  // Copy from the same service a week ago: each job still free tonight goes to whoever had it then, if they
+  // work tonight and their role can do it. Nothing is sent; it's given like any other tap.
+  async function copyLastWeek() {
+    if (!supabase) return 0;
+    setError("");
+    const before = new Date(`${day}T12:00:00`);
+    before.setDate(before.getDate() - 7);
+    const shift = await supabase.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", localDate(before)).eq("label", service).maybeSingle();
+    if (shift.error) { setError(explain(shift.error)); return 0; }
+    if (!shift.data) return 0;
+    const a = await supabase.from("checklist_assignments").select("title, user_id, phase, job_id").eq("shift_id", (shift.data as {id: string}).id).not("phase", "is", null).order("sort_order");
+    if (a.error) { setError(explain(a.error)); return 0; }
+    const here = new Set(people.map(p => p.user_id));
+    const taken = new Set(lines.map(keyOfLine));
+    let given = 0;
+    for (const r of (a.data ?? []) as {title: string; user_id: string | null; phase: Phase; job_id: string | null}[]) {
+      if (!r.user_id || !here.has(r.user_id)) continue;
+      const key = r.job_id ?? `title-${r.title}`;
+      if (taken.has(key)) continue;
+      const card = cardsOf(roleOfPerson(r.user_id)).find(c => c.key === key);
+      if (!card) continue;
+      await giveTo(card, r.user_id);
+      given++;
+    }
+    return given;
+  }
+
   // Sending: open (or reuse) the service's side work and save who does what, for everyone.
   async function send() {
     if (!supabase) return false;
@@ -180,6 +208,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     waiting: !isSent && draft.length > 0,
     status: isSent && sentAt ? `Side work sent at ${clock(sentAt)}. Changes go out as you make them.`
       : allCards.length ? `${named} of ${allCards.length} side work jobs named, not sent yet.` : "",
+    copyLastWeek,
     send,
   };
 

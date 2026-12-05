@@ -4195,3 +4195,39 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root .tn-confirm { display:grid; gap:14px; padding:14px 16px; border:1px solid var(--c-fail); border-radius:12px; background:var(--c-surface); }
 :root:root:root:root:root:root:root:root:root:root .tn-confirm p { margin:0; font-size:13px; }
 :root:root:root:root:root:root:root:root:root:root .tn-danger { border-color:var(--c-fail); color:var(--c-fail); }
+
+/* ===== Tonight, side work as a grid: a Side work | Sections switch; side work is one line per person with a
+   column for Opening, During the shift and Closing. Each cell shows that person's jobs (x takes one off) and a
+   round + that opens a small list of the free jobs and the ones someone else has. Under 700 px of room each
+   person's three parts stack, each with its label. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root .tn-views { display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin:0 0 14px; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-views .category-tabs { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-views .tn-space { display:block; flex:1; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw { container-type:inline-size; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-head, :root:root:root:root:root:root:root:root:root:root:root .tn-sw-row { display:grid; grid-template-columns:minmax(120px,170px) repeat(3, minmax(0,1fr)); gap:14px; align-items:start; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-head { position:sticky; top:0; z-index:2; padding:0 0 8px; border-bottom:1px solid var(--c-line-5); background:var(--c-surface); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-table .swb-sub { margin:14px 0 0; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-row { min-height:36px; padding:6px 0; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-table .swb-sub + .tn-sw-row { border-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-name { display:flex; align-items:center; gap:6px; min-width:0; min-height:30px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-name b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-name .tn-closer { margin:0; flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-cell { position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-cell .tn-job-on { max-width:100%; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-cell .tn-job-on > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-ph { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-na { font-size:12px; line-height:30px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-add { display:grid; place-items:center; width:30px; height:30px; padding:0; border:1px solid var(--c-line-5); border-radius:999px; background:transparent; color:var(--c-muted); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-add:hover, :root:root:root:root:root:root:root:root:root:root:root .tn-sw-add[aria-expanded="true"] { border-color:var(--c-text); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-menu { position:absolute; top:calc(100% + 6px); left:0; z-index:20; display:grid; gap:2px; min-width:220px; max-width:min(320px, 80vw); max-height:320px; overflow:auto; padding:6px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); box-shadow:0 8px 24px rgb(0 0 0 / .18); }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-menu small { padding:6px 8px 2px; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-menu button { min-height:36px; padding:0 8px; border:0; border-radius:12px; background:transparent; font-size:13px; text-align:left; color:var(--c-text); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-menu button.muted { color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-menu button:hover { background:var(--c-surface-hover); }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-none { padding:6px 8px; font-size:13px; color:var(--c-muted); }
+@container (max-width: 700px) {
+  :root:root:root:root:root:root:root:root:root:root:root .tn-sw-head { display:none; }
+  :root:root:root:root:root:root:root:root:root:root:root .tn-sw-row { grid-template-columns:minmax(0,1fr); gap:6px; padding:14px 0; }
+  :root:root:root:root:root:root:root:root:root:root:root .tn-sw-ph { display:block; width:100%; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--c-muted); }
+}
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-row > .tn-sw-cell:last-child .tn-sw-menu { left:auto; right:0; }

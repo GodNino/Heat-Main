@@ -357,9 +357,9 @@ const PHRASES: Record<string, string> = {
   // Tonight, one screen (app/floor-sections.tsx).
   "Pick the day and the service, like Dinner. The floor map shows each section in its own colour; grey tables aren't in a section tonight.": "Elige el día y el servicio, por ejemplo Cena. El plano muestra cada sección con su propio color; las mesas grises no están en ninguna sección hoy.",
   "One row per person: their section, tables, S.A., side work and whether they close. Tap a row to change it; everything is a chip you tap.": "Una fila por persona: su sección, mesas, S.A., side work y si cierra. Toca una fila para cambiarla; todo se cambia tocando.",
-  "Draw a section": "Dibuja una sección", "Tap a server with no section, then free tables on the map, then Create section: it's theirs. An S.A. can cover two sections.": "Toca un mesero sin sección, luego mesas libres en el plano y luego Crear sección: es suya. Un S.A. puede cubrir dos secciones.",
+  "Draw a section": "Dibuja una sección", "Pick the day and the service, like Dinner. Everyone working shows on one line: tap + under Opening, During the shift or Closing to give them a job, and the x to take it off. Copy last week fills the free jobs the way they were.": "Elige el día y el servicio, como Cena. Cada persona que trabaja sale en una línea: toca + bajo Apertura, Durante el turno o Cierre para darle una tarea, y la x para quitarla. Copiar la semana pasada llena las tareas libres como estaban.", "Switch to Sections: tap a server with no section, then free tables on the map, then Create section: it's theirs. An S.A. can cover two sections.": "Cambia a Secciones: toca un mesero sin sección, luego mesas libres en el plano y después Crear sección: es suya. Un S.A. puede cubrir dos secciones.", "Tap a server with no section, then free tables on the map, then Create section: it's theirs. An S.A. can cover two sections.": "Toca un mesero sin sección, luego mesas libres en el plano y luego Crear sección: es suya. Un S.A. puede cubrir dos secciones.",
   "One Send gives everyone their section and their side work, on their phone. After that, every change goes out as you make it. Print and Copy are under More.": "Un solo Enviar le da a cada uno su sección y su side work en el teléfono. Después, cada cambio sale al momento. Imprimir y Copiar están en Más.",
-  "Keep the section": "Mantener la sección", "Still to give": "Por asignar", "Every job has a name.": "Todas las tareas tienen nombre.", "Tap a job, then the person who does it.": "Toca una tarea y luego a la persona que la hace.", "Now tap who does": "Ahora toca quién hace",
+  "Keep the section": "Mantener la sección", "Free": "Libres", "All given": "Todas asignadas", "Move from someone": "Pasar de otra persona", "Nothing for this part": "Nada en esta parte", "Still to give": "Por asignar", "Every job has a name.": "Todas las tareas tienen nombre.", "Tap a job, then the person who does it.": "Toca una tarea y luego a la persona que la hace.", "Now tap who does": "Ahora toca quién hace",
   "Tonight's team": "El equipo de hoy", "More": "Más", "Map": "Plano", "Print sections": "Imprimir secciones", "Copy sections from a week ago": "Copiar las secciones de hace una semana",
   "Closes": "Cierra", "Not in a section": "Sin sección", "Not placed yet": "Todavía sin lugar", "Runners": "Runners", "Helps in": "Ayuda en", "Open the map": "Abrir el plano",
   "Tap tables for": "Toca mesas para", "Tap free tables to draw a section": "Toca mesas libres para dibujar una sección", "Floor map with tonight's sections": "Plano con las secciones de hoy",
@@ -925,6 +925,7 @@ const ALLERGY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
 ];
 
 // Sentences with a name or a number inside: the automatic quiz's questions, and a few counters.
+const DIA: Record<string, string> = {Sunday: "domingo", Monday: "lunes", Tuesday: "martes", Wednesday: "miércoles", Thursday: "jueves", Friday: "viernes", Saturday: "sábado"};
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   ...ALLERGY_PATTERNS,
   [/^(\d+) of (\d+) jobs named · (Servers|S\.A\.s)$/, m => `${m[1]} de ${m[2]} tareas con nombre · ${m[3] === "Servers" ? "Meseros" : "S.A."}`],
@@ -936,6 +937,11 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Create section (\d+) for (.+)$/, m => `Crear sección ${m[1]} para ${m[2]}`],
   [/^(\d+) of (\d+) left$/, m => `${m[1]} de ${m[2]} por asignar`],
   [/^Take (.+) off$/, m => `Quitar ${m[1]}`],
+  [/^Give (.+) a job$/, m => `Darle una tarea a ${m[1]}`],
+  [/^(Servers|S\.A\.s) · (\d+)$/, m => `${m[1] === "Servers" ? "Meseros" : "S.A."} · ${m[2]}`],
+  [/^Copy last (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)$/, m => `Copiar el ${DIA[m[1]]} pasado`],
+  [/^(\d+) jobs? copied from last (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\. Look them over, then send\.$/, m => `${m[1]} ${m[1] === "1" ? "tarea copiada" : "tareas copiadas"} del ${DIA[m[2]]} pasado. Revísalas y luego envía.`],
+  [/^No side work from last (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) to copy\.$/, m => `No hay side work del ${DIA[m[1]]} pasado para copiar.`],
   [/^Give (.+) to this person$/, m => `Darle ${m[1]} a esta persona`],
   [/^Delete section (\d+)\? Its tables go back to free and nobody works it\.$/, m => `¿Borrar la sección ${m[1]}? Sus mesas quedan libres y nadie la trabaja.`],
   [/^Delete section (\d+)\?$/, m => `¿Borrar la sección ${m[1]}?`],
