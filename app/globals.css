@@ -4083,3 +4083,10 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root .sched-add:not(.empty) { min-height:20px; }
 :root:root:root:root:root:root:root:root .sched-grid .sched-day.today { display:inline-flex; flex-direction:row; align-items:center; gap:5px; height:30px; padding:0 12px; border-color:var(--c-text); background:var(--c-text); color:var(--c-bg); }
 :root:root:root:root:root:root:root:root .sched-grid .sched-day.today b { color:var(--c-bg); }
+
+/* ===== Schedule, Everyone split by side: when the grid shows both sides, front of house and the kitchen each start
+   under a heading row (the dark section chip, then that side's people and hours). Spacing 14 and 16.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root .sched-grid tr.sched-side-row > td { height:auto; padding:14px 16px; background:var(--c-surface-2); border-left:0; }
+:root:root:root:root:root:root:root:root .sched-grid tr.sched-side-row .section-chip { margin:0 14px 0 0; vertical-align:middle; }
+:root:root:root:root:root:root:root:root .sched-grid tr.sched-side-row .muted { font-size:12px; vertical-align:middle; }

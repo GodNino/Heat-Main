@@ -2,7 +2,7 @@
 // The schedule (migration 040), stage 1 of replacing Sling. Managers with Team access build the week
 // person by person, see hours, overtime and conflicts as they go, and publish; the team sees their
 // shifts and their coworkers', and keeps their own availability and time off.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DayPill } from "@/app/day-pill";
@@ -85,7 +85,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
       {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
     </div>
     {!settings ? <p className="muted" role="status">Loading the schedule…</p> : <>
-    {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
+    {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
     {tab === "requests" && canManage && <ChangeRequests changes={changes} reload={reloadChanges} setMessage={setMessage} />}
     {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} />}
     {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} />}
@@ -146,7 +146,7 @@ function TimeStepper({label, value, onChange}: {label: string; value: string; on
   </div>;
 }
 
-function WeekView({restaurantId, restaurantName, canManage, setMessage, settings, settingsMissing, onSettings, changes, access}: {restaurantId: string; restaurantName: string; canManage: boolean; setMessage: (text: string) => void; settings: ScheduleSettings; settingsMissing: boolean; onSettings: (settings: ScheduleSettings) => void; changes: ShiftChange[]; access: ScheduleAccess}) {
+function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, settings, settingsMissing, onSettings, changes, access}: {restaurantId: string; restaurantName: string; userId: string; canManage: boolean; setMessage: (text: string) => void; settings: ScheduleSettings; settingsMissing: boolean; onSettings: (settings: ScheduleSettings) => void; changes: ShiftChange[]; access: ScheduleAccess}) {
   // A floor manager builds the floor, a head chef the kitchen; Team access builds everything (048).
   const mayEdit = (position: string) => canManage && canSchedule(position, access, settings);
   const editablePositions = POSITIONS.filter(p => canSchedule(p, access, settings));
@@ -227,6 +227,16 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
   const legend = useMemo(() => [...new Map((shifts ?? []).map(s => [s.position.trim().toLowerCase(), s.position.trim()])).values()]
     .map(name => [name, colorFor(name, settings.position_colors)] as const).filter((row): row is readonly [string, string] => !!row[1])
     .sort((a, b) => a[0].localeCompare(b[0])), [shifts, settings.position_colors]);
+  // A manager who builds both sides (without Team access) opens on their own side, by their own position:
+  // a chef on BOH, a floor manager on FOH. They can switch to Everyone or the other side at any time.
+  const sidePicked = useRef(false);
+  useEffect(() => {
+    if (sidePicked.current || !canManage || access.all || !access.foh || !access.kitchen) return;
+    const me = people.find(p => p.user_id === userId);
+    if (!me) return;
+    sidePicked.current = true;
+    setSide(isKitchen(me.role, settings) ? "boh" : "foh");
+  }, [canManage, access, people, userId, settings]);
   // BOH / FOH: the people on each side, by their own position (not the position of one shift they cover).
   const inSide = useCallback((p: Person) => side === "all" || isKitchen(p.role, settings) === (side === "boh"), [side, settings]);
   const sideCount = useMemo(() => {
@@ -234,6 +244,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
     const boh = base.filter(p => isKitchen(p.role, settings)).length;
     return {boh, foh: base.length - boh};
   }, [canManage, people, hours, settings]);
+  const splitSides = side === "all" && sideCount.boh > 0 && sideCount.foh > 0;
   const sideShifts = useMemo(() => {
     if (side === "all") return shifts ?? [];
     const ids = new Set(people.filter(inSide).map(p => p.user_id));
@@ -244,9 +255,18 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
     const search = query.trim().toLowerCase();
     const list = (canManage ? people : people.filter(p => hours.has(p.user_id))).filter(inSide).filter(p => !search || p.name.toLowerCase().includes(search) || p.role.toLowerCase().includes(search));
     const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
-    return [...list].sort(viewBy === "hours" ? (a, b) => (hours.get(b.user_id) ?? 0) - (hours.get(a.user_id) ?? 0) || byName(a, b)
+    const sorted = [...list].sort(viewBy === "hours" ? (a, b) => (hours.get(b.user_id) ?? 0) - (hours.get(a.user_id) ?? 0) || byName(a, b)
       : viewBy === "position" ? (a, b) => positionRank(a.role) - positionRank(b.role) || a.role.localeCompare(b.role) || byName(a, b) : byName);
-  }, [canManage, people, hours, query, viewBy, inSide]);
+    // Everyone, with both sides on the team: front of house first, then the kitchen, each under its own heading.
+    if (!splitSides) return sorted;
+    return [...sorted.filter(p => !isKitchen(p.role, settings)), ...sorted.filter(p => isKitchen(p.role, settings))];
+  }, [canManage, people, hours, query, viewBy, inSide, splitSides, settings]);
+  // Each side's people and hours this week, for its heading.
+  const sideTotals = useMemo(() => {
+    const base = canManage ? people : people.filter(p => hours.has(p.user_id));
+    const total = (kitchen: boolean) => base.filter(p => isKitchen(p.role, settings) === kitchen).reduce((sum, p) => sum + (hours.get(p.user_id) ?? 0), 0);
+    return {foh: total(false), boh: total(true)};
+  }, [canManage, people, hours, settings]);
   // The key to the avatar colours: each position on screen, in the order the grid lists them.
   const rowKey = useMemo(() => [...new Map(rows.map(p => p.role.trim()).filter(Boolean).map(role => [role.toLowerCase(), role])).values()]
     .map(role => [role, positionColor(role, settings.position_colors)] as const).filter((row): row is readonly [string, string] => !!row[1])
@@ -495,7 +515,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
         {sideCount.boh > 0 && sideCount.foh > 0 && <div className="sched-show">
           <span className="eyebrow muted">Show</span>
           <div className="category-tabs" role="group" aria-label="Show">
-            {([["all", "Everyone"], ["boh", `BOH · ${sideCount.boh}`], ["foh", `FOH · ${sideCount.foh}`]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={side === key} onClick={() => setSide(key)}>{label}</button>)}
+            {([["all", "Everyone"], ["foh", `FOH · ${sideCount.foh}`], ["boh", `BOH · ${sideCount.boh}`]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={side === key} onClick={() => { sidePicked.current = true; setSide(key); }}>{label}</button>)}
           </div>
         </div>}
         <div className="sched-find">
@@ -521,9 +541,16 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
               <span className={`sched-day ${dayKey(day) === today ? "today" : ""}`}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span> <b>{day.getDate()}</b></span>
             </th>)}
           </tr></thead>
-          <tbody>{rows.length ? rows.map(person => {
+          <tbody>{rows.length ? rows.map((person, i) => {
             const mine = hours.get(person.user_id) ?? 0;
-            return <tr key={person.user_id} className={`sched-row ${paint(person.role, settings)}`}>
+            const kitchen = isKitchen(person.role, settings);
+            const heading = splitSides && (i === 0 || isKitchen(rows[i - 1].role, settings) !== kitchen);
+            return <Fragment key={person.user_id}>
+            {heading && <tr className="sched-side-row"><td colSpan={8}>
+              <span className="section-chip">{kitchen ? "Kitchen" : "Front of house"}</span>
+              <span className="muted">{`${kitchen ? sideCount.boh : sideCount.foh} ${(kitchen ? sideCount.boh : sideCount.foh) === 1 ? "person" : "people"} · ${formatHours(kitchen ? sideTotals.boh : sideTotals.foh)}`}</span>
+            </td></tr>}
+            <tr className={`sched-row ${paint(person.role, settings)}`}>
               <th scope="row">
                 <span className="sched-person">
                   <span className="sched-avatar" aria-hidden="true">{initials(person.name)}</span>
@@ -554,7 +581,8 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
                   {canManage && <button type="button" className={`sched-add ${theirs.length || blocks.length ? "" : "empty"}`} aria-label={`Add a shift for ${person.name} on ${dayHeading(day)}`} onClick={() => openNew(person, day)}><Plus size={14} /></button>}
                 </td>;
               })}
-            </tr>;
+            </tr>
+            </Fragment>;
           }) : <tr><td colSpan={8} className="muted">Nobody matches that search.</td></tr>}</tbody>
           <tfoot><tr>
             <th scope="row">
