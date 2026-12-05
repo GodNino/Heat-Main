@@ -1114,7 +1114,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) · All day$/, m => `${DAYS[m[1]][0].toUpperCase()}${DAYS[m[1]].slice(1)} · Todo el día`],
   [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) · (\d\d:\d\d–\d\d:\d\d)$/, m => `${DAYS[m[1]][0].toUpperCase()}${DAYS[m[1]].slice(1)} · ${m[2]}`],
   [/^(Waiting for approval|Approved|Not approved) · (.+)$/, m => `${translateCore(m[1])} · ${m[2]}`],
-  [/^Dashed shifts are drafts: the team sees them once you publish\. Total this week: (.+)\.$/, m => `Los turnos punteados son borradores: el equipo los ve cuando publicas. Total de la semana: ${m[1]}.`],
+  [/^Shifts marked Draft have a light outline: the team sees them once you publish\. Total this week: (.+)\.$/, m => `Los turnos marcados como borrador tienen un borde claro: el equipo los ve cuando publicas. Total de la semana: ${m[1]}.`],
   [/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}) – (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})$/, m => `${m[2]} ${MONTHS[m[1]]} – ${m[4]} ${MONTHS[m[3]]}`],
   [/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}) · (.+)$/, m => `${DAYS_SHORT[m[1]]}, ${m[3]} ${MONTHS[m[2]]} · ${m[4]}`],
   [/^Know your (.+)$/, m => `Conoce: ${translateCore(m[1]) ?? m[1]}`],

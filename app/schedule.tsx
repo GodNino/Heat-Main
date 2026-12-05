@@ -247,6 +247,10 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
     return [...list].sort(viewBy === "hours" ? (a, b) => (hours.get(b.user_id) ?? 0) - (hours.get(a.user_id) ?? 0) || byName(a, b)
       : viewBy === "position" ? (a, b) => positionRank(a.role) - positionRank(b.role) || a.role.localeCompare(b.role) || byName(a, b) : byName);
   }, [canManage, people, hours, query, viewBy, inSide]);
+  // The key to the avatar colours: each position on screen, in the order the grid lists them.
+  const rowKey = useMemo(() => [...new Map(rows.map(p => p.role.trim()).filter(Boolean).map(role => [role.toLowerCase(), role])).values()]
+    .map(role => [role, positionColor(role, settings.position_colors)] as const).filter((row): row is readonly [string, string] => !!row[1])
+    .sort((a, b) => positionRank(a[0]) - positionRank(b[0]) || a[0].localeCompare(b[0])), [rows, settings.position_colors]);
 
   // A shift is for the position the person was hired for. Covering another one is a step of its own,
   // taken on purpose; it's also where we land when their own position isn't this manager's to schedule.
@@ -479,7 +483,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
         <button type="button" className="btn secondary" disabled={busy} onClick={openCopy}><Copy size={15} />Copy week</button>
         {access.all && <button type="button" className="btn secondary sched-gear" aria-label="Schedule settings" title="Schedule settings" onClick={() => setEditingSettings(true)}><Settings size={17} /></button>}
         </div>
-        <button type="button" className="btn" disabled={busy || !drafts} onClick={publish}>{drafts ? `Publish ${drafts} ${drafts === 1 ? "change" : "changes"}` : "Published"}</button>
+        <button type="button" className={drafts ? "btn" : "btn secondary"} disabled={busy || !drafts} onClick={publish}>{drafts ? `Publish ${drafts} ${drafts === 1 ? "change" : "changes"}` : "Published"}</button>
         <button type="button" className="btn secondary sched-more-btn" aria-expanded={moreOpen} aria-label="More options" onClick={() => setMoreOpen(open => !open)}><span aria-hidden="true">···</span></button>
       </div>}
     </div>
@@ -508,6 +512,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
             </div>}
           </span>
         </div>
+        {rowKey.length > 0 && <p className="sched-legend" aria-label="Position colours">{rowKey.map(([name, color]) => <span key={name} className={`pos pos-${color}`}><i aria-hidden="true" />{name}</span>)}</p>}
         <div className={`sched-scroll ${drag ? "dragging" : ""}`}>
         <table className="sched-grid">
           <thead><tr>
@@ -591,7 +596,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
       </div>
       </>}
     {canManage && shifts && shifts.length > 0 && <p className="muted mt-3 text-xs sched-dragnote">{"Drag a shift to move it to another day or person. Hold Alt (Option on a Mac) as you drop to copy it instead; on a phone, hold the shift for a moment to pick it up."}</p>}
-    {canManage && shifts && shifts.length > 0 && <p className="muted mt-1 text-xs">{`Dashed shifts are drafts: the team sees them once you publish. Total this week: ${formatHours(total)}.`}</p>}
+    {canManage && shifts && shifts.length > 0 && <p className="muted mt-1 text-xs">{`Shifts marked Draft have a light outline: the team sees them once you publish. Total this week: ${formatHours(total)}.`}</p>}
 
     {drag && <div className={`sched-shift sched-ghost ${paint(drag.shift.position, settings)} ${drag.shift.published && !drag.copy ? "" : "draft"}`} aria-hidden="true"
       style={{left: drag.x - drag.dx, top: drag.y - drag.dy, width: drag.width}}>
