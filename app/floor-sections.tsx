@@ -134,6 +134,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const [pane, setPane] = useState<"team" | "map">("team");
   // The job tapped in Still to give, waiting for the person who does it.
   const [job, setJob] = useState<TonightJob | null>(null);
+  // The section whose Delete was tapped once: it asks again before anything is deleted.
+  const [confirming, setConfirming] = useState<number | null>(null);
   const more = useRef<HTMLDetailsElement>(null);
 
   const explain = (e: unknown) => {
@@ -223,7 +225,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const pickedServer = selected?.startsWith("srv-") ? servers.find(p => `srv-${p.user_id}` === selected) ?? null : null;
   const pickedSA = selected?.startsWith("sa-") ? sas.find(p => `sa-${p.user_id}` === selected) ?? null : null;
   const nameOf = (p: {name: string}) => p.name || "Team member";
-  const choose = (key: string) => { setDrawing(new Set()); setSaved(""); setSelected(x => x === key ? null : key); };
+  const choose = (key: string) => { setDrawing(new Set()); setSaved(""); setConfirming(null); setSelected(x => x === key ? null : key); };
 
   // A free table goes into the section being drawn. A table already in a section can't be picked again:
   // tapping it opens its section instead (delete that section to draw its tables again). The bar and the host
@@ -247,6 +249,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     await save(next);
   }
   async function deleteSection(s: Section) {
+    setConfirming(null);
     setSelected(null);
     await save(sections.filter(x => x !== s));
   }
@@ -414,7 +417,13 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
         {!servers.length && <p className="muted text-xs">No servers on the published schedule for this service. Which positions count as servers is set in Schedule, Settings.</p>}
       </div>
       {saChips(current)}
-      <div><button type="button" className="btn secondary" onClick={() => void deleteSection(current)}><Trash2 size={14} aria-hidden="true" />{`Delete section ${current.n}`}</button></div>
+      {confirming === current.n
+        ? <div className="tn-confirm" role="alertdialog" aria-label={`Delete section ${current.n}?`}>
+            <p>{`Delete section ${current.n}? Its tables go back to free and nobody works it.`}</p>
+            <div className="fs-actions"><button type="button" className="btn secondary" onClick={() => setConfirming(null)}>Keep the section</button>
+              <button type="button" className="btn secondary tn-danger" onClick={() => void deleteSection(current)}><Trash2 size={14} aria-hidden="true" />Delete</button></div>
+          </div>
+        : <div><button type="button" className="btn secondary" onClick={() => setConfirming(current.n)}><Trash2 size={14} aria-hidden="true" />{`Delete section ${current.n}`}</button></div>}
     </>}
     {current && isPost(current) && saChips(current)}
     {pickedServer && <>
