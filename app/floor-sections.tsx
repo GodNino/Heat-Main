@@ -8,7 +8,7 @@
 // The map is the restaurant's floor_maps row (058). Sections are saved, on every change, as the rows
 // of that service's floor plan (050), which My shift already shows to each server and S.A.
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Copy, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { closers, roleOf, type OnShift, type Phase, type SideRoles } from "@/lib/sidework-plan";
@@ -366,12 +366,64 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   </section> : <section className="swb-card tn-map"><p className="muted text-sm">This restaurant has no floor map yet. Place your tables once, then you draw tonight&apos;s sections on it here.</p>
     <div><button type="button" className="btn secondary" onClick={() => setEditing(true)}>Create the floor map</button></div></section>;
 
+  // Right under the row that's open: everything about that person or section, changed with taps. Side work
+  // first (it's what changes most), then who works the section. Tap the row again to close it.
+  const saChips = (s: Section) => <div className="fs-people">
+    <span className="fs-plabel">{isPost(s) ? "S.A." : "S.A. (one can cover two sections)"}</span>
+    <div className="fs-chips">
+      {sas.map(p => { const theirs = covers(p.user_id).filter(x => x !== s);
+        return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === p.user_id)} onClick={() => void toggleSA(s, {id: p.user_id, name: nameOf(p)})}>
+          <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{theirs.length ? theirs.map(x => isPost(x) ? x.name : String(x.n)).join("/") : clock(p.starts_at)}</small></button>; })}
+    </div>
+    {!sas.length && <p className="muted text-xs">No S.A.s on the published schedule for this service.</p>}
+  </div>;
+  const editor = () => !selected || drawing.size ? null : <div className="tn-editor" role="group" aria-label="Who works it">
+    {current && !isPost(current) && <>
+      {current.server && jobsPicker(current.server.id)}
+      <div className="fs-people">
+        <span className="fs-plabel">Server</span>
+        <div className="fs-chips">
+          {servers.map(p => { const other = onMap.find(s => s.server?.id === p.user_id && s !== current);
+            return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={current.server?.id === p.user_id} onClick={() => void setServer(current, current.server?.id === p.user_id ? null : {id: p.user_id, name: nameOf(p)})}>
+              <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{other ? String(other.n) : clock(p.starts_at)}</small></button>; })}
+          <button type="button" className="fs-chip" aria-pressed={!current.server} onClick={() => void setServer(current, null)}>Pick-up</button>
+        </div>
+        {!servers.length && <p className="muted text-xs">No servers on the published schedule for this service. Which positions count as servers is set in Schedule, Settings.</p>}
+      </div>
+      {saChips(current)}
+      <div><button type="button" className="btn secondary" onClick={() => void deleteSection(current)}><Trash2 size={14} aria-hidden="true" />{`Delete section ${current.n}`}</button></div>
+    </>}
+    {current && isPost(current) && saChips(current)}
+    {pickedServer && <>
+      {jobsPicker(pickedServer.user_id)}
+      <p className="muted text-sm">No section yet. Tap free tables on the map, then Create section: it&apos;s theirs.</p>
+      <div className="tn-phone-only"><button type="button" className="btn secondary" onClick={() => setPane("map")}>Open the map</button></div>
+    </>}
+    {pickedSA && <>
+      {jobsPicker(pickedSA.user_id)}
+      <div className="fs-people">
+        <span className="fs-plabel">Helps in</span>
+        <div className="fs-chips">
+          {sections.map(s => <button key={keyOf(s)} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === pickedSA.user_id)} onClick={() => void toggleSA(s, {id: pickedSA.user_id, name: nameOf(pickedSA)})}>
+            {isPost(s) ? <span>{s.name}</span> : <><span>{`Section ${s.n}`}</span><small data-no-translate>{s.server?.name ?? ""}</small></>}</button>)}
+        </div>
+        {!onMap.length && <p className="muted text-xs">No sections yet. Draw them on the map first.</p>}
+      </div>
+    </>}
+  </div>;
+
   // Everyone on tonight, one row each: sections in order (with their server), servers without a section yet,
   // the S.A.s, then the posts without tables (runners).
-  const row = (key: string, badge: ReactNode, name: ReactNode, aside: ReactNode, lines: ReactNode) =>
-    <button key={key} type="button" className="tn-row" aria-pressed={selected === key && !drawing.size} onClick={() => choose(key)}>
-      {badge}<span className="tn-main"><span className="tn-line"><b>{name}</b>{aside && <span className="tn-aside">{aside}</span>}</span>{lines}</span>
-    </button>;
+  const row = (key: string, badge: ReactNode, name: ReactNode, aside: ReactNode, lines: ReactNode) => {
+    const open = selected === key && !drawing.size;
+    return <div key={key} className={`tn-item${open ? " open" : ""}`}>
+      <button type="button" className="tn-row" aria-pressed={open} aria-expanded={open} onClick={() => choose(key)}>
+        {badge}<span className="tn-main"><span className="tn-line"><b>{name}</b>{aside && <span className="tn-aside">{aside}</span>}</span>{lines}</span>
+        <ChevronDown className="tn-chev" size={16} aria-hidden="true" />
+      </button>
+      {open && editor()}
+    </div>;
+  };
   const coverBadges = (id: string) => covers(id).map(s => isPost(s) ? <span key={s.name} className="tn-post-word">{s.name}</span>
     : <span key={s.n} className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>);
   const team = <section className="swb-card tn-team" aria-label="Tonight's team">
@@ -395,55 +447,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     </div>
   </section>;
 
-  // Under the list: everything about what's open, changed with taps.
-  const saChips = (s: Section) => <div className="fs-people">
-    <span className="fs-plabel">{isPost(s) ? "S.A." : "S.A. (one can cover two sections)"}</span>
-    <div className="fs-chips">
-      {sas.map(p => { const theirs = covers(p.user_id).filter(x => x !== s);
-        return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === p.user_id)} onClick={() => void toggleSA(s, {id: p.user_id, name: nameOf(p)})}>
-          <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{theirs.length ? theirs.map(x => isPost(x) ? x.name : String(x.n)).join("/") : clock(p.starts_at)}</small></button>; })}
-    </div>
-    {!sas.length && <p className="muted text-xs">No S.A.s on the published schedule for this service.</p>}
-  </div>;
-  const editor = selected && !drawing.size ? <section className="swb-card tn-editor" aria-label="Who works it">
-    {current && !isPost(current) && <>
-      <div className="swb-card-head"><b>{`Section ${current.n}`}</b>
-        <button type="button" className="icon-chip" aria-label={`Delete section ${current.n}`} title="Delete section" onClick={() => void deleteSection(current)}><Trash2 size={14} /></button></div>
-      <p className="tn-tables" data-no-translate>{tablesOf(current)}</p>
-      <div className="fs-people">
-        <span className="fs-plabel">Server</span>
-        <div className="fs-chips">
-          {servers.map(p => { const other = onMap.find(s => s.server?.id === p.user_id && s !== current);
-            return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={current.server?.id === p.user_id} onClick={() => void setServer(current, current.server?.id === p.user_id ? null : {id: p.user_id, name: nameOf(p)})}>
-              <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{other ? String(other.n) : clock(p.starts_at)}</small></button>; })}
-          <button type="button" className="fs-chip" aria-pressed={!current.server} onClick={() => void setServer(current, null)}>Pick-up</button>
-        </div>
-        {!servers.length && <p className="muted text-xs">No servers on the published schedule for this service. Which positions count as servers is set in Schedule, Settings.</p>}
-      </div>
-      {saChips(current)}
-      {current.server && jobsPicker(current.server.id)}
-    </>}
-    {current && isPost(current) && <><div className="swb-card-head"><b>{current.name}</b></div>{saChips(current)}</>}
-    {pickedServer && <>
-      <div className="swb-card-head"><b data-no-translate>{nameOf(pickedServer)}</b></div>
-      <p className="muted text-sm">No section yet. Tap free tables on the map, then Create section: it&apos;s theirs.</p>
-      <div className="tn-phone-only"><button type="button" className="btn secondary" onClick={() => setPane("map")}>Open the map</button></div>
-      {jobsPicker(pickedServer.user_id)}
-    </>}
-    {pickedSA && <>
-      <div className="swb-card-head"><b data-no-translate>{nameOf(pickedSA)}</b></div>
-      <div className="fs-people">
-        <span className="fs-plabel">Helps in</span>
-        <div className="fs-chips">
-          {sections.map(s => <button key={keyOf(s)} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === pickedSA.user_id)} onClick={() => void toggleSA(s, {id: pickedSA.user_id, name: nameOf(pickedSA)})}>
-            {isPost(s) ? <span>{s.name}</span> : <><span>{`Section ${s.n}`}</span><small data-no-translate>{s.server?.name ?? ""}</small></>}</button>)}
-        </div>
-        {!onMap.length && <p className="muted text-xs">No sections yet. Draw them on the map first.</p>}
-      </div>
-      {jobsPicker(pickedSA.user_id)}
-    </>}
-  </section> : null;
-
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);
   return <div className="tn">
     {bar(!!layout)}
@@ -454,7 +457,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     </div>
     <div className="swb-grid fs-grid tn-grid" data-pane={pane}>
       {map}
-      <div className="fs-side tn-side">{team}{editor}</div>
+      <div className="fs-side tn-side">{team}</div>
     </div>
     {status.map(line => <p key={line} className="muted mt-3 text-xs">{line}</p>)}
   </div>;

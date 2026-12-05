@@ -4159,3 +4159,17 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root:root .tn-space { display:none; }
   :root:root:root:root:root:root:root:root .tn-more-list { right:auto; left:0; }
 }
+
+/* ===== Tonight: tapping a person opens their panel right under their row (an accordion), with side work first,
+   instead of below the whole list where it couldn't be seen. Tap the row again to close it.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root .tn-item { margin:0 -8px; border-radius:12px; }
+:root:root:root:root:root:root:root:root:root .tn-item + .tn-item { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .tn-item.open { background:var(--c-surface-2); border-top-color:transparent; }
+:root:root:root:root:root:root:root:root:root .tn-item.open + .tn-item { border-top-color:transparent; }
+:root:root:root:root:root:root:root:root:root .tn-item .tn-row, :root:root:root:root:root:root:root:root:root .tn-item .tn-row + .tn-row { grid-template-columns:32px minmax(0,1fr) 16px; width:100%; margin:0; border:0; border-radius:12px; }
+:root:root:root:root:root:root:root:root:root .tn-item .tn-row[aria-pressed="true"] { background:transparent; }
+:root:root:root:root:root:root:root:root:root .tn-chev { align-self:center; color:var(--c-muted); transition:transform .15s; }
+:root:root:root:root:root:root:root:root:root .tn-item.open .tn-chev { transform:rotate(180deg); }
+:root:root:root:root:root:root:root:root:root .tn-editor { display:grid; gap:14px; padding:0 8px 16px 52px; }
+@media (max-width: 600px) { :root:root:root:root:root:root:root:root:root .tn-editor { padding:0 8px 16px; } }
