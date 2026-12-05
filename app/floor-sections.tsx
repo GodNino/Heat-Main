@@ -4,6 +4,8 @@
 // section, tables, S.A., side work, and whether they close. Tap a row to change it; tap free tables (they turn
 // lime), then Create section. An S.A. can cover two sections ("1/2"). Posts without tables (hot and cold
 // runner) sit at the end of the list. One Send gives the team both the sections and the side work.
+// Side work has its own view: one line per person, a column for each part of the shift, and a + in each
+// cell that lists the jobs still free (or lets you move one from someone else).
 //
 // The map is the restaurant's floor_maps row (058). Sections are saved, on every change, as the rows
 // of that service's floor plan (050), which My shift already shows to each server and S.A.
@@ -106,6 +108,9 @@ export type TonightSidework = {
   toggle: (job: TonightJob, userId: string) => Promise<void>;
   // The jobs nobody has yet, and who can do each: servers, S.A.s or both (during the shift).
   open: (TonightJob & {who: "server" | "sa" | "both"})[];
+  // Give tonight's free jobs to whoever had them on the same service a week ago, if they work tonight.
+  // Says how many were given.
+  copyLastWeek: () => Promise<number>;
   // How many jobs there are tonight in all.
   total: number;
   // Side work given on this screen that isn't sent yet.
@@ -132,8 +137,10 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const [sending, setSending] = useState(false);
   // On a phone the team list and the map take turns; on a computer both show and this does nothing.
   const [pane, setPane] = useState<"team" | "map">("team");
-  // The job tapped in Still to give, waiting for the person who does it.
-  const [job, setJob] = useState<TonightJob | null>(null);
+  // Tonight shows side work (the grid) or sections (the map and Tonight's team), one at a time.
+  const [view, setView] = useState<"sidework" | "sections">("sidework");
+  // The + that's open in the side work grid: "<userId>|<phase>".
+  const [menu, setMenu] = useState<string | null>(null);
   // The section whose Delete was tapped once: it asks again before anything is deleted.
   const [confirming, setConfirming] = useState<number | null>(null);
   const more = useRef<HTMLDetailsElement>(null);
@@ -145,7 +152,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
 
   const load = useCallback(async () => {
     if (!supabase) return;
-    setLoading(true); setError(""); setSaved(""); setDrawing(new Set()); setSelected(null); setJob(null);
+    setLoading(true); setError(""); setSaved(""); setDrawing(new Set()); setSelected(null); setMenu(null);
     try {
       const [map, plan] = await Promise.all([
         supabase.from("floor_maps").select("layout").eq("restaurant_id", restaurantId).maybeSingle(),
@@ -161,6 +168,15 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     finally { setLoading(false); }
   }, [restaurantId, day, service]);
   useEffect(() => { void load(); }, [load]);
+  // An open + menu closes on a tap anywhere else, or on Escape.
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest(".tn-sw-cell.has-menu")) setMenu(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(null); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [menu]);
 
   const servers = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "server").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
   const sas = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "sa").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
@@ -319,43 +335,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   if (loading) return <>{bar(false)}<p className="muted py-6" role="status">Loading the floor map…</p></>;
   if (editing) return <><Notice text={error} error /><MapEditor restaurantId={restaurantId} start={layout ?? EMPTY_MAP} onCancel={() => setEditing(false)} onSave={saveMap} /></>;
 
-  // Side work as a board: the jobs nobody has yet sit in Still to give; tap one, then the person who does it.
-  // Each person's jobs show on their row, and the x puts a job back.
-  const canTake = (userId: string) => !!job && !!sidework?.jobsFor(userId).some(j => j.key === job.key);
-  async function giveJob(userId: string) {
-    if (!job || !sidework) return;
-    const j = job;
-    setJob(null);
-    if (canTake(userId)) await sidework.toggle(j, userId);
-  }
-  const pickJob = (j: TonightJob) => { setSelected(null); setDrawing(new Set()); setJob(x => x?.key === j.key ? null : j); };
-  const order = (j: TonightJob) => PHASES.findIndex(([phase]) => phase === j.phase);
-  const jobsOf = (userId: string) => {
-    if (!sidework) return null;
-    const mine = sidework.given(userId).sort((a, b) => order(a) - order(b));
-    return <div className="tn-mine">
-      {mine.length ? mine.map(j => <span key={j.key} className="tn-job-on"><span data-no-translate>{j.title}</span>
-        <button type="button" aria-label={`Take ${j.title} off`} onClick={() => void sidework.toggle(j, userId)}><X size={12} aria-hidden="true" /></button></span>)
-        : <span className="tn-none">No side work yet</span>}
-    </div>;
-  };
-  const stillToGive = sidework ? (() => {
-    const groups: {key: string; who: "server" | "sa" | "both"; phase: Phase; label: ReactNode; jobs: TonightJob[]}[] = [];
-    for (const [phase, phaseLabel] of PHASES) for (const who of ["server", "sa", "both"] as const) {
-      const here = sidework.open.filter(j => j.phase === phase && j.who === who);
-      if (here.length) groups.push({key: `${phase}-${who}`, who, phase, jobs: here,
-        label: who === "both" ? <span>{phaseLabel}</span> : <><span>{who === "server" ? "Servers" : "S.A.s"}</span>{" · "}<span>{phaseLabel}</span></>});
-    }
-    return <section className="swb-card tn-give" aria-label="Still to give">
-      <div className="swb-card-head"><b>Still to give</b><span className="muted text-xs">{`${sidework.open.length} of ${sidework.total} left`}</span></div>
-      {!sidework.total ? <p className="muted text-sm">No side work set up for tonight yet (Setup).</p>
-        : !sidework.open.length ? <p className="muted text-sm">Every job has a name.</p>
-        : groups.map(g => <div key={g.key} className="tn-phase"><small>{g.label}</small><div className="fs-chips">
-          {g.jobs.map(j => <button key={j.key} type="button" className="fs-chip" aria-pressed={job?.key === j.key} onClick={() => pickJob(j)}><span data-no-translate>{j.title}</span></button>)}
-        </div></div>)}
-      {sidework.total > 0 && sidework.open.length > 0 && <p className="muted text-xs">{job ? <>{"Now tap who does "}<span data-no-translate>{job.title}</span></> : "Tap a job, then the person who does it."}</p>}
-    </section>;
-  })() : null;
   const closerTag = (id: string) => closing.has(id) ? <span className="tn-closer">Closes</span> : null;
   const tablesOf = (s: Section) => layout ? whereOf(layout, s.tables) : "";
   const free = layout ? layout.tables.filter(t => !isFixture(t) && !sectionOf(t.id)).length : 0;
@@ -444,19 +423,14 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
 
   // Everyone on tonight, one row each: sections in order (with their server), servers without a section yet,
   // the S.A.s, then the posts without tables (runners).
-  // A row: tap it to open what can change about it under it, or, with a job picked, to give that job to this person.
-  const row = (key: string, badge: ReactNode, name: ReactNode, aside: ReactNode, lines: ReactNode, userId?: string) => {
-    const open = selected === key && !drawing.size && !job;
-    const giving = !!job && !!userId;
-    const fits = giving && canTake(userId!);
-    return <div key={key} className={`tn-item${open ? " open" : ""}${job ? fits ? " ready" : " dim" : ""}`}>
-      <button type="button" className="tn-row" aria-pressed={open} aria-expanded={job ? undefined : open} disabled={!!job && !fits}
-        aria-label={fits ? `Give ${job!.title} to this person` : undefined}
-        onClick={() => fits ? void giveJob(userId!) : choose(key)}>
+  // A row: tap it to open what can change about it under it.
+  const row = (key: string, badge: ReactNode, name: ReactNode, aside: ReactNode, lines: ReactNode) => {
+    const open = selected === key && !drawing.size;
+    return <div key={key} className={`tn-item${open ? " open" : ""}`}>
+      <button type="button" className="tn-row" aria-pressed={open} aria-expanded={open} onClick={() => choose(key)}>
         {badge}<span className="tn-main"><span className="tn-line"><b>{name}</b>{aside && <span className="tn-aside">{aside}</span>}</span>{lines}</span>
-        {fits ? <Plus className="tn-chev" size={16} aria-hidden="true" /> : <ChevronDown className="tn-chev" size={16} aria-hidden="true" />}
+        <ChevronDown className="tn-chev" size={16} aria-hidden="true" />
       </button>
-      {userId && jobsOf(userId)}
       {open && editor()}
     </div>;
   };
@@ -470,31 +444,106 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
       {onMap.map(s => row(String(s.n), <span className={`tn-n tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>,
         s.server ? <span data-no-translate>{s.server.name || "Team member"}</span> : <span>Pick-up</span>,
         s.sas.length ? <span data-no-translate>{s.sas.map(h => h.name).join(", ")}</span> : <span>No S.A.</span>,
-        <><span className="tn-tables" data-no-translate>{tablesOf(s)}</span>{s.server && closing.has(s.server.id) && <span className="tn-sub">{closerTag(s.server.id)}</span>}</>, s.server?.id))}
+        <><span className="tn-tables" data-no-translate>{tablesOf(s)}</span>{s.server && closing.has(s.server.id) && <span className="tn-sub">{closerTag(s.server.id)}</span>}</>))}
       {freeServers.map(p => row(`srv-${p.user_id}`, <span className="tn-n tone-none" aria-hidden="true">–</span>, <span data-no-translate>{nameOf(p)}</span>, <span>No section yet</span>,
-        closing.has(p.user_id) ? <span className="tn-sub">{closerTag(p.user_id)}</span> : null, p.user_id))}
+        closing.has(p.user_id) ? <span className="tn-sub">{closerTag(p.user_id)}</span> : null))}
       {sas.length > 0 && <p className="swb-sub">S.A.s</p>}
       {sas.map(p => row(`sa-${p.user_id}`, <span className="tn-n tone-none" aria-hidden="true" data-no-translate>{nameOf(p).trim()[0]?.toUpperCase()}</span>, <span data-no-translate>{nameOf(p)}</span>,
         covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : <span>Not placed yet</span>,
-        closing.has(p.user_id) ? <span className="tn-sub">{closerTag(p.user_id)}</span> : null, p.user_id))}
+        closing.has(p.user_id) ? <span className="tn-sub">{closerTag(p.user_id)}</span> : null))}
       <p className="swb-sub">Runners</p>
       {sections.filter(isPost).map(s => row(keyOf(s), <span className="tn-n tone-none" aria-hidden="true">{s.name[0]}</span>, <span>{s.name}</span>,
         s.sas.length ? <span data-no-translate>{s.sas.map(h => h.name).join(", ")}</span> : <span>Nobody yet</span>, null))}
     </div>
   </section>;
 
+  // Side work: one line per person and a column for each part of the shift. Each person's jobs sit in their
+  // cell with an x to take one off; the + lists the jobs for that part still free, and the ones someone
+  // else has (tapping one moves it here).
+  const everyone = [...servers, ...sas];
+  const holders = new Map<string, string[]>();
+  if (sidework) for (const p of everyone) for (const j of sidework.given(p.user_id)) holders.set(j.key, [...(holders.get(j.key) ?? []), p.user_id]);
+  const nameOfId = (id: string) => nameOf(everyone.find(p => p.user_id === id) ?? {name: ""});
+  async function give(j: TonightJob, userId: string) {
+    if (!sidework) return;
+    setMenu(null); setSaved("");
+    for (const other of holders.get(j.key) ?? []) if (other !== userId) await sidework.toggle(j, other);
+    await sidework.toggle(j, userId);
+  }
+  const weekdayName = new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {weekday: "long"});
+  async function copySidework() {
+    if (!sidework) return;
+    setSaved(""); setMenu(null);
+    const n = await sidework.copyLastWeek();
+    setSaved(n ? `${n} ${n === 1 ? "job" : "jobs"} copied from last ${weekdayName}. Look them over, then send.` : `No side work from last ${weekdayName} to copy.`);
+  }
+  const cell = (p: OnShift, phase: Phase, label: string) => {
+    if (!sidework) return null;
+    const mine = sidework.given(p.user_id).filter(j => j.phase === phase);
+    const can = sidework.jobsFor(p.user_id).filter(j => j.phase === phase);
+    const key = `${p.user_id}|${phase}`, open = menu === key;
+    const free = can.filter(j => !holders.has(j.key)), taken = can.filter(j => holders.has(j.key) && !mine.some(m => m.key === j.key));
+    return <div key={phase} className={`tn-sw-cell${open ? " has-menu" : ""}`}>
+      <span className="tn-sw-ph">{label}</span>
+      {!can.length ? <span className="tn-sw-na" aria-label="Nothing for this part">–</span> : <>
+        {mine.map(j => <span key={j.key} className="tn-job-on"><span data-no-translate>{j.title}</span>
+          <button type="button" aria-label={`Take ${j.title} off`} onClick={() => void sidework.toggle(j, p.user_id)}><X size={12} aria-hidden="true" /></button></span>)}
+        <button type="button" className="tn-sw-add" aria-expanded={open} aria-label={`Give ${nameOf(p)} a job`} onClick={() => setMenu(open ? null : key)}><Plus size={14} aria-hidden="true" /></button>
+        {open && <div className="tn-sw-menu" role="menu">
+          <small>Free</small>
+          {free.length ? free.map(j => <button key={j.key} type="button" role="menuitem" onClick={() => void give(j, p.user_id)}><span data-no-translate>{j.title}</span></button>)
+            : <span className="tn-sw-none">All given</span>}
+          {taken.length > 0 && <><small>Move from someone</small>
+            {taken.map(j => <button key={j.key} type="button" role="menuitem" className="muted" onClick={() => void give(j, p.user_id)}>
+              <span data-no-translate>{`${j.title} · ${(holders.get(j.key) ?? []).map(nameOfId).join(", ")}`}</span></button>)}</>}
+        </div>}
+      </>}
+    </div>;
+  };
+  const swRow = (p: OnShift, badge: ReactNode) => <div key={p.user_id} className="tn-sw-row">
+    <div className="tn-sw-name">{badge}<b data-no-translate>{nameOf(p)}</b>{closerTag(p.user_id)}</div>
+    {PHASES.map(([phase, label]) => cell(p, phase, label))}
+  </div>;
+  const swGrid = sidework ? <section className="swb-card tn-sw" aria-label="Side work">
+    {!people.length ? <><p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
+      {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}</>
+      : !sidework.total ? <p className="muted text-sm">No side work set up for tonight yet (Setup).</p>
+      : <div className="tn-sw-table">
+        <div className="tn-sw-head" aria-hidden="true"><span>Name</span>{PHASES.map(([phase, label]) => <span key={phase}>{label}</span>)}</div>
+        {servers.length > 0 && <p className="swb-sub">{`Servers · ${servers.length}`}</p>}
+        {servers.map(p => { const s = sectionOfServer(p.user_id);
+          return swRow(p, s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null); })}
+        {sas.length > 0 && <p className="swb-sub">{`S.A.s · ${sas.length}`}</p>}
+        {sas.map(p => swRow(p, covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : null))}
+      </div>}
+  </section> : null;
+
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);
+  const showSidework = view === "sidework" && !!sidework;
   return <div className="tn">
     {bar(!!layout)}
     <Notice text={error} error />
-    <div className="category-tabs tn-switch" role="group" aria-label="Show">
-      <button type="button" aria-pressed={pane === "team"} onClick={() => setPane("team")}>Team</button>
-      <button type="button" aria-pressed={pane === "map"} onClick={() => setPane("map")}>Map</button>
+    <div className="tn-views">
+      {sidework && <div className="category-tabs" role="group" aria-label="Show">
+        <button type="button" aria-pressed={showSidework} onClick={() => { setView("sidework"); setSaved(""); setDrawing(new Set()); setSelected(null); }}>Side work</button>
+        <button type="button" aria-pressed={!showSidework} onClick={() => { setView("sections"); setSaved(""); setMenu(null); }}>Sections</button>
+      </div>}
+      <span className="tn-space" />
+      {showSidework && sidework.total > 0 && <>
+        <span className="muted text-xs">{`${sidework.open.length} of ${sidework.total} left`}</span>
+        <button type="button" className="btn secondary" onClick={() => void copySidework()}><Copy size={14} aria-hidden="true" />{`Copy last ${weekdayName}`}</button>
+      </>}
     </div>
-    <div className="swb-grid fs-grid tn-grid" data-pane={pane}>
-      {map}
-      <div className="fs-side tn-side">{stillToGive}{team}</div>
-    </div>
+    {showSidework ? swGrid : <>
+      <div className="category-tabs tn-switch" role="group" aria-label="Show">
+        <button type="button" aria-pressed={pane === "team"} onClick={() => setPane("team")}>Team</button>
+        <button type="button" aria-pressed={pane === "map"} onClick={() => setPane("map")}>Map</button>
+      </div>
+      <div className="swb-grid fs-grid tn-grid" data-pane={pane}>
+        {map}
+        <div className="fs-side tn-side">{team}</div>
+      </div>
+    </>}
     {status.map(line => <p key={line} className="muted mt-3 text-xs">{line}</p>)}
   </div>;
 }

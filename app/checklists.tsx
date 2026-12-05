@@ -170,7 +170,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
     {tab === "history" && <History restaurantId={restaurantId} />}
     {tab === "setup" && editingList && <SideworkLists restaurantId={restaurantId} lists={lists} initial={editingList} onBack={() => {setEditingList(null); void load();}} />}
     {tab === "setup" && !editingList && (loading ? <p className="muted py-6" role="status">Loading jobs…</p> : <div className="mt-4">
-      <p className="muted mb-4 text-sm">Set up the jobs once. Every night, on Tonight, you tap a name and then a job to give it out.</p>
+      <p className="muted mb-4 text-sm">Set up the jobs once. Every night, on Tonight, you tap the + next to a name to give out a job.</p>
       {/* One section per kind of side work, in the order of a shift, each with its own Add. */}
       {SECTIONS.map(section => {
         const group = sorted.filter(row => row.phase === section.phase && row.role === section.role);
