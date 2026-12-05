@@ -2,7 +2,7 @@
 // The schedule (migration 040), stage 1 of replacing Sling. Managers with Team access build the week
 // person by person, see hours, overtime and conflicts as they go, and publish; the team sees their
 // shifts and their coworkers', and keeps their own availability and time off.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DayPill } from "@/app/day-pill";
@@ -12,7 +12,7 @@ import {
   dayTotals, defaultShift, formatHours, hoursByPerson, initials, isLive, movedShift, positionAfterDrop, kindOf, readSettings, shiftHours, shiftLabel, shiftTimes, shortTime, stepClock, weekDays, weekStart,
   changeWindowOpen, canSchedule, isKitchen, KITCHEN_POSITIONS, type ScheduleAccess, type ScheduleSettings, type Shift, type ShiftChange, type ShiftKind, type ShiftPreset, type TimeOff, type Unavailability, type Warning,
 } from "@/lib/schedule";
-import { scheduleSheet } from "@/lib/sheets";
+import { scheduleSheet, scheduleWorkbook } from "@/lib/sheets";
 import { roleOf } from "@/lib/sidework-plan";
 import type { PushEvent } from "@/lib/push-messages";
 import { notify } from "./notifications";
@@ -85,7 +85,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
       {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
     </div>
     {!settings ? <p className="muted" role="status">Loading the schedule…</p> : <>
-    {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
+    {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
     {tab === "requests" && canManage && <ChangeRequests changes={changes} reload={reloadChanges} setMessage={setMessage} />}
     {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} />}
     {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} />}
@@ -146,7 +146,7 @@ function TimeStepper({label, value, onChange}: {label: string; value: string; on
   </div>;
 }
 
-function WeekView({restaurantId, restaurantName, canManage, setMessage, settings, settingsMissing, onSettings, changes, access}: {restaurantId: string; restaurantName: string; canManage: boolean; setMessage: (text: string) => void; settings: ScheduleSettings; settingsMissing: boolean; onSettings: (settings: ScheduleSettings) => void; changes: ShiftChange[]; access: ScheduleAccess}) {
+function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, settings, settingsMissing, onSettings, changes, access}: {restaurantId: string; restaurantName: string; userId: string; canManage: boolean; setMessage: (text: string) => void; settings: ScheduleSettings; settingsMissing: boolean; onSettings: (settings: ScheduleSettings) => void; changes: ShiftChange[]; access: ScheduleAccess}) {
   // A floor manager builds the floor, a head chef the kitchen; Team access builds everything (048).
   const mayEdit = (position: string) => canManage && canSchedule(position, access, settings);
   const editablePositions = POSITIONS.filter(p => canSchedule(p, access, settings));
@@ -227,6 +227,16 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
   const legend = useMemo(() => [...new Map((shifts ?? []).map(s => [s.position.trim().toLowerCase(), s.position.trim()])).values()]
     .map(name => [name, colorFor(name, settings.position_colors)] as const).filter((row): row is readonly [string, string] => !!row[1])
     .sort((a, b) => a[0].localeCompare(b[0])), [shifts, settings.position_colors]);
+  // A manager who builds both sides (without Team access) opens on their own side, by their own position:
+  // a chef on BOH, a floor manager on FOH. They can switch to Everyone or the other side at any time.
+  const sidePicked = useRef(false);
+  useEffect(() => {
+    if (sidePicked.current || !canManage || access.all || !access.foh || !access.kitchen) return;
+    const me = people.find(p => p.user_id === userId);
+    if (!me) return;
+    sidePicked.current = true;
+    setSide(isKitchen(me.role, settings) ? "boh" : "foh");
+  }, [canManage, access, people, userId, settings]);
   // BOH / FOH: the people on each side, by their own position (not the position of one shift they cover).
   const inSide = useCallback((p: Person) => side === "all" || isKitchen(p.role, settings) === (side === "boh"), [side, settings]);
   const sideCount = useMemo(() => {
@@ -234,6 +244,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
     const boh = base.filter(p => isKitchen(p.role, settings)).length;
     return {boh, foh: base.length - boh};
   }, [canManage, people, hours, settings]);
+  const splitSides = side === "all" && sideCount.boh > 0 && sideCount.foh > 0;
   const sideShifts = useMemo(() => {
     if (side === "all") return shifts ?? [];
     const ids = new Set(people.filter(inSide).map(p => p.user_id));
@@ -244,9 +255,22 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
     const search = query.trim().toLowerCase();
     const list = (canManage ? people : people.filter(p => hours.has(p.user_id))).filter(inSide).filter(p => !search || p.name.toLowerCase().includes(search) || p.role.toLowerCase().includes(search));
     const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
-    return [...list].sort(viewBy === "hours" ? (a, b) => (hours.get(b.user_id) ?? 0) - (hours.get(a.user_id) ?? 0) || byName(a, b)
+    const sorted = [...list].sort(viewBy === "hours" ? (a, b) => (hours.get(b.user_id) ?? 0) - (hours.get(a.user_id) ?? 0) || byName(a, b)
       : viewBy === "position" ? (a, b) => positionRank(a.role) - positionRank(b.role) || a.role.localeCompare(b.role) || byName(a, b) : byName);
-  }, [canManage, people, hours, query, viewBy, inSide]);
+    // Everyone, with both sides on the team: front of house first, then the kitchen, each under its own heading.
+    if (!splitSides) return sorted;
+    return [...sorted.filter(p => !isKitchen(p.role, settings)), ...sorted.filter(p => isKitchen(p.role, settings))];
+  }, [canManage, people, hours, query, viewBy, inSide, splitSides, settings]);
+  // Each side's people and hours this week, for its heading.
+  const sideTotals = useMemo(() => {
+    const base = canManage ? people : people.filter(p => hours.has(p.user_id));
+    const total = (kitchen: boolean) => base.filter(p => isKitchen(p.role, settings) === kitchen).reduce((sum, p) => sum + (hours.get(p.user_id) ?? 0), 0);
+    return {foh: total(false), boh: total(true)};
+  }, [canManage, people, hours, settings]);
+  // The key to the avatar colours: each position on screen, in the order the grid lists them.
+  const rowKey = useMemo(() => [...new Map(rows.map(p => p.role.trim()).filter(Boolean).map(role => [role.toLowerCase(), role])).values()]
+    .map(role => [role, positionColor(role, settings.position_colors)] as const).filter((row): row is readonly [string, string] => !!row[1])
+    .sort((a, b) => positionRank(a[0]) - positionRank(b[0]) || a[0].localeCompare(b[0])), [rows, settings.position_colors]);
 
   // A shift is for the position the person was hired for. Covering another one is a step of its own,
   // taken on purpose; it's also where we land when their own position isn't this manager's to schedule.
@@ -425,14 +449,14 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
     {shift.on_call && <small className={`sched-oncall ${shift.on_call_status ?? "waiting"}`}>{onCallText(shift)}</small>}
     {warnings.length > 0 && <small className="sched-warn"><AlertTriangle size={12} aria-hidden="true" />{WARNING_TEXT[warnings[0]]}</small>}
   </>;
-  // The week on paper: everyone the screen would list (whatever is typed in the search), in the same order.
-  const printWeek = async () => {
+  // The week on paper or in Excel: everyone the screen would list (whatever is typed in the search), in the same order.
+  const downloadWeek = async (choice: string) => {
     const list = (canManage ? people : people.filter(p => hours.has(p.user_id))).filter(inSide);
     const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
     const ordered = [...list].sort(viewBy === "hours" ? (a, b) => (hours.get(b.user_id) ?? 0) - (hours.get(a.user_id) ?? 0) || byName(a, b)
       : viewBy === "position" ? (a, b) => positionRank(a.role) - positionRank(b.role) || a.role.localeCompare(b.role) || byName(a, b) : byName);
     const week = sideShifts;
-    return scheduleSheet({
+    const input = {
       week: side === "all" ? weekHeading(start) : `${weekHeading(start)} · ${side === "boh" ? "BOH" : "FOH"}`, start: dayKey(start),
       days: days.map(day => day.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"}).replace(",", "")),
       rows: ordered.map(person => {
@@ -449,7 +473,8 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
       totals: days.map(day => { const t = dayTotals(week, day); return {hours: formatHours(t.hours), people: t.people}; }),
       total: formatHours(week.reduce((sum, s) => sum + countedHours(s), 0)),
       drafts: week.filter(s => !s.published).length,
-    }, {restaurant: restaurantName});
+    };
+    return choice === "xlsx" ? scheduleWorkbook(input, {restaurant: restaurantName}) : scheduleSheet(input, {restaurant: restaurantName});
   };
   const conflicts = warningsOf.size;
   const total = sideShifts.reduce((sum, s) => sum + countedHours(s), 0);
@@ -466,7 +491,8 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
           <b>{weekHeading(start)}</b>
           <button type="button" className="sched-icon" aria-label="Next week" onClick={() => setStart(addDays(start, 7))}><ChevronRight size={17} /></button>
         </div>
-        {shifts && shifts.length > 0 && <DownloadSheet variant="button" buttonLabel="Print" busyLabel="Preparing the schedule" label="Download this week's schedule to print" build={printWeek} />}
+        {shifts && shifts.length > 0 && <DownloadSheet variant="button" buttonLabel="Download" busyLabel="Preparing the schedule" label="Download this week's schedule" question="Which file?" build={downloadWeek}
+          choices={[{key: "xlsx", title: "Excel", hint: "Opens in Excel or Google Sheets, to edit or print."}, {key: "pdf", title: "PDF", hint: "Ready to print and post on the wall."}]} />}
       </div>
       {canManage && <div className="sched-actions">
         <div className={`sched-more-items ${moreOpen ? "open" : ""}`}>
@@ -479,7 +505,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
         <button type="button" className="btn secondary" disabled={busy} onClick={openCopy}><Copy size={15} />Copy week</button>
         {access.all && <button type="button" className="btn secondary sched-gear" aria-label="Schedule settings" title="Schedule settings" onClick={() => setEditingSettings(true)}><Settings size={17} /></button>}
         </div>
-        <button type="button" className="btn" disabled={busy || !drafts} onClick={publish}>{drafts ? `Publish ${drafts} ${drafts === 1 ? "change" : "changes"}` : "Published"}</button>
+        <button type="button" className={drafts ? "btn" : "btn secondary"} disabled={busy || !drafts} onClick={publish}>{drafts ? `Publish ${drafts} ${drafts === 1 ? "change" : "changes"}` : "Published"}</button>
         <button type="button" className="btn secondary sched-more-btn" aria-expanded={moreOpen} aria-label="More options" onClick={() => setMoreOpen(open => !open)}><span aria-hidden="true">···</span></button>
       </div>}
     </div>
@@ -491,7 +517,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
         {sideCount.boh > 0 && sideCount.foh > 0 && <div className="sched-show">
           <span className="eyebrow muted">Show</span>
           <div className="category-tabs" role="group" aria-label="Show">
-            {([["all", "Everyone"], ["boh", `BOH · ${sideCount.boh}`], ["foh", `FOH · ${sideCount.foh}`]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={side === key} onClick={() => setSide(key)}>{label}</button>)}
+            {([["all", "Everyone"], ["foh", `FOH · ${sideCount.foh}`], ["boh", `BOH · ${sideCount.boh}`]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={side === key} onClick={() => { sidePicked.current = true; setSide(key); }}>{label}</button>)}
           </div>
         </div>}
         <div className="sched-find">
@@ -508,6 +534,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
             </div>}
           </span>
         </div>
+        {rowKey.length > 0 && <p className="sched-legend" aria-label="Position colours">{rowKey.map(([name, color]) => <span key={name} className={`pos pos-${color}`}><i aria-hidden="true" />{name}</span>)}</p>}
         <div className={`sched-scroll ${drag ? "dragging" : ""}`}>
         <table className="sched-grid">
           <thead><tr>
@@ -516,9 +543,16 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
               <span className={`sched-day ${dayKey(day) === today ? "today" : ""}`}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span> <b>{day.getDate()}</b></span>
             </th>)}
           </tr></thead>
-          <tbody>{rows.length ? rows.map(person => {
+          <tbody>{rows.length ? rows.map((person, i) => {
             const mine = hours.get(person.user_id) ?? 0;
-            return <tr key={person.user_id} className={`sched-row ${paint(person.role, settings)}`}>
+            const kitchen = isKitchen(person.role, settings);
+            const heading = splitSides && (i === 0 || isKitchen(rows[i - 1].role, settings) !== kitchen);
+            return <Fragment key={person.user_id}>
+            {heading && <tr className="sched-side-row"><td colSpan={8}>
+              <span className="section-chip">{kitchen ? "Kitchen" : "Front of house"}</span>
+              <span className="muted">{`${kitchen ? sideCount.boh : sideCount.foh} ${(kitchen ? sideCount.boh : sideCount.foh) === 1 ? "person" : "people"} · ${formatHours(kitchen ? sideTotals.boh : sideTotals.foh)}`}</span>
+            </td></tr>}
+            <tr className={`sched-row ${paint(person.role, settings)}`}>
               <th scope="row">
                 <span className="sched-person">
                   <span className="sched-avatar" aria-hidden="true">{initials(person.name)}</span>
@@ -549,7 +583,8 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
                   {canManage && <button type="button" className={`sched-add ${theirs.length || blocks.length ? "" : "empty"}`} aria-label={`Add a shift for ${person.name} on ${dayHeading(day)}`} onClick={() => openNew(person, day)}><Plus size={14} /></button>}
                 </td>;
               })}
-            </tr>;
+            </tr>
+            </Fragment>;
           }) : <tr><td colSpan={8} className="muted">Nobody matches that search.</td></tr>}</tbody>
           <tfoot><tr>
             <th scope="row">
@@ -591,7 +626,7 @@ function WeekView({restaurantId, restaurantName, canManage, setMessage, settings
       </div>
       </>}
     {canManage && shifts && shifts.length > 0 && <p className="muted mt-3 text-xs sched-dragnote">{"Drag a shift to move it to another day or person. Hold Alt (Option on a Mac) as you drop to copy it instead; on a phone, hold the shift for a moment to pick it up."}</p>}
-    {canManage && shifts && shifts.length > 0 && <p className="muted mt-1 text-xs">{`Dashed shifts are drafts: the team sees them once you publish. Total this week: ${formatHours(total)}.`}</p>}
+    {canManage && shifts && shifts.length > 0 && <p className="muted mt-1 text-xs">{`Shifts marked Draft have a light outline: the team sees them once you publish. Total this week: ${formatHours(total)}.`}</p>}
 
     {drag && <div className={`sched-shift sched-ghost ${paint(drag.shift.position, settings)} ${drag.shift.published && !drag.copy ? "" : "draft"}`} aria-hidden="true"
       style={{left: drag.x - drag.dx, top: drag.y - drag.dy, width: drag.width}}>

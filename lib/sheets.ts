@@ -20,6 +20,7 @@ import type { CardFieldRow } from "./card-fields.ts";
 import type { CustomTerm } from "./glossary.ts";
 import { contentTypeOf, CONTENT_LABELS } from "./categories.ts";
 import { plainScheduleSheet, type ScheduleSheetInput } from "./schedule-sheet.ts";
+import { scheduleWorkbookBytes } from "./schedule-workbook.ts";
 import { plainShiftReportSheet, type ShiftReportSheetInput, plainEventSheet, type EventSheetInput } from "./plain-sheets.ts";
 import { plainLaborSheet, type LaborSheetInput } from "./labor-sheet.ts";
 import { plainSectionsSheet, type SectionsSheetInput } from "./sections-sheet.ts";
@@ -222,6 +223,14 @@ export function scheduleSheet(input: ScheduleSheetInput, context: SheetContext):
   return {
     filename: `${slug(context.restaurant)}-schedule-${input.start}.pdf`,
     bytes: plainScheduleSheet(input, header(context, "Schedule")),
+  };
+}
+
+/** The same week as an Excel file, to edit or print from Excel or Google Sheets. */
+export async function scheduleWorkbook(input: ScheduleSheetInput, context: SheetContext): Promise<PrintedSheet> {
+  return {
+    filename: `${slug(context.restaurant)}-schedule-${input.start}.xlsx`,
+    bytes: await scheduleWorkbookBytes(input, `${context.restaurant} · Schedule · ${input.week}`),
   };
 }
 

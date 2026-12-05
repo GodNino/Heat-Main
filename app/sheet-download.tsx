@@ -60,10 +60,16 @@ export async function loadPhoto(url?:string|null):Promise<Jpeg|null>{
 }
 
 /** Hand the finished file to the device. */
+const TYPES:Record<string,string>={
+ xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+ pdf:'application/pdf',
+};
+
 export function saveSheet(sheet:PrintedSheet):void{
  // Copy into a fresh buffer: the bytes may be a view onto a larger one, and
- // Blob would otherwise take the lot.
- const blob=new Blob([sheet.bytes.slice()],{type:'application/pdf'});
+ // Blob would otherwise take the lot. The file's ending says what it is.
+ const type=TYPES[sheet.filename.split('.').pop()?.toLowerCase()??'']??TYPES.pdf;
+ const blob=new Blob([sheet.bytes.slice()],{type});
  const url=URL.createObjectURL(blob);
  const link=document.createElement('a');
  link.href=url;
@@ -83,7 +89,7 @@ export type SheetChoice={key:string;title:string;hint:string};
  * which has two, it asks first — inline, the way Take it down asks, rather than
  * with a dialog to dismiss.
  */
-export function DownloadSheet({label,build,choices,variant='chip',buttonLabel='Download',busyLabel='Preparing the file'}:{
+export function DownloadSheet({label,build,choices,variant='chip',buttonLabel='Download',busyLabel='Preparing the file',question='Which copy?'}:{
  label:string;
  build:(choice:string)=>Promise<PrintedSheet>;
  choices?:SheetChoice[];
@@ -93,6 +99,8 @@ export function DownloadSheet({label,build,choices,variant='chip',buttonLabel='D
  variant?:'chip'|'button';
  buttonLabel?:string;
  busyLabel?:string;
+ // The line above the choices: a quiz asks which copy, the schedule which kind of file.
+ question?:string;
 }){
  const [busy,setBusy]=useState('');
  const [asking,setAsking]=useState(false);
@@ -115,7 +123,7 @@ export function DownloadSheet({label,build,choices,variant='chip',buttonLabel='D
  if(choices?.length&&asking){
   return (
    <div className="panel mt-2 p-3">
-    <p className="eyebrow muted">Which copy?</p>
+    <p className="eyebrow muted">{question}</p>
     <div className="mt-2 space-y-2">
      {choices.map(choice=>(
       <button key={choice.key} type="button" className="panel w-full p-3 text-left" disabled={!!busy}
