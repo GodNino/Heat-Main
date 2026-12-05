@@ -525,8 +525,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     <Notice text={error} error />
     <div className="tn-views">
       {sidework && <div className="category-tabs" role="group" aria-label="Show">
-        <button type="button" aria-pressed={showSidework} onClick={() => { setView("sidework"); setDrawing(new Set()); setSelected(null); }}>Side work</button>
-        <button type="button" aria-pressed={!showSidework} onClick={() => { setView("sections"); setMenu(null); }}>Sections</button>
+        <button type="button" aria-pressed={showSidework} onClick={() => { setView("sidework"); setSaved(""); setDrawing(new Set()); setSelected(null); }}>Side work</button>
+        <button type="button" aria-pressed={!showSidework} onClick={() => { setView("sections"); setSaved(""); setMenu(null); }}>Sections</button>
       </div>}
       <span className="tn-space" />
       {showSidework && sidework.total > 0 && <>

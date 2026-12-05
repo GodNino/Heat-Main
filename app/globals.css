@@ -4206,7 +4206,7 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root .tn-sw { container-type:inline-size; }
 :root:root:root:root:root:root:root:root:root:root:root .tn-sw-head, :root:root:root:root:root:root:root:root:root:root:root .tn-sw-row { display:grid; grid-template-columns:minmax(120px,170px) repeat(3, minmax(0,1fr)); gap:14px; align-items:start; }
 :root:root:root:root:root:root:root:root:root:root:root .tn-sw-head { position:sticky; top:0; z-index:2; padding:0 0 8px; border-bottom:1px solid var(--c-line-5); background:var(--c-surface); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--c-muted); }
-:root:root:root:root:root:root:root:root:root:root:root .tn-sw-table .swb-sub { margin:14px 0 0; }
+:root:root:root:root:root:root:root:root:root:root:root .tn-sw-table .swb-sub { margin:14px 0 0; border-top:0; }
 :root:root:root:root:root:root:root:root:root:root:root .tn-sw-row { min-height:36px; padding:6px 0; border-top:1px solid var(--c-line-5); }
 :root:root:root:root:root:root:root:root:root:root:root .tn-sw-table .swb-sub + .tn-sw-row { border-top:0; }
 :root:root:root:root:root:root:root:root:root:root:root .tn-sw-name { display:flex; align-items:center; gap:6px; min-width:0; min-height:30px; font-size:13px; }
@@ -4227,6 +4227,7 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root .tn-sw-none { padding:6px 8px; font-size:13px; color:var(--c-muted); }
 @container (max-width: 700px) {
   :root:root:root:root:root:root:root:root:root:root:root .tn-sw-head { display:none; }
+  :root:root:root:root:root:root:root:root:root:root:root .tn-sw-head + .swb-sub { margin-top:0; padding-top:0; }
   :root:root:root:root:root:root:root:root:root:root:root .tn-sw-row { grid-template-columns:minmax(0,1fr); gap:6px; padding:14px 0; }
   :root:root:root:root:root:root:root:root:root:root:root .tn-sw-ph { display:block; width:100%; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--c-muted); }
 }
