@@ -137,5 +137,9 @@ test("Tonight's map-only sections speak Spanish", () => {
     ["Tables", "Mesas"],
     ["Change", "Cambiar"],
     ["Everyone is on the map.", "Todos están en el plano."],
+    ["Tap a section", "Toca una sección"],
+    ["Zoomed in: drag to move", "Con zoom: arrastra para moverte"],
+    ["Zoom in", "Acercar"],
+    ["Zoom out", "Alejar"],
   ]) assert.equal(translateText(en), es);
 });
