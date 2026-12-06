@@ -4238,7 +4238,8 @@ span.dash-name { text-decoration:none; }
    Change shows the chips. A thin line under the map names who isn't on it yet and the runners. On a phone
    the card slides up from the bottom. To undo, revert the commit that added this block. ===== */
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-solo { display:block; }
-:root:root:root:root:root:root:root:root:root:root:root:root .tn-solo .tn-map { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-solo .tn-map { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-stage { min-width:0; }
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-stage { position:relative; }
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-card { position:absolute; z-index:15; display:grid; gap:14px; width:320px; max-width:calc(100% - 32px); max-height:min(520px, 80vh); overflow:auto; padding:16px; border:1px solid var(--c-text); border-radius:16px; background:var(--c-surface); box-shadow:0 10px 30px rgb(0 0 0 / .2); }
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-card .fs-people { margin:0; }
