@@ -41,6 +41,8 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   // What the manager has given out on this screen, before it's sent.
   const [draft, setDraft] = useState<Line[]>([]);
   const [loading, setLoading] = useState(true);
+  // Side work or Sections: kept here so changing the day or service doesn't jump back to side work.
+  const [view, setView] = useState<"sidework" | "sections">("sidework");
   const [error, setError] = useState("");
   const drafted = useRef(0);
 
@@ -222,7 +224,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   return <div className="tonight mt-4">
     <Notice text={error} error />
     {loading ? <><div className="tn-bar">{toolbar}</div><p className="muted py-6" role="status">Loading tonight…</p></>
-      : <FloorSections restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} toolbar={toolbar} sidework={sidework} />}
+      : <FloorSections restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} toolbar={toolbar} sidework={sidework} view={view} onView={setView} />}
     {!loading && unruled > 0 && <p className="muted mt-3 text-xs">{`${unruled} ${unruled === 1 ? "job has" : "jobs have"} no time of the shift yet, so ${unruled === 1 ? "it isn't" : "they aren't"} on the board (Setup)`}</p>}
   </div>;
 }
