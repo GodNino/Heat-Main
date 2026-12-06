@@ -4262,3 +4262,24 @@ span.dash-name { text-decoration:none; }
 }
 /* The new-section card stays in view at the bottom of the screen while tables are tapped, without covering the top of the map. */
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-card.tn-card-inline { position:sticky; bottom:14px; width:auto; max-width:560px; max-height:none; }
+
+/* ===== Tonight, Sections on a phone: the whole floor fits the screen width (no sideways drag), tables keep a
+   bigger invisible tap area, and the card sits under the map instead of covering it. A + in the map's head
+   zooms in to the bigger map (drag to move) for small tables; - zooms back out. Desktop is unchanged.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table circle.fs-hit { display:none; fill:transparent !important; stroke:none !important; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-narrow, :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-btn { display:none; }
+@media (max-width: 700px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-wide { display:none; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-narrow { display:inline; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-hint { flex:1; min-width:0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-btn { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; border:1px solid var(--c-text); border-radius:999px; background:transparent; color:var(--c-text); cursor:pointer; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-btn[aria-pressed="true"] { background:var(--c-text); color:var(--c-bg); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-scroll svg { min-width:0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-table circle.fs-hit { display:inline; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-table text { font-size:22px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-table .fs-badge circle { r:15px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-table .fs-badge text { font-size:17px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-area { font-size:20px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-card { position:relative; width:auto; max-width:none; max-height:none; margin-top:14px; border:1px solid var(--c-line-5); border-radius:16px; box-shadow:none; }
+}
