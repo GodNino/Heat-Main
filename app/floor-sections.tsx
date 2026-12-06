@@ -5,13 +5,14 @@
 // (they turn lime) and the card becomes the new section. An S.A. can cover two sections ("1/2"). Under the
 // map, a thin line names who isn't on it yet and the posts without tables (hot and cold runner). One Send
 // gives the team both the sections and the side work.
+// On a phone the whole floor fits the screen width (+ zooms in) and the card sits under the map, covering nothing.
 // Side work has its own view: one line per person, a column for each part of the shift, and a + in each
 // cell that lists the jobs still free (or lets you move one from someone else).
 //
 // The map is the restaurant's floor_maps row (058). Sections are saved, on every change, as the rows
 // of that service's floor plan (050), which My shift already shows to each server and S.A.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Copy, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
+import { Copy, Minus, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { closers, roleOf, type OnShift, type Phase, type SideRoles } from "@/lib/sidework-plan";
@@ -147,6 +148,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   // The section whose Delete was tapped once: it asks again before anything is deleted.
   const [confirming, setConfirming] = useState<number | null>(null);
   const more = useRef<HTMLDetailsElement>(null);
+  // On a phone the whole floor fits the screen; + zooms in to the bigger map (drag to move) for small tables.
+  const [zoom, setZoom] = useState(false);
 
   const explain = (e: unknown) => {
     const text = e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e);
@@ -473,10 +476,13 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     {layout && <span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span>}
   </div>;
 
-  const map = <section className="swb-card fs-map tn-map" aria-label="Floor map">
+  const map = <section className={`swb-card fs-map tn-map${zoom ? " tn-zoom" : ""}`} aria-label="Floor map">
     {layout ? <>
       <div className="swb-card-head"><p className="section-chip">Floor</p>
-        <span className="muted text-xs">{drawing.size ? "Drawing a section" : pickedServer ? <>{"Tap tables for "}<span data-no-translate>{nameOf(pickedServer)}</span></> : "Tap a section to see who works it, or free tables to draw one"}</span></div>
+        <span className="muted text-xs tn-hint">{drawing.size ? "Drawing a section" : pickedServer ? <>{"Tap tables for "}<span data-no-translate>{nameOf(pickedServer)}</span></>
+          : zoom ? <><span className="tn-wide">Tap a section to see who works it, or free tables to draw one</span><span className="tn-narrow">Zoomed in: drag to move</span></>
+          : <><span className="tn-wide">Tap a section to see who works it, or free tables to draw one</span><span className="tn-narrow">Tap a section</span></>}</span>
+        <button type="button" className="tn-zoom-btn" aria-pressed={zoom} aria-label={zoom ? "Zoom out" : "Zoom in"} onClick={() => setZoom(z => !z)}>{zoom ? <Minus size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}</button></div>
       <div className="tn-stage">
         <div className="fs-scroll">
           <svg viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label="Floor map with tonight's sections">
@@ -488,6 +494,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
               const cls = drawing.has(t.id) ? " drawing" : own ? ` in tone-${sectionTone(own.n)}${selected === String(own.n) ? " sel" : ""}` : isFixture(t) ? "" : " free";
               return <g key={t.id} className={`fs-table${cls}`} role="button" tabIndex={0} aria-label={`Table ${t.label || t.group || t.id}`} aria-pressed={drawing.has(t.id)}
                 onClick={() => tapTable(t.id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapTable(t.id); } }}>
+                {/* A bigger, invisible tap area, used on a phone where the whole floor is small. */}
+                {!isFixture(t) && <circle className="fs-hit" cx={t.x} cy={t.y} r={Math.max(...dimsOf(t)) + 12} />}
                 <TableMark t={t} />
                 {/* Which section the table is in: a small number on its corner. */}
                 {own && !drawing.has(t.id) && (() => { const [w, h] = dimsOf(t); const c = isRound(t) ? 0.7 : 1;
