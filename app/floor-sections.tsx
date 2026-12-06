@@ -121,7 +121,7 @@ export type TonightSidework = {
   send: () => Promise<boolean>;
 };
 
-export function FloorSections({restaurantId, day, service, people, roles = {}, onOpenSchedule, toolbar, sidework}: {restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; toolbar?: ReactNode; sidework?: TonightSidework}) {
+export function FloorSections({restaurantId, day, service, people, roles = {}, onOpenSchedule, toolbar, sidework, view: shownView, onView}: {restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; toolbar?: ReactNode; sidework?: TonightSidework; view?: "sidework" | "sections"; onView?: (v: "sidework" | "sections") => void}) {
   const [layout, setLayout] = useState<FloorLayout | null>(null);
   const [sections, setSections] = useState<Section[]>([]);
   const [drawing, setDrawing] = useState<Set<string>>(new Set());
@@ -139,7 +139,9 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   // True when the open section's card shows the chips to change it (Change), not only who works it.
   const [changing, setChanging] = useState(false);
   // Tonight shows side work (the grid) or sections (the map and Tonight's team), one at a time.
-  const [view, setView] = useState<"sidework" | "sections">("sidework");
+  // Tonight keeps it (view, onView) so it stays put when the day or service changes.
+  const [ownView, setOwnView] = useState<"sidework" | "sections">("sidework");
+  const view = shownView ?? ownView, setView = onView ?? setOwnView;
   // The + that's open in the side work grid: "<userId>|<phase>".
   const [menu, setMenu] = useState<string | null>(null);
   // The section whose Delete was tapped once: it asks again before anything is deleted.
@@ -395,7 +397,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const card = (() => {
     if (!layout) return null;
     const close = <button type="button" className="tn-card-x" aria-label="Close" onClick={closeCard}><X size={16} aria-hidden="true" /></button>;
-    if (drawing.size) return <div className="tn-card" style={anchorOf([...drawing])} role="dialog" aria-label={`New section ${nextNumber}`}>
+    if (drawing.size) return <div className="tn-card tn-card-inline" role="dialog" aria-label={`New section ${nextNumber}`}>
       {close}
       <h3 className="tn-card-title">{`New section ${nextNumber}`}</h3>
       <p className="muted text-xs"><span>Tables</span>{" "}<span data-no-translate>{whereOf(layout, [...drawing])}</span></p>
@@ -494,8 +496,9 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
             })}
           </svg>
         </div>
-        {card}
+        {!drawing.size && card}
       </div>
+      {drawing.size > 0 && card}
     </> : <><p className="muted text-sm">This restaurant has no floor map yet. Place your tables once, then you draw tonight&apos;s sections on it here.</p>
       <div><button type="button" className="btn secondary" onClick={() => setEditing(true)}>Create the floor map</button></div></>}
     {strip}

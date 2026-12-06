@@ -4259,3 +4259,4 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root:root:root:root:root:root .tn-card { position:fixed; left:0 !important; right:0 !important; top:auto !important; bottom:0; width:auto; max-width:none; max-height:70vh; border-radius:16px 16px 0 0; border-bottom:0; }
   :root:root:root:root:root:root:root:root:root:root:root:root .tn-strip .tn-legend { margin-left:0; }
 }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card.tn-card-inline { position:relative; width:auto; max-width:560px; max-height:none; box-shadow:none; }
