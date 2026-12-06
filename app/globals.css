@@ -4232,3 +4232,30 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root:root:root:root:root .tn-sw-ph { display:block; width:100%; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--c-muted); }
 }
 :root:root:root:root:root:root:root:root:root:root:root .tn-sw-row > .tn-sw-cell:last-child .tn-sw-menu { left:auto; right:0; }
+
+/* ===== Tonight, Sections as the map only: the map takes the full width (no Tonight's team list beside it).
+   Tapping a section's table opens a small card beside its tables with who works it and their side work;
+   Change shows the chips. A thin line under the map names who isn't on it yet and the runners. On a phone
+   the card slides up from the bottom. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-solo { display:block; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-solo .tn-map { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-stage { position:relative; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card { position:absolute; z-index:15; display:grid; gap:14px; width:320px; max-width:calc(100% - 32px); max-height:min(520px, 80vh); overflow:auto; padding:16px; border:1px solid var(--c-text); border-radius:16px; background:var(--c-surface); box-shadow:0 10px 30px rgb(0 0 0 / .2); }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card .fs-people { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card-x { position:absolute; top:10px; right:10px; display:grid; place-items:center; width:30px; height:30px; border:0; border-radius:999px; background:transparent; color:var(--c-muted); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card-x:hover { color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card-title { display:flex; align-items:center; gap:8px; margin:0; padding-right:30px; font-size:16px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card-who { display:flex; align-items:center; gap:8px; min-height:30px; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card-who b { font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card-who .tn-closer { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card-jobs { display:grid; gap:4px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-link { padding:0; border:0; background:none; color:var(--c-text); font-size:12px; font-weight:600; text-decoration:underline; cursor:pointer; min-height:30px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-strip { display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px 20px; padding-top:14px; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-strip > div { display:grid; gap:6px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-strip .fs-plabel { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-strip .tn-legend { margin-left:auto; }
+@media (max-width: 700px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root .tn-card { position:fixed; left:0 !important; right:0 !important; top:auto !important; bottom:0; width:auto; max-width:none; max-height:70vh; border-radius:16px 16px 0 0; border-bottom:0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root .tn-strip .tn-legend { margin-left:0; }
+}

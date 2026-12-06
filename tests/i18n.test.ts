@@ -129,3 +129,13 @@ test("Tonight's side work grid speaks Spanish", () => {
     ["20 of 24 left", "20 de 24 por asignar"],
   ]) assert.equal(translateText(en), es);
 });
+
+test("Tonight's map-only sections speak Spanish", () => {
+  for (const [en, es] of [
+    ["Tap a section to see who works it, or free tables to draw one", "Toca una sección para ver quién la trabaja, o mesas libres para dibujar una"],
+    ["New section 6", "Nueva sección 6"],
+    ["Tables", "Mesas"],
+    ["Change", "Cambiar"],
+    ["Everyone is on the map.", "Todos están en el plano."],
+  ]) assert.equal(translateText(en), es);
+});
