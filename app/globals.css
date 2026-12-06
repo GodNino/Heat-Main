@@ -4281,5 +4281,5 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-table .fs-badge circle { r:15px; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-table .fs-badge text { font-size:17px; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-area { font-size:20px; }
-  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-card { position:static; width:auto; max-width:none; max-height:none; margin-top:14px; border:1px solid var(--c-line-5); border-radius:16px; box-shadow:none; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-card { position:relative; width:auto; max-width:none; max-height:none; margin-top:14px; border:1px solid var(--c-line-5); border-radius:16px; box-shadow:none; }
 }
