@@ -5,7 +5,7 @@
 // (they turn lime) and the card becomes the new section. An S.A. can cover two sections ("1/2"). Under the
 // map, a thin line names who isn't on it yet and the posts without tables (hot and cold runner). One Send
 // gives the team both the sections and the side work.
-// The map zooms (− 100% + in its head, pinch, or Ctrl + scroll) from the whole floor up to 300%; drag to move.
+// The map zooms (− 100% + in its head, pinch, or Ctrl + scroll) from 50% (smaller, centred) to 300%; drag to move.
 // On a phone the whole floor fits the screen width and the card sits under the map, covering nothing.
 // Side work has its own view: one line per person, a column for each part of the shift, and a + in each
 // cell that lists the jobs still free (or lets you move one from someone else).
@@ -28,8 +28,11 @@ import { sectionsSheet } from "@/lib/sheets";
 // floor that aren't tables, bar and host (the host stand), drawn for reference and never in a section.
 // turned stands a long shape on end.
 type Table = {id: string; label: string; x: number; y: number; shape: "r" | "s" | "w" | "c" | "bar" | "host"; group?: string; turned?: boolean};
-// The map's zoom steps: the whole floor, then 150%, 200% and 300%.
-const ZOOMS = [1, 1.5, 2, 3];
+// The map's zoom steps: smaller (50%, 75%), the whole floor at the card's width (FIT, 100%), then 150%, 200%, 300%.
+const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3];
+const FIT = 2;
+// The smaller step (50% or 75%) this device last picked, kept so a big screen opens the map at that size.
+const ZOOM_KEY = "heat-map-zoom";
 // background: a photo of the restaurant's own floor plan (menu-photos/<restaurant>/floor/...), shown faintly
 // behind the tables in Edit map so the manager can place them over it, like tracing.
 export type FloorLayout = {width: number; height: number; walls: string[]; labels: {x: number; y: number; text: string}[]; tables: Table[]; spots?: [number, number][]; background?: string};
@@ -151,10 +154,10 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   // The section whose Delete was tapped once: it asks again before anything is deleted.
   const [confirming, setConfirming] = useState<number | null>(null);
   const more = useRef<HTMLDetailsElement>(null);
-  // Zoom: a step of ZOOMS (0 = the whole floor). Zoomed in, the map grows taller (up to 60% of the screen, never
+  // Zoom: a step of ZOOMS (FIT = the whole floor at the card's width; below it the floor shrinks and sits centred). Zoomed in, the map grows taller (up to 60% of the screen, never
   // shorter than the whole floor) and scrolls both ways: drag with a mouse or a finger, pinch, or Ctrl + scroll. A small overview shows the part in view.
-  const [zoom, setZoom] = useState(0);
-  const zoomRef = useRef(0);
+  const [zoom, setZoom] = useState(FIT);
+  const zoomRef = useRef(FIT);
   const scroller = useRef<HTMLDivElement>(null);
   // The point to keep still while zooming: where it is in the view (px) and on the whole map (0..1).
   const anchor = useRef<{fx: number; fy: number; px: number; py: number} | null>(null);
@@ -173,12 +176,19 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     const next = Math.max(0, Math.min(ZOOMS.length - 1, level(now)));
     if (next === now) return;
     if (el) {
-      if (now === 0) setFitHeight(el.clientHeight);
+      if (now === FIT) setFitHeight(el.clientHeight);
       const x = fx ?? el.clientWidth / 2, y = fy ?? el.clientHeight / 2;
       anchor.current = {fx: x, fy: y, px: (el.scrollLeft + x) / el.scrollWidth, py: (el.scrollTop + y) / el.scrollHeight};
     }
     zoomRef.current = next;
     setZoom(next);
+    try { localStorage.setItem(ZOOM_KEY, String(Math.min(next, FIT))); } catch {}
+  }, []);
+  // Open at the smaller size this device last picked (after the first paint, so the server's page matches).
+  useEffect(() => {
+    let saved = FIT;
+    try { saved = Number(localStorage.getItem(ZOOM_KEY) ?? FIT); } catch {}
+    if (Number.isInteger(saved) && saved >= 0 && saved < FIT) { zoomRef.current = saved; setZoom(saved); }
   }, []);
   useLayoutEffect(() => {
     const el = scroller.current, a = anchor.current;
@@ -191,7 +201,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   }, [zoom, track]);
   // Mouse: drag to move a zoomed map. A drag doesn't count as a tap on the table it ends on.
   const startDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse" || e.button !== 0 || !zoomRef.current) return;
+    if (e.pointerType !== "mouse" || e.button !== 0 || zoomRef.current <= FIT) return;
     const el = e.currentTarget, from = {x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop};
     let moved = false;
     const move = (m: PointerEvent) => {
@@ -573,21 +583,21 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     {layout && <span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span>}
   </div>;
 
-  const map = <section className={`swb-card fs-map tn-map${zoom ? " tn-zoomed" : ""}`} aria-label="Floor map">
+  const map = <section className={`swb-card fs-map tn-map${zoom > FIT ? " tn-zoomed" : ""}`} aria-label="Floor map">
     {layout ? <>
       <div className="swb-card-head"><p className="section-chip">Floor</p>
         <span className="muted text-xs tn-hint">{drawing.size ? "Drawing a section" : pickedServer ? <>{"Tap tables for "}<span data-no-translate>{nameOf(pickedServer)}</span></>
-          : zoom ? <><span className="tn-wide">Tap a section to see who works it, or free tables to draw one</span><span className="tn-narrow">Drag to move</span></>
+          : zoom > FIT ? <><span className="tn-wide">Tap a section to see who works it, or free tables to draw one</span><span className="tn-narrow">Drag to move</span></>
           : <><span className="tn-wide">Tap a section to see who works it, or free tables to draw one</span><span className="tn-narrow">Tap a section</span></>}</span>
         <span className="tn-zoomer" role="group" aria-label="Zoom">
-          <button type="button" className="tn-zoom-btn" aria-label="Zoom out" disabled={!zoom} onClick={() => zoomTo(z => z - 1)}><Minus size={16} aria-hidden="true" /></button>
-          <button type="button" className="tn-zoom-pct" aria-pressed={!zoom} aria-label="Fit the whole floor" onClick={() => zoomTo(() => 0)} data-no-translate>{`${Math.round(ZOOMS[zoom] * 100)}%`}</button>
+          <button type="button" className="tn-zoom-btn" aria-label="Zoom out" disabled={zoom === 0} onClick={() => zoomTo(z => z - 1)}><Minus size={16} aria-hidden="true" /></button>
+          <button type="button" className="tn-zoom-pct" aria-pressed={zoom === FIT} aria-label="Fit the whole floor" onClick={() => zoomTo(() => FIT)} data-no-translate>{`${Math.round(ZOOMS[zoom] * 100)}%`}</button>
           <button type="button" className="tn-zoom-btn" aria-label="Zoom in" disabled={zoom === ZOOMS.length - 1} onClick={() => zoomTo(z => z + 1)}><Plus size={16} aria-hidden="true" /></button>
         </span></div>
       <div className="tn-stage">
         <div className="tn-mapwrap">
-        <div ref={scroller} className="fs-scroll" onPointerDown={startDrag} onScroll={track} style={zoom && fitHeight ? {height: `min(${Math.round(fitHeight * ZOOMS[zoom])}px, max(${fitHeight}px, 60vh))`} : undefined}>
-          <svg viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label="Floor map with tonight's sections" style={zoom ? {width: `${ZOOMS[zoom] * 100}%`} : undefined}>
+        <div ref={scroller} className="fs-scroll" onPointerDown={startDrag} onScroll={track} style={zoom > FIT && fitHeight ? {height: `min(${Math.round(fitHeight * ZOOMS[zoom])}px, max(${fitHeight}px, 60vh))`} : undefined}>
+          <svg viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label="Floor map with tonight's sections" style={zoom !== FIT ? {width: `${ZOOMS[zoom] * 100}%`} : undefined}>
             {layout.walls.map((d, i) => <path key={i} className="fs-wall" d={d} />)}
             {layout.labels.map((l, i) => <text key={i} className="fs-area" x={l.x} y={l.y}>{l.text}</text>)}
             {layout.tables.map(t => {
@@ -607,7 +617,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
           </svg>
         </div>
         {/* Zoomed in: the whole floor in small, with the part in view outlined. */}
-        {zoom > 0 && <span className="tn-mini" aria-hidden="true" style={{aspectRatio: `${layout.width} / ${layout.height}`}}>
+        {zoom > FIT && <span className="tn-mini" aria-hidden="true" style={{aspectRatio: `${layout.width} / ${layout.height}`}}>
           <i style={{left: `${seen.l * 100}%`, top: `${seen.t * 100}%`, width: `${Math.min(1, seen.w) * 100}%`, height: `${Math.min(1, seen.h) * 100}%`}} /></span>}
         </div>
         {!drawing.size && card}
