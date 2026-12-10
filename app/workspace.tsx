@@ -1062,34 +1062,36 @@ function TodayActions({canAssign, onAssign, onLibrary}: {canAssign: boolean; onA
     <button type="button" className="btn secondary" onClick={onLibrary}>Open library</button>
   </div>;
 }
-// The posted pre-shift on Today: the note and what to push or watch, with the button to print it.
+// The posted pre-shift on Today: the same grouped board the team sees (the note, Out tonight, Running low,
+// Push tonight, Changed, New), in two columns on a wide screen, with the button to print it. It reloads
+// every minute and when the tab comes back, so a dish added from a phone shows here too.
 // Nothing posted, no card. The row above it (green dot, pencil) is the way in to edit.
 function PostedPreShiftCard({restaurantId, items, restaurantName}: {restaurantId: string; items: MenuItem[]; restaurantName: string}) {
   const [board, setBoard] = useState<ShiftBoardResponse["board"]>(null);
   useEffect(() => {
     if (!supabase) return;
     let alive = true;
-    void supabase.rpc("get_preshift_board", {rid: restaurantId}).then(({data}) => {
-      if (!alive) return;
+    const load = () => void supabase!.rpc("get_preshift_board", {rid: restaurantId}).then(({data, error}) => {
+      if (!alive || error) return;
       const next = (data as ShiftBoardResponse | null)?.board ?? null;
       setBoard(next && next.restaurant_id === restaurantId ? next : null);
     });
-    return () => {alive = false;};
+    load();
+    const refresh = () => {if (document.visibilityState === "visible") load();};
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {alive = false;clearInterval(timer);document.removeEventListener("visibilitychange", refresh);};
   }, [restaurantId]);
   const focusIds = board?.focus_item_ids?.length ? board.focus_item_ids : board?.focus_item_id ? [board.focus_item_id] : [];
   // An emptied board is a row with nothing in it, not a missing row.
   if (!board || !(board.note.trim() || board.entries.length || focusIds.length)) return null;
   const nameOf = (id: string) => items.find(item => item.id === id)?.name ?? "Menu item unavailable";
-  return <section className="panel today-card">
-    <div className="posted-head">
-      <h2 className="text-sm font-semibold">Today’s pre-shift</h2>
+  return <section className="panel today-card pb-today" aria-label="Today’s pre-shift">
+    <div className="pb-stamp">
+      <span className="section-chip">Pre-shift</span>
       <DownloadSheet label="Print today’s pre-shift" build={async () => preshiftSheet({serviceDate: board.service_date, note: board.note, postedBy: board.posted_by_name?.trim(), updated: board.updated_at, focus: focusIds.map(id => items.find(item => item.id === id)?.name).filter((name): name is string => !!name), groups: Object.entries(SHIFT_STATUS_LABELS).map(([status, label]) => ({label, entries: board.entries.filter(entry => entry.status === status).map(entry => ({name: nameOf(entry.menu_item_id), status, detail: entry.detail}))}))}, {restaurant: restaurantName})} />
     </div>
-    {!!board.note.trim() && <p className="muted guide-blurb mt-3 text-xs">{board.note}</p>}
-    {(!!focusIds.length || !!board.entries.length) && <div className="board-pills mt-3">
-      {focusIds.map(id => <span key={id} className="board-pill">{nameOf(id)} · Focus</span>)}
-      {board.entries.map(entry => <span key={entry.menu_item_id} className={`board-pill${entry.status === "86" ? " out" : entry.status === "low" ? " low" : ""}`}>{nameOf(entry.menu_item_id)} · {SHIFT_STATUS_LABELS[entry.status]}</span>)}
-    </div>}
+    <BoardView note={board.note} focusIds={focusIds} entries={board.entries} items={items} />
   </section>;
 }
 // Pre-shift: one card to write today's board (the note, the dishes to push, the 86 board), with who gets it

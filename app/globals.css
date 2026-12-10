@@ -4354,3 +4354,11 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-posted .pb-board { grid-template-columns:1fr 1fr; column-gap:20px; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-posted .pb-note { grid-column:1 / -1; }
 }
+
+/* ===== Today's pre-shift card on the Dashboard: the same grouped board as Pre-shift and the team's home,
+   in two columns on a wide screen so it stays short. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-today { display:grid; gap:14px; }
+@media (min-width: 900px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-today .pb-board { grid-template-columns:1fr 1fr; column-gap:20px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-today .pb-note { grid-column:1 / -1; }
+}
