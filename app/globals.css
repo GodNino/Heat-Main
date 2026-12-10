@@ -4532,3 +4532,33 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .report-status { flex-wrap:wrap; }
 :root:root:root:root:root:root:root .report-status > span { flex:1; min-width:0; }
 :root:root:root:root:root:root:root .report-status .btn { flex:none; }
+
+/* ===== Shift report, the form (Dec 2026): "How did the night go?" first as three options, last week's
+   numbers under covers and sales, urgent flags in red, a comp amount on guest complaints, tap-to-add low
+   stock and shout-outs, and Submit kept in reach at the bottom. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-req { margin-left:6px; color:var(--c-muted); font-size:11px; font-weight:600; }
+:root:root:root:root:root:root:root .report-mood { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin:0 0 14px; }
+:root:root:root:root:root:root:root .report-mood button { min-height:36px; border-radius:999px; border:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-text); font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root .report-mood button[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root .report-compare { margin:-8px 0 14px; color:var(--c-muted); font-size:11px; }
+:root:root:root:root:root:root:root .report-compare .up { color:var(--c-pass); }
+:root:root:root:root:root:root:root .report-compare .down { color:var(--c-fail); }
+:root:root:root:root:root:root:root .report-flags .btn.report-flag-urgent:not(.report-flag-on) { border-color:var(--c-fail); color:var(--c-fail); }
+:root:root:root:root:root:root:root .report-flags .btn.report-flag-urgent.report-flag-on { background:var(--c-fail); border-color:var(--c-fail); color:var(--c-bg); }
+:root:root:root:root:root:root:root .report-chips.report-flags { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root .report-flags .btn { width:auto; }
+:root:root:root:root:root:root:root .report-flags .btn small { margin-left:4px; font-size:11px; font-weight:600; opacity:.85; }
+:root:root:root:root:root:root:root .report-comp { display:flex; align-items:center; gap:12px; margin-top:12px; font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root .report-comp input { width:140px; }
+:root:root:root:root:root:root:root .report-label .report-from { margin-left:8px; padding:2px 8px; border-radius:999px; background:var(--c-heat-bg); color:var(--c-heat-text); font-size:11px; font-weight:600; vertical-align:1px; }
+:root:root:root:root:root:root:root .report-suggest { margin:0 0 12px; }
+:root:root:root:root:root:root:root .report-chip { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-text); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root .report-chip.on { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root .report-bar { position:sticky; bottom:0; z-index:5; display:grid; gap:12px; margin:14px -16px 0; padding:14px 16px 16px; border-top:1px solid var(--c-line); background:var(--c-bg); }
+:root:root:root:root:root:root:root .report-bar .notice { margin:0; }
+:root:root:root:root:root:root:root .report-sendto { display:flex; align-items:center; gap:12px; color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root .report-sendto > span { flex:1; min-width:0; }
+:root:root:root:root:root:root:root .report-link { flex:none; color:var(--c-heat-text); font-size:12px; font-weight:600; }
+@media (max-width:767px) {
+  :root:root:root:root:root:root:root .report-bar { bottom:calc(65px + env(safe-area-inset-bottom)); }
+}
