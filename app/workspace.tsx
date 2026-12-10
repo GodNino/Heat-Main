@@ -90,6 +90,7 @@ import { Files } from "./files";
 import { PositionChips, samePosition } from "./position-chips";
 import { EmployeeOfMonth, EmployeeOfMonthCard } from "./employee-of-month";
 import { Events, NextEventCard } from "./events";
+import { DishPicker } from "./dish-picker";
 import { TeamChat, useChatUnread } from "./team-chat";
 import { MyWeek, Schedule, ShiftChangesWaiting, type ScheduleTab } from "./schedule";
 import { FOH_POSITIONS, KITCHEN_POSITIONS, POSITIONS } from "@/lib/schedule";
@@ -2743,58 +2744,6 @@ function MenuSearch({ items, initialText = "", onClose, onPick }: { items: MenuI
           ))}
         </div>
       </>}
-    </div>
-  );
-}
-
-const dishKey = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-
-// Type-to-find field for managers: matches dish names only (not ingredients), shows a short list under the field.
-function DishPicker({ id, items, placeholder, disabled, excludedIds, onPick }: { id: string; items: MenuItem[]; placeholder: string; disabled?: boolean; excludedIds?: string[]; onPick: (item: MenuItem) => void }) {
-  const [text, setText] = useState("");
-  const q = dishKey(text);
-  const taken = excludedIds ?? [];
-  const results = useMemo(() => {
-    if (!q) return [];
-    const hits = items.filter(item => dishKey(item.name).includes(q));
-    return [...hits.filter(item => dishKey(item.name).startsWith(q)), ...hits.filter(item => !dishKey(item.name).startsWith(q))];
-  }, [items, q]);
-  const shown = results.slice(0, 8);
-  const typeName: Record<ContentType, string> = { food: "Food", cocktails: "Cocktails", wine: "Wine & Sake" };
-  const pick = (item: MenuItem) => { if (taken.includes(item.id)) return; onPick(item); setText(""); };
-  return (
-    <div className="dish-picker">
-      <div className="dish-picker-field">
-        <Search size={18} aria-hidden="true" className="dish-picker-lens" />
-        <input
-          id={id}
-          type="search"
-          autoComplete="off"
-          disabled={disabled}
-          value={text}
-          style={{ paddingLeft: 44 }}
-          placeholder={placeholder}
-          onChange={event => setText(event.target.value)}
-          onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); const first = shown.find(item => !taken.includes(item.id)); if (first) pick(first); } }}
-        />
-      </div>
-      {q && !disabled && (shown.length ? (
-        <div className="dish-picker-results">
-          {shown.map(item => {
-            const added = taken.includes(item.id);
-            return (
-              <button type="button" key={item.id} className="dish-picker-row" disabled={added} onClick={() => pick(item)}>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{item.name}</span>
-                  <span className="muted block text-xs uppercase tracking-wider">{[categoryOf(item), typeName[contentTypeOf(item)]].filter(Boolean).join(" · ")}</span>
-                </span>
-                {added && <span className="muted text-xs uppercase tracking-wider">Added</span>}
-              </button>
-            );
-          })}
-          {results.length > shown.length && <p className="muted dish-picker-more">{results.length - shown.length} more — keep typing to narrow it down.</p>}
-        </div>
-      ) : <p className="muted dish-picker-empty">No dish called “{text.trim()}”.</p>)}
     </div>
   );
 }
