@@ -31,7 +31,8 @@ export type ShiftReport = {
   mood: Mood;
   covers: number | null;
   sales: number | string | null;
-  issues: {kind: IssueKind; note: string}[];
+  /** comp: dollars comped for a guest complaint (optional, added Dec 2026; no database change needed). */
+  issues: {kind: IssueKind; note: string; comp?: number | null}[];
   urgent: boolean;
   low_stock: string;
   shoutouts: string;
@@ -57,6 +58,59 @@ export function money(value: number | string | null) {
   return Number(value).toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
 }
 
+// What was comped on a report, in dollars.
+export function compTotal(report: Pick<ShiftReport, "issues">) {
+  return report.issues.reduce((sum, issue) => sum + (Number(issue.comp) > 0 ? Number(issue.comp) : 0), 0);
+}
+
+// "Guest complaint or comp · $45 comped": the issue's name, with what was comped when there was something.
+export function issueTitle(issue: ShiftReport["issues"][number]) {
+  return `${ISSUE_KINDS[issue.kind]}${Number(issue.comp) > 0 ? ` · ${money(Number(issue.comp))} comped` : ""}`;
+}
+
+// "▲ 14%" / "▼ 6%": the change from last week, or nothing when there's nothing fair to compare.
+export function change(now: number, before: number | null | undefined) {
+  if (!before || before <= 0 || !Number.isFinite(now)) return null;
+  const pct = Math.round((now - before) / before * 100);
+  return {pct, text: `${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}%`};
+}
+
+// The day a week before a service day: "2026-12-10" → "2026-12-03".
+export function weekBefore(iso: string, days = 7) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const at = new Date(y, m - 1, d - days);
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+}
+
+// Tapping a suggestion (an item running low, a name) adds it to a free-text list, or takes it out again.
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export function hasItem(text: string, item: string) {
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(item)}(?=$|[^\\p{L}\\p{N}])`, "iu").test(text);
+}
+export function toggleItem(text: string, item: string) {
+  if (!hasItem(text, item)) {
+    const base = text.replace(/[ \t,]+$/, "");
+    if (!base.trim()) return item;
+    return /\n$/.test(base) ? `${base}${item}` : `${base}, ${item}`;
+  }
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(item)}(?=$|[^\\p{L}\\p{N}])`, "iu");
+  return text.replace(re, "$1").replace(/^[\s,]+/, "").replace(/,\s*,/g, ",").replace(/(^|\n)\s*,\s*/g, "$1").replace(/[\s,]+$/, "").replace(/\s+,/g, ",");
+}
+
+// Shout-outs are stored as one line, "Ana, Mia: covered the bar". On screen the names are chips
+// (from who was on the floor) and the rest is the why. Text that doesn't start that way stays as the why.
+export function splitShoutouts(text: string, roster: string[]) {
+  const known = (name: string) => roster.some(r => r.toLowerCase() === name.trim().toLowerCase());
+  const named = (part: string) => { const names = part.split(",").map(n => n.trim()).filter(Boolean); return names.length && names.every(known) ? names.map(n => roster.find(r => r.toLowerCase() === n.toLowerCase())!) : null; };
+  const colon = text.indexOf(":");
+  if (colon > 0) { const names = named(text.slice(0, colon)); if (names) return {names, why: text.slice(colon + 1).trim()}; }
+  const names = named(text);
+  return names ? {names, why: ""} : {names: [] as string[], why: text};
+}
+export function joinShoutouts(names: string[], why: string) {
+  return names.length ? `${names.join(", ")}${why.trim() ? `: ${why.trim()}` : ""}` : why;
+}
+
 // One line per thing HEAT recorded, for the screen and the email alike.
 export function heatLines(from: FromHeat) {
   const lines: string[] = [];
@@ -78,7 +132,7 @@ export function reportEmail(report: ShiftReport, restaurantName: string, appUrl:
   const subject = `${report.urgent ? "URGENT · " : ""}${restaurantName} · ${report.label} report · ${day}`;
   const numbers = [`Night: ${MOODS[report.mood]}`, report.covers !== null ? `Covers: ${report.covers}` : "", money(report.sales) ? `Sales: ${money(report.sales)}` : ""].filter(Boolean);
   const sections: [string, string[]][] = [
-    ["Issues", report.issues.map(i => `${ISSUE_KINDS[i.kind]}${URGENT_KINDS.includes(i.kind) ? " (urgent)" : ""}: ${i.note || "no details"}`)],
+    ["Issues", report.issues.map(i => `${issueTitle(i)}${URGENT_KINDS.includes(i.kind) ? " (urgent)" : ""}: ${i.note || "no details"}`)],
     ["Service", numbers],
     ["From HEAT", heatLines(report.from_heat)],
     ["Low stock / to order", report.low_stock ? [report.low_stock] : []],
@@ -93,7 +147,7 @@ export function reportEmail(report: ShiftReport, restaurantName: string, appUrl:
 <h1 style="font-size:22px;margin:0 0 4px">${escape(day)}${report.urgent ? ' <span style="font-size:13px;border:1px solid #121212;border-radius:999px;padding:2px 8px;vertical-align:middle">URGENT</span>' : ""}</h1>
 ${filled.map(([title, lines]) => `<h2 style="font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#5c5c57;margin:22px 0 6px">${escape(title)}</h2>
 <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.55">${lines.map(l => `<li style="white-space:pre-wrap">${escape(l)}</li>`).join("")}</ul>`).join("\n")}
-<p style="margin:28px 0 0"><a href="${escape(appUrl)}" style="background:#c7f24a;color:#121212;text-decoration:none;font-weight:600;padding:9px 16px;border-radius:999px;display:inline-block">Open in HEAT</a></p>
+<p style="margin:28px 0 0"><a href="${escape(appUrl)}" style="background:#2F5BEA;color:#FFFFFF;text-decoration:none;font-weight:600;padding:9px 16px;border-radius:999px;display:inline-block">Open in HEAT</a></p>
 </div>`;
   return {subject, text, html};
 }
