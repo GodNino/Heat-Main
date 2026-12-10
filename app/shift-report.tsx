@@ -2,7 +2,7 @@
 // The end-of-shift report: what used to be a free-text message to the GM, operations manager,
 // managers and owners. HEAT fills in what it already knows; the manager adds the night in a few taps,
 // and submitting saves it here and emails it (see app/api/shift-report/route.ts).
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { Restaurant } from "@/lib/menu";
@@ -59,12 +59,24 @@ const payload = (v: ReportValues) => ({
   low_stock: v.low_stock.trim(), shoutouts: v.shoutouts.trim(), next_shift: v.next_shift.trim(), notes: v.notes.trim(),
 });
 
-function ReportForm({initial, before, busy, error, submitText, footer, onSubmit, onCancel}: {
+function ReportForm({initial, before, busy, error, submitText, footer, onSubmit, onCancel, onChange, status}: {
   initial: ReportValues; before?: ReactNode; busy: boolean; error: string; submitText: (label: string) => string; footer?: string;
   onSubmit: (values: ReportValues) => void; onCancel?: () => void;
+  // Every change, so the screen can keep a draft on this device.
+  onChange?: (values: ReportValues) => void;
+  // A line above the form: when the draft was saved, or when the report was sent.
+  status?: ReactNode;
 }) {
   const [v, setV] = useState<ReportValues>(initial);
   const set = (change: Partial<ReportValues>) => setV(current => ({...current, ...change}));
+  useEffect(() => { onChange?.(v); }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A flag is on once: tapping it again takes it off while it's still empty, or goes to its note.
+  const flag = (kind: IssueKind) => {
+    const at = v.issues.findIndex(issue => issue.kind === kind);
+    if (at < 0) return set({issues: [...v.issues, {kind, note: ""}]});
+    if (!v.issues[at].note.trim()) return set({issues: v.issues.filter((_, i) => i !== at)});
+    document.getElementById(`report-issue-${at}`)?.focus();
+  };
   const services = SERVICES.includes(v.label as typeof SERVICES[number]) ? SERVICES : [v.label, ...SERVICES];
   // Optional notes start as "+" buttons (like the flags above) and open into a field; a field that already has text stays open.
   const optional = [
@@ -74,6 +86,7 @@ function ReportForm({initial, before, busy, error, submitText, footer, onSubmit,
   ];
   const [open, setOpen] = useState({low_stock: initial.low_stock !== "", shoutouts: initial.shoutouts !== "", notes: initial.notes !== ""});
   return <form onSubmit={event => {event.preventDefault(); onSubmit(v);}}>
+    {status && <p className="report-status" role="status">{status}</p>}
     {before}
     <div className="panel dash-panel">
       <div className="report-service">
@@ -92,14 +105,14 @@ function ReportForm({initial, before, busy, error, submitText, footer, onSubmit,
 
     <div className="panel dash-panel">
       <SectionInfo heading="Anything to flag?">Tap what happened and add a line. Allergy incidents and injuries mark the report urgent.</SectionInfo>
-      <div className="report-chips report-flags">{(Object.keys(ISSUE_KINDS) as IssueKind[]).map(kind => { const on = v.issues.some(issue => issue.kind === kind); return <button key={kind} type="button" className={`btn secondary${on ? " report-flag-on" : ""}`} aria-pressed={on} onClick={() => set({issues: [...v.issues, {kind, note: ""}]})}>{on ? <Check size={14} /> : <Plus size={14} />}{kind === "complaint" ? "Guest complaint" : ISSUE_KINDS[kind]}</button>; })}</div>
+      <div className="report-chips report-flags">{(Object.keys(ISSUE_KINDS) as IssueKind[]).map(kind => { const on = v.issues.some(issue => issue.kind === kind); return <button key={kind} type="button" className={`btn secondary${on ? " report-flag-on" : ""}`} aria-pressed={on} onClick={() => flag(kind)}>{on ? <Check size={14} /> : <Plus size={14} />}{kind === "complaint" ? "Guest complaint" : ISSUE_KINDS[kind]}</button>; })}</div>
       {v.issues.map((issue, index) => <div key={index} className="report-issue">
         <div className="flex items-center gap-2">
           <b className="text-sm">{ISSUE_KINDS[issue.kind]}</b>
           {URGENT_KINDS.includes(issue.kind) && <span className="report-urgent">Urgent</span>}
           <button type="button" className="ml-auto muted" aria-label={`Remove ${ISSUE_KINDS[issue.kind]}`} onClick={() => set({issues: v.issues.filter((_, i) => i !== index)})}><X size={16} /></button>
         </div>
-        <textarea aria-label={`${ISSUE_KINDS[issue.kind]}: what happened`} rows={2} maxLength={1000} value={issue.note} placeholder="What happened, and what you did about it"
+        <textarea id={`report-issue-${index}`} aria-label={`${ISSUE_KINDS[issue.kind]}: what happened`} rows={2} maxLength={1000} value={issue.note} placeholder="What happened, and what you did about it"
           onChange={e => set({issues: v.issues.map((item, i) => i === index ? {...item, note: e.target.value} : item)})} />
       </div>)}
     </div>
@@ -121,12 +134,25 @@ function ReportForm({initial, before, busy, error, submitText, footer, onSubmit,
   </form>;
 }
 
+// The time of day on this device: "11:42 PM".
+const clock = (at: number | string) => new Date(at).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
+type Draft = {at: number; values: ReportValues};
+
 function TonightReport({restaurant, setMessage, onSent}: {restaurant: Restaurant; setMessage: (text: string) => void; onSent: () => void}) {
   const [draft, setDraft] = useState<FromHeat | null>(null);
   const [draftError, setDraftError] = useState("");
   const [day] = useState(serviceDate);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // What the form opens with: the draft kept on this device, or tonight's sent report, whichever is newer.
+  const draftKey = `heat-report-draft:${restaurant.id}:${day}`;
+  const [initial, setInitial] = useState<ReportValues | null>(null);
+  const [sentAt, setSentAt] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [sentLabel, setSentLabel] = useState("");
+  const [formKey, setFormKey] = useState(0);
+  const opened = useRef("");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     let live = true;
     void supabase!.rpc("shift_report_draft", {rid: restaurant.id, day}).then(({data, error}) => {
@@ -135,6 +161,34 @@ function TonightReport({restaurant, setMessage, onSent}: {restaurant: Restaurant
     });
     return () => {live = false;};
   }, [restaurant.id, day]);
+  useEffect(() => {
+    let live = true;
+    void supabase!.from("shift_reports").select("*").eq("restaurant_id", restaurant.id).eq("service_date", day)
+      .order("submitted_at", {ascending: false}).limit(1).then(({data}) => {
+        if (!live) return;
+        const sent = (data?.[0] as ShiftReport | undefined) ?? null;
+        const sentTime = sent ? Date.parse(sent.updated_at ?? sent.submitted_at) : 0;
+        let kept: Draft | null = null;
+        try { kept = JSON.parse(localStorage.getItem(draftKey) ?? "null") as Draft | null; } catch {}
+        const start = kept && kept.at > sentTime ? kept.values : sent ? valuesOf(sent) : emptyReport();
+        opened.current = JSON.stringify(start);
+        setSentAt(sent ? (sent.updated_at ?? sent.submitted_at) : null);
+        setSentLabel(sent?.label ?? "");
+        setSavedAt(kept && kept.at > sentTime ? kept.at : null);
+        setInitial(start);
+      });
+    return () => {live = false;};
+  }, [restaurant.id, day, draftKey]);
+  // Keep what's typed on this device, a moment after the last change, so a locked phone loses nothing.
+  const keep = (values: ReportValues) => {
+    clearTimeout(timer.current);
+    if (JSON.stringify(values) === opened.current) return;
+    timer.current = setTimeout(() => {
+      const at = Date.now();
+      try { localStorage.setItem(draftKey, JSON.stringify({at, values} satisfies Draft)); setSavedAt(at); } catch {}
+    }, 600);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   async function submit(v: ReportValues) {
     if (!v.mood) return setError("Choose how the night went.");
@@ -142,6 +196,8 @@ function TonightReport({restaurant, setMessage, onSent}: {restaurant: Restaurant
     try {
       const saved = await supabase!.rpc("submit_shift_report", {rid: restaurant.id, report: {service_date: day, ...payload(v)}});
       if (saved.error) throw new Error(saved.error.message);
+      clearTimeout(timer.current);
+      try { localStorage.removeItem(draftKey); } catch {}
       // An allergy incident or an injury reaches managers' phones right away, not just their inbox.
       if (v.issues.some(issue => URGENT_KINDS.includes(issue.kind))) notify("urgent_report", saved.data as string);
       // Saving is what matters; the email is a courtesy on top. If it fails, the report is still here.
@@ -164,9 +220,26 @@ function TonightReport({restaurant, setMessage, onSent}: {restaurant: Restaurant
     }
   }
 
+  // Brunch and dinner each get their own report: after one is sent, the next service starts a fresh one.
+  const another = () => {
+    clearTimeout(timer.current);
+    try { localStorage.removeItem(draftKey); } catch {}
+    const fresh = {...emptyReport(), label: SERVICES.find(s => s !== sentLabel && s !== "Brunch") ?? SERVICES.find(s => s !== sentLabel) ?? ""};
+    opened.current = JSON.stringify(fresh);
+    setInitial(fresh); setSentAt(null); setSavedAt(null); setSentLabel(""); setFormKey(k => k + 1);
+  };
   const known = draft ? heatLines(draft) : [];
-  return <ReportForm initial={emptyReport()} busy={busy} error={error} onSubmit={v => void submit(v)}
-    submitText={() => "Submit report"}
+  const line = sentAt && savedAt ? `${sentLabel} sent at ${clock(sentAt)} · changes saved on this device at ${clock(savedAt)}, not sent yet`
+    : sentAt ? `${sentLabel} sent at ${clock(sentAt)}. Change anything and send again to replace it.`
+    : savedAt ? `Draft saved on this device at ${clock(savedAt)}`
+    : null;
+  const status = line && <>
+    <span>{line}</span>
+    {sentAt && <button type="button" className="btn secondary" onClick={another}>Report another service</button>}
+  </>;
+  if (!initial) return <p className="muted" role="status">Loading…</p>;
+  return <ReportForm key={formKey} initial={initial} busy={busy} error={error} onSubmit={v => void submit(v)} onChange={keep} status={status}
+    submitText={() => sentAt ? "Send again" : "Submit report"}
     footer={`Goes to the owners and everyone who manages ${restaurant.name}. Sending again tonight replaces it.`}
     before={<div className="panel dash-panel">
       <SectionInfo heading="Already in HEAT tonight">Taken from tonight's pre-shift, checklists and quizzes when you submit. Nothing to type.</SectionInfo>

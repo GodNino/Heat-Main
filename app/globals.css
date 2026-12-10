@@ -4524,3 +4524,11 @@ span.dash-name { text-decoration:none; }
    shrinks and sits centred in the card; the device remembers the smaller step. To undo, revert the commit that
    added this block. ===== */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map .fs-scroll svg{margin-left:auto;margin-right:auto}
+
+/* ===== Shift report: the line above tonight's form that says when the draft was saved on this device, or
+   when the report was sent. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-status { display:flex; align-items:center; gap:8px; margin:0 0 14px; color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root .report-status::before { content:""; flex:none; width:8px; height:8px; border-radius:50%; background:var(--c-pass); }
+:root:root:root:root:root:root:root .report-status { flex-wrap:wrap; }
+:root:root:root:root:root:root:root .report-status > span { flex:1; min-width:0; }
+:root:root:root:root:root:root:root .report-status .btn { flex:none; }
