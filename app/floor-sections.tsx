@@ -5,13 +5,14 @@
 // (they turn lime) and the card becomes the new section. An S.A. can cover two sections ("1/2"). Under the
 // map, a thin line names who isn't on it yet and the posts without tables (hot and cold runner). One Send
 // gives the team both the sections and the side work.
-// On a phone the whole floor fits the screen width (+ zooms in) and the card sits under the map, covering nothing.
+// The map zooms (− 100% + in its head, pinch, or Ctrl + scroll) from the whole floor up to 300%; drag to move.
+// On a phone the whole floor fits the screen width and the card sits under the map, covering nothing.
 // Side work has its own view: one line per person, a column for each part of the shift, and a + in each
 // cell that lists the jobs still free (or lets you move one from someone else).
 //
 // The map is the restaurant's floor_maps row (058). Sections are saved, on every change, as the rows
 // of that service's floor plan (050), which My shift already shows to each server and S.A.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Copy, Minus, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
@@ -27,6 +28,8 @@ import { sectionsSheet } from "@/lib/sheets";
 // floor that aren't tables, bar and host (the host stand), drawn for reference and never in a section.
 // turned stands a long shape on end.
 type Table = {id: string; label: string; x: number; y: number; shape: "r" | "s" | "w" | "c" | "bar" | "host"; group?: string; turned?: boolean};
+// The map's zoom steps: the whole floor, then 150%, 200% and 300%.
+const ZOOMS = [1, 1.5, 2, 3];
 // background: a photo of the restaurant's own floor plan (menu-photos/<restaurant>/floor/...), shown faintly
 // behind the tables in Edit map so the manager can place them over it, like tracing.
 export type FloorLayout = {width: number; height: number; walls: string[]; labels: {x: number; y: number; text: string}[]; tables: Table[]; spots?: [number, number][]; background?: string};
@@ -148,8 +151,102 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   // The section whose Delete was tapped once: it asks again before anything is deleted.
   const [confirming, setConfirming] = useState<number | null>(null);
   const more = useRef<HTMLDetailsElement>(null);
-  // On a phone the whole floor fits the screen; + zooms in to the bigger map (drag to move) for small tables.
-  const [zoom, setZoom] = useState(false);
+  // Zoom: a step of ZOOMS (0 = the whole floor). Zoomed in, the map grows taller (up to 60% of the screen, never
+  // shorter than the whole floor) and scrolls both ways: drag with a mouse or a finger, pinch, or Ctrl + scroll. A small overview shows the part in view.
+  const [zoom, setZoom] = useState(0);
+  const zoomRef = useRef(0);
+  const scroller = useRef<HTMLDivElement>(null);
+  // The point to keep still while zooming: where it is in the view (px) and on the whole map (0..1).
+  const anchor = useRef<{fx: number; fy: number; px: number; py: number} | null>(null);
+  const [fitHeight, setFitHeight] = useState<number | null>(null);
+  const [seen, setSeen] = useState({l: 0, t: 0, w: 1, h: 1});
+  const frame = useRef(0);
+  const track = useCallback(() => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const el = scroller.current;
+      if (el) setSeen({l: el.scrollLeft / el.scrollWidth, t: el.scrollTop / el.scrollHeight, w: el.clientWidth / el.scrollWidth, h: el.clientHeight / el.scrollHeight});
+    });
+  }, []);
+  const zoomTo = useCallback((level: (z: number) => number, fx?: number, fy?: number) => {
+    const el = scroller.current, now = zoomRef.current;
+    const next = Math.max(0, Math.min(ZOOMS.length - 1, level(now)));
+    if (next === now) return;
+    if (el) {
+      if (now === 0) setFitHeight(el.clientHeight);
+      const x = fx ?? el.clientWidth / 2, y = fy ?? el.clientHeight / 2;
+      anchor.current = {fx: x, fy: y, px: (el.scrollLeft + x) / el.scrollWidth, py: (el.scrollTop + y) / el.scrollHeight};
+    }
+    zoomRef.current = next;
+    setZoom(next);
+  }, []);
+  useLayoutEffect(() => {
+    const el = scroller.current, a = anchor.current;
+    anchor.current = null;
+    if (el && a) {
+      el.scrollLeft = a.px * el.scrollWidth - a.fx;
+      el.scrollTop = a.py * el.scrollHeight - a.fy;
+    }
+    track();
+  }, [zoom, track]);
+  // Mouse: drag to move a zoomed map. A drag doesn't count as a tap on the table it ends on.
+  const startDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || !zoomRef.current) return;
+    const el = e.currentTarget, from = {x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop};
+    let moved = false;
+    const move = (m: PointerEvent) => {
+      if (!moved && Math.abs(m.clientX - from.x) + Math.abs(m.clientY - from.y) > 4) { moved = true; el.classList.add("tn-dragging"); }
+      if (moved) { el.scrollLeft = from.l - (m.clientX - from.x); el.scrollTop = from.t - (m.clientY - from.y); }
+    };
+    const up = () => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      el.classList.remove("tn-dragging");
+      if (!moved) return;
+      const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
+      el.addEventListener("click", swallow, true);
+      setTimeout(() => el.removeEventListener("click", swallow, true), 0);
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
+
+  // Pinch (two fingers) and Ctrl + scroll (a trackpad pinch on a computer) zoom around the fingers or the pointer.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let wheel = 0, pinch = 0;
+    const gap = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      wheel += e.deltaY;
+      if (Math.abs(wheel) < 40) return;
+      const r = el.getBoundingClientRect();
+      zoomTo(z => z + (wheel < 0 ? 1 : -1), e.clientX - r.left, e.clientY - r.top);
+      wheel = 0;
+    };
+    const onStart = (e: TouchEvent) => { pinch = e.touches.length === 2 ? gap(e) : 0; };
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !pinch) return;
+      e.preventDefault();
+      const g = gap(e), r = el.getBoundingClientRect();
+      const x = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, y = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+      if (g / pinch > 1.25) { zoomTo(z => z + 1, x, y); pinch = g; }
+      else if (g / pinch < 0.8) { zoomTo(z => z - 1, x, y); pinch = g; }
+    };
+    const onEnd = () => { pinch = 0; };
+    el.addEventListener("wheel", onWheel, {passive: false});
+    el.addEventListener("touchstart", onStart, {passive: true});
+    el.addEventListener("touchmove", onMove, {passive: false});
+    el.addEventListener("touchend", onEnd);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+    };
+  }, [layout, zoomTo]);
 
   const explain = (e: unknown) => {
     const text = e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e);
@@ -476,16 +573,21 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     {layout && <span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span>}
   </div>;
 
-  const map = <section className={`swb-card fs-map tn-map${zoom ? " tn-zoom" : ""}`} aria-label="Floor map">
+  const map = <section className={`swb-card fs-map tn-map${zoom ? " tn-zoomed" : ""}`} aria-label="Floor map">
     {layout ? <>
       <div className="swb-card-head"><p className="section-chip">Floor</p>
         <span className="muted text-xs tn-hint">{drawing.size ? "Drawing a section" : pickedServer ? <>{"Tap tables for "}<span data-no-translate>{nameOf(pickedServer)}</span></>
-          : zoom ? <><span className="tn-wide">Tap a section to see who works it, or free tables to draw one</span><span className="tn-narrow">Zoomed in: drag to move</span></>
+          : zoom ? <><span className="tn-wide">Tap a section to see who works it, or free tables to draw one</span><span className="tn-narrow">Drag to move</span></>
           : <><span className="tn-wide">Tap a section to see who works it, or free tables to draw one</span><span className="tn-narrow">Tap a section</span></>}</span>
-        <button type="button" className="tn-zoom-btn" aria-pressed={zoom} aria-label={zoom ? "Zoom out" : "Zoom in"} onClick={() => setZoom(z => !z)}>{zoom ? <Minus size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}</button></div>
+        <span className="tn-zoomer" role="group" aria-label="Zoom">
+          <button type="button" className="tn-zoom-btn" aria-label="Zoom out" disabled={!zoom} onClick={() => zoomTo(z => z - 1)}><Minus size={16} aria-hidden="true" /></button>
+          <button type="button" className="tn-zoom-pct" aria-pressed={!zoom} aria-label="Fit the whole floor" onClick={() => zoomTo(() => 0)} data-no-translate>{`${Math.round(ZOOMS[zoom] * 100)}%`}</button>
+          <button type="button" className="tn-zoom-btn" aria-label="Zoom in" disabled={zoom === ZOOMS.length - 1} onClick={() => zoomTo(z => z + 1)}><Plus size={16} aria-hidden="true" /></button>
+        </span></div>
       <div className="tn-stage">
-        <div className="fs-scroll">
-          <svg viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label="Floor map with tonight's sections">
+        <div className="tn-mapwrap">
+        <div ref={scroller} className="fs-scroll" onPointerDown={startDrag} onScroll={track} style={zoom && fitHeight ? {height: `min(${Math.round(fitHeight * ZOOMS[zoom])}px, max(${fitHeight}px, 60vh))`} : undefined}>
+          <svg viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label="Floor map with tonight's sections" style={zoom ? {width: `${ZOOMS[zoom] * 100}%`} : undefined}>
             {layout.walls.map((d, i) => <path key={i} className="fs-wall" d={d} />)}
             {layout.labels.map((l, i) => <text key={i} className="fs-area" x={l.x} y={l.y}>{l.text}</text>)}
             {layout.tables.map(t => {
@@ -503,6 +605,10 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
               </g>;
             })}
           </svg>
+        </div>
+        {/* Zoomed in: the whole floor in small, with the part in view outlined. */}
+        {zoom > 0 && <span className="tn-mini" aria-hidden="true" style={{aspectRatio: `${layout.width} / ${layout.height}`}}>
+          <i style={{left: `${seen.l * 100}%`, top: `${seen.t * 100}%`, width: `${Math.min(1, seen.w) * 100}%`, height: `${Math.min(1, seen.h) * 100}%`}} /></span>}
         </div>
         {!drawing.size && card}
       </div>

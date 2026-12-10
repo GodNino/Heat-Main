@@ -4500,3 +4500,22 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .lp-pills span.on{background:#c7f23a;border-color:#c7f23a;color:#1b1c1a}
 @media (prefers-reduced-motion: no-preference) { :root:root:root:root:root:root:root .lp-dot { animation-name:lp-pulse-cobalt; } }
 :root:root:root:root:root:root:root .lp2-lime .lp2-gone li.keep{color:#ffffff}
+
+/* ===== Tonight, Sections map zoom (Dec 2026): − 100% + in the map's head on phone and desktop. Steps are 100%
+   (the whole floor), 150%, 200% and 300%; tapping the percentage fits the whole floor again. Zoomed in, the map
+   grows taller (up to 60% of the screen) and scrolls both ways: drag with a mouse or a finger, pinch, or Ctrl + scroll.
+   A small overview in the corner outlines the part in view. Replaces the phone-only + / − toggle.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoomer{display:inline-flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-btn{display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:1px solid var(--c-text);border-radius:999px;background:transparent;color:var(--c-text);cursor:pointer}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-btn:disabled{opacity:.35;cursor:default}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-pct{height:30px;min-width:56px;padding:0 10px;border:1px solid var(--c-line-5);border-radius:999px;background:transparent;color:var(--c-text);font-size:12px;font-weight:600;cursor:pointer}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-pct[aria-pressed="true"]{background:var(--c-text);border-color:var(--c-text);color:var(--c-bg)}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mapwrap{position:relative;min-width:0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map .fs-scroll{touch-action:pan-x pan-y}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map .fs-scroll svg{min-width:0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map.tn-zoomed .fs-scroll{overflow:auto;cursor:grab}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map.tn-zoomed .fs-scroll.tn-dragging{cursor:grabbing}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mini{position:absolute;right:8px;bottom:8px;width:84px;border:1px solid var(--c-line-5);border-radius:8px;background:color-mix(in srgb, var(--c-surface) 92%, transparent);pointer-events:none;overflow:hidden}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mini i{position:absolute;border:1.5px solid var(--lime);border-radius:3px;background:color-mix(in srgb, var(--lime) 10%, transparent)}
+@media (max-width: 700px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mini{width:56px;right:6px;bottom:6px} }
