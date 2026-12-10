@@ -4368,3 +4368,7 @@ span.dash-name { text-decoration:none; }
    apart). To undo, revert the commit that added this block. ===== */
 :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-board { align-items:start; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group { align-content:start; }
+
+/* ===== Homepage Team section with two cards (Employee of the month removed, Dec 2026): two columns
+   instead of three. To undo, revert the commit that added this block. ===== */
+@media (min-width: 760px) { :root:root:root:root:root:root:root:root:root:root:root:root:root .lp3-duo { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
