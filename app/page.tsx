@@ -2,7 +2,7 @@
 // Same colours, type and pieces as the app, so moving from here into it feels like one product.
 // Every picture on this page is the app's own screens drawn in HTML, not a screenshot: they stay
 // sharp, follow light and dark, and translate with the rest of the page.
-import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarOff, Check, FileText, Globe, Languages, ListChecks, MapPin, MessageCircle, Play, Search, Store, Trophy, Users } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarOff, Check, FileText, Globe, Languages, ListChecks, MapPin, MessageCircle, Play, Search, Store, Users } from "lucide-react";
 import { HeatLogo } from "./heat-logo";
 import { AuthForward } from "./auth-forward";
 import { LanguageSwitch } from "./language";
@@ -37,12 +37,10 @@ const MORE = [
   {icon: MapPin, title: "Every location", text: "Each location keeps its own menu, team and schedule; open a new one and bring over only the dishes it shares."},
 ];
 
-// The team section: chat, recognition and invitations.
+// The team section: chat and invitations.
 const TEAM = [
   {icon: MessageCircle, title: "Team chat", text: "Floor, kitchen and bar each have their chat, plus direct messages, photos and voice notes. A notice reaches every phone.",
     visual: <div className="lp-chat"><p className="lp-bubble ai">86 black cod for tonight.</p><p className="lp-bubble me">Got it, telling the floor.</p></div>},
-  {icon: Trophy, title: "Employee of the month", text: "Managers nominate, the floor and the kitchen vote for their own, and HEAT announces the winner with the reasons people wrote.",
-    visual: <div className="lp-row"><span><b>Ana</b> · Server</span><span className="lp-chip">14 votes</span></div>},
   {icon: Users, title: "Invite by email", text: "Type their email and position. They get a HEAT email in English or Spanish and join with one tap.",
     visual: <div className="lp-row"><span><b>Lucía</b> · Bartender</span><span className="muted">Sent today</span></div>},
 ];
@@ -182,9 +180,9 @@ export default function Landing() {
         <div className="site-wrap">
           <div className="reveal">
             <p className="eyebrow muted">Your team, together</p>
-            <h2 className="site-heading lp-big">Talk, recognize and bring people in.</h2>
+            <h2 className="site-heading lp-big">Talk and bring people in.</h2>
           </div>
-          <div className="lp3-trio">
+          <div className="lp3-trio lp3-duo">
             {TEAM.map(({icon: Icon, title, text, visual}) => <article key={title} className="panel p-6 reveal lp3-trio-item">
               <Icon size={20} aria-hidden="true" />
               <h3 className="mt-3 text-lg font-semibold">{title}</h3>
