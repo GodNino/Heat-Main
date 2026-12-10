@@ -4372,3 +4372,70 @@ span.dash-name { text-decoration:none; }
 /* ===== Homepage Team section with two cards (Employee of the month removed, Dec 2026): two columns
    instead of three. To undo, revert the commit that added this block. ===== */
 @media (min-width: 760px) { :root:root:root:root:root:root:root:root:root:root:root:root:root .lp3-duo { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+
+/* ===== Colour palette: Cobalt (agreed Dec 2026). The app (not the homepage) moves from beige and lime to
+   cool white/navy surfaces with a cobalt main colour. Primary buttons, selected states, the side menu's
+   current item and progress use cobalt. Allergens stay lime everywhere (safety looks the same), and the
+   homepage keeps its lime look (`.site` is the homepage). Pass/fail colours meet WCAG AA in both themes.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:not(:has(.site)):not([data-theme="light"]){
+  color-scheme:dark;
+  --c-bg:#0c111c;--c-bg-sunken:#0a0e17;--c-surface:#131a28;--c-surface-2:#161e2e;--c-surface-3:#1b2435;--c-surface-hover:#1b2435;
+  --c-raised:#1b2435;--c-raised-2:#212b3e;--c-raised-3:#212b3e;--c-raised-4:#283246;--c-ink:#131a28;--c-warm-1:#161e2e;--c-warm-2:#1b2435;
+  --c-line:#283246;--c-line-2:#283246;--c-line-3:#283246;--c-line-4:#283246;--c-line-5:#3a465d;--c-line-warm:#283246;--c-line-warm-2:#3a465d;
+  --c-text:#eef2f8;--c-text-2:#eef2f8;--c-text-3:#eef2f8;
+  --c-muted:#98a3b8;--c-muted-2:#98a3b8;--c-muted-3:#98a3b8;--c-muted-4:#98a3b8;--c-muted-5:#98a3b8;--c-muted-6:#98a3b8;
+  --c-on-accent:#0c111c;--c-heat:#6e8eff;--c-heat-text:#afc2ff;--c-heat-2:#6e8eff;--c-heat-3:#8aa4ff;--c-heat-4:#a3b8ff;--c-heat-5:#6e8eff;--c-heat-6:#6e8eff;
+  --c-on-heat:#0c111c;--c-heat-bg:#1c2a4d;--c-heat-bg-2:#22335c;--c-heat-bg-3:#2a3e6e;--c-invert-bg:#eef2f8;--c-invert-text:#0c111c;
+  --lime:#6e8eff;--ink:#0c111c;--edge:transparent;--pill-border:#6e8eff;--switch-edge:#3a465d;--switch-fg:#98a3b8;--ring-bg:#0a0e17;--focus:#6e8eff;
+  --c-pass:#5ccb8a;--c-pass-bg:#11291b;--c-fail:#ff6a52;--c-fail-bg:#33150f;
+  --allergen-text:#c7f23a;--allergen-edge:transparent;
+}
+:root:root:root:root:root:root:root:not(:has(.site))[data-theme="light"]{
+  color-scheme:light;
+  --c-bg:#f5f7fa;--c-bg-sunken:#edf1f7;--c-surface:#ffffff;--c-surface-2:#f8fafc;--c-surface-3:#edf1f7;--c-surface-hover:#edf1f7;
+  --c-raised:#edf1f7;--c-raised-2:#e4e9f1;--c-raised-3:#e4e9f1;--c-raised-4:#dfe5ee;--c-ink:#ffffff;--c-warm-1:#f8fafc;--c-warm-2:#edf1f7;
+  --c-line:#dfe5ee;--c-line-2:#dfe5ee;--c-line-3:#dfe5ee;--c-line-4:#dfe5ee;--c-line-5:#c3ccd9;--c-line-warm:#dfe5ee;--c-line-warm-2:#c3ccd9;
+  --c-text:#101828;--c-text-2:#101828;--c-text-3:#101828;
+  --c-muted:#5d6b82;--c-muted-2:#5d6b82;--c-muted-3:#5d6b82;--c-muted-4:#5d6b82;--c-muted-5:#5d6b82;--c-muted-6:#5d6b82;
+  --c-on-accent:#ffffff;--c-heat:#2f5bea;--c-heat-text:#2448c4;--c-heat-2:#2f5bea;--c-heat-3:#2448c4;--c-heat-4:#1d3ba6;--c-heat-5:#2f5bea;--c-heat-6:#101828;
+  --c-on-heat:#ffffff;--c-heat-bg:#eaf0fe;--c-heat-bg-2:#dce6fd;--c-heat-bg-3:#cddbfc;--c-invert-bg:#101828;--c-invert-text:#f5f7fa;
+  --lime:#2f5bea;--ink:#ffffff;--edge:transparent;--pill-border:#2f5bea;--switch-edge:#c3ccd9;--switch-fg:#101828;--ring-bg:#101828;--focus:#2f5bea;
+  --c-pass:#1e7a46;--c-pass-bg:#e3f3e8;--c-fail:#b5301c;--c-fail-bg:#fbe3de;
+  --allergen-text:#1b1c1a;--allergen-edge:#1b1c1a;
+}
+@media (prefers-color-scheme: light){
+  :root:root:root:root:root:root:root:not(:has(.site)):not([data-theme="dark"]){
+    color-scheme:light;
+    --c-bg:#f5f7fa;--c-bg-sunken:#edf1f7;--c-surface:#ffffff;--c-surface-2:#f8fafc;--c-surface-3:#edf1f7;--c-surface-hover:#edf1f7;
+    --c-raised:#edf1f7;--c-raised-2:#e4e9f1;--c-raised-3:#e4e9f1;--c-raised-4:#dfe5ee;--c-ink:#ffffff;--c-warm-1:#f8fafc;--c-warm-2:#edf1f7;
+    --c-line:#dfe5ee;--c-line-2:#dfe5ee;--c-line-3:#dfe5ee;--c-line-4:#dfe5ee;--c-line-5:#c3ccd9;--c-line-warm:#dfe5ee;--c-line-warm-2:#c3ccd9;
+    --c-text:#101828;--c-text-2:#101828;--c-text-3:#101828;
+    --c-muted:#5d6b82;--c-muted-2:#5d6b82;--c-muted-3:#5d6b82;--c-muted-4:#5d6b82;--c-muted-5:#5d6b82;--c-muted-6:#5d6b82;
+    --c-on-accent:#ffffff;--c-heat:#2f5bea;--c-heat-text:#2448c4;--c-heat-2:#2f5bea;--c-heat-3:#2448c4;--c-heat-4:#1d3ba6;--c-heat-5:#2f5bea;--c-heat-6:#101828;
+    --c-on-heat:#ffffff;--c-heat-bg:#eaf0fe;--c-heat-bg-2:#dce6fd;--c-heat-bg-3:#cddbfc;--c-invert-bg:#101828;--c-invert-text:#f5f7fa;
+    --lime:#2f5bea;--ink:#ffffff;--edge:transparent;--pill-border:#2f5bea;--switch-edge:#c3ccd9;--switch-fg:#101828;--ring-bg:#101828;--focus:#2f5bea;
+    --c-pass:#1e7a46;--c-pass-bg:#e3f3e8;--c-fail:#b5301c;--c-fail-bg:#fbe3de;
+    --allergen-text:#1b1c1a;--allergen-edge:#1b1c1a;
+  }
+}
+/* Allergens keep lime with dark letters, in both themes. */
+:root:root:root:root:root:root:root .dish-allergens,
+:root:root:root:root:root:root:root .allergy-choice,
+:root:root:root:root:root:root:root .tutor-allergen-tag,
+:root:root:root:root:root:root:root .allergy-confirm,
+:root:root:root:root:root:root:root .ev-allergy,
+:root:root:root:root:root:root:root .ev-dish-codes,
+:root:root:root:root:root:root:root .event-today-allergens{
+  --lime:#c7f23a;--c-heat:#c7f23a;--c-heat-2:#c7f23a;--c-heat-3:#b2d836;--c-heat-5:#c7f23a;
+  --ink:#1b1c1a;--c-on-heat:#1b1c1a;--c-on-accent:#1b1c1a;
+  --c-heat-text:var(--allergen-text);--edge:var(--allergen-edge);--pill-border:var(--allergen-edge);
+}
+/* Things that sit on yellow or orange keep dark letters. */
+:root:root:root:root:root:root:root .board-pill.low,
+:root:root:root:root:root:root:root .sched-grid tr.sched-row.pos-yellow .sched-avatar,
+:root:root:root:root:root:root:root .sched-legend .pos-yellow i{--ink:#1b1c1a}
+/* Side menu: the current page is a soft cobalt tint with cobalt letters. */
+:root:root:root:root:root:root:root:not(:has(.site)) .nav-item.active{background:var(--c-heat-bg);color:var(--c-heat-text);box-shadow:none}
+/* The study card dot glowed lime; it now glows in the main colour. */
+:root:root:root:root:root:root:root .study-card::after{box-shadow:0 0 0 4px color-mix(in srgb, var(--lime) 35%, transparent)}
