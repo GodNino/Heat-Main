@@ -143,3 +143,22 @@ test("Tonight's map-only sections speak Spanish", () => {
     ["Zoom out", "Alejar"],
   ]) assert.equal(translateText(en), es);
 });
+
+test("the redesigned Pre-shift speaks Spanish", () => {
+  for (const [en, es] of [
+    ["Out tonight", "Agotado hoy"],
+    ["Running low", "Por acabarse"],
+    ["Push tonight", "Recomendar hoy"],
+    ["Type a dish to add", "Escribe un plato para agregar"],
+    ["Write a note or add a dish, then post.", "Escribe una nota o agrega un plato, y luego publica."],
+    ["Post again", "Publicar de nuevo"],
+    ["12 people", "12 personas"],
+    ["9 on today's schedule", "9 en el horario de hoy"],
+    ["Status of Toro nigiri", "Estado de Toro nigiri"],
+    ["Remove Toro nigiri", "Quitar Toro nigiri"],
+    ["Remove row 3", "Quitar fila 3"],
+    ["updated 5 minutes ago", "actualizado hace 5 minutos"],
+    ["updated 1 hour ago", "actualizado hace 1 hora"],
+    ["3 of 12 selected", "3 de 12 seleccionados"],
+  ]) assert.equal(translateText(en), es);
+});

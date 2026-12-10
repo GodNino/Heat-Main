@@ -67,7 +67,24 @@ const MESSAGES: Record<PushEvent, Record<"en" | "es", (place: string) => {title:
   },
 };
 
-export function pushMessage(event: PushEvent, lang: string, place: string) {
+/** What's on a pre-shift board, counted, so its notification can say what matters before it's opened. */
+export type BoardSummary = {out: number; low: number; push: number; changed: number; added: number; note: boolean};
+
+/** "1 out · 2 running low · 1 to push · and a note", or "" for an empty board. Spanish when lang is es. */
+export function boardLine(b: BoardSummary, lang: string) {
+  const es = lang === "es";
+  const n = (count: number, en: string, one: string, many: string) => count ? `${count} ${es ? (count === 1 ? one : many) : en}` : "";
+  const parts = [
+    n(b.out, "out", "agotado", "agotados"), n(b.low, "running low", "por acabarse", "por acabarse"), n(b.push, "to push", "para recomendar", "para recomendar"),
+    n(b.changed, "changed", "con cambios", "con cambios"), n(b.added, "new", "nuevo", "nuevos"),
+  ].filter(Boolean);
+  if (b.note) parts.push(parts.length ? (es ? "y una nota" : "and a note") : (es ? "Una nota del manager" : "A note from your manager"));
+  return parts.join(" · ");
+}
+
+export function pushMessage(event: PushEvent, lang: string, place: string, board?: BoardSummary) {
   const words = MESSAGES[event][lang === "es" ? "es" : "en"](place || "HEAT");
-  return {...words, url: "/app", tag: event};
+  // A pre-shift board says what's on it (what's out first), so the team knows before opening HEAT.
+  const line = event === "preshift_posted" && board ? boardLine(board, lang) : "";
+  return {...words, ...(line ? {body: `${line}. ${lang === "es" ? "Léelo antes del servicio." : "Read it before service."}`} : {}), url: "/app", tag: event};
 }

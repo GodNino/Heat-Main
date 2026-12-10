@@ -8,7 +8,7 @@
 // SUPABASE_SERVICE_ROLE_KEY. Until they're set, this answers {configured: false} and nothing breaks.
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
-import { PUSH_EVENTS, pushMessage, type PushEvent } from "@/lib/push-messages";
+import { PUSH_EVENTS, pushMessage, type BoardSummary, type PushEvent } from "@/lib/push-messages";
 import { claimRequest } from "@/lib/request-limit";
 
 export async function POST(request: Request) {
@@ -41,6 +41,22 @@ export async function POST(request: Request) {
   const devices = await server.from("push_subscriptions").select("id,endpoint,p256dh,auth,lang").in("user_id", row.user_ids);
   if (devices.error) return Response.json({error: devices.error.message}, {status: 500});
 
+  // A pre-shift board's notification counts what's on it. Read with the server's key, after push_audience
+  // above has already agreed this person may announce this board (ref is its id). If it can't be read,
+  // the plain message goes out instead.
+  let board: BoardSummary | undefined;
+  if (event === "preshift_posted") {
+    const [note, entries, focus] = await Promise.all([
+      server.from("shift_notes").select("note").eq("id", ref).maybeSingle(),
+      server.from("shift_board_entries").select("status").eq("shift_note_id", ref),
+      server.from("shift_focus_items").select("menu_item_id").eq("shift_note_id", ref),
+    ]);
+    if (!note.error && !entries.error && !focus.error) {
+      const of = (status: string) => (entries.data ?? []).filter(row => row.status === status).length;
+      board = {out: of("86"), low: of("low"), push: (focus.data ?? []).length, changed: of("change"), added: of("new"), note: !!note.data?.note?.trim()};
+    }
+  }
+
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:hello@heatplatform.io", publicKey, privateKey);
   const gone: string[] = [];
   let sent = 0;
@@ -48,7 +64,7 @@ export async function POST(request: Request) {
     try {
       await webpush.sendNotification(
         {endpoint: device.endpoint, keys: {p256dh: device.p256dh, auth: device.auth}},
-        JSON.stringify(pushMessage(event as PushEvent, device.lang, row.restaurant_name)),
+        JSON.stringify(pushMessage(event as PushEvent, device.lang, row.restaurant_name, board)),
         {TTL: 6 * 3600},
       );
       sent++;

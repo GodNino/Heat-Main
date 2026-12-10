@@ -54,7 +54,7 @@ import {
   X,
 } from "lucide-react";
 import { allergenBadge, serviceSummary, dishDescription, composeDishDescription } from "@/lib/menu-summary";
-import { EmployeeHome, SHIFT_STATUS_LABELS, shiftAge, type ShiftBoardEntry, type ShiftBoardResponse } from "./employee-home";
+import { BoardView, EmployeeHome, SHIFT_STATUS_LABELS, shiftAge, type ShiftBoardEntry, type ShiftBoardResponse } from "./employee-home";
 import { QuizPanel, QuizEditor, RetakeRequests, RecentCompletions, CompletionDot, CompletionLine, LearningProgress, type Completion, type ProgressRow } from "./quiz";
 import { assessAllergies, assessAllergy, menuAllergies, type AllergyResult } from "@/lib/allergies";
 import { detailEntries, detailFields, detailsFromForm, timeLabel } from "@/lib/detail-fields";
@@ -92,7 +92,7 @@ import { EmployeeOfMonth, EmployeeOfMonthCard } from "./employee-of-month";
 import { Events, NextEventCard } from "./events";
 import { TeamChat, useChatUnread } from "./team-chat";
 import { MyWeek, Schedule, ShiftChangesWaiting, type ScheduleTab } from "./schedule";
-import { FOH_POSITIONS, KITCHEN_POSITIONS, POSITIONS, positionRank } from "@/lib/schedule";
+import { FOH_POSITIONS, KITCHEN_POSITIONS, POSITIONS } from "@/lib/schedule";
 import { type AttentionTarget } from "./home-cards";
 import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, type NeedTarget } from "./manager-today";
 
@@ -1092,7 +1092,11 @@ function PostedPreShiftCard({restaurantId, items, restaurantName}: {restaurantId
     </div>}
   </section>;
 }
-function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEditing, onPosted}: {restaurant: Restaurant; items: MenuItem[]; itemsLoading: boolean; refreshItems: () => Promise<void>; startEditing: boolean; onPosted: () => void}) {
+// Pre-shift: one card to write today's board (the note, the dishes to push, the 86 board), with who gets it
+// and the lime Post kept at the bottom of the screen. A dish goes on the 86 board as soon as it's picked, with
+// its four statuses and its detail right under it. On a wide screen the team's view sits beside the form and
+// updates as you type. Once posted, the form gives way to the board as the team sees it, with Edit and Delete.
+function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEditing}: {restaurant: Restaurant; items: MenuItem[]; itemsLoading: boolean; refreshItems: () => Promise<void>; startEditing: boolean}) {
   // Opened from the pencil on Today: start with the posted board already in the form, as the Edit button does.
   const [openInEdit] = useState(startEditing);
   // True while the form is filled with the posted board: the "On the board today" card above would only repeat it.
@@ -1107,9 +1111,9 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
   const [note, setNote] = useState("");
   const [focusIds, setFocusIds] = useState<string[]>([]);
   const [entries, setEntries] = useState<ShiftBoardEntry[]>([]);
-  const [itemId, setItemId] = useState("");
-  const [status, setStatus] = useState<ShiftBoardEntry["status"]>("86");
-  const [detail, setDetail] = useState("");
+  // The "To" menu under the form, and who the posted board went to ("everyone", "working" or how many picked).
+  const [toOpen, setToOpen] = useState(false);
+  const [postedTo, setPostedTo] = useState<{kind: "everyone" | "working" | "pick"; count: number}>({kind: "everyone", count: 0});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1119,19 +1123,16 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
   const [recipientIds, setRecipientIds] = useState<string[]>([]);
   // Who has a published shift today: one tap sends the board to just them.
   const [workingIds, setWorkingIds] = useState<string[]>([]);
-  // Each person's position, so today's people can be listed by position. If it cannot be read, they are listed together.
-  const [roles, setRoles] = useState<Map<string, string>>(new Map());
   const sequence = useRef(0);
   const loadBoard = useCallback(async (prefill = false) => {
     const request = ++sequence.current;
     setLoading(true);setError("");setMessage("");
     try {
       if (!supabase) throw new Error("Please connect to your workspace and try again.");
-      const [result, team, working, positions] = await Promise.all([
+      const [result, team, working] = await Promise.all([
         supabase.rpc("get_preshift_board", {rid: restaurant.id}),
         supabase.rpc("shift_team_options", {rid: restaurant.id}),
         supabase.rpc("preshift_working_today", {rid: restaurant.id}),
-        supabase.rpc("schedule_team", {rid: restaurant.id}),
       ]);
       if (result.error) throw new Error(result.error.message);
       if (team.error) throw new Error(team.error.message);
@@ -1144,8 +1145,8 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
       const onToday = (working.data as {user_id: string}[]).map(person => person.user_id);
       setTeamOptions(team.data as {user_id: string; name: string}[]);
       setWorkingIds(onToday);
-      setRoles(new Map(((positions.error ? [] : positions.data ?? []) as {user_id: string; role: string}[]).map(person => [person.user_id, (person.role ?? "").trim()])));
       setRecipientIds(prefill ? selected : []);
+      setPostedTo({kind: !selected.length ? "everyone" : selected.length === onToday.length && selected.every(id => onToday.includes(id)) ? "working" : "pick", count: selected.length});
       // A board sent to exactly today's people reopens on "Working today".
       const sameAsToday = selected.length > 0 && selected.length === onToday.length && selected.every(id => onToday.includes(id));
       // A new board starts on "Working today" when someone has a shift; with nobody scheduled it stays on Everyone.
@@ -1157,7 +1158,7 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
       setEntries(prefill ? data.board?.entries ?? [] : []);
       setPosted(data.board ?? null);
       setEditing(prefill && !!data.board);
-      setItemId("");setDetail("");
+      setToOpen(false);
     } catch (e) {
       if (request === sequence.current) {setServiceDate("");setError(e instanceof Error ? e.message : "Could not load the pre-shift board.");}
     } finally {
@@ -1165,13 +1166,14 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
     }
   }, [restaurant.id]);
   useEffect(() => {void loadBoard(openInEdit);return () => {sequence.current++;};}, [loadBoard, openInEdit]);
-  function addEntry(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!items.some(item => item.id === itemId) || busy) return;
-    if (entries.some(entry => entry.menu_item_id === itemId)) {setError("This item is already on the board. Remove its row before adding a replacement.");return;}
-    setEntries(current => [...current, {menu_item_id: itemId, status, detail: detail.trim()}]);
-    setItemId("");setDetail("");setError("");setMessage("");
-  }
+  const updateEntry = (id: string, change: Partial<ShiftBoardEntry>) => {setEntries(current => current.map(entry => entry.menu_item_id === id ? {...entry, ...change} : entry));setMessage("");};
+  useEffect(() => {
+    if (!toOpen) return;
+    const away = (e: PointerEvent) => {if (!(e.target as Element).closest?.(".pb-to-wrap")) setToOpen(false);};
+    const esc = (e: KeyboardEvent) => {if (e.key === "Escape") setToOpen(false);};
+    document.addEventListener("pointerdown", away);document.addEventListener("keydown", esc);
+    return () => {document.removeEventListener("pointerdown", away);document.removeEventListener("keydown", esc);};
+  }, [toOpen]);
   async function clearBoard() {
     if (!supabase || busy || loading || !serviceDate) return;
     setBusy(true);setError("");setMessage("");
@@ -1180,7 +1182,7 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
       // 86 rows and focus items go with it, so tomorrow starts from nothing.
       const result = await supabase.from("shift_notes").delete().eq("restaurant_id", restaurant.id).eq("service_date", serviceDate);
       if (result.error) throw new Error(result.error.message);
-      setNote("");setFocusIds([]);setEntries([]);setItemId("");setDetail("");setConfirmClear(false);
+      setNote("");setFocusIds([]);setEntries([]);setConfirmClear(false);
       await loadBoard();
       setMessage("Today’s board is down. Your team no longer sees it.");
     } catch (e) {
@@ -1189,7 +1191,6 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
   }
   async function post() {
     if (!supabase || busy || loading || !serviceDate) return;
-    if (itemId || detail.trim()) {setError("Add the pending row or clear its fields before posting.");return;}
     if (!note.trim() && !focusIds.length && !entries.length) {setError("Write a note or add something first. To remove today’s board, use Delete.");return;}
     if (audience === "working" && !workingIds.length) {setError("No one has a published shift today. Send it to everyone, or pick who's on.");return;}
     setBusy(true);setError("");setMessage("");
@@ -1197,7 +1198,7 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
       const result = await supabase.rpc("save_preshift_board", {
         rid: restaurant.id, board_date: serviceDate, board_note: note,
         focus_ids: focusIds,
-        board_entries: entries.map(entry => ({menu_item_id: entry.menu_item_id, status: entry.status, detail: entry.detail})),
+        board_entries: entries.map(entry => ({menu_item_id: entry.menu_item_id, status: entry.status, detail: entry.detail.trim()})),
       });
       if (result.error) throw new Error(result.error.message);
       const selected = audience === "everyone" ? [] : audience === "working" ? workingIds : recipientIds;
@@ -1212,7 +1213,6 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
       await loadBoard();
       notify("preshift_posted", result.data as string);
       setMessage(audience === "working" ? `Posted to the ${selected.length} ${selected.length === 1 ? "person" : "people"} working today.` : names.length ? `Posted to ${recipients}.` : "Posted to the whole team.");
-      onPosted();
     } catch (e) {
       setError(e instanceof Error ? e.message : "The board could not be posted. Please try again.");
     } finally {setBusy(false);}
@@ -1220,97 +1220,99 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
   const itemOptions = CONTENT_TYPES.map(type => <optgroup key={type} label={labelFor(type).heading}>{inMenuOrder(items.filter(item => contentTypeOf(item) === type), namesFor(type)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>);
   // "Delete" asks once more. It is shown under the posted card, and under the Delete and Cancel row while editing.
   const deleteConfirm = confirmClear ? <div className="mt-5 border-t border-line pt-4"><p>Delete today’s board? It comes off every phone. The note, the focus and the 86 board go with it. You can write a new one straight after.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => void clearBoard()}>{busy ? "Deleting\u2026" : "Yes, delete"}</button><button type="button" className="btn secondary" disabled={busy} onClick={() => setConfirmClear(false)}>Keep it</button></div></div> : null;
-  // Today's people by position (Server, Bartender, Kitchen…), each group's names in order. Listed together when positions are unknown.
-  const workingGroups: [string, string[]][] = (() => {
-    const named = workingIds.map(id => ({role: roles.size ? roles.get(id) || "No role" : "", name: teamOptions.find(person => person.user_id === id)?.name || "Team member"}));
-    const byRole = new Map<string, string[]>();
-    for (const {role, name} of named) byRole.set(role, [...(byRole.get(role) ?? []), name]);
-    return [...byRole.entries()].map(([role, names]): [string, string[]] => [role, names.sort((a, b) => a.localeCompare(b))])
-      .sort((a, b) => positionRank(a[0] === "No role" ? "" : a[0]) - positionRank(b[0] === "No role" ? "" : b[0]) || a[0].localeCompare(b[0]));
-  })();
-  return <section className="preshift mx-auto max-w-3xl">
-    <p className="eyebrow muted">Manager workspace · {restaurant.name}</p>
-    <h1 className="mt-3 text-2xl font-semibold">Pre-shift</h1>
-    {serviceDate && <p className="muted mt-2 mb-5"><time dateTime={serviceDate}>{new Date(`${serviceDate}T12:00:00Z`).toLocaleDateString(undefined, {dateStyle: "full", timeZone: "UTC"})}</time></p>}
-    <Notice text={error} error /><Notice text={message} />
-    {loading ? <p role="status" className="muted py-8">Loading today’s board…</p> : !serviceDate ? <button className="btn secondary" onClick={() => void loadBoard()}>Try again</button> : <>
-      {posted && (posted.note.trim() || postedFocusIds.length || posted.entries.length) ? (editing ? <section className="panel mb-6 p-5" aria-label="Editing today’s board">
-        <div className="posted-head"><h2 className="text-xl font-semibold">Editing today’s board</h2></div>
-        <p className="muted mt-2 text-sm">Change what you need, then post it again.</p>
-        {!confirmClear && <div className="posted-actions"><button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => setConfirmClear(true)}>Delete</button><button type="button" className="btn secondary" disabled={busy} onClick={() => void loadBoard()}>Cancel</button></div>}
-        {deleteConfirm}
-      </section> : <section className="panel mb-6 p-5" aria-label="Board posted today">
-        <div className="posted-head"><h2 className="text-xl font-semibold">On the board today</h2></div>
-        {posted.note.trim() && <p className="mt-3 whitespace-pre-wrap">{posted.note}</p>}
-        {(!!postedFocusIds.length || !!posted.entries.length) && <div className="board-pills mt-3">
-          {postedFocusIds.map(id => <span key={id} className="board-pill">{items.find(item => item.id === id)?.name ?? "Menu item unavailable"} · Focus</span>)}
-          {posted.entries.map(entry => <span key={entry.menu_item_id} className={`board-pill${entry.status === "86" ? " out" : entry.status === "low" ? " low" : ""}`}>{items.find(item => item.id === entry.menu_item_id)?.name ?? "Menu item unavailable"} · {SHIFT_STATUS_LABELS[entry.status]}{entry.detail ? ` · ${entry.detail}` : ""}</span>)}
-        </div>}
-        {!confirmClear && <div className="posted-actions"><button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => setConfirmClear(true)}>Delete</button><button type="button" className="btn secondary posted-edit" disabled={busy} onClick={() => void loadBoard(true)}><Pencil size={14} aria-hidden="true" />Edit</button></div>}
-        {deleteConfirm}
-      </section>) : null}
-      <fieldset disabled={busy} className="panel mb-6 p-5">
-        <InfoRow info="A short message every employee sees at the top of today’s board." className="mb-3"><h2 className="text-lg font-semibold">Note to the floor</h2></InfoRow>
-        <textarea id="shift-note" aria-label="Note to the floor" maxLength={2000} value={note} onChange={e => {setNote(e.target.value);setMessage("");}} aria-describedby="shift-note-count" placeholder="Two VIPs at 8pm on table 12, both shellfish allergies…" />
-        <p id="shift-note-count" className="muted mt-2 text-right text-xs">{note.length}/2000</p>
-      </fieldset>
-      <fieldset disabled={busy} className="panel mb-6 p-5">
-        <InfoRow info={`Up to ${FOCUS_LIMIT} dishes you want the team to push today.`} className="mb-3"><h2 className="text-lg font-semibold">{`Focus items${focusIds.length ? ` · ${focusIds.length} of ${FOCUS_LIMIT}` : ""}`}</h2></InfoRow>
-        <label htmlFor="shift-focus" className="sr-only">Focus items</label>
-        <DishPicker id="shift-focus" items={items} disabled={itemsLoading || focusIds.length >= FOCUS_LIMIT} excludedIds={focusIds} placeholder={focusIds.length >= FOCUS_LIMIT ? "That’s " + FOCUS_LIMIT + " — remove one to add another" : focusIds.length ? "Type another dish" : "Type a dish to add it"} onPick={item => {setFocusIds(current => current.includes(item.id) ? current : [...current, item.id]); setMessage("");}} />
-        {focusIds.length ? <div className="mt-3 flex flex-wrap gap-2">{focusIds.map(id => <button key={id} type="button" className="dish-chip" disabled={busy} aria-label={`Remove ${items.find(item => item.id === id)?.name ?? "focus item"} from today’s focus`} onClick={() => {setFocusIds(current => current.filter(value => value !== id));setMessage("");}}>{items.find(item => item.id === id)?.name ?? "Menu item unavailable"}<X size={13} aria-hidden="true" /></button>)}</div> : <p className="muted mt-2 text-sm">No focus today.</p>}
-        {itemsLoading && <p role="status" className="muted mt-2">Loading menu items…</p>}
-      </fieldset>
-      <section className="panel mb-6 p-5" aria-label="86 board">
-        <InfoRow info="Dishes that are out, running low, changed or new today. Your team sees them on today’s board." className="mb-3"><h2 className="text-lg font-semibold">86 board</h2></InfoRow>
-        <form onSubmit={addEntry}>
-          <fieldset disabled={busy || itemsLoading}>
-            <div className="field"><label htmlFor="shift-item" className="sr-only">Menu item</label>{itemId ? <button type="button" id="shift-item" className="dish-chip" aria-label="Remove chosen item" onClick={() => {setItemId(""); setMessage("");}}>{items.find(item => item.id === itemId)?.name ?? "Chosen item"}<X size={13} aria-hidden="true" /></button> : <DishPicker id="shift-item" items={items} placeholder="Type a dish name" onPick={item => {setItemId(item.id); setMessage("");}} />}</div>
-            <div className="category-tabs" role="group" aria-label="Status">{Object.entries(SHIFT_STATUS_LABELS).map(([value,label]) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value as ShiftBoardEntry["status"])}>{label}</button>)}</div>
-            <div className="preshift-row">
-              <div className="field"><label htmlFor="shift-detail" className="sr-only">Detail (optional)</label><input id="shift-detail" maxLength={200} placeholder="Detail (optional)" value={detail} onChange={e => {setDetail(e.target.value);setMessage("");}} /></div>
-              <button type="submit" className="btn secondary" style={{fontWeight: 700, border: "1.5px solid var(--c-text)"}} disabled={!itemId} aria-label="Add row">Add</button>
-            </div>
-          </fieldset>
-        </form>
-        {!!entries.length && <ul className="mt-5 space-y-3">{entries.map(entry => <li key={entry.menu_item_id} className="flex items-start justify-between gap-3 border-t border-line pt-3">
-          <div className="min-w-0"><p className="font-semibold">{items.find(item => item.id === entry.menu_item_id)?.name ?? "Menu item unavailable"}</p><span className={`menu-badge ${entry.status === "low" ? "cc" : ""}`}>{SHIFT_STATUS_LABELS[entry.status]}</span>{entry.detail && <p className="muted mt-2 whitespace-pre-wrap">{entry.detail}</p>}</div>
-          <button type="button" className="icon-chip" disabled={busy} aria-label={`Remove ${items.find(item => item.id === entry.menu_item_id)?.name ?? "item"}`} onClick={() => {setEntries(current => current.filter(row => row.menu_item_id !== entry.menu_item_id));setMessage("");}}><X size={14} aria-hidden="true" /></button>
-        </li>)}</ul>}
-      </section>
-      <fieldset disabled={busy} className="panel mb-6 p-5" aria-labelledby="shift-audience-heading">
-        <InfoRow info="Choose who sees today’s board: everyone, the people on today’s published schedule, or only the people you pick." className="mb-3"><h2 id="shift-audience-heading" className="text-lg font-semibold">Who gets it</h2></InfoRow>
-        <div className="category-tabs" aria-label="Board audience">
-          <button type="button" aria-pressed={audience === "everyone"} onClick={() => {setAudience("everyone");setMessage("");}}>Everyone</button>
-          <button type="button" aria-pressed={audience === "working"} onClick={() => {setAudience("working");setMessage("");}}>{`Working today${workingIds.length ? ` · ${workingIds.length}` : ""}`}</button>
-          {audience === "pick" && <button type="button" aria-pressed onClick={() => {setAudience("pick");setMessage("");}}>Pick who's on</button>}
+  const isEmpty = !note.trim() && !focusIds.length && !entries.length;
+  const nameOfItem = (id: string) => items.find(item => item.id === id)?.name ?? "Menu item unavailable";
+  const peopleCount = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+  const toLabel = audience === "everyone" ? "Everyone" : audience === "working" ? `Working today${workingIds.length ? ` · ${workingIds.length}` : ""}` : recipientIds.length ? peopleCount(recipientIds.length) : "Pick people";
+  const chooseAudience = (next: "everyone" | "working" | "pick") => {setAudience(next);setToOpen(false);setMessage("");};
+  const hasPosted = !!posted && !!(posted.note.trim() || postedFocusIds.length || posted.entries.length);
+  const postedAt = posted?.updated_at ? new Date(posted.updated_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : "";
+  const postedToLabel = postedTo.kind === "everyone" ? "Everyone" : postedTo.kind === "working" ? "Working today" : peopleCount(postedTo.count);
+  const download = posted ? <DownloadSheet label="Print today’s pre-shift" build={async () => preshiftSheet({serviceDate: posted.service_date, note: posted.note, postedBy: posted.posted_by_name?.trim(), updated: posted.updated_at, focus: postedFocusIds.map(id => items.find(item => item.id === id)?.name).filter((name): name is string => !!name), groups: Object.entries(SHIFT_STATUS_LABELS).map(([status, label]) => ({label, entries: posted.entries.filter(entry => entry.status === status).map(entry => ({name: nameOfItem(entry.menu_item_id), status, detail: entry.detail}))}))}, {restaurant: restaurant.name})} /> : null;
+
+  // Posted and not being edited: the board as the team sees it, and what can be done with it.
+  const postedCard = posted && hasPosted && !editing ? <section className="panel pb-card pb-posted" aria-label="Board posted today">
+    <div className="pb-stamp"><span className="pb-ok"><span className="pb-tick" aria-hidden="true"><Check size={12} /></span><span>Posted</span>{postedAt && <span data-no-translate>{postedAt}</span>}<span aria-hidden="true">·</span><span>{postedToLabel}</span></span>
+      <span className="muted text-xs">This is what the team sees</span></div>
+    <BoardView note={posted.note} focusIds={postedFocusIds} entries={posted.entries} items={items} />
+    {!confirmClear && <div className="pb-actions"><button type="button" className="btn secondary posted-edit" disabled={busy} onClick={() => void loadBoard(true)}><Pencil size={14} aria-hidden="true" />Edit</button>
+      <button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => setConfirmClear(true)}>Delete</button><span className="pb-grow" />{download}</div>}
+    {deleteConfirm}
+  </section> : null;
+
+  const form = <div className="pb-layout">
+    <div className="pb-main">
+      {editing && <div className="pb-editing"><p className="text-sm"><b>Editing today’s board.</b> Change what you need, then post it again.</p>
+        {!confirmClear && <div className="pb-actions"><button type="button" className="btn secondary" disabled={busy} onClick={() => void loadBoard()}>Cancel</button><button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => setConfirmClear(true)}>Delete</button></div>}
+        {deleteConfirm}</div>}
+      <fieldset disabled={busy} className="panel pb-form">
+        <div className="pb-block">
+          <label htmlFor="shift-note" className="pb-label">Note to the floor</label>
+          <textarea id="shift-note" maxLength={2000} value={note} onChange={e => {setNote(e.target.value);setMessage("");}} placeholder="Two VIPs at 8pm on table 12, both shellfish allergies…" />
+          {note.length > 1800 && <p className="muted text-right text-xs">{`${note.length}/2000`}</p>}
         </div>
-        {audience === "everyone" ? <p className="muted mt-3">Every employee will see today's board.</p> : audience === "working" ? (workingIds.length ? <>
-          <p className="muted mt-3">Only the people with a published shift today will see it.</p>
-          <div className="who-groups mt-3">{workingGroups.map(([role, names]) => <div key={role} className="who-group">
-            {role ? <span><b>{role}</b><span className="muted">{` · ${names.length}`}</span></span> : <span className="muted">{`${names.length} people`}</span>}
-            <span>{names.join(" · ")}</span>
-          </div>)}</div>
-        </> : <p className="muted mt-3">No one has a published shift today. Publish today's schedule first, or send it to everyone.</p>) : <>
-          <div className="my-3 flex gap-2">
-            <button type="button" className="btn secondary" onClick={() => {setRecipientIds(teamOptions.map(person => person.user_id));setMessage("");}}>Select all</button>
-            <button type="button" className="btn secondary" onClick={() => {setRecipientIds([]);setMessage("");}}>Clear</button>
-          </div>
+        <div className="pb-block">
+          <div className="pb-label"><label htmlFor="shift-focus">Push tonight</label><small>{`${focusIds.length} of ${FOCUS_LIMIT}`}</small></div>
+          {focusIds.length < FOCUS_LIMIT && <DishPicker id="shift-focus" items={items} disabled={itemsLoading} excludedIds={focusIds} placeholder="Type a dish to push" onPick={item => {setFocusIds(current => current.includes(item.id) ? current : [...current, item.id]);setMessage("");}} />}
+          {focusIds.length ? <div className="pb-chips">{focusIds.map(id => <button key={id} type="button" className="dish-chip" aria-label={`Remove ${nameOfItem(id)} from today’s focus`} onClick={() => {setFocusIds(current => current.filter(value => value !== id));setMessage("");}}><span data-no-translate>{nameOfItem(id)}</span><X size={13} aria-hidden="true" /></button>)}</div>
+            : <p className="muted text-xs">Nothing to push today.</p>}
+        </div>
+        <div className="pb-block">
+          <div className="pb-label"><label htmlFor="shift-item">86 board</label>{!!entries.length && <small>{`${entries.length} ${entries.length === 1 ? "dish" : "dishes"}`}</small>}</div>
+          <DishPicker id="shift-item" items={items} disabled={itemsLoading} excludedIds={entries.map(entry => entry.menu_item_id)} placeholder="Type a dish to add" onPick={item => {setEntries(current => current.some(entry => entry.menu_item_id === item.id) ? current : [...current, {menu_item_id: item.id, status: "86", detail: ""}]);setMessage("");}} />
+          {entries.length ? <ul className="pb-entries">{entries.map(entry => {
+            const name = nameOfItem(entry.menu_item_id);
+            return <li key={entry.menu_item_id} className="pb-entry">
+              <div className="pb-entry-top"><b data-no-translate>{name}</b><button type="button" className="icon-chip" aria-label={`Remove ${name}`} onClick={() => {setEntries(current => current.filter(row => row.menu_item_id !== entry.menu_item_id));setMessage("");}}><X size={14} aria-hidden="true" /></button></div>
+              <div className="category-tabs pb-status" role="group" aria-label={`Status of ${name}`}>{Object.entries(SHIFT_STATUS_LABELS).map(([value, label]) => <button key={value} type="button" aria-pressed={entry.status === value} onClick={() => updateEntry(entry.menu_item_id, {status: value as ShiftBoardEntry["status"]})}>{label}</button>)}</div>
+              <input aria-label={`Detail for ${name}`} maxLength={200} placeholder="Detail (optional)" value={entry.detail} onChange={e => updateEntry(entry.menu_item_id, {detail: e.target.value})} />
+            </li>;
+          })}</ul> : <p className="muted text-xs">Nothing on the 86 board.</p>}
+          {itemsLoading && <p role="status" className="muted text-xs">Loading menu items…</p>}
+        </div>
+        {audience === "pick" && <div className="pb-block" aria-labelledby="shift-pick-heading">
+          <div className="pb-label"><span id="shift-pick-heading">Who gets it</span><small>{`${recipientIds.length} of ${teamOptions.length} selected`}</small></div>
+          <div className="pb-actions"><button type="button" className="btn secondary" onClick={() => {setRecipientIds(teamOptions.map(person => person.user_id));setMessage("");}}>Select all</button><button type="button" className="btn secondary" onClick={() => {setRecipientIds([]);setMessage("");}}>Clear</button></div>
           <ul className="space-y-2">{teamOptions.map(person => <li key={person.user_id}>
             <label className="!flex min-h-11 cursor-pointer items-center gap-3">
               <input className="!w-4 shrink-0 !p-0" type="checkbox" checked={recipientIds.includes(person.user_id)} onChange={e => {setRecipientIds(current => e.target.checked ? [...current, person.user_id] : current.filter(id => id !== person.user_id));setMessage("");}} />
               <span className="employee-avatar" aria-hidden="true">{(person.name || "Team member").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span>
-              <span className="min-w-0 break-words">{person.name || "Team member"}</span>
+              <span className="min-w-0 break-words" data-no-translate>{person.name || "Team member"}</span>
             </label>
           </li>)}</ul>
-          <p className="muted mt-3" role="status">{recipientIds.length} of {teamOptions.length} selected</p>
-          {!recipientIds.length && <p className="muted mt-2">No one selected means the whole team will see today's board.</p>}
-        </>}
+          {!recipientIds.length && <p className="muted text-xs">No one selected means the whole team will see today's board.</p>}
+        </div>}
       </fieldset>
-      <div className="preshift-post"><button type="button" className="btn" disabled={busy || itemsLoading} onClick={() => void post()}>{busy ? "Posting…" : "Post to the floor"}</button></div>
-      {error && <button type="button" className="btn secondary ml-4" disabled={busy} onClick={() => {void loadBoard();void refreshItems().catch(e => setError(e instanceof Error ? e.message : "Could not load menu items."));}}>Reload saved board</button>}
-      
-    </>}
+      <div className="pb-bar">
+        {isEmpty && <p className="muted text-xs">Write a note or add a dish, then post.</p>}
+        <div className="pb-bar-row">
+          <span className="pb-to"><span className="muted text-xs">To</span>
+            <span className="pb-to-wrap">
+              <button type="button" className="pb-to-btn" aria-haspopup="menu" aria-expanded={toOpen} disabled={busy} onClick={() => setToOpen(open => !open)}><span>{toLabel}</span><ChevronDown size={14} aria-hidden="true" /></button>
+              {toOpen && <div className="pb-menu" role="menu">
+                <button type="button" role="menuitemradio" aria-checked={audience === "everyone"} onClick={() => chooseAudience("everyone")}><span>Everyone</span><small>{peopleCount(teamOptions.length)}</small></button>
+                <button type="button" role="menuitemradio" aria-checked={audience === "working"} disabled={!workingIds.length} onClick={() => chooseAudience("working")}><span>Working today</span><small>{workingIds.length ? `${workingIds.length} on today's schedule` : "Nobody on today's schedule"}</small></button>
+                <button type="button" role="menuitemradio" aria-checked={audience === "pick"} onClick={() => chooseAudience("pick")}><span>Pick people</span><small>Choose names</small></button>
+              </div>}
+            </span>
+          </span>
+          <button type="button" className="btn" disabled={busy || itemsLoading || isEmpty} onClick={() => void post()}>{busy ? "Posting…" : editing ? "Post again" : "Post to the floor"}</button>
+        </div>
+        {error && <button type="button" className="btn secondary" disabled={busy} onClick={() => {void loadBoard();void refreshItems().catch(e => setError(e instanceof Error ? e.message : "Could not load menu items."));}}>Reload saved board</button>}
+      </div>
+    </div>
+    <aside className="pb-preview" aria-label="Team view">
+      <div className="pb-preview-head"><span className="section-chip">Team view</span><span className="muted text-xs">Updates as you type</span></div>
+      <div className="panel pb-card">{isEmpty ? <p className="muted text-sm">The board shows here as your team will see it.</p> : <BoardView note={note} focusIds={focusIds} entries={entries} items={items} />}</div>
+    </aside>
+  </div>;
+
+  return <section className="preshift pb-page mx-auto">
+    <p className="eyebrow muted">Manager workspace · {restaurant.name}</p>
+    <h1 className="mt-3 text-2xl font-semibold">Pre-shift</h1>
+    {serviceDate && <p className="muted mt-2 mb-5"><time dateTime={serviceDate}>{new Date(`${serviceDate}T12:00:00Z`).toLocaleDateString(undefined, {dateStyle: "full", timeZone: "UTC"})}</time></p>}
+    <Notice text={error} error /><Notice text={message} />
+    {loading ? <p role="status" className="muted py-8">Loading today’s board…</p> : !serviceDate ? <button className="btn secondary" onClick={() => void loadBoard()}>Try again</button> : postedCard ?? form}
   </section>;
 }
 
@@ -2474,7 +2476,7 @@ function Workspace({
               setMessage(`${item.name} was deleted.`);
             })}/></div></div>}</section>
           ) : (
-            restaurant && (view === "preshift" ? (can("preshift") ? <PreShiftManager key={restaurant.id} restaurant={restaurant} items={items} itemsLoading={itemsLoading} refreshItems={loadItems} startEditing={preshiftEdit} onPosted={() => navigate("home")} /> : null) : view === "library-settings" ? (can("library") ? <LibrarySettings key={restaurant.id} restaurantId={restaurant.id} taxonomy={taxonomy} items={items} onChanged={loadTaxonomy} onItemsChanged={loadItems} /> : null) : (view === "dashboard" || (view === "home" && isManager)) ? ((can("team") || isManager) ? <section className="mx-auto max-w-4xl">
+            restaurant && (view === "preshift" ? (can("preshift") ? <PreShiftManager key={restaurant.id} restaurant={restaurant} items={items} itemsLoading={itemsLoading} refreshItems={loadItems} startEditing={preshiftEdit} /> : null) : view === "library-settings" ? (can("library") ? <LibrarySettings key={restaurant.id} restaurantId={restaurant.id} taxonomy={taxonomy} items={items} onChanged={loadTaxonomy} onItemsChanged={loadItems} /> : null) : (view === "dashboard" || (view === "home" && isManager)) ? ((can("team") || isManager) ? <section className="mx-auto max-w-4xl">
               <p className="eyebrow muted">Dashboard</p>
               <h1 className="mt-3 mb-5 text-2xl font-semibold">{dashboardScope === "brand" && brand ? brand.name : restaurant.name}</h1>
               {/* The brand's owner can step back from one location to all of them. */}
