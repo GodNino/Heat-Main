@@ -147,7 +147,7 @@ export function reportEmail(report: ShiftReport, restaurantName: string, appUrl:
 <h1 style="font-size:22px;margin:0 0 4px">${escape(day)}${report.urgent ? ' <span style="font-size:13px;border:1px solid #121212;border-radius:999px;padding:2px 8px;vertical-align:middle">URGENT</span>' : ""}</h1>
 ${filled.map(([title, lines]) => `<h2 style="font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#5c5c57;margin:22px 0 6px">${escape(title)}</h2>
 <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.55">${lines.map(l => `<li style="white-space:pre-wrap">${escape(l)}</li>`).join("")}</ul>`).join("\n")}
-<p style="margin:28px 0 0"><a href="${escape(appUrl)}" style="background:#c7f24a;color:#121212;text-decoration:none;font-weight:600;padding:9px 16px;border-radius:999px;display:inline-block">Open in HEAT</a></p>
+<p style="margin:28px 0 0"><a href="${escape(appUrl)}" style="background:#2F5BEA;color:#FFFFFF;text-decoration:none;font-weight:600;padding:9px 16px;border-radius:999px;display:inline-block">Open in HEAT</a></p>
 </div>`;
   return {subject, text, html};
 }
