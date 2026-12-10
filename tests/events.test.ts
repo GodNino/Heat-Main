@@ -29,8 +29,8 @@ test("events: managers write, the team reads, payments stay with managers, chang
     const other = (await db.query<{id: string}>("insert into public.restaurants(owner_id,name) values($1,'Other') returning id", [uid(5)])).rows[0].id;
     await db.query("insert into public.restaurant_members(restaurant_id,user_id,access) values($1,$2,'{preshift}'),($1,$3,'{}'),($1,$4,'{}')", [rid, uid(2), uid(3), uid(4)]);
     const asUser = (id: number) => db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${uid(id)}',false);`);
-    const add = (r: string) => db.query<{id: string}>(`insert into public.events(restaurant_id,name,starts_at,ends_at,guests,menu,allergies,staff)
-      values($1,'Company dinner',now()+interval '7 days',now()+interval '7 days 4 hours',40,'[{"course":"First","time":"7:15 PM","items":[{"name":"Tiradito","qty":40}]}]','[{"who":"Table 2 seat 4","what":"Shellfish","plan":"Swap the starter"}]',$2) returning id`, [r, `{${uid(3)},${uid(4)}}`]);
+    const add = (r: string, status = 'confirmed') => db.query<{id: string}>(`insert into public.events(restaurant_id,name,status,starts_at,ends_at,guests,menu,allergies,staff)
+      values($1,'Company dinner','${status}',now()+interval '7 days',now()+interval '7 days 4 hours',40,'[{"course":"First","time":"7:15 PM","items":[{"name":"Tiradito","qty":40}]}]','[{"who":"Table 2 seat 4","what":"Shellfish","plan":"Swap the starter"}]',$2) returning id`, [r, `{${uid(3)},${uid(4)}}`]);
 
     // Only Pre-shift managers write; employees and other restaurants can't.
     await asUser(3);
@@ -42,9 +42,13 @@ test("events: managers write, the team reads, payments stay with managers, chang
     await db.query("insert into public.event_payments(event_id,restaurant_id,minimum_spend,deposit) values($1,$2,6500,1500)", [ev, rid]);
     await assert.rejects(db.query("insert into public.event_payments(event_id,restaurant_id,minimum_spend) values($1,$2,1)", [ev, other]), /row-level security/);
 
-    // The team reads the event but not the money; another restaurant reads nothing.
+    // A draft stays with managers (076): the manager reads it, the team doesn't.
+    await add(rid, 'draft');
+    assert.equal((await db.query("select * from public.events")).rows.length, 2);
+
+    // The team reads the confirmed event but not the draft or the money; another restaurant reads nothing.
     await asUser(3);
-    assert.equal((await db.query("select * from public.events")).rows.length, 1);
+    assert.deepEqual((await db.query<{id: string}>("select id from public.events")).rows.map(r => r.id), [ev]);
     assert.equal((await db.query("select * from public.event_payments")).rows.length, 0);
     assert.equal((await db.query("update public.events set guests = 1")).affectedRows, 0);
     await asUser(5);
