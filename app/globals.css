@@ -4606,3 +4606,16 @@ span.dash-name { text-decoration:none; }
   /* The split needs the room: past reports widen past the form's column. */
   :root:root:root:root:root:root:root section.report-wide { max-width:1100px; }
 }
+
+/* ===== Shift report: the last four boxes (Low stock, Shout-outs, For the next shift, From HEAT tonight)
+   fold to one line that says what's inside, and open with a tap. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-box { padding:0; }
+:root:root:root:root:root:root:root .report-box-head { display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:8px 16px; border:0; background:none; color:inherit; text-align:left; }
+:root:root:root:root:root:root:root .report-box-text { flex:1; min-width:0; }
+:root:root:root:root:root:root:root .report-box-text b { display:block; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root .report-box-text small { display:block; margin-top:2px; overflow:hidden; color:var(--c-muted); font-size:12px; font-weight:400; white-space:nowrap; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root .report-box-count { flex:none; padding:1px 8px; border-radius:999px; background:var(--c-raised); color:var(--c-muted); font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root .report-box-head svg { flex:none; color:var(--c-muted); transition:transform .15s; }
+:root:root:root:root:root:root:root .report-box-head[aria-expanded="true"] svg { transform:rotate(180deg); }
+:root:root:root:root:root:root:root .report-box-body { padding:0 16px 16px; }
+:root:root:root:root:root:root:root .report-box-body > .report-lines { margin-top:8px; }

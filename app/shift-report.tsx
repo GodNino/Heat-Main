@@ -61,6 +61,25 @@ const payload = (v: ReportValues) => ({
   low_stock: v.low_stock.trim(), shoutouts: v.shoutouts.trim(), next_shift: v.next_shift.trim(), notes: v.notes.trim(),
 });
 
+// A box that folds to one line: its title, what's inside (or "Tap to add"), and a count.
+// The summary comes in parts so each one can be translated on its own.
+const firstLine = (text: string) => text.trim().split("\n")[0];
+const listCount = (text: string) => text.split(/[,\n]/).map(part => part.trim()).filter(Boolean).length;
+function FoldBox({id, title, summary, count, children}: {id: string; title: string; summary: string[]; count?: number; children: ReactNode}) {
+  const [open, setOpen] = useState(false);
+  return <div className={`panel dash-panel report-box${open ? " open" : ""}`}>
+    <button type="button" className="report-box-head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
+      <span className="report-box-text">
+        <b>{title}</b>
+        <small>{summary.map((part, i) => <span key={i}>{i > 0 && " · "}<span>{part}</span></span>)}</small>
+      </span>
+      {!!count && <span className="report-box-count">{count}</span>}
+      <ChevronDown size={18} aria-hidden="true" />
+    </button>
+    {open && <div id={id} className="report-box-body">{children}</div>}
+  </div>;
+}
+
 // Urgent flags first, so an allergy incident or an injury is never one tap too far.
 const FLAG_ORDER: IssueKind[] = [...URGENT_KINDS, ...(Object.keys(ISSUE_KINDS) as IssueKind[]).filter(kind => !URGENT_KINDS.includes(kind))];
 
@@ -159,26 +178,27 @@ function ReportForm({initial, before, after, busy, error, submitText, footer, se
       </div>)}
     </div>
 
-    <div className="panel dash-panel">
-      <p className="report-label">Low stock / to order{lowStock.length > 0 && <span className="report-from">From pre-shift</span>}</p>
-      {lowStock.length > 0 && <div className="report-chips report-suggest">{lowStock.map(item => { const on = hasItem(v.low_stock, item); return <button key={item} type="button" className={`report-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => set({low_stock: toggleItem(v.low_stock, item)})}>{on ? <Check size={13} /> : <Plus size={13} />}{item}</button>; })}</div>}
+    <FoldBox id="report-box-low" title="Low stock / to order" count={listCount(v.low_stock)}
+      summary={v.low_stock.trim() ? [firstLine(v.low_stock)] : ["Tap to add", ...(lowStock.length ? [`${lowStock.length} from pre-shift`] : [])]}>
+      {lowStock.length > 0 && <div className="report-chips report-suggest">{lowStock.map(item => { const on = hasItem(v.low_stock, item); return <button key={item} type="button" className={`report-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => setV(current => ({...current, low_stock: toggleItem(current.low_stock, item)}))}>{on ? <Check size={13} /> : <Plus size={13} />}{item}</button>; })}</div>}
       <textarea id="report-low" aria-label="Low stock / to order" rows={2} maxLength={1000} placeholder="e.g. Uni, yuzu, Albariño" value={v.low_stock} onChange={e => set({low_stock: e.target.value})} />
-    </div>
+    </FoldBox>
 
-    <div className="panel dash-panel">
-      <p className="report-label">Shout-outs{roster.length > 0 && <span className="report-from">Who worked tonight</span>}</p>
+    <FoldBox id="report-box-shout" title="Shout-outs" count={shout.names.length}
+      summary={v.shoutouts.trim() ? [firstLine(v.shoutouts)] : ["Tap to add", ...(roster.length ? [`${roster.length} ${roster.length === 1 ? "person" : "people"} worked tonight`] : [])]}>
       {roster.length > 0 && <div className="report-chips report-suggest">{roster.map(name => { const on = shout.names.includes(name); return <button key={name} type="button" className={`report-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggleName(name)}>{on ? <Check size={13} /> : <Plus size={13} />}{name}</button>; })}</div>}
       <textarea id="report-shout" aria-label="Shout-outs" rows={2} maxLength={900} placeholder={roster.length ? (shout.names.length ? "Why (optional)" : "Tap a name, or write who did great") : "Who did great today"}
         value={roster.length ? whyText : v.shoutouts} onChange={e => roster.length ? setWhy(e.target.value) : set({shoutouts: e.target.value})} />
-    </div>
+    </FoldBox>
 
-    <div className="panel dash-panel">
-      <Field label="For the next shift"><textarea id="report-next" rows={3} maxLength={1000} placeholder="What the opening manager needs to know" value={v.next_shift} onChange={e => set({next_shift: e.target.value})} /></Field>
+    <FoldBox id="report-box-next" title="For the next shift"
+      summary={v.next_shift.trim() ? [firstLine(v.next_shift)] : v.notes.trim() ? [firstLine(v.notes)] : ["Tap to add"]}>
+      <textarea id="report-next" aria-label="For the next shift" rows={3} maxLength={1000} placeholder="What the opening manager needs to know" value={v.next_shift} onChange={e => set({next_shift: e.target.value})} />
       <div className="report-folds"><div className="report-fold">
         <button type="button" className="report-fold-head" aria-expanded={moreOpen} aria-controls="report-notes" onClick={() => setMoreOpen(o => !o)}><span>Anything else</span><ChevronDown size={18} aria-hidden="true" /></button>
         {moreOpen && <textarea id="report-notes" aria-label="Anything else" rows={4} maxLength={4000} placeholder="Write it the way you always have" value={v.notes} onChange={e => set({notes: e.target.value})} />}
       </div></div>
-    </div>
+    </FoldBox>
 
     {after}
 
@@ -192,6 +212,16 @@ function ReportForm({initial, before, after, busy, error, submitText, footer, se
       {footer && <p className="muted text-center text-xs">{footer}</p>}
     </div>
   </form>;
+}
+
+// HEAT's lines, short enough for a folded box: "86'd: Toro, Uni · Checklists 18 of 20 · 5 on the floor".
+function heatSummary(from: FromHeat) {
+  const parts: string[] = [];
+  const out = from.eighty_six ?? [];
+  if (out.length) parts.push(`86'd or low: ${out.slice(0, 2).map(e => e.name).join(", ")}${out.length > 2 ? ` +${out.length - 2}` : ""}`);
+  if (from.checklists?.total) parts.push(`Checklists ${from.checklists.done} of ${from.checklists.total}`);
+  if (from.on_floor?.length) parts.push(`${from.on_floor.length} on the floor`);
+  return parts.length ? parts : ["Nothing recorded today"];
 }
 
 // The time of day on this device: "11:42 PM".
@@ -330,13 +360,13 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
     </>}
     after={<>
       {showRecipients && <Recipients restaurant={restaurant} />}
-      <div className="panel dash-panel">
-        <SectionInfo heading="From HEAT tonight">Added to the report for you from tonight's pre-shift, checklists and quizzes. Nothing to type.</SectionInfo>
+      <FoldBox id="report-box-heat" title="From HEAT tonight" summary={draftError ? ["Couldn't load"] : !draft ? ["Loading…"] : heatSummary(draft)}>
+        <p className="muted text-sm">Added to the report for you from tonight's pre-shift, checklists and quizzes. Nothing to type.</p>
         {draftError ? <p className="muted mt-3">{draftError}</p>
           : !draft ? <p className="muted mt-3" role="status">Loading…</p>
           : known.length ? <ul className="report-lines">{known.map(line => <li key={line}>{line}</li>)}</ul>
           : <p className="muted mt-3">No pre-shift, checklists or quizzes recorded today.</p>}
-      </div>
+      </FoldBox>
     </>} />;
 }
 
