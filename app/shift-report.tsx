@@ -336,7 +336,7 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
   const another = () => {
     clearTimeout(timer.current);
     try { localStorage.removeItem(draftKey); } catch {}
-    const fresh = {...emptyReport(), label: SERVICES.find(s => s !== sentLabel && s !== "Brunch") ?? SERVICES.find(s => s !== sentLabel) ?? ""};
+    const fresh = {...emptyReport(), label: SERVICES.find(s => s !== sentLabel && s !== "Brunch" && s !== "All day") ?? SERVICES.find(s => s !== sentLabel) ?? ""};
     opened.current = JSON.stringify(fresh);
     setInitial(fresh); setSentAt(null); setSavedAt(null); setSentLabel(""); setFormKey(k => k + 1);
   };

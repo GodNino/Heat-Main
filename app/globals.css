@@ -4619,3 +4619,7 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .report-box-head[aria-expanded="true"] svg { transform:rotate(180deg); }
 :root:root:root:root:root:root:root .report-box-body { padding:0 16px 16px; }
 :root:root:root:root:root:root:root .report-box-body > .report-lines { margin-top:8px; }
+
+/* ===== Shift report: the service chips (Brunch, Lunch, Dinner, All day) wrap to a second line on a narrow
+   phone instead of scrolling sideways. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-service .category-tabs { flex-wrap:wrap; overflow-x:visible; }

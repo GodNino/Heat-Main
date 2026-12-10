@@ -15,7 +15,8 @@ export const ISSUE_KINDS = {
 export type IssueKind = keyof typeof ISSUE_KINDS;
 export const URGENT_KINDS: readonly IssueKind[] = ["allergy", "injury"];
 
-export const SERVICES = ["Brunch", "Lunch", "Dinner"] as const;
+// "All day" is for a single report covering the whole day instead of one per service.
+export const SERVICES = ["Brunch", "Lunch", "Dinner", "All day"] as const;
 
 export type FromHeat = {
   eighty_six?: {name: string; status: string; detail?: string}[];
