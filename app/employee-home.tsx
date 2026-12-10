@@ -22,6 +22,35 @@ export function shiftAge(at: string) {
  const hours = Math.round(mins / 60);
  return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
 }
+// Today's board, grouped the way a server reads it before service: the note, then what's out, what's
+// running low, what to push, and what changed or is new. One line per dish, its detail on the right.
+// The manager's preview, the posted board and each employee's home all show this same card body.
+export const BOARD_GROUPS: {key: ShiftBoardEntry["status"] | "push"; label: string; tone: string}[] = [
+ {key: "86", label: "Out tonight", tone: "out"}, {key: "low", label: "Running low", tone: "low"}, {key: "push", label: "Push tonight", tone: "push"},
+ {key: "change", label: "Changed", tone: ""}, {key: "new", label: "New", tone: ""},
+];
+export function BoardView({note, focusIds, entries, items, onItem}: {note: string; focusIds: string[]; entries: ShiftBoardEntry[]; items: MenuItem[]; onItem?: (item: MenuItem) => void}) {
+ const rows = (key: string) => key === "push" ? focusIds.map(id => ({id, detail: ""})) : entries.filter(entry => entry.status === key).map(entry => ({id: entry.menu_item_id, detail: entry.detail}));
+ return <div className="pb-board">
+  {note.trim() && <p className="pb-note">{note}</p>}
+  {BOARD_GROUPS.map(group => {
+   const list = rows(group.key);
+   if (!list.length) return null;
+   return <section key={group.key} className={`pb-group${group.tone ? ` ${group.tone}` : ""}`} aria-label={group.label}>
+    <h3><span className="pb-dot" aria-hidden="true" />{group.label}</h3>
+    {list.map(row => {
+     const item = items.find(i => i.id === row.id);
+     const name = item?.name ?? "Menu item unavailable";
+     const right = row.detail || (group.key === "push" && onItem && item ? "Tap for the pitch ›" : "");
+     return onItem && item
+      ? <button key={row.id} type="button" className="pb-row" onClick={() => onItem(item)}><b data-no-translate>{name}</b>{right && <span data-no-translate={row.detail ? true : undefined}>{right}</span>}</button>
+      : <div key={row.id} className="pb-row"><b data-no-translate={item ? true : undefined}>{name}</b>{right && <span data-no-translate={row.detail ? true : undefined}>{right}</span>}</div>;
+    })}
+   </section>;
+  })}
+ </div>;
+}
+
 export type ShiftBoardResponse = {service_date: string; board: {id: string; restaurant_id: string; service_date: string; note: string; focus_item_id: string | null; focus_item_ids?: string[] | null; entries: ShiftBoardEntry[]; posted_by?: string | null; posted_by_name?: string | null; created_at?: string | null; updated_at?: string | null} | null};
 
 function EmployeeShiftBoard({restaurantId, items, onFocusQuiz, onBoardItem, canDownload, restaurantName}: {restaurantId: string; items: MenuItem[]; onFocusQuiz: (item: MenuItem) => void; onBoardItem: (item: MenuItem) => void; canDownload: boolean; restaurantName: string}) {
@@ -56,18 +85,9 @@ function EmployeeShiftBoard({restaurantId, items, onFocusQuiz, onBoardItem, canD
  const edited=!!board.created_at&&!!board.updated_at&&new Date(board.updated_at).getTime()-new Date(board.created_at).getTime()>5000;
  const stamped=board.updated_at?shiftAge(board.updated_at):'';
  if(!board.note.trim()&&!focusIds.length&&!board.entries.length)return null;
- return <section className="panel mb-7 p-5" aria-label="Today’s pre-shift board">
-  <div className="flex items-start justify-between gap-3"><p className="eyebrow text-heat">Pre-shift board</p>{canDownload&&<DownloadSheet label="Download today’s board" build={async () => preshiftSheet({serviceDate: board.service_date, note: board.note, postedBy, updated: board.updated_at, focus: focusItems.map(item => item.name), groups: Object.entries(SHIFT_STATUS_LABELS).map(([status, label]) => ({label, entries: board.entries.filter(entry => entry.status === status).map(entry => ({name: items.find(item => item.id === entry.menu_item_id)?.name ?? "Menu item unavailable", status, detail: entry.detail}))}))}, {restaurant: restaurantName})} />}</div>
-  <h2 className="mt-2 text-xl font-semibold"><time dateTime={board.service_date}>{new Date(`${board.service_date}T12:00:00Z`).toLocaleDateString(undefined,{dateStyle:'full',timeZone:'UTC'})}</time></h2>
-  {(postedBy||stamped)&&<p className="muted mt-1 text-sm">{postedBy?`Posted by ${postedBy}`:'Posted'}{stamped&&<> · {edited?<span className="font-semibold text-heat">updated {stamped}</span>:stamped}</>}</p>}
-  {board.note.trim()&&<div className="mt-4 border-l-2 border-heat bg-raised p-4"><h3 className="font-semibold">Note to the floor</h3><p className="mt-2 whitespace-pre-wrap">{board.note}</p></div>}
-  {(!!focusItems.length||!!board.entries.length)&&<div className="board-pills mt-4">
-  {focusItems.map(item=><button key={item.id} className="board-pill" onClick={()=>onBoardItem(item)}>{item.name} · Focus</button>)}
-  {(Object.keys(SHIFT_STATUS_LABELS) as (keyof typeof SHIFT_STATUS_LABELS)[]).flatMap(status=>board.entries.filter(entry=>entry.status===status)).map(entry=>{
-   const item=items.find(item=>item.id===entry.menu_item_id);
-   return <button key={entry.menu_item_id} className={`board-pill${entry.status==='86'?' out':entry.status==='low'?' low':''}`} disabled={!item} onClick={()=>item&&onBoardItem(item)}>{item?.name??'Menu item unavailable'} · {SHIFT_STATUS_LABELS[entry.status]}{item&&entry.detail?<><span className="dot">·</span><span className="detail">{entry.detail}</span></>:null}</button>;
-  })}
- </div>}
+ return <section className="panel mb-7 p-5 pb-card" aria-label="Today’s pre-shift board">
+  <div className="pb-stamp"><span className="section-chip">Pre-shift</span><span className="muted text-sm">{postedBy?`Posted by ${postedBy}`:'Posted'}{stamped&&<> · {edited?<span className="font-semibold">updated {stamped}</span>:stamped}</>}</span>{canDownload&&<DownloadSheet label="Download today’s board" build={async () => preshiftSheet({serviceDate: board.service_date, note: board.note, postedBy, updated: board.updated_at, focus: focusItems.map(item => item.name), groups: Object.entries(SHIFT_STATUS_LABELS).map(([status, label]) => ({label, entries: board.entries.filter(entry => entry.status === status).map(entry => ({name: items.find(item => item.id === entry.menu_item_id)?.name ?? "Menu item unavailable", status, detail: entry.detail}))}))}, {restaurant: restaurantName})} />}</div>
+  <BoardView note={board.note} focusIds={focusItems.map(item=>item.id)} entries={board.entries} items={items} onItem={onBoardItem}/>
  </section>;
 }
 

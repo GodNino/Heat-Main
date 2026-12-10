@@ -4283,3 +4283,74 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map:not(.tn-zoom) .fs-area { font-size:20px; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .tn-card { position:relative; width:auto; max-width:none; max-height:none; margin-top:14px; border:1px solid var(--c-line-5); border-radius:16px; box-shadow:none; }
 }
+
+/* ===== Pre-shift, redesigned (Dec 2026): one card to write the board, who gets it and Post kept at the bottom
+   of the screen, the team's view beside the form on a wide screen, and the posted board in place of the form.
+   The board itself (.pb-board) is grouped: the note, Out tonight, Running low, Push tonight, Changed, New.
+   It is the same on the manager's preview, the posted card and each employee's home.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-page { max-width:1080px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; align-items:start; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-preview { display:none; }
+@media (min-width: 1100px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-layout { grid-template-columns:minmax(0,1fr) 340px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-preview { display:grid; gap:8px; position:sticky; top:14px; }
+}
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-preview-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-preview-head .section-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-main { display:grid; gap:14px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-main > .panel, :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-preview .panel { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-form { display:grid; gap:14px; padding:16px; border-radius:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-block { display:grid; gap:8px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-block + .pb-block { border-top:1px solid var(--c-line-5); padding-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-label { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-label label { margin:0; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-label small { font-size:12px; font-weight:400; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-chips { display:flex; flex-wrap:wrap; gap:6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-entries { display:grid; margin:0; padding:0; list-style:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-entry { display:grid; gap:8px; padding:14px 0; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-entry:first-child { border-top:0; padding-top:6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-entry-top { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:30px; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-entry-top b { font-weight:600; min-width:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-status { flex-wrap:wrap; gap:6px; margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-status button { min-height:30px; height:30px; padding:0 12px; font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-bar { position:sticky; bottom:0; z-index:6; display:grid; gap:8px; padding:14px 16px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-bar-row { display:flex; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-bar-row > .btn { flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-to { flex:1; display:flex; align-items:center; gap:6px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-to-wrap { position:relative; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-to-btn { display:inline-flex; align-items:center; gap:6px; max-width:100%; height:30px; padding:0 12px; border:1px solid var(--c-text); border-radius:999px; background:transparent; color:var(--c-text); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-to-btn span { overflow:hidden; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-menu { position:absolute; left:0; bottom:38px; z-index:8; display:grid; gap:2px; min-width:240px; padding:6px; border:1px solid var(--c-text); border-radius:14px; background:var(--c-surface); box-shadow:0 10px 24px rgb(0 0 0 / .18); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-menu button { display:flex; justify-content:space-between; align-items:center; gap:14px; min-height:36px; padding:0 10px; border:0; border-radius:8px; background:transparent; color:var(--c-text); font-size:13px; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-menu button small { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-menu button[aria-checked="true"] { background:var(--c-raised); font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-menu button:disabled { opacity:.5; cursor:default; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-editing { display:grid; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-grow { flex:1; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-card { display:grid; gap:14px; padding:16px; border-radius:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-posted { max-width:640px; margin:0 auto; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-stamp { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-stamp .section-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-ok { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-tick { display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--lime); color:#1B1C1A; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-board { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-note { margin:0; padding:14px 16px; border-radius:12px; background:var(--c-raised); font-size:15px; line-height:1.45; white-space:pre-wrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group { display:grid; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group h3 { display:flex; align-items:center; gap:8px; margin:0 0 4px; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-dot { width:8px; height:8px; border-radius:50%; background:var(--c-muted); flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group.out h3 { color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group.out .pb-dot { background:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group.low .pb-dot { background:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group.push .pb-dot { background:var(--lime); box-shadow:0 0 0 1px #1B1C1A; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-row { display:flex; justify-content:space-between; align-items:center; gap:14px; width:100%; min-height:36px; padding:0; border:0; border-top:1px solid var(--c-line-5); background:transparent; color:var(--c-text); font-size:13px; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group h3 + .pb-row { border-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root button.pb-row { cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-row b { font-weight:600; min-width:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-row span { color:var(--c-muted); text-align:right; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group.out .pb-row b { text-decoration:line-through; text-decoration-color:var(--c-fail); }
+@media (min-width: 900px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-posted .pb-board { grid-template-columns:1fr 1fr; column-gap:20px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-posted .pb-note { grid-column:1 / -1; }
+}
