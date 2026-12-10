@@ -4562,3 +4562,47 @@ span.dash-name { text-decoration:none; }
 @media (max-width:767px) {
   :root:root:root:root:root:root:root .report-bar { bottom:calc(65px + env(safe-area-inset-bottom)); }
 }
+
+/* ===== Shift report, past reports (Dec 2026): the last 7 days as bars (covers) with a dot per service
+   (green great, grey OK, red rough; a ring when urgent), Urgent / With comps filters, number tiles on each
+   report, and on a computer the list on the left with the open report on the right.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-week-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
+:root:root:root:root:root:root:root .report-week-head .report-label { margin:0; }
+:root:root:root:root:root:root:root .report-week-sum { margin:0; color:var(--c-muted); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root .report-week-days { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:8px; margin-top:14px; }
+:root:root:root:root:root:root:root .report-day { display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0; padding:0; border:0; background:none; color:var(--c-text); }
+:root:root:root:root:root:root:root .report-day:disabled { cursor:default; color:var(--c-muted); }
+:root:root:root:root:root:root:root .report-day > b { font-size:12px; font-weight:700; }
+:root:root:root:root:root:root:root .report-day-bar { display:flex; align-items:flex-end; justify-content:center; width:100%; height:96px; }
+:root:root:root:root:root:root:root .report-day-bar i { display:block; width:100%; max-width:40px; border-radius:8px 8px 4px 4px; background:var(--c-heat-bg-3); }
+:root:root:root:root:root:root:root .report-day:not(:disabled):hover .report-day-bar i { background:var(--lime); }
+:root:root:root:root:root:root:root .report-day-dots { display:flex; justify-content:center; gap:3px; min-height:10px; }
+:root:root:root:root:root:root:root .report-day-dots i, :root:root:root:root:root:root:root .report-mood-tag::before { display:block; width:10px; height:10px; border-radius:50%; background:var(--c-line-5); }
+:root:root:root:root:root:root:root .report-day-dots i.mood-great, :root:root:root:root:root:root:root .report-mood-tag.mood-great::before { background:var(--c-pass); }
+:root:root:root:root:root:root:root .report-day-dots i.mood-rough, :root:root:root:root:root:root:root .report-mood-tag.mood-rough::before { background:var(--c-fail); }
+:root:root:root:root:root:root:root .report-day-dots i.urgent { box-shadow:0 0 0 2px var(--c-surface), 0 0 0 3.5px var(--c-fail); }
+:root:root:root:root:root:root:root .report-day small { color:var(--c-muted); font-size:11px; font-weight:600; white-space:nowrap; }
+:root:root:root:root:root:root:root .report-filters { margin:0 0 14px; }
+:root:root:root:root:root:root:root .report-list { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+:root:root:root:root:root:root:root .report-list > li { margin:0; }
+:root:root:root:root:root:root:root .report-card.selected { border-color:var(--lime); box-shadow:inset 3px 0 0 var(--lime); }
+:root:root:root:root:root:root:root .report-comp-tag { flex:none; padding:1px 8px; border-radius:999px; background:var(--c-raised); color:var(--c-muted); font-size:11px; font-weight:600; }
+:root:root:root:root:root:root:root .report-tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:12px; }
+:root:root:root:root:root:root:root .report-tile { padding:12px; border:1px solid var(--c-line); border-radius:12px; background:var(--c-bg); min-width:0; }
+:root:root:root:root:root:root:root .report-tile span { display:block; color:var(--c-muted); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+:root:root:root:root:root:root:root .report-tile b { display:block; margin-top:4px; font-size:20px; font-weight:700; }
+:root:root:root:root:root:root:root .report-tile small { display:block; margin-top:2px; font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root .report-tile .up { color:var(--c-pass); }
+:root:root:root:root:root:root:root .report-tile .down { color:var(--c-fail); }
+:root:root:root:root:root:root:root .report-tiles-note { margin:6px 0 0; color:var(--c-muted); font-size:11px; }
+:root:root:root:root:root:root:root .report-split { display:grid; grid-template-columns:minmax(0, 340px) minmax(0, 1fr); gap:20px; align-items:start; }
+:root:root:root:root:root:root:root .report-detail { padding:20px; }
+:root:root:root:root:root:root:root .report-detail .report-body { padding:14px 0 0; border-top:0; }
+:root:root:root:root:root:root:root .report-detail-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root .report-detail-head h2 { margin:0; font-size:20px; font-weight:700; }
+:root:root:root:root:root:root:root .report-mood-tag { display:inline-flex; align-items:center; gap:6px; padding:1px 10px 1px 8px; border-radius:999px; background:var(--c-raised); font-size:12px; font-weight:600; }
+@media (min-width:1024px) {
+  /* The split needs the room: past reports widen past the form's column. */
+  :root:root:root:root:root:root:root section.report-wide { max-width:1100px; }
+}

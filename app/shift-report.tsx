@@ -32,7 +32,7 @@ export function ShiftReports({restaurant, restaurants, brand, ownsBrand, canWrit
     // Whoever writes the report changes who gets it from beside the Submit button.
     ...(canManageRecipients && !canWrite ? [["recipients", "Who gets it"] as [Tab, string]] : []),
   ];
-  return <section className="mx-auto max-w-3xl">
+  return <section className={`mx-auto max-w-3xl${tab === "past" ? " report-wide" : ""}`}>
     <p className="eyebrow muted">{`Shift report · ${restaurant.name}`}</p>
     <h1 className="mt-3 mb-5 text-2xl font-semibold">End of shift</h1>
     {tabs.length > 1 && <div className="library-switch report-switch mb-5" aria-label="Shift report">
@@ -343,6 +343,51 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
 // "Oct 21, 10:14 AM": when a report was last changed.
 const stamp = (iso: string) => new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
 
+// A computer screen: the list on the left and the open report on the right.
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1024px)");
+    const update = () => setWide(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
+// The last seven nights at a glance: covers each day, how each service went, urgent ones marked.
+function WeekStrip({reports, onPick}: {reports: ShiftReport[]; onPick: (report: ShiftReport) => void}) {
+  const today = serviceDate();
+  const days = [6, 5, 4, 3, 2, 1, 0].map(n => weekBefore(today, n));
+  const byDay = days.map(day => reports.filter(report => report.service_date === day).sort((a, b) => SERVICES.indexOf(a.label as typeof SERVICES[number]) - SERVICES.indexOf(b.label as typeof SERVICES[number])));
+  const coversOf = (list: ShiftReport[]) => list.reduce((sum, report) => sum + (report.covers ?? 0), 0);
+  const most = Math.max(1, ...byDay.map(coversOf));
+  const week = byDay.flat();
+  const covers = coversOf(week), sales = week.reduce((sum, report) => sum + (Number(report.sales) || 0), 0), comps = week.reduce((sum, report) => sum + compTotal(report), 0);
+  const label = (day: string) => { const [y, m, d] = day.split("-").map(Number); return [new Date(y, m - 1, d).toLocaleDateString("en-US", {weekday: "short"}), String(d)]; };
+  return <div className="panel dash-panel report-week">
+    <div className="report-week-head">
+      <p className="report-label">Last 7 days</p>
+      {week.length > 0 && <p className="report-week-sum">
+        <span>{`${covers} covers`}</span>{sales > 0 && <> · <span>{money(sales)}</span></>}{comps > 0 && <> · <span>{`${money(comps)} in comps`}</span></>}
+      </p>}
+    </div>
+    <div className="report-week-days">{days.map((day, i) => {
+      const list = byDay[i];
+      const n = coversOf(list);
+      const [weekday, date] = label(day);
+      return <button key={day} type="button" className="report-day" disabled={!list.length} onClick={() => list[0] && onPick(list[0])}
+        aria-label={`${serviceDay(day)}: ${list.length ? list.map(r => `${r.label}, ${MOODS[r.mood]}${r.urgent ? ", urgent" : ""}`).join("; ") : "no report"}`}>
+        <b>{list.length ? (n || "·") : "—"}</b>
+        <span className="report-day-bar"><i style={{height: `${list.length ? Math.max(6, n / most * 100) : 4}%`}} /></span>
+        <span className="report-day-dots" aria-hidden="true">{list.map(r => <i key={r.id} className={`mood-${r.mood}${r.urgent ? " urgent" : ""}`} />)}</span>
+        <small aria-hidden="true"><span>{weekday}</span> {date}</small>
+      </button>;
+    })}</div>
+  </div>;
+}
+
 function PastReports({restaurant, restaurants, brand, canEdit, canDeleteAny, canWrite, setMessage}: {
   restaurant: Restaurant; restaurants: Restaurant[]; brand?: Organization; canEdit: boolean; canDeleteAny: boolean; canWrite: boolean; setMessage: (text: string) => void;
 }) {
@@ -351,8 +396,10 @@ function PastReports({restaurant, restaurants, brand, canEdit, canDeleteAny, can
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "urgent" | "comps">("all");
   const [me, setMe] = useState("");
   const [reload, setReload] = useState(0);
+  const wide = useWide();
   useEffect(() => { void supabase!.auth.getUser().then(({data}) => setMe(data.user?.id ?? "")); }, []);
   useEffect(() => {
     let live = true;
@@ -367,6 +414,18 @@ function PastReports({restaurant, restaurants, brand, canEdit, canDeleteAny, can
     return () => {live = false;};
   }, [restaurant.id, scope, brand, reload]);
   const nameOf = (id: string) => restaurants.find(r => r.id === id)?.name ?? "";
+  const shown = (reports ?? []).filter(report => filter === "urgent" ? report.urgent : filter === "comps" ? compTotal(report) > 0 : true);
+  // On a computer one report is always open beside the list.
+  const current = wide ? shown.find(report => report.id === open) ?? shown[0] : null;
+  const lastWeekOf = (report: ShiftReport) => reports?.find(r => r.restaurant_id === report.restaurant_id && r.label === report.label && r.service_date === weekBefore(report.service_date));
+  const pick = (report: ShiftReport) => { setFilter("all"); setOpen(report.id); setEditing(null); if (!wide) setTimeout(() => document.getElementById(`report-${report.id}`)?.scrollIntoView({block: "start", behavior: "smooth"}), 50); };
+  const body = (report: ShiftReport) => <ReportBody report={report} lastWeek={lastWeekOf(report)} restaurantName={nameOf(report.restaurant_id) || restaurant.name}
+    canEdit={report.restaurant_id === restaurant.id && canEdit} canDelete={report.restaurant_id === restaurant.id && (canDeleteAny || (canWrite && report.submitted_by === me))}
+    onEdit={() => setEditing(report.id)}
+    onDeleted={() => {setOpen(null);setMessage("Report deleted.");setReload(n => n + 1);}} />;
+  const edit = (report: ShiftReport) => <EditReport report={report} onCancel={() => setEditing(null)} onSaved={message => {setEditing(null);setMessage(message);setReload(n => n + 1);}} />;
+  const urgentCount = (reports ?? []).filter(report => report.urgent).length;
+  const compCount = (reports ?? []).filter(report => compTotal(report) > 0).length;
   return <div>
     {brand && <div className="library-switch report-switch mb-4" aria-label="Which reports">
       <button type="button" aria-pressed={scope === "location"} onClick={() => setScope("location")}>{restaurant.name}</button>
@@ -375,30 +434,73 @@ function PastReports({restaurant, restaurants, brand, canEdit, canDeleteAny, can
     {error ? <p className="panel p-5 muted">{error.includes("shift_report") ? "Shift reports need database update 038." : error}</p>
       : !reports ? <p className="muted" role="status">Loading…</p>
       : !reports.length ? <p className="panel p-5 muted">No reports yet. The first one appears here after tonight's service.</p>
-      : <ul className="space-y-2">{reports.map(report => {
-        const expanded = open === report.id;
-        const facts = [MOODS[report.mood], report.covers !== null ? `${report.covers} covers` : "", money(report.sales) ?? "", report.issues.length ? `${report.issues.length} ${report.issues.length === 1 ? "issue" : "issues"}` : ""].filter(Boolean);
-        const here = report.restaurant_id === restaurant.id;
-        if (editing === report.id) return <li key={report.id}><EditReport report={report} onCancel={() => setEditing(null)} onSaved={message => {setEditing(null);setMessage(message);setReload(n => n + 1);}} /></li>;
-        return <li key={report.id} className="panel report-card">
-          <button type="button" className="report-head" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : report.id)}>
-            <span className="min-w-0 flex-1">
-              <b>{serviceDay(report.service_date)} · {report.label}{scope === "brand" ? ` · ${nameOf(report.restaurant_id)}` : ""}</b>
-              <small>{facts.join(" · ")}</small>
-            </span>
-            {report.urgent && <span className="report-urgent">Urgent</span>}
-          </button>
-          {expanded && <ReportBody report={report} restaurantName={nameOf(report.restaurant_id) || restaurant.name}
-            canEdit={here && canEdit} canDelete={here && (canDeleteAny || (canWrite && report.submitted_by === me))}
-            onEdit={() => setEditing(report.id)}
-            onDeleted={() => {setOpen(null);setMessage("Report deleted.");setReload(n => n + 1);}} />}
-        </li>;
-      })}</ul>}
+      : <>
+        <WeekStrip reports={reports} onPick={pick} />
+        <div className={wide ? "report-split" : undefined}>
+          <div>
+            {(urgentCount > 0 || compCount > 0) && <div className="report-chips report-filters" role="radiogroup" aria-label="Which reports">
+              {([["all", "All"], ...(urgentCount ? [["urgent", "Urgent"]] : []), ...(compCount ? [["comps", "With comps"]] : [])] as [typeof filter, string][]).map(([key, text]) =>
+                <button key={key} type="button" role="radio" aria-checked={filter === key} className={`report-chip${filter === key ? " on" : ""}`} onClick={() => setFilter(key)}>{text}</button>)}
+            </div>}
+            {!shown.length ? <p className="panel p-5 muted">No reports like that in the last 30.</p>
+              : <ul className="report-list">{shown.map(report => {
+              const expanded = wide ? current?.id === report.id : open === report.id;
+              const comps = compTotal(report);
+              const facts = [MOODS[report.mood], report.covers !== null ? `${report.covers} covers` : "", money(report.sales) ?? "", report.issues.length ? `${report.issues.length} ${report.issues.length === 1 ? "issue" : "issues"}` : ""].filter(Boolean);
+              if (!wide && editing === report.id) return <li key={report.id}>{edit(report)}</li>;
+              return <li key={report.id} id={`report-${report.id}`} className={`panel report-card${wide && expanded ? " selected" : ""}`}>
+                <button type="button" className="report-head" aria-expanded={expanded} onClick={() => { setEditing(null); setOpen(!wide && expanded ? null : report.id); }}>
+                  <span className="min-w-0 flex-1">
+                    <b>{serviceDay(report.service_date)} · {report.label}{scope === "brand" ? ` · ${nameOf(report.restaurant_id)}` : ""}</b>
+                    <small>{facts.join(" · ")}</small>
+                  </span>
+                  {comps > 0 && <span className="report-comp-tag">{`${money(comps)} comp`}</span>}
+                  {report.urgent && <span className="report-urgent">Urgent</span>}
+                </button>
+                {!wide && expanded && body(report)}
+              </li>;
+            })}</ul>}
+          </div>
+          {wide && current && <div className="panel report-detail">
+            {editing === current.id ? edit(current) : <>
+              <div className="report-detail-head">
+                <h2>{serviceDay(current.service_date)} · {current.label}{scope === "brand" ? ` · ${nameOf(current.restaurant_id)}` : ""}</h2>
+                <span className={`report-mood-tag mood-${current.mood}`}>{MOODS[current.mood]}</span>
+                {current.urgent && <span className="report-urgent">Urgent</span>}
+              </div>
+              {body(current)}
+            </>}
+          </div>}
+        </div>
+      </>}
   </div>;
 }
 
-function ReportBody({report, restaurantName, canEdit, canDelete, onEdit, onDeleted}: {
-  report: ShiftReport; restaurantName: string; canEdit: boolean; canDelete: boolean; onEdit: () => void; onDeleted: () => void;
+// The night's numbers, each next to the same service a week before.
+function Tiles({report, lastWeek}: {report: ShiftReport; lastWeek?: ShiftReport}) {
+  const sales = report.sales === null || report.sales === "" ? null : Number(report.sales);
+  const lastSales = lastWeek?.sales === null || lastWeek?.sales === undefined || lastWeek.sales === "" ? null : Number(lastWeek.sales);
+  const per = (s: number | null, c: number | null) => s && c ? s / c : null;
+  const comps = compTotal(report);
+  const tiles: {label: string; value: string; moved: ReturnType<typeof change>; note?: string}[] = [];
+  if (report.covers !== null) tiles.push({label: "Covers", value: String(report.covers), moved: change(report.covers, lastWeek?.covers)});
+  if (sales !== null) tiles.push({label: "Sales", value: money(sales) ?? "", moved: change(sales, lastSales)});
+  const p = per(sales, report.covers), lastP = per(lastSales, lastWeek?.covers ?? null);
+  if (p) tiles.push({label: "Per cover", value: money(p) ?? "", moved: change(p, lastP)});
+  if (comps > 0) tiles.push({label: "Comps", value: money(comps) ?? "", moved: null});
+  if (!tiles.length) return null;
+  return <div>
+    <div className="report-tiles">{tiles.map(tile => <div key={tile.label} className="report-tile">
+      <span>{tile.label}</span>
+      <b>{tile.value}</b>
+      {tile.moved && <small className={tile.moved.pct >= 0 ? "up" : "down"}>{tile.moved.text}</small>}
+    </div>)}</div>
+    {tiles.some(tile => tile.moved) && <p className="report-tiles-note">Arrows compare with the same service a week before.</p>}
+  </div>;
+}
+
+function ReportBody({report, lastWeek, restaurantName, canEdit, canDelete, onEdit, onDeleted}: {
+  report: ShiftReport; lastWeek?: ShiftReport; restaurantName: string; canEdit: boolean; canDelete: boolean; onEdit: () => void; onDeleted: () => void;
 }) {
   const [names, setNames] = useState<{written_by: string; changed_by: string | null} | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -436,6 +538,7 @@ function ReportBody({report, restaurantName, canEdit, canDelete, onEdit, onDelet
   ];
   const filled = sections.filter(([, lines]) => lines.length);
   return <div className="report-body">
+    <Tiles report={report} lastWeek={lastWeek} />
     {names && <p className="muted text-xs">{`Written by ${names.written_by}`}{names.changed_by && report.updated_at ? ` · ${`Last changed by ${names.changed_by}, ${stamp(report.updated_at)}`}` : ""}</p>}
     {filled.length ? filled.map(([title, lines]) => <div key={title}>
       <p className="eyebrow muted">{title}</p>
