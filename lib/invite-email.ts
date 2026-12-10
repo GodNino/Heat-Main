@@ -35,12 +35,12 @@ export function inviteEmail(m: InviteEmail) {
   const html = `<!doctype html><html lang="${m.lang}"><body style="margin:0;background:#eeeee8;font-family:Helvetica,Arial,sans-serif;color:#1B1C1A">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e3e3dd">
-<tr><td style="background:#141414;color:#f3f3f0;padding:20px;font-size:22px;font-weight:700">heat<span style="color:#C7F23A">.</span></td></tr>
+<tr><td style="background:#0C111C;color:#EEF2F8;padding:20px;font-size:22px;font-weight:700">heat<span style="color:#6E8EFF">.</span></td></tr>
 <tr><td style="padding:24px 20px">
 <p style="margin:0 0 16px;font-size:15px">${T.hi}</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.2">${T.title}</h1>
 <p style="margin:0 0 20px;font-size:15px;line-height:1.5">${T.body}</p>
-<p style="margin:0 0 20px"><a href="${link}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#C7F23A;color:#1B1C1A;font-weight:700;font-size:15px;text-decoration:none;border:1px solid #1B1C1A">${T.cta}</a></p>
+<p style="margin:0 0 20px"><a href="${link}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#2F5BEA;color:#FFFFFF;font-weight:700;font-size:15px;text-decoration:none;border:1px solid #2F5BEA">${T.cta}</a></p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e3e3dd;margin-bottom:20px">${row(T.pos, role)}${row(T.from, who)}${row(T.exp, T.expv)}</table>
 <p style="margin:0;font-size:12px;color:#62645D;word-break:break-all">${T.alt}<br>${link}</p>
 </td></tr>
