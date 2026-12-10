@@ -4362,3 +4362,9 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-today .pb-board { grid-template-columns:1fr 1fr; column-gap:20px; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-today .pb-note { grid-column:1 / -1; }
 }
+
+/* ===== Pre-shift board in two columns: each group stays packed at the top of its column instead of
+   stretching to its neighbour's height (Running low beside a longer Out tonight spread its title and dish
+   apart). To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-board { align-items:start; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group { align-content:start; }
