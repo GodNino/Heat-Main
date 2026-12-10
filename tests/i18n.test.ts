@@ -162,3 +162,21 @@ test("the redesigned Pre-shift speaks Spanish", () => {
     ["3 of 12 selected", "3 de 12 seleccionados"],
   ]) assert.equal(translateText(en), es);
 });
+
+test("the redesigned Events speaks Spanish", () => {
+  for (const [en, es] of [
+    ["Tell the team when I save", "Avisar al equipo al guardar"],
+    ["Sent to the team 4:12 PM", "Enviado al equipo 4:12 PM"],
+    ["Sent to the team Dec 12, 4:12 PM", "Enviado al equipo dic 12, 4:12 PM"],
+    ["Sent to the team in chat.", "Enviado al equipo por el chat."],
+    ["· version 2", "· versión 2"],
+    ["7 picked", "7 elegidos"],
+    ["3 of 12", "3 de 12"],
+    ["+ 6 more", "+ 6 más"],
+    ["Remind the 3", "Recordar a los 3"],
+    ["Reminder sent to 3 people.", "Recordatorio enviado a 3 personas."],
+    ["Add “hota” as written", "Agregar “hota” tal cual"],
+    ["You were on it", "Estabas asignado"],
+    ["Drafts show only to managers until you confirm them.", "Los borradores solo los ven los managers hasta que los confirmes."],
+  ]) assert.equal(translateText(en), es, en);
+});
