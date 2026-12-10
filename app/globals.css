@@ -4519,3 +4519,8 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mini{position:absolute;right:8px;bottom:8px;width:84px;border:1px solid var(--c-line-5);border-radius:8px;background:color-mix(in srgb, var(--c-surface) 92%, transparent);pointer-events:none;overflow:hidden}
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mini i{position:absolute;border:1.5px solid var(--lime);border-radius:3px;background:color-mix(in srgb, var(--lime) 10%, transparent)}
 @media (max-width: 700px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mini{width:56px;right:6px;bottom:6px} }
+
+/* ===== Tonight, Sections map: smaller steps (50%, 75%) below the whole floor's 100%, for big screens. The floor
+   shrinks and sits centred in the card; the device remembers the smaller step. To undo, revert the commit that
+   added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map .fs-scroll svg{margin-left:auto;margin-right:auto}
