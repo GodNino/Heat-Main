@@ -42,7 +42,7 @@ Known, intentional exceptions: the round arrows that move between dishes are rou
 ## Color
 
 - Never write a color value in a screen. Use the tokens in `app/globals.css` (`--lime` (now the main colour, cobalt), `--c-heat`, `--c-bg`, `--c-surface`, `--c-text`, `--c-muted`, `--c-line-5`, `--c-pass`, `--c-fail` and their dark values).
-- Palette: Cobalt (agreed Dec 2026). The homepage keeps its own lime look.
+- Palette: Cobalt (agreed Dec 2026), in the app, on the homepage, on the sign-in screen and in the invite email. Lime is used ONLY for allergens.
 - Light: main #2F5BEA (text on it white), page #F5F7FA, surface #FFFFFF, line #DFE5EE, text #101828, muted #5D6B82, pass #1E7A46, fail #B5301C.
 - Dark: main #6E8EFF (text on it dark), page #0C111C, surface #131A28, line #283246, text #EEF2F8, muted #98A3B8, pass #5CCB8A, fail #FF6A52.
 - Allergens: lime #C7F23A with dark text, the same in light and dark. Allergen boxes reset the main colour back to lime, so a lime token inside them stays lime.
