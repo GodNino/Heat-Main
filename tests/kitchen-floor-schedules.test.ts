@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 
-// Front of house and kitchen schedules (048): the floor manager builds the floor, the head chef the
-// kitchen, Team access both; each publishes and decides only their own side.
-test("the floor manager and the head chef each build, publish and decide their own side", async () => {
+// Front of house and kitchen schedules (048, 077): the floor manager and the head chef change both sides,
+// Team access too; each publishes and decides only their own side.
+test("both sides change both sides; each publishes and decides only their own", async () => {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -49,29 +49,71 @@ test("the floor manager and the head chef each build, publish and decide their o
       "insert into public.schedule_shifts(restaurant_id,user_id,position,starts_at,ends_at) values($1,$2,$3,now() + make_interval(days => $4) ,now() + make_interval(days => $4, hours => 6)) returning id",
       [rid, uid(user), position, day]);
 
-    // The floor manager builds the floor, not the kitchen; the head chef the other way round.
+    // Both sides build both sides (077): the floor manager adds a kitchen draft, the head chef a floor one.
     await asUser(3);
     const serverShift = (await add(5, "Server", 3)).rows[0].id;
-    await assert.rejects(add(6, "Line Cook", 3), /row-level security/);
+    const floorMadeCook = (await add(6, "Line Cook", 4)).rows[0].id;
     await asUser(4);
     const cookShift = (await add(6, "Line Cook", 3)).rows[0].id;
-    await assert.rejects(add(5, "Server", 4), /row-level security/);
-    // Moving a kitchen shift onto a floor position isn't the head chef's to do.
-    await assert.rejects(db.query("update public.schedule_shifts set position = 'Server' where id = $1", [cookShift]), /row-level security/);
+    const chefMadeServer = (await add(5, "Server", 4)).rows[0].id;
     assert.equal((await db.query("update public.schedule_shifts set note = 'Grill' where id = $1", [cookShift])).affectedRows, 1);
-    assert.equal((await db.query("delete from public.schedule_shifts where id = $1", [serverShift])).affectedRows, 0, "the floor's shift isn't the chef's to delete");
-
-    // Each publishes only their side.
-    const published = (await one<{p: {shifts: number}}>("select public.publish_schedule($1, now(), now() + interval '7 days') as p", [rid])).p;
-    assert.equal(published.shifts, 1);
+    // Each shift remembers who changed it last.
     await db.exec("reset role");
-    assert.deepEqual((await all<{position: string; published: boolean}>("select position, published from public.schedule_shifts order by position")).map(r => [r.position, r.published]), [["Line Cook", true], ["Server", false]]);
+    const by = async (id: string) => (await one<{changed_by: string; published: boolean}>("select changed_by, published from public.schedule_shifts where id = $1", [id]));
+    assert.equal((await by(floorMadeCook)).changed_by, uid(3));
+    assert.equal((await by(chefMadeServer)).changed_by, uid(4));
 
-    // Every scheduler sees the whole published week; drafts only on their own side.
+    // The head chef publishes the kitchen, the floor manager's kitchen draft included, and not the floor.
     await asUser(4);
-    assert.deepEqual((await all<{position: string}>("select position from public.schedule_shifts")).map(r => r.position), ["Line Cook"], "the floor's draft stays the floor manager's");
+    assert.equal((await one<{p: {shifts: number}}>("select public.publish_schedule($1, now(), now() + interval '7 days') as p", [rid])).p.shifts, 2);
+    await db.exec("reset role");
+    assert.deepEqual((await all<{position: string; published: boolean}>("select position, published from public.schedule_shifts order by position, starts_at")).map(r => [r.position, r.published]),
+      [["Line Cook", true], ["Line Cook", true], ["Server", false], ["Server", false]]);
+
+    // A published kitchen shift: the floor manager can change it (a draft again, marked as theirs), not delete or publish it.
     await asUser(3);
-    assert.equal((await all("select id from public.schedule_shifts")).length, 2, "the published kitchen shift and the floor's own draft");
+    assert.equal((await db.query("delete from public.schedule_shifts where id = $1", [cookShift])).affectedRows, 0, "the kitchen's published shift isn't the floor's to delete");
+    assert.equal((await db.query("update public.schedule_shifts set note = 'Fish' where id = $1", [cookShift])).affectedRows, 1);
+    await db.query("update public.schedule_shifts set published = true where id = $1", [cookShift]);
+    await db.exec("reset role");
+    assert.deepEqual(await by(cookShift), {changed_by: uid(3), published: false}, "it stays a draft until the kitchen publishes it");
+    // The floor manager publishes the floor (the chef's floor draft included), never the kitchen's draft.
+    await asUser(3);
+    assert.equal((await one<{p: {shifts: number}}>("select public.publish_schedule($1, now(), now() + interval '7 days') as p", [rid])).p.shifts, 2);
+    await db.exec("reset role");
+    assert.equal((await by(cookShift)).published, false);
+    // The other side's draft can be deleted; its published shift can't.
+    await asUser(4);
+    assert.equal((await db.query("delete from public.schedule_shifts where id = $1", [serverShift])).affectedRows, 0, "the floor's published shift isn't the chef's to delete");
+    await asUser(3);
+    const floorDraftCook = (await add(6, "Line Cook", 6)).rows[0].id;
+    await asUser(4);
+    assert.equal((await db.query("delete from public.schedule_shifts where id = $1", [floorDraftCook])).affectedRows, 1);
+
+    // Team access publishes the side on screen; called without one, everything (as before 077).
+    await asUser(4);
+    const lateCook = (await add(6, "Line Cook", 5)).rows[0].id;
+    await asUser(3);
+    await add(5, "Server", 5);
+    await asUser(2);
+    await assert.rejects(db.query("select public.publish_schedule($1, now(), now() + interval '7 days', 'bar')", [rid]), /FOH, BOH or everyone/);
+    assert.equal((await one<{p: {shifts: number}}>("select public.publish_schedule($1, now(), now() + interval '7 days', 'foh') as p", [rid])).p.shifts, 1);
+    await db.exec("reset role");
+    assert.equal((await by(lateCook)).published, false, "the kitchen's drafts wait for the BOH tab");
+
+    // Every scheduler sees both sides' drafts; the team sees none.
+    await asUser(3);
+    assert.ok((await all("select id from public.schedule_shifts where not published")).length >= 2);
+    await asUser(5);
+    assert.equal((await all("select id from public.schedule_shifts where not published")).length, 0);
+
+    // "Tell the kitchen": the floor manager's kitchen draft reaches the owner, Team access and the head chef.
+    await asUser(3);
+    const told = (await add(6, "Line Cook", 6)).rows[0].id;
+    const audience = (await one<{user_ids: string[]}>("select user_ids from public.push_audience('schedule_side_changed', $1)", [told])).user_ids;
+    assert.deepEqual([...audience].sort(), [uid(1), uid(2), uid(4)]);
+    await asUser(4);
+    await assert.rejects(db.query("select * from public.push_audience('schedule_side_changed', $1)", [told]), /Not a change of yours/);
 
     // Time off is decided by whoever schedules that person's side.
     await asUser(6);
