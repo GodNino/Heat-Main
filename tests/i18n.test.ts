@@ -167,7 +167,7 @@ test("the redesigned Events speaks Spanish", () => {
   for (const [en, es] of [
     ["Tell the team when I save", "Avisar al equipo al guardar"],
     ["Sent to the team 4:12 PM", "Enviado al equipo 4:12 PM"],
-    ["Sent to the team Dec 12, 4:12 PM", "Enviado al equipo dic 12, 4:12 PM"],
+    ["Sent to the team Dec 12, 4:12 PM", "Enviado al equipo el 12 dic, 4:12 PM"],
     ["Sent to the team in chat.", "Enviado al equipo por el chat."],
     ["· version 2", "· versión 2"],
     ["7 picked", "7 elegidos"],

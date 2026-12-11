@@ -31,7 +31,7 @@ type Person = {user_id: string; name: string; role: string};
 
 const COLUMNS = "id, restaurant_id, name, starts_at, ends_at, guests, room, contact, service_style, status, menu, allergies, timeline, bar, setup, staff, notes, version, updated_at";
 const SENT = ", sent_at, sent_version";
-const FIELD_NAMES: Record<string, string> = {guests: "Guests", menu: "Menu", allergies: "Allergies", times: "Times", setup: "Setup", bar: "Bar", staff: "Team"};
+const FIELD_NAMES: Record<string, string> = {guests: "Guests", menu: "Menu", allergies: "Allergies", times: "Times", setup: "Room setup", bar: "Bar", staff: "Team"};
 const STATUS: Record<EventRow["status"], string> = {draft: "Draft", confirmed: "Confirmed", cancelled: "Cancelled"};
 const day = (at: string) => new Date(at).toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"});
 const hour = (at: string) => new Date(at).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
@@ -262,7 +262,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
                 if (!d.name.trim()) return null;
                 const item = itemFor(d), codes = codesOf(item);
                 return <div key={j} className="ev-dish-edit">
-                  <span className="ev-dish-name"><b>{d.name}</b>{item ? codes.length > 0 && <span className="ev-dish-codes" data-no-translate="">{codes.map(x => <i key={x}>{x}</i>)}</span> : <small>Not in the library · no allergen codes</small>}</span>
+                  <span className="ev-dish-name"><b>{d.name}</b>{item ? codes.length > 0 && <span className="ev-dish-codes">{codes.map(x => <i key={x}>{x}</i>)}</span> : <small>Not in the library · no allergen codes</small>}</span>
                   <input aria-label={`How many ${d.name}`} inputMode="numeric" className="ev-qty" value={d.qty || ""} onChange={e => setCourse(i, {items: c.items.map((x, n) => n === j ? {...x, qty: Number(e.target.value.replace(/\D/g, "").slice(0, 4))} : x)})} placeholder="Qty" />
                   <button type="button" className="ev-icon" aria-label={`Remove ${d.name}`} onClick={() => setCourse(i, {items: c.items.filter((_, n) => n !== j)})}><X size={16} /></button>
                 </div>;
@@ -405,16 +405,16 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
             <div className="ev-label-row"><p className="ev-label">Menu</p>{open.service_style && <small>{open.service_style}</small>}</div>
             {open.menu.length ? open.menu.map((c, i) => <div key={i} className="ev-rows">
               <p className="ev-course">{c.course}{c.time ? ` · ${c.time}` : ""}</p>
-              {c.items.map((d, j) => { const dishCodes = codesOf(itemFor(d)); return <div key={j} className="ev-row"><span className="ev-dish-name">{d.name}{dishCodes.length > 0 && <span className="ev-dish-codes" data-no-translate="">{dishCodes.map(x => <i key={x}>{x}</i>)}</span>}</span><b>{d.qty || "—"}</b></div>; })}
+              {c.items.map((d, j) => { const dishCodes = codesOf(itemFor(d)); return <div key={j} className="ev-row"><span className="ev-dish-name">{d.name}{dishCodes.length > 0 && <span className="ev-dish-codes">{dishCodes.map(x => <i key={x}>{x}</i>)}</span>}</span><b>{d.qty || "—"}</b></div>; })}
             </div>) : <p className="muted">No menu yet.</p>}
           </section>
           {!kitchen && open.bar.length > 0 && <section className="panel ev-card"><p className="ev-label">Bar</p><div className="ev-rows">{open.bar.map(l => <div key={l} className="ev-row"><span>{l}</span></div>)}</div></section>}
-          {!kitchen && open.setup.length > 0 && <section className="panel ev-card"><p className="ev-label">Setup</p><div className="ev-rows">{open.setup.map(l => <div key={l} className="ev-row"><span>{l}</span></div>)}</div></section>}
+          {!kitchen && open.setup.length > 0 && <section className="panel ev-card"><p className="ev-label">Room setup</p><div className="ev-rows">{open.setup.map(l => <div key={l} className="ev-row"><span>{l}</span></div>)}</div></section>}
           {open.notes && <section className="panel ev-card"><p className="ev-label">Notes</p><p>{open.notes}</p></section>}
         </div>
         <div className="ev-stack">
           <section className="ev-allergy" aria-label="Guests' allergies">
-            <div className="ev-label-row"><p className="ev-label">Guests' allergies and diets</p><small>{open.allergies.length} {open.allergies.length === 1 ? "note" : "notes"}</small></div>
+            <div className="ev-label-row"><p className="ev-label">Guests' allergies and diets</p><small>{`${open.allergies.length} ${open.allergies.length === 1 ? "note" : "notes"}`}</small></div>
             {open.allergies.length ? <div className="ev-rows">{open.allergies.map((a, i) => <div key={i} className="ev-row"><span><b>{a.who || "Guest"}</b>{a.plan && <small>{a.plan}</small>}</span><b>{a.what}</b></div>)}</div> : <p>No allergies recorded for this event.</p>}
             {codes.length > 0 && <div className="ev-codes">{codes.map(c => <span key={c}>{c}</span>)}</div>}
             <p className="ev-kitchen-line">Always confirm with the kitchen before serving.</p>
@@ -429,12 +429,12 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
             <div className="ev-label-row"><p className="ev-label">Payment</p><small>Managers only</small></div>
             <div className="ev-rows">
               <div className="ev-row"><span>Minimum spend</span><b>{money(pay?.minimum_spend ?? null)}</b></div>
-              <div className="ev-row"><span>Deposit</span><b>{money(pay?.deposit ?? null)}{pay?.deposit != null ? (pay.deposit_paid ? " · paid" : " · not paid") : ""}</b></div>
+              <div className="ev-row"><span>Deposit</span><b>{`${money(pay?.deposit ?? null)}${pay?.deposit != null ? (pay.deposit_paid ? " · paid" : " · not paid") : ""}`}</b></div>
               {pay?.gratuity && <div className="ev-row"><span>Gratuity</span><b>{pay.gratuity}</b></div>}
             </div>
           </section>}
           {canManage && changes.length > 0 && <section className="panel ev-card"><p className="ev-label">Versions</p><div className="ev-rows">
-            {changes.map(c => <div key={c.version} className="ev-row"><span>Version {c.version} · {c.fields.map(f => FIELD_NAMES[f] ?? f).join(", ")}<small>{nameOf(c.changed_by)} · {day(c.changed_at)}</small></span>{c.fields.includes("guests") && <b>{c.guests_before} → {c.guests_after}</b>}</div>)}
+            {changes.map(c => <div key={c.version} className="ev-row"><span>{`Version ${c.version} · ${c.fields.map(f => FIELD_NAMES[f] ?? f).join(", ")}`}<small>{nameOf(c.changed_by)} · {day(c.changed_at)}</small></span>{c.fields.includes("guests") && <b>{c.guests_before} → {c.guests_after}</b>}</div>)}
           </div></section>}
           {canManage && (confirmDelete
             ? <div className="ev-confirm"><span>Delete this event for everyone?</span><div className="ev-actions"><button type="button" className="btn secondary" onClick={() => setConfirmDelete(false)}>Keep it</button><button type="button" className="btn secondary ev-danger" disabled={busy} onClick={() => void remove(open)}>Delete</button></div></div>
@@ -449,7 +449,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
     const d = new Date(e.starts_at), cancelled = e.status === "cancelled";
     return <button key={e.id} type="button" className={`ev-item${cancelled ? " cancelled" : ""}`} onClick={() => { setOpenId(e.id); setError(""); setMessage(""); window.scrollTo(0, 0); }}>
       <span className="ev-date" aria-hidden="true"><small>{d.toLocaleDateString("en-US", {month: "short"})}</small><b>{d.getDate()}</b></span>
-      <span className="ev-item-text"><b>{e.name}</b><small>{e.guests} guests{e.room ? ` · ${e.room}` : ""} · {hour(e.starts_at)}</small>
+      <span className="ev-item-text"><b>{e.name}</b><small>{`${e.guests} guests${e.room ? ` · ${e.room}` : ""} · ${hour(e.starts_at)}`}</small>
         {e.staff.includes(userId) && <span className="ev-you">{cancelled ? "You were on it" : "You're on it"}</span>}</span>
       <span className={`ev-status ${e.status}`}>{STATUS[e.status]}</span>
     </button>;
@@ -485,7 +485,7 @@ export function NextEventCard({restaurantId, userId, onOpen}: {restaurantId: str
   return <section className="panel ev-home">
     <p className="section-chip">Event</p>
     <b className="ev-home-title">{next.name}</b>
-    <p className="muted">{day(next.starts_at)} · {hour(next.starts_at)} · {next.guests} guests. Read the BEO before you come in.</p>
+    <p className="muted">{`${day(next.starts_at)} · ${hour(next.starts_at)} · ${next.guests} guests. Read the BEO before you come in.`}</p>
     <button type="button" className="btn secondary" onClick={onOpen}>Open the BEO</button>
   </section>;
 }
