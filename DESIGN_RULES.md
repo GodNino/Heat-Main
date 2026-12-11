@@ -18,7 +18,7 @@ Source: HEAT UI/UX Style Guide v2 plus the changes agreed since. If a rule here 
 
 | Element | Rule |
 | --- | --- |
-| Buttons | 30 px tall, 12 px text, weight 600, fully rounded, thin dark outline. One size everywhere. Primary = lime. Only ONE lime button per screen. Importance is lime, never size. |
+| Buttons | 30 px tall, 12 px text, weight 600, fully rounded. One size everywhere. Primary = cobalt (the main colour), no outline; other buttons have a thin outline. Only ONE primary button per screen. Importance is colour, never size. |
 | Chips and filters | 30 px tall, 12 px text. The selected chip is dark with white letters. |
 | Rows and options | Expandable rows, Words rows and quiz answers: 36 px tall, 13 px text. |
 | Section names | Dark chip, white bold uppercase, 26 px tall, 11 px text (Standards, Our story). Our story chips carry a small lime dot. Inside cards use a bold dark label. |
@@ -28,9 +28,9 @@ Source: HEAT UI/UX Style Guide v2 plus the changes agreed since. If a rule here 
 | Saved message | Green pill with a check, centered on screen, fades after about 3 seconds. |
 | Error message | Red pill with an x, centered, stays until tapped. Says what happened and what to do. |
 | Help text | Behind a round (i) next to the title. One sentence. Never hide a safety warning behind it. |
-| Allergens | Always lime, always with codes (GLU, SHL, SES...) and the "confirm with the kitchen" line. |
+| Allergens | Always lime (in every theme, even though the main colour is cobalt), always with codes (GLU, SHL, SES...) and the "confirm with the kitchen" line. |
 | Back button | Top-left, same place every time. |
-| Lime | Means "this is the main thing": primary action, selected state, allergens. Nothing else is colorful unless it signals pass or fail. |
+| Cobalt (main colour) | Means "this is the main thing": primary action, selected state, the current page in the side menu. Lime is kept only for allergens. Nothing else is colorful unless it signals pass or fail. |
 
 Known, intentional exceptions: the round arrows that move between dishes are round icon buttons; text inputs are 44 px (see above).
 
@@ -41,11 +41,13 @@ Known, intentional exceptions: the round arrows that move between dishes are rou
 
 ## Color
 
-- Never write a color value in a screen. Use the tokens in `app/globals.css` (`--lime`, `--c-bg`, `--c-surface`, `--c-text`, `--c-muted`, `--c-line-5`, `--c-pass`, `--c-fail` and their dark values).
-- Light: lime #C7F23A, page #F1F1EC, surface #FBFBF8, text #1B1C1A, muted #62645D, pass #17803F, fail #D42A1C.
-- Lime has the same value in light and dark. Text on lime is always dark.
+- Never write a color value in a screen. Use the tokens in `app/globals.css` (`--lime` (now the main colour, cobalt), `--c-heat`, `--c-bg`, `--c-surface`, `--c-text`, `--c-muted`, `--c-line-5`, `--c-pass`, `--c-fail` and their dark values).
+- Palette: Cobalt (agreed Dec 2026), in the app, on the homepage, on the sign-in screen and in the invite email. Lime is used ONLY for allergens.
+- Light: main #2F5BEA (text on it white), page #F5F7FA, surface #FFFFFF, line #DFE5EE, text #101828, muted #5D6B82, pass #1E7A46, fail #B5301C.
+- Dark: main #6E8EFF (text on it dark), page #0C111C, surface #131A28, line #283246, text #EEF2F8, muted #98A3B8, pass #5CCB8A, fail #FF6A52.
+- Allergens: lime #C7F23A with dark text, the same in light and dark. Allergen boxes reset the main colour back to lime, so a lime token inside them stays lime.
 - Every screen must work in light AND dark, with the same layout. Only token values change.
-- Section colours (agreed Dec 2026, Tonight): each floor section has its own soft colour, `--sec-1` … `--sec-7` (purple, teal, coral, blue, amber, pink, green; section 8 starts again), with a fill, a line and an ink value for light and dark. Use them only to tell sections apart (tables on the map, the section number in Tonight's team). Tables in no section stay faint grey. Never use them for buttons or selection: that stays lime and dark.
+- Section colours (agreed Dec 2026, Tonight): each floor section has its own soft colour, `--sec-1` … `--sec-7` (purple, teal, coral, blue, amber, pink, green; section 8 starts again), with a fill, a line and an ink value for light and dark. Use them only to tell sections apart (tables on the map, the section number in Tonight's team). Tables in no section stay faint grey. Never use them for buttons or selection: that stays cobalt and dark.
 
 ## Cards
 
@@ -61,7 +63,7 @@ Known, intentional exceptions: the round arrows that move between dishes are rou
 
 ## Before anything ships (checklist)
 
-1. All buttons 30 px / 12 px. Only one lime button on the screen.
+1. All buttons 30 px / 12 px. Only one primary (cobalt) button on the screen.
 2. Chips 30 px; the selected one is dark with white letters.
 3. Rows, Words rows and quiz options 36 px / 13 px.
 4. Spacing uses only 14 / 16 / 20 px.

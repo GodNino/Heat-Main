@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     display: "standalone",
     // The page color (--c-bg), shown behind the logo while HEAT opens.
-    background_color: "#F1F1EC",
-    theme_color: "#F1F1EC",
+    background_color: "#F5F7FA",
+    theme_color: "#F5F7FA",
     // Android asks for PNGs at 192 and 512; "maskable" keeps the mark whole in round or squircle icons.
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

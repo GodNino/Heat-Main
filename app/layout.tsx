@@ -18,8 +18,8 @@ const plexMono = IBM_Plex_Mono({
 });
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0e0e0e" },
-    { media: "(prefers-color-scheme: light)", color: "#F1F1EC" },
+    { media: "(prefers-color-scheme: dark)", color: "#0C111C" },
+    { media: "(prefers-color-scheme: light)", color: "#F5F7FA" },
   ],
   colorScheme: "dark light",
 };

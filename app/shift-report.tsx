@@ -2,11 +2,11 @@
 // The end-of-shift report: what used to be a free-text message to the GM, operations manager,
 // managers and owners. HEAT fills in what it already knows; the manager adds the night in a few taps,
 // and submitting saves it here and emails it (see app/api/shift-report/route.ts).
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { Restaurant } from "@/lib/menu";
-import { ISSUE_KINDS, MOODS, SERVICES, URGENT_KINDS, heatLines, money, serviceDate, serviceDay, type FromHeat, type IssueKind, type Mood, type ShiftReport } from "@/lib/shift-report";
+import { ISSUE_KINDS, MOODS, SERVICES, URGENT_KINDS, change, compTotal, hasItem, heatLines, issueTitle, joinShoutouts, money, serviceDate, serviceDay, splitShoutouts, toggleItem, weekBefore, type FromHeat, type IssueKind, type Mood, type ShiftReport } from "@/lib/shift-report";
 import type { Organization } from "./locations";
 import { shiftReportSheet } from "@/lib/sheets";
 import { Field, SectionInfo } from "./ui";
@@ -25,19 +25,20 @@ export function ShiftReports({restaurant, restaurants, brand, ownsBrand, canWrit
   canManageRecipients: boolean;
   setMessage: (text: string) => void;
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab ?? (canWrite ? "tonight" : "past"));
+  const [tab, setTab] = useState<Tab>(initialTab === "recipients" && canWrite ? "tonight" : initialTab ?? (canWrite ? "tonight" : "past"));
   const tabs: [Tab, string][] = [
     ...(canWrite ? [["tonight", "Tonight's report"] as [Tab, string]] : []),
     ["past", "Past reports"],
-    ...(canManageRecipients ? [["recipients", "Who gets it"] as [Tab, string]] : []),
+    // Whoever writes the report changes who gets it from beside the Submit button.
+    ...(canManageRecipients && !canWrite ? [["recipients", "Who gets it"] as [Tab, string]] : []),
   ];
-  return <section className="mx-auto max-w-3xl">
+  return <section className={`mx-auto max-w-3xl${tab === "past" ? " report-wide" : ""}`}>
     <p className="eyebrow muted">{`Shift report · ${restaurant.name}`}</p>
     <h1 className="mt-3 mb-5 text-2xl font-semibold">End of shift</h1>
     {tabs.length > 1 && <div className="library-switch report-switch mb-5" aria-label="Shift report">
       {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
     </div>}
-    {tab === "tonight" && <TonightReport restaurant={restaurant} setMessage={setMessage} onSent={() => setTab("past")} />}
+    {tab === "tonight" && <TonightReport restaurant={restaurant} canManageRecipients={canManageRecipients} setMessage={setMessage} onSent={() => setTab("past")} />}
     {tab === "past" && <PastReports restaurant={restaurant} restaurants={restaurants} brand={ownsBrand ? brand : undefined} canEdit={canWrite || canManageRecipients} canDeleteAny={canManageRecipients} canWrite={canWrite} setMessage={setMessage} />}
     {tab === "recipients" && <Recipients restaurant={restaurant} />}
   </section>;
@@ -47,86 +48,216 @@ export function ShiftReports({restaurant, restaurants, brand, ownsBrand, canWrit
 const likelyService = () => new Date().getHours() < 16 ? "Lunch" : "Dinner";
 
 // What a manager types into a report: the same fields for tonight's and for correcting a past one.
-type ReportValues = {label: string; mood: Mood | ""; covers: string; sales: string; issues: {kind: IssueKind; note: string}[]; low_stock: string; shoutouts: string; next_shift: string; notes: string};
+type ReportValues = {label: string; mood: Mood | ""; covers: string; sales: string; issues: {kind: IssueKind; note: string; comp?: string}[]; low_stock: string; shoutouts: string; next_shift: string; notes: string};
 const emptyReport = (): ReportValues => ({label: likelyService(), mood: "", covers: "", sales: "", issues: [], low_stock: "", shoutouts: "", next_shift: "", notes: ""});
 const valuesOf = (report: ShiftReport): ReportValues => ({
   label: report.label, mood: report.mood, covers: report.covers === null ? "" : String(report.covers), sales: report.sales === null ? "" : String(report.sales),
-  issues: report.issues.map(i => ({kind: i.kind, note: i.note})), low_stock: report.low_stock, shoutouts: report.shoutouts, next_shift: report.next_shift, notes: report.notes,
+  issues: report.issues.map(i => ({kind: i.kind, note: i.note, comp: Number(i.comp) > 0 ? String(i.comp) : ""})), low_stock: report.low_stock, shoutouts: report.shoutouts, next_shift: report.next_shift, notes: report.notes,
 });
 const payload = (v: ReportValues) => ({
   label: v.label, mood: v.mood, covers: v.covers.trim(), sales: v.sales.trim(),
-  issues: v.issues.map(i => ({kind: i.kind, note: i.note.trim()})),
+  // A comp only goes with a guest complaint, and only when it's a real amount.
+  issues: v.issues.map(i => ({kind: i.kind, note: i.note.trim(), ...(i.kind === "complaint" && Number(i.comp) > 0 ? {comp: Math.round(Number(i.comp) * 100) / 100} : {})})),
   low_stock: v.low_stock.trim(), shoutouts: v.shoutouts.trim(), next_shift: v.next_shift.trim(), notes: v.notes.trim(),
 });
 
-function ReportForm({initial, before, busy, error, submitText, footer, onSubmit, onCancel}: {
-  initial: ReportValues; before?: ReactNode; busy: boolean; error: string; submitText: (label: string) => string; footer?: string;
+// A box that folds to one line: its title, what's inside (or "Tap to add"), and a count.
+// The summary comes in parts so each one can be translated on its own.
+const firstLine = (text: string) => text.trim().split("\n")[0];
+const listCount = (text: string) => text.split(/[,\n]/).map(part => part.trim()).filter(Boolean).length;
+function FoldBox({id, title, summary, count, children}: {id: string; title: string; summary: string[]; count?: number; children: ReactNode}) {
+  const [open, setOpen] = useState(false);
+  return <div className={`panel dash-panel report-box${open ? " open" : ""}`}>
+    <button type="button" className="report-box-head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
+      <span className="report-box-text">
+        <b>{title}</b>
+        <small>{summary.map((part, i) => <span key={i}>{i > 0 && " · "}<span>{part}</span></span>)}</small>
+      </span>
+      {!!count && <span className="report-box-count">{count}</span>}
+      <ChevronDown size={18} aria-hidden="true" />
+    </button>
+    {open && <div id={id} className="report-box-body">{children}</div>}
+  </div>;
+}
+
+// Urgent flags first, so an allergy incident or an injury is never one tap too far.
+const FLAG_ORDER: IssueKind[] = [...URGENT_KINDS, ...(Object.keys(ISSUE_KINDS) as IssueKind[]).filter(kind => !URGENT_KINDS.includes(kind))];
+
+// "▲ 14% vs last Thu (162)": the line under covers and sales, when last week has the same service.
+function Compare({now, before, unit, extra}: {now: string; before: number | null | undefined; unit: (n: number) => string; extra?: string}) {
+  const value = Number(now);
+  const moved = now.trim() && value > 0 ? change(value, before) : null;
+  if (!moved && !extra) return null;
+  return <p className="report-compare">
+    {extra}{extra && moved ? " · " : ""}
+    {moved && <><b className={moved.pct >= 0 ? "up" : "down"}>{moved.text}</b>{` vs last week (${unit(before!)})`}</>}
+  </p>;
+}
+
+function ReportForm({initial, before, after, busy, error, submitText, footer, sendTo, onSubmit, onCancel, onChange, status, lastWeek, lowStock = [], people = []}: {
+  initial: ReportValues; before?: ReactNode; after?: ReactNode; busy: boolean; error: string; submitText: (label: string) => string; footer?: string;
+  // Who the report goes to, shown next to the button.
+  sendTo?: ReactNode;
   onSubmit: (values: ReportValues) => void; onCancel?: () => void;
+  // Every change, so the screen can keep a draft on this device.
+  onChange?: (values: ReportValues) => void;
+  // A line above the form: when the draft was saved, or when the report was sent.
+  status?: ReactNode;
+  // The same day last week, to put tonight's numbers in context.
+  lastWeek?: ShiftReport[];
+  // Suggestions: what pre-shift marked low or 86'd, and who was on the floor.
+  lowStock?: string[]; people?: string[];
 }) {
   const [v, setV] = useState<ReportValues>(initial);
   const set = (change: Partial<ReportValues>) => setV(current => ({...current, ...change}));
+  useEffect(() => { onChange?.(v); }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A flag is on once: tapping it again takes it off while it's still empty, or goes to its note.
+  const flag = (kind: IssueKind) => {
+    const at = v.issues.findIndex(issue => issue.kind === kind);
+    if (at < 0) return set({issues: [...v.issues, {kind, note: "", comp: ""}]});
+    if (!v.issues[at].note.trim() && !v.issues[at].comp) return set({issues: v.issues.filter((_, i) => i !== at)});
+    document.getElementById(`report-issue-${at}`)?.focus();
+  };
+  const setIssue = (index: number, change: Partial<ReportValues["issues"][number]>) => set({issues: v.issues.map((item, i) => i === index ? {...item, ...change} : item)});
   const services = SERVICES.includes(v.label as typeof SERVICES[number]) ? SERVICES : [v.label, ...SERVICES];
-  // Optional notes start as "+" buttons (like the flags above) and open into a field; a field that already has text stays open.
-  const optional = [
-    {key: "low_stock" as const, label: "Low stock / to order", id: "report-low", rows: 2, max: 1000, hint: "e.g. Uni, yuzu, Albariño"},
-    {key: "shoutouts" as const, label: "Shout-outs", id: "report-shout", rows: 2, max: 1000, hint: "Who did great today"},
-    {key: "notes" as const, label: "Anything else", id: "report-notes", rows: 4, max: 4000, hint: "Write it the way you always have"},
-  ];
-  const [open, setOpen] = useState({low_stock: initial.low_stock !== "", shoutouts: initial.shoutouts !== "", notes: initial.notes !== ""});
-  return <form onSubmit={event => {event.preventDefault(); onSubmit(v);}}>
+  const last = lastWeek?.find(report => report.label === v.label);
+  const covers = Number(v.covers), sales = Number(v.sales);
+  const perCover = covers > 0 && sales > 0 ? `${money(sales / covers)} a cover` : undefined;
+  // Shout-outs: names from who was on the floor (plus any already in the text), and the why.
+  const roster = [...new Set([...people, ...splitShoutouts(initial.shoutouts, people).names])];
+  const shout = splitShoutouts(v.shoutouts, roster);
+  const [whyText, setWhyText] = useState(shout.why);
+  const setWhy = (why: string) => { setWhyText(why); setV(current => ({...current, shoutouts: joinShoutouts(splitShoutouts(current.shoutouts, roster).names, why)})); };
+  const toggleName = (name: string) => setV(current => {
+    const names = splitShoutouts(current.shoutouts, roster).names;
+    return {...current, shoutouts: joinShoutouts(names.includes(name) ? names.filter(n => n !== name) : [...names, name], whyText)};
+  });
+  const [moreOpen, setMoreOpen] = useState(initial.notes !== "");
+  return <form className="report-form" onSubmit={event => {event.preventDefault(); onSubmit(v);}}>
+    {status && <div className="report-status" role="status">{status}</div>}
     {before}
     <div className="panel dash-panel">
+      <p className="report-label">How did the night go? <span className="report-req">Required</span></p>
+      <div className="report-mood" role="radiogroup" aria-label="How did the night go?">
+        {(Object.keys(MOODS) as Mood[]).map(key => <button key={key} type="button" role="radio" aria-checked={v.mood === key} aria-pressed={v.mood === key} onClick={() => set({mood: key})}>{MOODS[key]}</button>)}
+      </div>
       <div className="report-service">
-        <p className="report-label">Service</p>
         <div className="category-tabs" role="radiogroup" aria-label="Service">{services.map(s => <button key={s} type="button" role="radio" aria-checked={v.label === s} aria-pressed={v.label === s} onClick={() => set({label: s})}>{s}</button>)}</div>
       </div>
       <div className="report-row report-row-2">
-        <Field label="Covers"><input id="report-covers" type="number" inputMode="numeric" min={0} max={100000} placeholder="e.g. 180" value={v.covers} onChange={e => set({covers: e.target.value})} /></Field>
-        <Field label="Sales (optional)"><input id="report-sales" type="number" inputMode="decimal" min={0} step="0.01" placeholder="e.g. 14250" value={v.sales} onChange={e => set({sales: e.target.value})} /></Field>
-      </div>
-      <p className="report-label">How did the service go?</p>
-      <div className="library-switch report-switch" role="radiogroup" aria-label="How did the service go?">
-        {(Object.keys(MOODS) as Mood[]).map(key => <button key={key} type="button" role="radio" aria-checked={v.mood === key} aria-pressed={v.mood === key} onClick={() => set({mood: key})}>{MOODS[key]}</button>)}
+        <div>
+          <Field label="Covers"><input id="report-covers" type="number" inputMode="numeric" min={0} max={100000} placeholder="e.g. 180" value={v.covers} onChange={e => set({covers: e.target.value})} /></Field>
+          <Compare now={v.covers} before={last?.covers} unit={n => String(n)} />
+        </div>
+        <div>
+          <Field label="Sales (optional)"><input id="report-sales" type="number" inputMode="decimal" min={0} step="0.01" placeholder="e.g. 14250" value={v.sales} onChange={e => set({sales: e.target.value})} /></Field>
+          <Compare now={v.sales} before={last?.sales === null || last?.sales === undefined ? null : Number(last.sales)} unit={n => money(n) ?? ""} extra={perCover} />
+        </div>
       </div>
     </div>
 
     <div className="panel dash-panel">
       <SectionInfo heading="Anything to flag?">Tap what happened and add a line. Allergy incidents and injuries mark the report urgent.</SectionInfo>
-      <div className="report-chips report-flags">{(Object.keys(ISSUE_KINDS) as IssueKind[]).map(kind => { const on = v.issues.some(issue => issue.kind === kind); return <button key={kind} type="button" className={`btn secondary${on ? " report-flag-on" : ""}`} aria-pressed={on} onClick={() => set({issues: [...v.issues, {kind, note: ""}]})}>{on ? <Check size={14} /> : <Plus size={14} />}{kind === "complaint" ? "Guest complaint" : ISSUE_KINDS[kind]}</button>; })}</div>
+      <div className="report-chips report-flags">{FLAG_ORDER.map(kind => {
+        const on = v.issues.some(issue => issue.kind === kind);
+        const urgent = URGENT_KINDS.includes(kind);
+        return <button key={kind} type="button" className={`btn secondary${on ? " report-flag-on" : ""}${urgent ? " report-flag-urgent" : ""}`} aria-pressed={on} onClick={() => flag(kind)}>
+          {on ? <Check size={14} /> : <Plus size={14} />}<span>{ISSUE_KINDS[kind]}</span>{urgent && <small>Urgent</small>}
+        </button>;
+      })}</div>
       {v.issues.map((issue, index) => <div key={index} className="report-issue">
         <div className="flex items-center gap-2">
           <b className="text-sm">{ISSUE_KINDS[issue.kind]}</b>
           {URGENT_KINDS.includes(issue.kind) && <span className="report-urgent">Urgent</span>}
           <button type="button" className="ml-auto muted" aria-label={`Remove ${ISSUE_KINDS[issue.kind]}`} onClick={() => set({issues: v.issues.filter((_, i) => i !== index)})}><X size={16} /></button>
         </div>
-        <textarea aria-label={`${ISSUE_KINDS[issue.kind]}: what happened`} rows={2} maxLength={1000} value={issue.note} placeholder="What happened, and what you did about it"
-          onChange={e => set({issues: v.issues.map((item, i) => i === index ? {...item, note: e.target.value} : item)})} />
+        <textarea id={`report-issue-${index}`} aria-label={`${ISSUE_KINDS[issue.kind]}: what happened`} rows={2} maxLength={1000} value={issue.note} placeholder="What happened, and what you did about it"
+          onChange={e => setIssue(index, {note: e.target.value})} />
+        {issue.kind === "complaint" && <label className="report-comp"><span>Comped ($)</span>
+          <input type="number" inputMode="decimal" min={0} step="0.01" placeholder="$ 0" value={issue.comp ?? ""} onChange={e => setIssue(index, {comp: e.target.value})} /></label>}
       </div>)}
     </div>
 
-    <div className="panel dash-panel">
-      <Field label="For the next shift"><textarea id="report-next" rows={3} maxLength={1000} placeholder="What the opening manager needs to know" value={v.next_shift} onChange={e => set({next_shift: e.target.value})} /></Field>
-      <div className="report-folds">{optional.map(n => <div key={n.key} className="report-fold">
-        <button type="button" className="report-fold-head" aria-expanded={open[n.key]} aria-controls={n.id} onClick={() => setOpen(current => ({...current, [n.key]: !current[n.key]}))}><span>{n.label}</span><ChevronDown size={18} aria-hidden="true" /></button>
-        {open[n.key] && <textarea id={n.id} aria-label={n.label} rows={n.rows} maxLength={n.max} placeholder={n.hint} value={v[n.key]} onChange={e => set(n.key === "low_stock" ? {low_stock: e.target.value} : n.key === "shoutouts" ? {shoutouts: e.target.value} : {notes: e.target.value})} />}
-      </div>)}</div>
-    </div>
+    <FoldBox id="report-box-low" title="Low stock / to order" count={listCount(v.low_stock)}
+      summary={v.low_stock.trim() ? [firstLine(v.low_stock)] : ["Tap to add", ...(lowStock.length ? [`${lowStock.length} from pre-shift`] : [])]}>
+      {lowStock.length > 0 && <div className="report-chips report-suggest">{lowStock.map(item => { const on = hasItem(v.low_stock, item); return <button key={item} type="button" className={`report-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => setV(current => ({...current, low_stock: toggleItem(current.low_stock, item)}))}>{on ? <Check size={13} /> : <Plus size={13} />}{item}</button>; })}</div>}
+      <textarea id="report-low" aria-label="Low stock / to order" rows={2} maxLength={1000} placeholder="e.g. Uni, yuzu, Albariño" value={v.low_stock} onChange={e => set({low_stock: e.target.value})} />
+    </FoldBox>
 
-    {error && <p role="alert" className="notice bad mb-4">{error}</p>}
-    <div className="flex gap-2">
-      <button className="btn flex-1" disabled={busy}>{busy ? "Saving…" : submitText(v.label)}</button>
-      {onCancel && <button type="button" className="btn secondary" disabled={busy} onClick={onCancel}>Cancel</button>}
+    <FoldBox id="report-box-shout" title="Shout-outs" count={shout.names.length}
+      summary={v.shoutouts.trim() ? [firstLine(v.shoutouts)] : ["Tap to add", ...(roster.length ? [`${roster.length} ${roster.length === 1 ? "person" : "people"} worked tonight`] : [])]}>
+      {roster.length > 0 && <div className="report-chips report-suggest">{roster.map(name => { const on = shout.names.includes(name); return <button key={name} type="button" className={`report-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggleName(name)}>{on ? <Check size={13} /> : <Plus size={13} />}{name}</button>; })}</div>}
+      <textarea id="report-shout" aria-label="Shout-outs" rows={2} maxLength={900} placeholder={roster.length ? (shout.names.length ? "Why (optional)" : "Tap a name, or write who did great") : "Who did great today"}
+        value={roster.length ? whyText : v.shoutouts} onChange={e => roster.length ? setWhy(e.target.value) : set({shoutouts: e.target.value})} />
+    </FoldBox>
+
+    <FoldBox id="report-box-next" title="For the next shift"
+      summary={v.next_shift.trim() ? [firstLine(v.next_shift)] : v.notes.trim() ? [firstLine(v.notes)] : ["Tap to add"]}>
+      <textarea id="report-next" aria-label="For the next shift" rows={3} maxLength={1000} placeholder="What the opening manager needs to know" value={v.next_shift} onChange={e => set({next_shift: e.target.value})} />
+      <div className="report-folds"><div className="report-fold">
+        <button type="button" className="report-fold-head" aria-expanded={moreOpen} aria-controls="report-notes" onClick={() => setMoreOpen(o => !o)}><span>Anything else</span><ChevronDown size={18} aria-hidden="true" /></button>
+        {moreOpen && <textarea id="report-notes" aria-label="Anything else" rows={4} maxLength={4000} placeholder="Write it the way you always have" value={v.notes} onChange={e => set({notes: e.target.value})} />}
+      </div></div>
+    </FoldBox>
+
+    {after}
+
+    <div className="report-bar">
+      {error && <p role="alert" className="notice bad">{error}</p>}
+      {sendTo && <div className="report-sendto">{sendTo}</div>}
+      <div className="flex gap-2">
+        <button className="btn flex-1" disabled={busy}>{busy ? "Saving…" : submitText(v.label)}</button>
+        {onCancel && <button type="button" className="btn secondary" disabled={busy} onClick={onCancel}>Cancel</button>}
+      </div>
+      {footer && <p className="muted text-center text-xs">{footer}</p>}
     </div>
-    {footer && <p className="muted mt-3 text-center text-xs">{footer}</p>}
   </form>;
 }
 
-function TonightReport({restaurant, setMessage, onSent}: {restaurant: Restaurant; setMessage: (text: string) => void; onSent: () => void}) {
+// HEAT's lines, short enough for a folded box: "86'd: Toro, Uni · Checklists 18 of 20 · 5 on the floor".
+function heatSummary(from: FromHeat) {
+  const parts: string[] = [];
+  const out = from.eighty_six ?? [];
+  if (out.length) parts.push(`86'd or low: ${out.slice(0, 2).map(e => e.name).join(", ")}${out.length > 2 ? ` +${out.length - 2}` : ""}`);
+  if (from.checklists?.total) parts.push(`Checklists ${from.checklists.done} of ${from.checklists.total}`);
+  if (from.on_floor?.length) parts.push(`${from.on_floor.length} on the floor`);
+  return parts.length ? parts : ["Nothing recorded today"];
+}
+
+// The time of day on this device: "11:42 PM".
+const clock = (at: number | string) => new Date(at).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
+type Draft = {at: number; values: ReportValues};
+
+// The same day last week, every service, for the numbers' context.
+function useLastWeek(restaurantId: string, day: string) {
+  const [reports, setReports] = useState<ShiftReport[]>([]);
+  useEffect(() => {
+    let live = true;
+    void supabase!.from("shift_reports").select("*").eq("restaurant_id", restaurantId).eq("service_date", weekBefore(day))
+      .then(({data}) => { if (live) setReports((data ?? []) as ShiftReport[]); });
+    return () => {live = false;};
+  }, [restaurantId, day]);
+  return reports;
+}
+
+function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {restaurant: Restaurant; canManageRecipients: boolean; setMessage: (text: string) => void; onSent: () => void}) {
   const [draft, setDraft] = useState<FromHeat | null>(null);
   const [draftError, setDraftError] = useState("");
   const [day] = useState(serviceDate);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // What the form opens with: the draft kept on this device, or tonight's sent report, whichever is newer.
+  const draftKey = `heat-report-draft:${restaurant.id}:${day}`;
+  const [initial, setInitial] = useState<ReportValues | null>(null);
+  const [sentAt, setSentAt] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [sentLabel, setSentLabel] = useState("");
+  const [formKey, setFormKey] = useState(0);
+  const [extra, setExtra] = useState(0);
+  const [showRecipients, setShowRecipients] = useState(false);
+  const lastWeek = useLastWeek(restaurant.id, day);
+  const opened = useRef("");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     let live = true;
     void supabase!.rpc("shift_report_draft", {rid: restaurant.id, day}).then(({data, error}) => {
@@ -135,6 +266,41 @@ function TonightReport({restaurant, setMessage, onSent}: {restaurant: Restaurant
     });
     return () => {live = false;};
   }, [restaurant.id, day]);
+  // The extra addresses on top of the managers, for "Goes to …" by the button.
+  useEffect(() => {
+    let live = true;
+    void supabase!.from("shift_report_recipients").select("email", {count: "exact", head: true}).eq("restaurant_id", restaurant.id)
+      .then(({count}) => { if (live) setExtra(count ?? 0); });
+    return () => {live = false;};
+  }, [restaurant.id, showRecipients]);
+  useEffect(() => {
+    let live = true;
+    void supabase!.from("shift_reports").select("*").eq("restaurant_id", restaurant.id).eq("service_date", day)
+      .order("submitted_at", {ascending: false}).limit(1).then(({data}) => {
+        if (!live) return;
+        const sent = (data?.[0] as ShiftReport | undefined) ?? null;
+        const sentTime = sent ? Date.parse(sent.updated_at ?? sent.submitted_at) : 0;
+        let kept: Draft | null = null;
+        try { kept = JSON.parse(localStorage.getItem(draftKey) ?? "null") as Draft | null; } catch {}
+        const start = kept && kept.at > sentTime ? kept.values : sent ? valuesOf(sent) : emptyReport();
+        opened.current = JSON.stringify(start);
+        setSentAt(sent ? (sent.updated_at ?? sent.submitted_at) : null);
+        setSentLabel(sent?.label ?? "");
+        setSavedAt(kept && kept.at > sentTime ? kept.at : null);
+        setInitial(start);
+      });
+    return () => {live = false;};
+  }, [restaurant.id, day, draftKey]);
+  // Keep what's typed on this device, a moment after the last change, so a locked phone loses nothing.
+  const keep = (values: ReportValues) => {
+    clearTimeout(timer.current);
+    if (JSON.stringify(values) === opened.current) return;
+    timer.current = setTimeout(() => {
+      const at = Date.now();
+      try { localStorage.setItem(draftKey, JSON.stringify({at, values} satisfies Draft)); setSavedAt(at); } catch {}
+    }, 600);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   async function submit(v: ReportValues) {
     if (!v.mood) return setError("Choose how the night went.");
@@ -142,6 +308,8 @@ function TonightReport({restaurant, setMessage, onSent}: {restaurant: Restaurant
     try {
       const saved = await supabase!.rpc("submit_shift_report", {rid: restaurant.id, report: {service_date: day, ...payload(v)}});
       if (saved.error) throw new Error(saved.error.message);
+      clearTimeout(timer.current);
+      try { localStorage.removeItem(draftKey); } catch {}
       // An allergy incident or an injury reaches managers' phones right away, not just their inbox.
       if (v.issues.some(issue => URGENT_KINDS.includes(issue.kind))) notify("urgent_report", saved.data as string);
       // Saving is what matters; the email is a courtesy on top. If it fails, the report is still here.
@@ -164,21 +332,91 @@ function TonightReport({restaurant, setMessage, onSent}: {restaurant: Restaurant
     }
   }
 
+  // Brunch and dinner each get their own report: after one is sent, the next service starts a fresh one.
+  const another = () => {
+    clearTimeout(timer.current);
+    try { localStorage.removeItem(draftKey); } catch {}
+    const fresh = {...emptyReport(), label: SERVICES.find(s => s !== sentLabel && s !== "Brunch" && s !== "All day") ?? SERVICES.find(s => s !== sentLabel) ?? ""};
+    opened.current = JSON.stringify(fresh);
+    setInitial(fresh); setSentAt(null); setSavedAt(null); setSentLabel(""); setFormKey(k => k + 1);
+  };
   const known = draft ? heatLines(draft) : [];
-  return <ReportForm initial={emptyReport()} busy={busy} error={error} onSubmit={v => void submit(v)}
-    submitText={() => "Submit report"}
-    footer={`Goes to the owners and everyone who manages ${restaurant.name}. Sending again tonight replaces it.`}
-    before={<div className="panel dash-panel">
-      <SectionInfo heading="Already in HEAT tonight">Taken from tonight's pre-shift, checklists and quizzes when you submit. Nothing to type.</SectionInfo>
-      {draftError ? <p className="muted mt-3">{draftError}</p>
-        : !draft ? <p className="muted mt-3" role="status">Loading…</p>
-        : known.length ? <ul className="report-lines">{known.map(line => <li key={line}>{line}</li>)}</ul>
-        : <p className="muted mt-3">No pre-shift, checklists or quizzes recorded today.</p>}
-    </div>} />;
+  const line = sentAt && savedAt ? `${sentLabel} sent at ${clock(sentAt)} · changes saved on this device at ${clock(savedAt)}, not sent yet`
+    : sentAt ? `${sentLabel} sent at ${clock(sentAt)}. Change anything and send again to replace it.`
+    : savedAt ? `Draft saved on this device at ${clock(savedAt)}`
+    : null;
+  const status = line && <>
+    <span>{line}</span>
+    {sentAt && <button type="button" className="btn secondary" onClick={another}>Report another service</button>}
+  </>;
+  if (!initial) return <p className="muted" role="status">Loading…</p>;
+  const lowStock = (draft?.eighty_six ?? []).map(item => item.name);
+  return <ReportForm key={formKey} initial={initial} busy={busy} error={error} onSubmit={v => void submit(v)} onChange={keep} status={status}
+    submitText={() => sentAt ? "Send again" : "Submit report"}
+    lastWeek={lastWeek} lowStock={[...new Set(lowStock)]} people={draft?.on_floor ?? []}
+    sendTo={<>
+      <span>{extra ? `Goes to ${restaurant.name}'s managers and ${extra} more` : `Goes to ${restaurant.name}'s managers`}</span>
+      {canManageRecipients && <button type="button" className="report-link" aria-expanded={showRecipients} onClick={() => setShowRecipients(open => !open)}>{showRecipients ? "Done" : "Change"}</button>}
+    </>}
+    after={<>
+      {showRecipients && <Recipients restaurant={restaurant} />}
+      <FoldBox id="report-box-heat" title="From HEAT tonight" summary={draftError ? ["Couldn't load"] : !draft ? ["Loading…"] : heatSummary(draft)}>
+        <p className="muted text-sm">Added to the report for you from tonight's pre-shift, checklists and quizzes. Nothing to type.</p>
+        {draftError ? <p className="muted mt-3">{draftError}</p>
+          : !draft ? <p className="muted mt-3" role="status">Loading…</p>
+          : known.length ? <ul className="report-lines">{known.map(line => <li key={line}>{line}</li>)}</ul>
+          : <p className="muted mt-3">No pre-shift, checklists or quizzes recorded today.</p>}
+      </FoldBox>
+    </>} />;
 }
 
 // "Oct 21, 10:14 AM": when a report was last changed.
 const stamp = (iso: string) => new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
+
+// A computer screen: the list on the left and the open report on the right.
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1024px)");
+    const update = () => setWide(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
+// The last seven nights at a glance: covers each day, how each service went, urgent ones marked.
+function WeekStrip({reports, onPick}: {reports: ShiftReport[]; onPick: (report: ShiftReport) => void}) {
+  const today = serviceDate();
+  const days = [6, 5, 4, 3, 2, 1, 0].map(n => weekBefore(today, n));
+  const byDay = days.map(day => reports.filter(report => report.service_date === day).sort((a, b) => SERVICES.indexOf(a.label as typeof SERVICES[number]) - SERVICES.indexOf(b.label as typeof SERVICES[number])));
+  const coversOf = (list: ShiftReport[]) => list.reduce((sum, report) => sum + (report.covers ?? 0), 0);
+  const most = Math.max(1, ...byDay.map(coversOf));
+  const week = byDay.flat();
+  const covers = coversOf(week), sales = week.reduce((sum, report) => sum + (Number(report.sales) || 0), 0), comps = week.reduce((sum, report) => sum + compTotal(report), 0);
+  const label = (day: string) => { const [y, m, d] = day.split("-").map(Number); return [new Date(y, m - 1, d).toLocaleDateString("en-US", {weekday: "short"}), String(d)]; };
+  return <div className="panel dash-panel report-week">
+    <div className="report-week-head">
+      <p className="report-label">Last 7 days</p>
+      {week.length > 0 && <p className="report-week-sum">
+        <span>{`${covers} covers`}</span>{sales > 0 && <> · <span>{money(sales)}</span></>}{comps > 0 && <> · <span>{`${money(comps)} in comps`}</span></>}
+      </p>}
+    </div>
+    <div className="report-week-days">{days.map((day, i) => {
+      const list = byDay[i];
+      const n = coversOf(list);
+      const [weekday, date] = label(day);
+      return <button key={day} type="button" className="report-day" disabled={!list.length} onClick={() => list[0] && onPick(list[0])}
+        aria-label={`${serviceDay(day)}: ${list.length ? list.map(r => `${r.label}, ${MOODS[r.mood]}${r.urgent ? ", urgent" : ""}`).join("; ") : "no report"}`}>
+        <b>{list.length ? (n || "·") : "—"}</b>
+        <span className="report-day-bar"><i style={{height: `${list.length ? Math.max(6, n / most * 100) : 4}%`}} /></span>
+        <span className="report-day-dots" aria-hidden="true">{list.map(r => <i key={r.id} className={`mood-${r.mood}${r.urgent ? " urgent" : ""}`} />)}</span>
+        <small aria-hidden="true"><span>{weekday}</span> {date}</small>
+      </button>;
+    })}</div>
+  </div>;
+}
 
 function PastReports({restaurant, restaurants, brand, canEdit, canDeleteAny, canWrite, setMessage}: {
   restaurant: Restaurant; restaurants: Restaurant[]; brand?: Organization; canEdit: boolean; canDeleteAny: boolean; canWrite: boolean; setMessage: (text: string) => void;
@@ -188,8 +426,10 @@ function PastReports({restaurant, restaurants, brand, canEdit, canDeleteAny, can
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "urgent" | "comps">("all");
   const [me, setMe] = useState("");
   const [reload, setReload] = useState(0);
+  const wide = useWide();
   useEffect(() => { void supabase!.auth.getUser().then(({data}) => setMe(data.user?.id ?? "")); }, []);
   useEffect(() => {
     let live = true;
@@ -204,6 +444,18 @@ function PastReports({restaurant, restaurants, brand, canEdit, canDeleteAny, can
     return () => {live = false;};
   }, [restaurant.id, scope, brand, reload]);
   const nameOf = (id: string) => restaurants.find(r => r.id === id)?.name ?? "";
+  const shown = (reports ?? []).filter(report => filter === "urgent" ? report.urgent : filter === "comps" ? compTotal(report) > 0 : true);
+  // On a computer one report is always open beside the list.
+  const current = wide ? shown.find(report => report.id === open) ?? shown[0] : null;
+  const lastWeekOf = (report: ShiftReport) => reports?.find(r => r.restaurant_id === report.restaurant_id && r.label === report.label && r.service_date === weekBefore(report.service_date));
+  const pick = (report: ShiftReport) => { setFilter("all"); setOpen(report.id); setEditing(null); if (!wide) setTimeout(() => document.getElementById(`report-${report.id}`)?.scrollIntoView({block: "start", behavior: "smooth"}), 50); };
+  const body = (report: ShiftReport) => <ReportBody report={report} lastWeek={lastWeekOf(report)} restaurantName={nameOf(report.restaurant_id) || restaurant.name}
+    canEdit={report.restaurant_id === restaurant.id && canEdit} canDelete={report.restaurant_id === restaurant.id && (canDeleteAny || (canWrite && report.submitted_by === me))}
+    onEdit={() => setEditing(report.id)}
+    onDeleted={() => {setOpen(null);setMessage("Report deleted.");setReload(n => n + 1);}} />;
+  const edit = (report: ShiftReport) => <EditReport report={report} onCancel={() => setEditing(null)} onSaved={message => {setEditing(null);setMessage(message);setReload(n => n + 1);}} />;
+  const urgentCount = (reports ?? []).filter(report => report.urgent).length;
+  const compCount = (reports ?? []).filter(report => compTotal(report) > 0).length;
   return <div>
     {brand && <div className="library-switch report-switch mb-4" aria-label="Which reports">
       <button type="button" aria-pressed={scope === "location"} onClick={() => setScope("location")}>{restaurant.name}</button>
@@ -212,30 +464,73 @@ function PastReports({restaurant, restaurants, brand, canEdit, canDeleteAny, can
     {error ? <p className="panel p-5 muted">{error.includes("shift_report") ? "Shift reports need database update 038." : error}</p>
       : !reports ? <p className="muted" role="status">Loading…</p>
       : !reports.length ? <p className="panel p-5 muted">No reports yet. The first one appears here after tonight's service.</p>
-      : <ul className="space-y-2">{reports.map(report => {
-        const expanded = open === report.id;
-        const facts = [MOODS[report.mood], report.covers !== null ? `${report.covers} covers` : "", money(report.sales) ?? "", report.issues.length ? `${report.issues.length} ${report.issues.length === 1 ? "issue" : "issues"}` : ""].filter(Boolean);
-        const here = report.restaurant_id === restaurant.id;
-        if (editing === report.id) return <li key={report.id}><EditReport report={report} onCancel={() => setEditing(null)} onSaved={message => {setEditing(null);setMessage(message);setReload(n => n + 1);}} /></li>;
-        return <li key={report.id} className="panel report-card">
-          <button type="button" className="report-head" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : report.id)}>
-            <span className="min-w-0 flex-1">
-              <b>{serviceDay(report.service_date)} · {report.label}{scope === "brand" ? ` · ${nameOf(report.restaurant_id)}` : ""}</b>
-              <small>{facts.join(" · ")}</small>
-            </span>
-            {report.urgent && <span className="report-urgent">Urgent</span>}
-          </button>
-          {expanded && <ReportBody report={report} restaurantName={nameOf(report.restaurant_id) || restaurant.name}
-            canEdit={here && canEdit} canDelete={here && (canDeleteAny || (canWrite && report.submitted_by === me))}
-            onEdit={() => setEditing(report.id)}
-            onDeleted={() => {setOpen(null);setMessage("Report deleted.");setReload(n => n + 1);}} />}
-        </li>;
-      })}</ul>}
+      : <>
+        <WeekStrip reports={reports} onPick={pick} />
+        <div className={wide ? "report-split" : undefined}>
+          <div>
+            {(urgentCount > 0 || compCount > 0) && <div className="report-chips report-filters" role="radiogroup" aria-label="Which reports">
+              {([["all", "All"], ...(urgentCount ? [["urgent", "Urgent"]] : []), ...(compCount ? [["comps", "With comps"]] : [])] as [typeof filter, string][]).map(([key, text]) =>
+                <button key={key} type="button" role="radio" aria-checked={filter === key} className={`report-chip${filter === key ? " on" : ""}`} onClick={() => setFilter(key)}>{text}</button>)}
+            </div>}
+            {!shown.length ? <p className="panel p-5 muted">No reports like that in the last 30.</p>
+              : <ul className="report-list">{shown.map(report => {
+              const expanded = wide ? current?.id === report.id : open === report.id;
+              const comps = compTotal(report);
+              const facts = [MOODS[report.mood], report.covers !== null ? `${report.covers} covers` : "", money(report.sales) ?? "", report.issues.length ? `${report.issues.length} ${report.issues.length === 1 ? "issue" : "issues"}` : ""].filter(Boolean);
+              if (!wide && editing === report.id) return <li key={report.id}>{edit(report)}</li>;
+              return <li key={report.id} id={`report-${report.id}`} className={`panel report-card${wide && expanded ? " selected" : ""}`}>
+                <button type="button" className="report-head" aria-expanded={expanded} onClick={() => { setEditing(null); setOpen(!wide && expanded ? null : report.id); }}>
+                  <span className="min-w-0 flex-1">
+                    <b>{serviceDay(report.service_date)} · {report.label}{scope === "brand" ? ` · ${nameOf(report.restaurant_id)}` : ""}</b>
+                    <small>{facts.join(" · ")}</small>
+                  </span>
+                  {comps > 0 && <span className="report-comp-tag">{`${money(comps)} comp`}</span>}
+                  {report.urgent && <span className="report-urgent">Urgent</span>}
+                </button>
+                {!wide && expanded && body(report)}
+              </li>;
+            })}</ul>}
+          </div>
+          {wide && current && <div className="panel report-detail">
+            {editing === current.id ? edit(current) : <>
+              <div className="report-detail-head">
+                <h2>{serviceDay(current.service_date)} · {current.label}{scope === "brand" ? ` · ${nameOf(current.restaurant_id)}` : ""}</h2>
+                <span className={`report-mood-tag mood-${current.mood}`}>{MOODS[current.mood]}</span>
+                {current.urgent && <span className="report-urgent">Urgent</span>}
+              </div>
+              {body(current)}
+            </>}
+          </div>}
+        </div>
+      </>}
   </div>;
 }
 
-function ReportBody({report, restaurantName, canEdit, canDelete, onEdit, onDeleted}: {
-  report: ShiftReport; restaurantName: string; canEdit: boolean; canDelete: boolean; onEdit: () => void; onDeleted: () => void;
+// The night's numbers, each next to the same service a week before.
+function Tiles({report, lastWeek}: {report: ShiftReport; lastWeek?: ShiftReport}) {
+  const sales = report.sales === null || report.sales === "" ? null : Number(report.sales);
+  const lastSales = lastWeek?.sales === null || lastWeek?.sales === undefined || lastWeek.sales === "" ? null : Number(lastWeek.sales);
+  const per = (s: number | null, c: number | null) => s && c ? s / c : null;
+  const comps = compTotal(report);
+  const tiles: {label: string; value: string; moved: ReturnType<typeof change>; note?: string}[] = [];
+  if (report.covers !== null) tiles.push({label: "Covers", value: String(report.covers), moved: change(report.covers, lastWeek?.covers)});
+  if (sales !== null) tiles.push({label: "Sales", value: money(sales) ?? "", moved: change(sales, lastSales)});
+  const p = per(sales, report.covers), lastP = per(lastSales, lastWeek?.covers ?? null);
+  if (p) tiles.push({label: "Per cover", value: money(p) ?? "", moved: change(p, lastP)});
+  if (comps > 0) tiles.push({label: "Comps", value: money(comps) ?? "", moved: null});
+  if (!tiles.length) return null;
+  return <div>
+    <div className="report-tiles">{tiles.map(tile => <div key={tile.label} className="report-tile">
+      <span>{tile.label}</span>
+      <b>{tile.value}</b>
+      {tile.moved && <small className={tile.moved.pct >= 0 ? "up" : "down"}>{tile.moved.text}</small>}
+    </div>)}</div>
+    {tiles.some(tile => tile.moved) && <p className="report-tiles-note">Arrows compare with the same service a week before.</p>}
+  </div>;
+}
+
+function ReportBody({report, lastWeek, restaurantName, canEdit, canDelete, onEdit, onDeleted}: {
+  report: ShiftReport; lastWeek?: ShiftReport; restaurantName: string; canEdit: boolean; canDelete: boolean; onEdit: () => void; onDeleted: () => void;
 }) {
   const [names, setNames] = useState<{written_by: string; changed_by: string | null} | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -258,13 +553,13 @@ function ReportBody({report, restaurantName, canEdit, canDelete, onEdit, onDelet
   const print = async () => shiftReportSheet({
     serviceDate: report.service_date, day: serviceDay(report.service_date), label: report.label, urgent: report.urgent,
     mood: MOODS[report.mood], covers: report.covers === null ? "" : String(report.covers), sales: money(report.sales) ?? "",
-    issues: report.issues.map(i => ({kind: ISSUE_KINDS[i.kind], note: i.note, urgent: URGENT_KINDS.includes(i.kind)})),
+    issues: report.issues.map(i => ({kind: issueTitle(i), note: i.note, urgent: URGENT_KINDS.includes(i.kind)})),
     fromHeat: heatLines(report.from_heat), lowStock: report.low_stock, shoutouts: report.shoutouts, nextShift: report.next_shift, notes: report.notes,
     writtenBy: names?.written_by ?? "Team member", changedBy: names?.changed_by ?? null, changedAt: report.updated_at ? stamp(report.updated_at) : null,
     updated: report.updated_at ?? report.submitted_at,
   }, {restaurant: restaurantName});
   const sections: [string, string[]][] = [
-    ["Issues", report.issues.map(i => `${ISSUE_KINDS[i.kind]}: ${i.note || "no details"}`)],
+    ["Issues", report.issues.map(i => `${issueTitle(i)}: ${i.note || "no details"}`)],
     ["From HEAT", heatLines(report.from_heat)],
     ["Low stock / to order", report.low_stock ? [report.low_stock] : []],
     ["Shout-outs", report.shoutouts ? [report.shoutouts] : []],
@@ -273,6 +568,7 @@ function ReportBody({report, restaurantName, canEdit, canDelete, onEdit, onDelet
   ];
   const filled = sections.filter(([, lines]) => lines.length);
   return <div className="report-body">
+    <Tiles report={report} lastWeek={lastWeek} />
     {names && <p className="muted text-xs">{`Written by ${names.written_by}`}{names.changed_by && report.updated_at ? ` · ${`Last changed by ${names.changed_by}, ${stamp(report.updated_at)}`}` : ""}</p>}
     {filled.length ? filled.map(([title, lines]) => <div key={title}>
       <p className="eyebrow muted">{title}</p>
@@ -296,6 +592,7 @@ function ReportBody({report, restaurantName, canEdit, canDelete, onEdit, onDelet
 
 // Correcting a past report. What HEAT recorded at the time stays as it was.
 function EditReport({report, onCancel, onSaved}: {report: ShiftReport; onCancel: () => void; onSaved: (message: string) => void}) {
+  const lastWeek = useLastWeek(report.restaurant_id, report.service_date);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function save(v: ReportValues) {
@@ -310,7 +607,7 @@ function EditReport({report, onCancel, onSaved}: {report: ShiftReport; onCancel:
   }
   return <div className="report-edit">
     <p className="eyebrow muted mb-2">{`Editing · ${serviceDay(report.service_date)} · ${report.label}`}</p>
-    <ReportForm initial={valuesOf(report)} busy={busy} error={error} onSubmit={v => void save(v)} onCancel={onCancel} submitText={() => "Save changes"}
+    <ReportForm initial={valuesOf(report)} lastWeek={lastWeek} people={report.from_heat.on_floor ?? []} busy={busy} error={error} onSubmit={v => void save(v)} onCancel={onCancel} submitText={() => "Save changes"}
       footer="What HEAT recorded that night (86 list, checklists, who was on the floor) stays as it was." />
   </div>;
 }

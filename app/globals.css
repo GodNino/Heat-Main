@@ -4369,6 +4369,268 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-board { align-items:start; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .pb-group { align-content:start; }
 
+/* ===== Homepage Team section with two cards (Employee of the month removed, Dec 2026): two columns
+   instead of three. To undo, revert the commit that added this block. ===== */
+@media (min-width: 760px) { :root:root:root:root:root:root:root:root:root:root:root:root:root .lp3-duo { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+
+/* ===== Colour palette: Cobalt (agreed Dec 2026). The app (not the homepage) moves from beige and lime to
+   cool white/navy surfaces with a cobalt main colour. Primary buttons, selected states, the side menu's
+   current item and progress use cobalt. Allergens stay lime everywhere (safety looks the same), and the
+   homepage keeps its lime look (`.site` is the homepage). Pass/fail colours meet WCAG AA in both themes.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:not(:has(.site)):not([data-theme="light"]){
+  color-scheme:dark;
+  --c-bg:#0c111c;--c-bg-sunken:#0a0e17;--c-surface:#131a28;--c-surface-2:#161e2e;--c-surface-3:#1b2435;--c-surface-hover:#1b2435;
+  --c-raised:#1b2435;--c-raised-2:#212b3e;--c-raised-3:#212b3e;--c-raised-4:#283246;--c-ink:#131a28;--c-warm-1:#161e2e;--c-warm-2:#1b2435;
+  --c-line:#283246;--c-line-2:#283246;--c-line-3:#283246;--c-line-4:#283246;--c-line-5:#3a465d;--c-line-warm:#283246;--c-line-warm-2:#3a465d;
+  --c-text:#eef2f8;--c-text-2:#eef2f8;--c-text-3:#eef2f8;
+  --c-muted:#98a3b8;--c-muted-2:#98a3b8;--c-muted-3:#98a3b8;--c-muted-4:#98a3b8;--c-muted-5:#98a3b8;--c-muted-6:#98a3b8;
+  --c-on-accent:#0c111c;--c-heat:#6e8eff;--c-heat-text:#afc2ff;--c-heat-2:#6e8eff;--c-heat-3:#8aa4ff;--c-heat-4:#a3b8ff;--c-heat-5:#6e8eff;--c-heat-6:#6e8eff;
+  --c-on-heat:#0c111c;--c-heat-bg:#1c2a4d;--c-heat-bg-2:#22335c;--c-heat-bg-3:#2a3e6e;--c-invert-bg:#eef2f8;--c-invert-text:#0c111c;
+  --lime:#6e8eff;--ink:#0c111c;--edge:transparent;--pill-border:#6e8eff;--switch-edge:#3a465d;--switch-fg:#98a3b8;--ring-bg:#0a0e17;--focus:#6e8eff;
+  --c-pass:#5ccb8a;--c-pass-bg:#11291b;--c-fail:#ff6a52;--c-fail-bg:#33150f;
+  --allergen-text:#c7f23a;--allergen-edge:transparent;
+}
+:root:root:root:root:root:root:root:not(:has(.site))[data-theme="light"]{
+  color-scheme:light;
+  --c-bg:#f5f7fa;--c-bg-sunken:#edf1f7;--c-surface:#ffffff;--c-surface-2:#f8fafc;--c-surface-3:#edf1f7;--c-surface-hover:#edf1f7;
+  --c-raised:#edf1f7;--c-raised-2:#e4e9f1;--c-raised-3:#e4e9f1;--c-raised-4:#dfe5ee;--c-ink:#ffffff;--c-warm-1:#f8fafc;--c-warm-2:#edf1f7;
+  --c-line:#dfe5ee;--c-line-2:#dfe5ee;--c-line-3:#dfe5ee;--c-line-4:#dfe5ee;--c-line-5:#c3ccd9;--c-line-warm:#dfe5ee;--c-line-warm-2:#c3ccd9;
+  --c-text:#101828;--c-text-2:#101828;--c-text-3:#101828;
+  --c-muted:#5d6b82;--c-muted-2:#5d6b82;--c-muted-3:#5d6b82;--c-muted-4:#5d6b82;--c-muted-5:#5d6b82;--c-muted-6:#5d6b82;
+  --c-on-accent:#ffffff;--c-heat:#2f5bea;--c-heat-text:#2448c4;--c-heat-2:#2f5bea;--c-heat-3:#2448c4;--c-heat-4:#1d3ba6;--c-heat-5:#2f5bea;--c-heat-6:#101828;
+  --c-on-heat:#ffffff;--c-heat-bg:#eaf0fe;--c-heat-bg-2:#dce6fd;--c-heat-bg-3:#cddbfc;--c-invert-bg:#101828;--c-invert-text:#f5f7fa;
+  --lime:#2f5bea;--ink:#ffffff;--edge:transparent;--pill-border:#2f5bea;--switch-edge:#c3ccd9;--switch-fg:#101828;--ring-bg:#101828;--focus:#2f5bea;
+  --c-pass:#1e7a46;--c-pass-bg:#e3f3e8;--c-fail:#b5301c;--c-fail-bg:#fbe3de;
+  --allergen-text:#1b1c1a;--allergen-edge:#1b1c1a;
+}
+@media (prefers-color-scheme: light){
+  :root:root:root:root:root:root:root:not(:has(.site)):not([data-theme="dark"]){
+    color-scheme:light;
+    --c-bg:#f5f7fa;--c-bg-sunken:#edf1f7;--c-surface:#ffffff;--c-surface-2:#f8fafc;--c-surface-3:#edf1f7;--c-surface-hover:#edf1f7;
+    --c-raised:#edf1f7;--c-raised-2:#e4e9f1;--c-raised-3:#e4e9f1;--c-raised-4:#dfe5ee;--c-ink:#ffffff;--c-warm-1:#f8fafc;--c-warm-2:#edf1f7;
+    --c-line:#dfe5ee;--c-line-2:#dfe5ee;--c-line-3:#dfe5ee;--c-line-4:#dfe5ee;--c-line-5:#c3ccd9;--c-line-warm:#dfe5ee;--c-line-warm-2:#c3ccd9;
+    --c-text:#101828;--c-text-2:#101828;--c-text-3:#101828;
+    --c-muted:#5d6b82;--c-muted-2:#5d6b82;--c-muted-3:#5d6b82;--c-muted-4:#5d6b82;--c-muted-5:#5d6b82;--c-muted-6:#5d6b82;
+    --c-on-accent:#ffffff;--c-heat:#2f5bea;--c-heat-text:#2448c4;--c-heat-2:#2f5bea;--c-heat-3:#2448c4;--c-heat-4:#1d3ba6;--c-heat-5:#2f5bea;--c-heat-6:#101828;
+    --c-on-heat:#ffffff;--c-heat-bg:#eaf0fe;--c-heat-bg-2:#dce6fd;--c-heat-bg-3:#cddbfc;--c-invert-bg:#101828;--c-invert-text:#f5f7fa;
+    --lime:#2f5bea;--ink:#ffffff;--edge:transparent;--pill-border:#2f5bea;--switch-edge:#c3ccd9;--switch-fg:#101828;--ring-bg:#101828;--focus:#2f5bea;
+    --c-pass:#1e7a46;--c-pass-bg:#e3f3e8;--c-fail:#b5301c;--c-fail-bg:#fbe3de;
+    --allergen-text:#1b1c1a;--allergen-edge:#1b1c1a;
+  }
+}
+/* Allergens keep lime with dark letters, in both themes. */
+:root:root:root:root:root:root:root .dish-allergens,
+:root:root:root:root:root:root:root .allergy-choice,
+:root:root:root:root:root:root:root .tutor-allergen-tag,
+:root:root:root:root:root:root:root .allergy-confirm,
+:root:root:root:root:root:root:root .ev-allergy,
+:root:root:root:root:root:root:root .ev-dish-codes,
+:root:root:root:root:root:root:root .event-today-allergens{
+  --lime:#c7f23a;--c-heat:#c7f23a;--c-heat-2:#c7f23a;--c-heat-3:#b2d836;--c-heat-5:#c7f23a;
+  --ink:#1b1c1a;--c-on-heat:#1b1c1a;--c-on-accent:#1b1c1a;
+  --c-heat-text:var(--allergen-text);--edge:var(--allergen-edge);--pill-border:var(--allergen-edge);
+}
+/* Things that sit on yellow or orange keep dark letters. */
+:root:root:root:root:root:root:root .board-pill.low,
+:root:root:root:root:root:root:root .sched-grid tr.sched-row.pos-yellow .sched-avatar,
+:root:root:root:root:root:root:root .sched-legend .pos-yellow i{--ink:#1b1c1a}
+/* Side menu: the current page is a soft cobalt tint with cobalt letters. */
+:root:root:root:root:root:root:root:not(:has(.site)) .nav-item.active{background:var(--c-heat-bg);color:var(--c-heat-text);box-shadow:none}
+/* The study card dot glowed lime; it now glows in the main colour. */
+:root:root:root:root:root:root:root .study-card::after{box-shadow:0 0 0 4px color-mix(in srgb, var(--lime) 35%, transparent)}
+
+/* ===== Homepage in Cobalt (agreed Dec 2026). The public homepage follows the app: deep navy instead of black,
+   cobalt bands, buttons, tags and highlights, cool white and grey-blue light sections. Lime is kept only for
+   allergens (the guest-allergy chips). The dark panel on the sign-in screen (.brand-aside) turns navy too.
+   Separate from the app's Cobalt block, so each can be undone on its own.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:has(.site):not([data-theme="light"]){
+  --c-bg:#0c111c;--c-bg-sunken:#0a0e17;--c-surface:#131a28;--c-surface-2:#161e2e;--c-surface-3:#1b2435;--c-surface-hover:#1b2435;
+  --c-raised:#1b2435;--c-raised-2:#212b3e;--c-raised-3:#212b3e;--c-raised-4:#283246;--c-ink:#131a28;--c-warm-1:#161e2e;--c-warm-2:#1b2435;
+  --c-line:#283246;--c-line-2:#283246;--c-line-3:#283246;--c-line-4:#283246;--c-line-5:#3a465d;--c-line-warm:#283246;--c-line-warm-2:#3a465d;
+  --c-text:#eef2f8;--c-text-2:#eef2f8;--c-text-3:#eef2f8;
+  --c-muted:#98a3b8;--c-muted-2:#98a3b8;--c-muted-3:#98a3b8;--c-muted-4:#98a3b8;--c-muted-5:#98a3b8;--c-muted-6:#98a3b8;
+  --c-on-accent:#0c111c;--c-heat:#6e8eff;--c-heat-text:#afc2ff;--c-heat-2:#6e8eff;--c-heat-3:#8aa4ff;--c-heat-4:#a3b8ff;--c-heat-5:#6e8eff;--c-heat-6:#6e8eff;
+  --c-on-heat:#0c111c;--c-heat-bg:#1c2a4d;--c-heat-bg-2:#22335c;--c-heat-bg-3:#2a3e6e;--c-invert-bg:#eef2f8;--c-invert-text:#0c111c;
+  --lime:#6e8eff;--ink:#0c111c;--edge:transparent;--pill-border:#6e8eff;--switch-edge:#3a465d;--switch-fg:#98a3b8;--ring-bg:#0a0e17;--focus:#6e8eff;
+  --c-pass:#5ccb8a;--c-pass-bg:#11291b;--c-fail:#ff6a52;--c-fail-bg:#33150f;
+}
+:root:root:root:root:root:root:root:has(.site)[data-theme="light"]{
+  --c-bg:#f5f7fa;--c-bg-sunken:#edf1f7;--c-surface:#ffffff;--c-surface-2:#f8fafc;--c-surface-3:#edf1f7;--c-surface-hover:#edf1f7;
+  --c-raised:#edf1f7;--c-raised-2:#e4e9f1;--c-raised-3:#e4e9f1;--c-raised-4:#dfe5ee;--c-ink:#ffffff;--c-warm-1:#f8fafc;--c-warm-2:#edf1f7;
+  --c-line:#dfe5ee;--c-line-2:#dfe5ee;--c-line-3:#dfe5ee;--c-line-4:#dfe5ee;--c-line-5:#c3ccd9;--c-line-warm:#dfe5ee;--c-line-warm-2:#c3ccd9;
+  --c-text:#101828;--c-text-2:#101828;--c-text-3:#101828;
+  --c-muted:#5d6b82;--c-muted-2:#5d6b82;--c-muted-3:#5d6b82;--c-muted-4:#5d6b82;--c-muted-5:#5d6b82;--c-muted-6:#5d6b82;
+  --c-on-accent:#ffffff;--c-heat:#2f5bea;--c-heat-text:#2448c4;--c-heat-2:#2f5bea;--c-heat-3:#2448c4;--c-heat-4:#1d3ba6;--c-heat-5:#2f5bea;--c-heat-6:#101828;
+  --c-on-heat:#ffffff;--c-heat-bg:#eaf0fe;--c-heat-bg-2:#dce6fd;--c-heat-bg-3:#cddbfc;--c-invert-bg:#101828;--c-invert-text:#f5f7fa;
+  --lime:#2f5bea;--ink:#ffffff;--edge:transparent;--pill-border:#2f5bea;--switch-edge:#c3ccd9;--switch-fg:#101828;--ring-bg:#101828;--focus:#2f5bea;
+  --c-pass:#1e7a46;--c-pass-bg:#e3f3e8;--c-fail:#b5301c;--c-fail-bg:#fbe3de;
+}
+@media (prefers-color-scheme: light){
+  :root:root:root:root:root:root:root:has(.site):not([data-theme="dark"]){
+    --c-bg:#f5f7fa;--c-bg-sunken:#edf1f7;--c-surface:#ffffff;--c-surface-2:#f8fafc;--c-surface-3:#edf1f7;--c-surface-hover:#edf1f7;
+  --c-raised:#edf1f7;--c-raised-2:#e4e9f1;--c-raised-3:#e4e9f1;--c-raised-4:#dfe5ee;--c-ink:#ffffff;--c-warm-1:#f8fafc;--c-warm-2:#edf1f7;
+  --c-line:#dfe5ee;--c-line-2:#dfe5ee;--c-line-3:#dfe5ee;--c-line-4:#dfe5ee;--c-line-5:#c3ccd9;--c-line-warm:#dfe5ee;--c-line-warm-2:#c3ccd9;
+  --c-text:#101828;--c-text-2:#101828;--c-text-3:#101828;
+  --c-muted:#5d6b82;--c-muted-2:#5d6b82;--c-muted-3:#5d6b82;--c-muted-4:#5d6b82;--c-muted-5:#5d6b82;--c-muted-6:#5d6b82;
+  --c-on-accent:#ffffff;--c-heat:#2f5bea;--c-heat-text:#2448c4;--c-heat-2:#2f5bea;--c-heat-3:#2448c4;--c-heat-4:#1d3ba6;--c-heat-5:#2f5bea;--c-heat-6:#101828;
+  --c-on-heat:#ffffff;--c-heat-bg:#eaf0fe;--c-heat-bg-2:#dce6fd;--c-heat-bg-3:#cddbfc;--c-invert-bg:#101828;--c-invert-text:#f5f7fa;
+  --lime:#2f5bea;--ink:#ffffff;--edge:transparent;--pill-border:#2f5bea;--switch-edge:#c3ccd9;--switch-fg:#101828;--ring-bg:#101828;--focus:#2f5bea;
+  --c-pass:#1e7a46;--c-pass-bg:#e3f3e8;--c-fail:#b5301c;--c-fail-bg:#fbe3de;
+  }
+}
+/* Fixed dark panels (hero, AI tutor and video bands, last call, sign-in panel): navy with the lighter cobalt. */
+:root:root:root:root:root:root:root .brand-aside,:root:root:root:root:root:root:root .lp-final{background-color:#0c111c;--lime:#6e8eff;--ink:#0c111c;--c-heat:#6e8eff;--c-heat-text:#afc2ff;--c-on-heat:#0c111c;--c-heat-bg:#1c2a4d;--c-heat-bg-2:#22335c;--c-heat-bg-3:#2a3e6e;--pill-border:#6e8eff}
+:root:root:root:root:root:root:root .lp-lime{color:#8fa8ff}
+:root:root:root:root:root:root:root .lp-glow{background:radial-gradient(circle, rgba(110,142,255,.22), rgba(110,142,255,0))}
+:root:root:root:root:root:root:root .lp-kicker{border-color:rgba(110,142,255,.45);color:#c9d6ff}
+:root:root:root:root:root:root:root .lp-dot{box-shadow:0 0 0 4px rgba(110,142,255,.18)}
+@keyframes lp-pulse-cobalt { 50% { box-shadow:0 0 0 7px rgba(110,142,255,0); } }
+:root:root:root:root:root:root:root .lp-bar-row i{background:linear-gradient(90deg, #6e8eff, #2f5bea)}
+:root:root:root:root:root:root:root .lp-scene-visual{background:radial-gradient(circle at 80% 10%, rgba(47,91,234,.14), transparent 55%), var(--c-surface-2)}
+:root:root:root:root:root:root:root .lp-phone{background:#0e1420;border-color:#283246}
+:root:root:root:root:root:root:root .lp-phone-card{background:#131a28;border-color:#283246}
+/* The two colour bands: solid cobalt with white letters. */
+:root:root:root:root:root:root:root .lp-facts,:root:root:root:root:root:root:root .lp2-lime{background:#2f5bea;--ink:#ffffff}
+:root:root:root:root:root:root:root .lp-facts,:root:root:root:root:root:root:root .lp-facts *,:root:root:root:root:root:root:root .lp2-lime,:root:root:root:root:root:root:root .lp2-lime *{color:#ffffff}
+/* Letters on the main colour follow it (white on cobalt, navy on light cobalt). */
+:root:root:root:root:root:root:root :is(.lp-tag,.lp-icon,.lp-points svg,.lp-after svg,.lp-compare-head span+span,.lp-answers span.right,.lp-audience span.on,.lp-publish,.lp2-moment-tag,.lp2-stop-points svg,.lp2-role-list svg,.lp3-play,.lp3-hit,.lp-phone-shift,.lp2-toggle button.heat[aria-pressed="true"]),:root:root:root:root:root:root:root .lp-faq-item summary::after{color:var(--ink)}
+/* Allergens stay lime. */
+:root:root:root:root:root:root:root .lp-pills span.on{background:#c7f23a;border-color:#c7f23a;color:#1b1c1a}
+@media (prefers-reduced-motion: no-preference) { :root:root:root:root:root:root:root .lp-dot { animation-name:lp-pulse-cobalt; } }
+:root:root:root:root:root:root:root .lp2-lime .lp2-gone li.keep{color:#ffffff}
+
+/* ===== Tonight, Sections map zoom (Dec 2026): − 100% + in the map's head on phone and desktop. Steps are 100%
+   (the whole floor), 150%, 200% and 300%; tapping the percentage fits the whole floor again. Zoomed in, the map
+   grows taller (up to 60% of the screen) and scrolls both ways: drag with a mouse or a finger, pinch, or Ctrl + scroll.
+   A small overview in the corner outlines the part in view. Replaces the phone-only + / − toggle.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoomer{display:inline-flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-btn{display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:1px solid var(--c-text);border-radius:999px;background:transparent;color:var(--c-text);cursor:pointer}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-btn:disabled{opacity:.35;cursor:default}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-pct{height:30px;min-width:56px;padding:0 10px;border:1px solid var(--c-line-5);border-radius:999px;background:transparent;color:var(--c-text);font-size:12px;font-weight:600;cursor:pointer}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-zoom-pct[aria-pressed="true"]{background:var(--c-text);border-color:var(--c-text);color:var(--c-bg)}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mapwrap{position:relative;min-width:0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map .fs-scroll{touch-action:pan-x pan-y}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map .fs-scroll svg{min-width:0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map.tn-zoomed .fs-scroll{overflow:auto;cursor:grab}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map.tn-zoomed .fs-scroll.tn-dragging{cursor:grabbing}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mini{position:absolute;right:8px;bottom:8px;width:84px;border:1px solid var(--c-line-5);border-radius:8px;background:color-mix(in srgb, var(--c-surface) 92%, transparent);pointer-events:none;overflow:hidden}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mini i{position:absolute;border:1.5px solid var(--lime);border-radius:3px;background:color-mix(in srgb, var(--lime) 10%, transparent)}
+@media (max-width: 700px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-mini{width:56px;right:6px;bottom:6px} }
+
+/* ===== Tonight, Sections map: smaller steps (50%, 75%) below the whole floor's 100%, for big screens. The floor
+   shrinks and sits centred in the card; the device remembers the smaller step. To undo, revert the commit that
+   added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map .fs-scroll svg{margin-left:auto;margin-right:auto}
+
+/* ===== Shift report: the line above tonight's form that says when the draft was saved on this device, or
+   when the report was sent. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-status { display:flex; align-items:center; gap:8px; margin:0 0 14px; color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root .report-status::before { content:""; flex:none; width:8px; height:8px; border-radius:50%; background:var(--c-pass); }
+:root:root:root:root:root:root:root .report-status { flex-wrap:wrap; }
+:root:root:root:root:root:root:root .report-status > span { flex:1; min-width:0; }
+:root:root:root:root:root:root:root .report-status .btn { flex:none; }
+
+/* ===== Shift report, the form (Dec 2026): "How did the night go?" first as three options, last week's
+   numbers under covers and sales, urgent flags in red, a comp amount on guest complaints, tap-to-add low
+   stock and shout-outs, and Submit kept in reach at the bottom. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-req { margin-left:6px; color:var(--c-muted); font-size:11px; font-weight:600; }
+:root:root:root:root:root:root:root .report-mood { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin:0 0 14px; }
+:root:root:root:root:root:root:root .report-mood button { min-height:36px; border-radius:999px; border:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-text); font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root .report-mood button[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root .report-compare { margin:-8px 0 14px; color:var(--c-muted); font-size:11px; }
+:root:root:root:root:root:root:root .report-compare .up { color:var(--c-pass); }
+:root:root:root:root:root:root:root .report-compare .down { color:var(--c-fail); }
+:root:root:root:root:root:root:root .report-flags .btn.report-flag-urgent:not(.report-flag-on) { border-color:var(--c-fail); color:var(--c-fail); }
+:root:root:root:root:root:root:root .report-flags .btn.report-flag-urgent.report-flag-on { background:var(--c-fail); border-color:var(--c-fail); color:var(--c-bg); }
+:root:root:root:root:root:root:root .report-chips.report-flags { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root .report-flags .btn { width:auto; }
+:root:root:root:root:root:root:root .report-flags .btn small { margin-left:4px; font-size:11px; font-weight:600; opacity:.85; }
+:root:root:root:root:root:root:root .report-comp { display:flex; align-items:center; gap:12px; margin-top:12px; font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root .report-comp input { width:140px; }
+:root:root:root:root:root:root:root .report-label .report-from { margin-left:8px; padding:2px 8px; border-radius:999px; background:var(--c-heat-bg); color:var(--c-heat-text); font-size:11px; font-weight:600; vertical-align:1px; }
+:root:root:root:root:root:root:root .report-suggest { margin:0 0 12px; }
+:root:root:root:root:root:root:root .report-chip { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-text); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root .report-chip.on { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root .report-bar { position:sticky; bottom:0; z-index:5; display:grid; gap:12px; margin:14px -16px 0; padding:14px 16px 16px; border-top:1px solid var(--c-line); background:var(--c-bg); }
+:root:root:root:root:root:root:root .report-bar .notice { margin:0; }
+:root:root:root:root:root:root:root .report-sendto { display:flex; align-items:center; gap:12px; color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root .report-sendto > span { flex:1; min-width:0; }
+:root:root:root:root:root:root:root .report-link { flex:none; color:var(--c-heat-text); font-size:12px; font-weight:600; }
+@media (max-width:767px) {
+  :root:root:root:root:root:root:root .report-bar { bottom:calc(65px + env(safe-area-inset-bottom)); }
+}
+
+/* ===== Shift report, past reports (Dec 2026): the last 7 days as bars (covers) with a dot per service
+   (green great, grey OK, red rough; a ring when urgent), Urgent / With comps filters, number tiles on each
+   report, and on a computer the list on the left with the open report on the right.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-week-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
+:root:root:root:root:root:root:root .report-week-head .report-label { margin:0; }
+:root:root:root:root:root:root:root .report-week-sum { margin:0; color:var(--c-muted); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root .report-week-days { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:8px; margin-top:14px; }
+:root:root:root:root:root:root:root .report-day { display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0; padding:0; border:0; background:none; color:var(--c-text); }
+:root:root:root:root:root:root:root .report-day:disabled { cursor:default; color:var(--c-muted); }
+:root:root:root:root:root:root:root .report-day > b { font-size:12px; font-weight:700; }
+:root:root:root:root:root:root:root .report-day-bar { display:flex; align-items:flex-end; justify-content:center; width:100%; height:96px; }
+:root:root:root:root:root:root:root .report-day-bar i { display:block; width:100%; max-width:40px; border-radius:8px 8px 4px 4px; background:var(--c-heat-bg-3); }
+:root:root:root:root:root:root:root .report-day:not(:disabled):hover .report-day-bar i { background:var(--lime); }
+:root:root:root:root:root:root:root .report-day-dots { display:flex; justify-content:center; gap:3px; min-height:10px; }
+:root:root:root:root:root:root:root .report-day-dots i, :root:root:root:root:root:root:root .report-mood-tag::before { display:block; width:10px; height:10px; border-radius:50%; background:var(--c-line-5); }
+:root:root:root:root:root:root:root .report-day-dots i.mood-great, :root:root:root:root:root:root:root .report-mood-tag.mood-great::before { background:var(--c-pass); }
+:root:root:root:root:root:root:root .report-day-dots i.mood-rough, :root:root:root:root:root:root:root .report-mood-tag.mood-rough::before { background:var(--c-fail); }
+:root:root:root:root:root:root:root .report-day-dots i.urgent { box-shadow:0 0 0 2px var(--c-surface), 0 0 0 3.5px var(--c-fail); }
+:root:root:root:root:root:root:root .report-day small { color:var(--c-muted); font-size:11px; font-weight:600; white-space:nowrap; }
+:root:root:root:root:root:root:root .report-filters { margin:0 0 14px; }
+:root:root:root:root:root:root:root .report-list { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+:root:root:root:root:root:root:root .report-list > li { margin:0; }
+:root:root:root:root:root:root:root .report-card.selected { border-color:var(--lime); box-shadow:inset 3px 0 0 var(--lime); }
+:root:root:root:root:root:root:root .report-comp-tag { flex:none; padding:1px 8px; border-radius:999px; background:var(--c-raised); color:var(--c-muted); font-size:11px; font-weight:600; }
+:root:root:root:root:root:root:root .report-tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:12px; }
+:root:root:root:root:root:root:root .report-tile { padding:12px; border:1px solid var(--c-line); border-radius:12px; background:var(--c-bg); min-width:0; }
+:root:root:root:root:root:root:root .report-tile span { display:block; color:var(--c-muted); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+:root:root:root:root:root:root:root .report-tile b { display:block; margin-top:4px; font-size:20px; font-weight:700; }
+:root:root:root:root:root:root:root .report-tile small { display:block; margin-top:2px; font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root .report-tile .up { color:var(--c-pass); }
+:root:root:root:root:root:root:root .report-tile .down { color:var(--c-fail); }
+:root:root:root:root:root:root:root .report-tiles-note { margin:6px 0 0; color:var(--c-muted); font-size:11px; }
+:root:root:root:root:root:root:root .report-split { display:grid; grid-template-columns:minmax(0, 340px) minmax(0, 1fr); gap:20px; align-items:start; }
+:root:root:root:root:root:root:root .report-detail { padding:20px; }
+:root:root:root:root:root:root:root .report-detail .report-body { padding:14px 0 0; border-top:0; }
+:root:root:root:root:root:root:root .report-detail-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root .report-detail-head h2 { margin:0; font-size:20px; font-weight:700; }
+:root:root:root:root:root:root:root .report-mood-tag { display:inline-flex; align-items:center; gap:6px; padding:1px 10px 1px 8px; border-radius:999px; background:var(--c-raised); font-size:12px; font-weight:600; }
+@media (min-width:1024px) {
+  /* The split needs the room: past reports widen past the form's column. */
+  :root:root:root:root:root:root:root section.report-wide { max-width:1100px; }
+}
+
+/* ===== Shift report: the last four boxes (Low stock, Shout-outs, For the next shift, From HEAT tonight)
+   fold to one line that says what's inside, and open with a tap. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-box { padding:0; }
+:root:root:root:root:root:root:root .report-box-head { display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:8px 16px; border:0; background:none; color:inherit; text-align:left; }
+:root:root:root:root:root:root:root .report-box-text { flex:1; min-width:0; }
+:root:root:root:root:root:root:root .report-box-text b { display:block; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root .report-box-text small { display:block; margin-top:2px; overflow:hidden; color:var(--c-muted); font-size:12px; font-weight:400; white-space:nowrap; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root .report-box-count { flex:none; padding:1px 8px; border-radius:999px; background:var(--c-raised); color:var(--c-muted); font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root .report-box-head svg { flex:none; color:var(--c-muted); transition:transform .15s; }
+:root:root:root:root:root:root:root .report-box-head[aria-expanded="true"] svg { transform:rotate(180deg); }
+:root:root:root:root:root:root:root .report-box-body { padding:0 16px 16px; }
+:root:root:root:root:root:root:root .report-box-body > .report-lines { margin-top:8px; }
+
+/* ===== Shift report: the service chips (Brunch, Lunch, Dinner, All day) wrap to a second line on a narrow
+   phone instead of scrolling sideways. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .report-service .category-tabs { flex-wrap:wrap; overflow-x:visible; }
+
+/* ===== Time off, "Past, never answered": on a phone the two buttons go under the name and dates, so the
+   name isn't squeezed. To undo, revert the commit that added this block. ===== */
+@media (max-width:520px) {
+  :root:root:root:root:root:root:root .sched-mine.sched-past { flex-wrap:wrap; }
+  :root:root:root:root:root:root:root .sched-mine.sched-past > span:first-child { flex-basis:100%; }
+}
+
 /* ===== Events redesign (Dec 2026, mockups events.html / events-desktop.html): the list as cards (two columns
    on desktop) with Draft / Confirmed / Cancelled, dishes with their allergen codes, the team grouped by
    position, the form with Team and Payment beside it on desktop and Save in a bar that stays at the bottom,
