@@ -4630,3 +4630,64 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root .sched-mine.sched-past { flex-wrap:wrap; }
   :root:root:root:root:root:root:root .sched-mine.sched-past > span:first-child { flex-basis:100%; }
 }
+
+/* ===== Events redesign (Dec 2026, mockups events.html / events-desktop.html): the list as cards (two columns
+   on desktop) with Draft / Confirmed / Cancelled, dishes with their allergen codes, the team grouped by
+   position, the form with Team and Payment beside it on desktop and Save in a bar that stays at the bottom,
+   the "sent to the team / who confirmed" card, and a red Delete. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-list { display:grid; gap:14px; border:0; border-radius:0; overflow:visible; background:transparent; }
+@media (min-width: 900px) { :root:root:root:root:root:root:root:root:root:root:root:root:root .ev-list { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-item { border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-item:first-child { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-item.cancelled { opacity:.6; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-item.cancelled .ev-item-text b { text-decoration:line-through; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-date { border:0; background:var(--c-raised-2); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-you { display:block; font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-status.confirmed { background:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-status.draft { border-color:var(--c-line-5); color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-status.cancelled { border-color:var(--c-fail); color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-foot { margin:0; font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-danger { border-color:var(--c-fail); color:var(--c-fail); }
+
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-name { display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-name b { font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-name small { flex-basis:100%; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-codes { display:inline-flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-codes i { padding:0 8px; border-radius:999px; background:var(--lime); color:#1b1c1a; font-family:var(--font-mono, ui-monospace, monospace); font-size:11px; font-style:normal; font-weight:600; line-height:18px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-edit { grid-template-columns:minmax(0, 1fr) 80px 44px; min-height:36px; border-top:1px solid var(--c-line-5); font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-rows > .ev-dish-edit:first-child { border-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-course-edit .dish-picker-field { margin:0; }
+
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-grid3 { display:grid; gap:14px; grid-template-columns:minmax(0, 1fr); }
+@media (min-width: 640px) { :root:root:root:root:root:root:root:root:root:root:root:root:root .ev-grid3 { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { :root:root:root:root:root:root:root:root:root:root:root:root:root .ev-grid3 { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-grid3 .field { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-form { display:grid; gap:14px; grid-template-columns:minmax(0, 1fr); }
+@media (min-width: 900px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .ev-form { grid-template-columns:minmax(0, 1fr) 320px; align-items:start; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .ev-aside { position:sticky; top:20px; }
+}
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-group { display:grid; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-group-head { display:flex; justify-content:space-between; gap:14px; margin:0; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-people-pick .ev-chip { gap:8px; }
+
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-bar { position:sticky; bottom:0; z-index:6; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:14px; padding:14px 16px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-bar-note, :root:root:root:root:root:root:root:root:root:root:root:root:root .ev-switch { flex:1 1 180px; margin-right:auto; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-bar-note { color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-switch { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0; border:0; background:transparent; color:var(--c-text); font:inherit; font-size:13px; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-switch i { position:relative; flex:none; width:34px; height:20px; border-radius:999px; background:var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-switch i::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-switch[aria-checked="true"] i { background:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-switch[aria-checked="true"] i::after { left:17px; background:var(--lime); }
+
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-sent-row { display:flex; flex-wrap:wrap; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-sent-line { display:flex; flex-wrap:wrap; align-items:center; gap:8px; flex:1 1 220px; min-width:0; margin:0; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-tick { display:grid; place-items:center; flex:none; width:18px; height:18px; border-radius:50%; background:var(--lime); color:#1b1c1a; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-progress { flex:1 1 120px; height:6px; border-radius:999px; background:var(--c-raised-2); overflow:hidden; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-progress i { display:block; height:100%; background:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-people span.ok { border-color:var(--c-text); }
+
+/* ===== Events, after Cobalt: the "confirmed" tick sits on the main colour (cobalt now), so its check uses
+   the matching text colour (white in light, dark in dark) instead of the old dark-on-lime.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-tick { color:var(--ink); }
