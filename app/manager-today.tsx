@@ -6,6 +6,7 @@
 // Everything is read with the manager's own access; anything that fails to load simply doesn't show.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { countTimeOffWaiting } from "@/lib/time-off-waiting";
 import { allergenCode } from "@/lib/allergies";
 import { ISSUE_KINDS, MOODS, money, serviceDay, type ShiftReport } from "@/lib/shift-report";
 import { addDays, readSettings, shiftHours, shortTime, weekStart } from "@/lib/schedule";
@@ -36,7 +37,8 @@ export function NeedsYou({restaurantId, canPreshift, canSchedule, canTeam, canRe
       canPreshift ? quiet(async () => { const {data, error} = await db.rpc("get_preshift_board", {rid: restaurantId}); if (error) return null; const b = (data as {board?: {restaurant_id: string; note: string; entries: unknown[]; focus_item_ids?: string[] | null; focus_item_id?: string | null} | null} | null)?.board; return !!b && b.restaurant_id === restaurantId && (!!b.note?.trim() || !!b.entries?.length || !!b.focus_item_ids?.length || !!b.focus_item_id); }, null) : Promise.resolve(null),
       canPreshift ? quiet(async () => { const shifts = await db.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", today); if (shifts.error) return null; if (!shifts.data?.length) return 0; const jobs = await db.from("checklist_assignments").select("id", {count: "exact", head: true}).in("shift_id", shifts.data.map(r => r.id as string)); return jobs.error ? null : jobs.count ?? 0; }, null) : Promise.resolve(null),
       changes,
-      canSchedule ? quiet(async () => { const {count, error} = await db.from("time_off_requests").select("id", {count: "exact", head: true}).eq("restaurant_id", restaurantId).eq("status", "pending"); return error ? 0 : count ?? 0; }, 0) : Promise.resolve(0),
+      // The same rule as the Time off list: upcoming, not yours, on your side (lib/time-off-waiting.ts).
+      canSchedule ? quiet(() => countTimeOffWaiting(db, restaurantId), 0) : Promise.resolve(0),
       canTeam ? quiet(async () => { const {data, error} = await db.rpc("team_without_position", {rid: restaurantId}); return error ? 0 : (data ?? []).length; }, 0) : Promise.resolve(0),
       quiet(async () => { const {data, error} = await db.rpc("quiz_retake_requests", {rid: restaurantId}); return error ? 0 : (data ?? []).length; }, 0),
       canReports ? quiet(async () => { const {data, error} = await db.from("shift_reports").select("service_date,urgent,low_stock").eq("restaurant_id", restaurantId).gte("service_date", since); return error ? [] : (data ?? []) as {service_date: string; urgent: boolean; low_stock: string}[]; }, [] as {service_date: string; urgent: boolean; low_stock: string}[]) : Promise.resolve([] as {service_date: string; urgent: boolean; low_stock: string}[]),

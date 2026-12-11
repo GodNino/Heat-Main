@@ -15,6 +15,7 @@ import {
 import { scheduleSheet, scheduleWorkbook } from "@/lib/sheets";
 import { roleOf } from "@/lib/sidework-plan";
 import type { PushEvent } from "@/lib/push-messages";
+import { countTimeOffWaiting, decidable, splitPending } from "@/lib/time-off-waiting";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
 import { Field, SectionInfo } from "./ui";
@@ -72,8 +73,8 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   const [pending, setPending] = useState(0);
   useEffect(() => {
     if (!canManage) return;
-    void supabase!.from("time_off_requests").select("id", {count: "exact", head: true}).eq("restaurant_id", restaurantId).eq("status", "pending").neq("user_id", userId)
-      .then(({count}) => setPending(count ?? 0));
+    // The same rule as the list below it: upcoming, not yours, on your side (lib/time-off-waiting.ts).
+    void countTimeOffWaiting(supabase!, restaurantId).then(setPending, () => setPending(0));
   }, [canManage, restaurantId, tab, userId]);
   const tabs: [Tab, string][] = canManage
     ? [["week", "Build the week"], ["requests", awaitingManager ? `Requests · ${awaitingManager}` : "Requests"], ["timeoff", pending ? `Time off · ${pending}` : "Time off"], ["mine", askedOfMe ? `My shifts · ${askedOfMe}` : "My shifts"], ["availability", "My availability"]]
@@ -1333,33 +1334,41 @@ function TimeOffRequests({restaurantId, userId, setMessage, manager = false}: {r
 
 function TimeOffDecisions({restaurantId, userId, setMessage, access, settings}: {restaurantId: string; userId: string; setMessage: (text: string) => void; access: ScheduleAccess; settings: ScheduleSettings}) {
   const [requests, setRequests] = useState<TimeOff[] | null>(null);
+  const [stale, setStale] = useState<TimeOff[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [roles, setRoles] = useState<Map<string, string>>(new Map());
   const [error, setError] = useState("");
   const today = dayKey(new Date());
   const load = useCallback(async () => {
-    const [list, team] = await Promise.all([
+    const [list, past, team] = await Promise.all([
       supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).gte("ends_on", today).neq("status", "denied").order("starts_on"),
+      // Asked for, never answered, and the days are gone: shown apart so they can be cleared.
+      supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("status", "pending").lt("ends_on", today).order("starts_on", {ascending: false}).limit(50),
       supabase!.rpc("schedule_team", {rid: restaurantId}),
     ]);
     if (list.error) return setError(list.error.message);
     setRequests(list.data as TimeOff[]);
+    setStale((past.data ?? []) as TimeOff[]);
     setNames(new Map(((team.data ?? []) as Person[]).map(p => [p.user_id, p.name])));
     setRoles(new Map(((team.data ?? []) as Person[]).map(p => [p.user_id, p.role])));
   }, [restaurantId, today]);
   useEffect(() => {void load();}, [load]);
-  async function decide(id: string, approve: boolean) {
+  // A past request is cleared quietly: the day is gone, so the person gets no "answered" notification.
+  async function decide(id: string, approve: boolean, quietly = false) {
     setError("");
     const {error} = await supabase!.rpc("decide_time_off", {request_id: id, approve});
     if (error) return setError(error.message);
-    notify("time_off_decided", id);
-    setMessage(approve ? "Time off approved." : "Time off not approved.");
+    if (!quietly) notify("time_off_decided", id);
+    setMessage(quietly ? (approve ? "Marked as taken." : "Dismissed.") : approve ? "Time off approved." : "Time off not approved.");
     await load();
   }
   if (!requests) return <p className="muted" role="status">Loading…</p>;
   // Your own request is under "Your requests" above, not here: you do not approve yourself.
-  const mine = requests.filter(r => r.user_id !== userId && canSchedule(roles.get(r.user_id) ?? "Server", access, settings));
-  const waiting = mine.filter(r => r.status === "pending"), approved = mine.filter(r => r.status === "approved");
+  // The same rule as the notice on Home and the number on the tab (lib/time-off-waiting.ts).
+  const who = {userId, access, settings, roles};
+  const mine = decidable(requests, who);
+  const waiting = splitPending(mine, today).waiting, approved = mine.filter(r => r.status === "approved");
+  const unanswered = decidable(stale, who);
   const row = (r: TimeOff, actions: boolean) => <li key={r.id} className="panel sched-mine">
     <span className="min-w-0 flex-1">
       <b className="block">{names.get(r.user_id) ?? "Team member"}</b>
@@ -1376,6 +1385,20 @@ function TimeOffDecisions({restaurantId, userId, setMessage, access, settings}: 
     {waiting.length ? <ul className="mb-6 space-y-2">{waiting.map(r => row(r, true))}</ul> : <p className="panel mb-6 p-5 muted">No requests waiting.</p>}
     <p className="eyebrow muted mb-2">Coming up</p>
     {approved.length ? <ul className="space-y-2">{approved.map(r => row(r, false))}</ul> : <p className="panel p-5 muted">No approved time off coming up.</p>}
+    {unanswered.length > 0 && <>
+      <p className="eyebrow muted mt-8 mb-2">Past, never answered</p>
+      <p className="muted mb-3 text-sm">These days have already gone. Mark each one as taken or dismiss it. The person isn't notified.</p>
+      <ul className="space-y-2">{unanswered.map(r => <li key={r.id} className="panel sched-mine sched-past">
+        <span className="min-w-0 flex-1">
+          <b className="block">{names.get(r.user_id) ?? "Team member"}</b>
+          <small className="muted">{r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`}{r.note ? ` · ${r.note}` : ""}</small>
+        </span>
+        <span className="flex gap-2">
+          <button type="button" className="btn secondary" onClick={() => void decide(r.id, true, true)}>Mark as taken</button>
+          <button type="button" className="btn secondary" onClick={() => void decide(r.id, false, true)}>Dismiss</button>
+        </span>
+      </li>)}</ul>
+    </>}
   </div>;
 }
 

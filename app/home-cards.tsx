@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowRight, ArrowLeftRight, CalendarOff, RotateCcw, UserRound } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { countTimeOffWaiting } from "@/lib/time-off-waiting";
 
 export type AttentionTarget = "shift_changes" | "released" | "time_off" | "positions" | "retakes" | "urgent";
 type Counts = Record<AttentionTarget, number>;
@@ -23,7 +24,8 @@ export function ManagerAttention({restaurantId, canTeam, canSchedule = canTeam, 
     void Promise.all([
       changes.then(list => list.filter(c => c.status === "pending").length),
       changes.then(list => list.filter(c => c.status === "open").length),
-      canSchedule ? count(async () => { const {count, error} = await db.from("time_off_requests").select("id", {count: "exact", head: true}).eq("restaurant_id", restaurantId).eq("status", "pending"); return error ? 0 : count ?? 0; }) : 0,
+      // The same rule as the Time off list: upcoming, not yours, on your side (lib/time-off-waiting.ts).
+      canSchedule ? count(() => countTimeOffWaiting(db, restaurantId)) : 0,
       canTeam ? count(async () => { const {data, error} = await db.rpc("team_without_position", {rid: restaurantId}); return error ? 0 : (data ?? []).length; }) : 0,
       count(async () => { const {data, error} = await db.rpc("quiz_retake_requests", {rid: restaurantId}); return error ? 0 : (data ?? []).length; }),
       canReports ? count(async () => { const {count, error} = await db.from("shift_reports").select("id", {count: "exact", head: true}).eq("restaurant_id", restaurantId).eq("urgent", true).gte("service_date", since); return error ? 0 : count ?? 0; }) : 0,
