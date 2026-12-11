@@ -4623,3 +4623,10 @@ span.dash-name { text-decoration:none; }
 /* ===== Shift report: the service chips (Brunch, Lunch, Dinner, All day) wrap to a second line on a narrow
    phone instead of scrolling sideways. To undo, revert the commit that added this block. ===== */
 :root:root:root:root:root:root:root .report-service .category-tabs { flex-wrap:wrap; overflow-x:visible; }
+
+/* ===== Time off, "Past, never answered": on a phone the two buttons go under the name and dates, so the
+   name isn't squeezed. To undo, revert the commit that added this block. ===== */
+@media (max-width:520px) {
+  :root:root:root:root:root:root:root .sched-mine.sched-past { flex-wrap:wrap; }
+  :root:root:root:root:root:root:root .sched-mine.sched-past > span:first-child { flex-basis:100%; }
+}

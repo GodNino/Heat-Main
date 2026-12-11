@@ -345,6 +345,8 @@ const PHRASES: Record<string, string> = {
   "Arrows compare with the same service a week before.": "Las flechas comparan con el mismo servicio una semana antes.",
   "No reports like that in the last 30.": "No hay reportes así entre los últimos 30.",
   "Tap to add": "Toca para agregar", "Nothing recorded today": "Nada registrado hoy", "Couldn't load": "No se pudo cargar",
+  "Past, never answered": "Pasados, sin respuesta", "Mark as taken": "Marcar como tomado", "Marked as taken.": "Marcado como tomado.", "Dismissed.": "Descartado.",
+  "These days have already gone. Mark each one as taken or dismiss it. The person isn't notified.": "Estos días ya pasaron. Marca cada uno como tomado o descártalo. La persona no recibe aviso.",
   "Send again": "Enviar de nuevo", "Report another service": "Reportar otro servicio",
   "Choose how the night went.": "Elige cómo estuvo la noche.", "The report could not be saved.": "No se pudo guardar el reporte.",
   "Report saved. Email isn't set up yet, so it's here in Past reports for now.": "Reporte guardado. El correo todavía no está configurado, así que por ahora está en Reportes anteriores.",
@@ -1226,6 +1228,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(Waiting for approval|Approved|Not approved) · (.+)$/, m => `${translateCore(m[1])} · ${m[2]}`],
   [/^Shifts marked Draft have a light outline: the team sees them once you publish\. Total this week: (.+)\.$/, m => `Los turnos marcados como borrador tienen un borde claro: el equipo los ve cuando publicas. Total de la semana: ${m[1]}.`],
   [/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}) – (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})$/, m => `${m[2]} ${MONTHS[m[1]]} – ${m[4]} ${MONTHS[m[3]]}`],
+  // A time off range, with or without its note: "Sat, Dec 5 – Sun, Dec 6 · Wedding".
+  [/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}) – (Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})( · .+)?$/, m => `${DAYS_SHORT[m[1]]}, ${m[3]} ${MONTHS[m[2]]} – ${DAYS_SHORT[m[4]]}, ${m[6]} ${MONTHS[m[5]]}${m[7] ?? ""}`],
   [/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}) · (.+)$/, m => `${DAYS_SHORT[m[1]]}, ${m[3]} ${MONTHS[m[2]]} · ${m[4]}`],
   [/^Know your (.+)$/, m => `Conoce: ${translateCore(m[1]) ?? m[1]}`],
   [/^Choose one or more allergies above to see (.+) results\.$/, m => `Elige una o más alergias arriba para ver los resultados de ${lower(m[1])}.`],
