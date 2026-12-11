@@ -4686,3 +4686,8 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .ev-progress { flex:1 1 120px; height:6px; border-radius:999px; background:var(--c-raised-2); overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .ev-progress i { display:block; height:100%; background:var(--c-text); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .ev-people span.ok { border-color:var(--c-text); }
+
+/* ===== Events, after Cobalt: the "confirmed" tick sits on the main colour (cobalt now), so its check uses
+   the matching text colour (white in light, dark in dark) instead of the old dark-on-lime.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-tick { color:var(--ink); }
