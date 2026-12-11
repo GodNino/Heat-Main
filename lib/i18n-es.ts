@@ -398,7 +398,7 @@ const PHRASES: Record<string, string> = {
   "✓ = on the schedule that day": "✓ = en el horario ese día", "on the schedule that day": "en el horario ese día",
   "Drafts stay with managers until you confirm the event.": "Los borradores solo los ven los managers hasta que confirmes el evento.",
   "Tell the team when I save": "Avisar al equipo al guardar", "Not sent to the team yet": "Todavía no se envió al equipo", "Changed since you sent it": "Cambió desde que lo enviaste",
-  "Send again": "Enviar de nuevo", "Event saved and sent to the team.": "Evento guardado y enviado al equipo.",
+  "Event saved and sent to the team.": "Evento guardado y enviado al equipo.",
   "The event is saved, but it couldn't be sent to the team chat. Tap Send to the team.": "El evento se guardó, pero no se pudo enviar al chat del equipo. Toca Enviar al equipo.",
   "Couldn't send it to the team chat. Try again.": "No se pudo enviar al chat del equipo. Inténtalo de nuevo.", "Couldn't send the reminder. Try again.": "No se pudo enviar el recordatorio. Inténtalo de nuevo.",
   "Reminder sent to 1 person.": "Recordatorio enviado a 1 persona.", "You were on it": "Estabas asignado",
