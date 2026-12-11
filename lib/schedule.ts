@@ -17,6 +17,8 @@ export type Shift = {
   on_call?: boolean;
   /** The manager's answer to an on-call shift: come in, or not needed. Empty until answered. */
   on_call_status?: OnCallStatus | null;
+  /** Who last added or changed it (077). A draft changed from the other side says "Changed by <name>". */
+  changed_by?: string | null;
 };
 export type OnCallStatus = "needed" | "released";
 export type Unavailability = {id: string; user_id: string; weekday: number; starts: string | null; ends: string | null; note: string};

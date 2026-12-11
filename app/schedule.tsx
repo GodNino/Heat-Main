@@ -16,6 +16,7 @@ import { scheduleSheet, scheduleWorkbook } from "@/lib/sheets";
 import { roleOf } from "@/lib/sidework-plan";
 import type { PushEvent } from "@/lib/push-messages";
 import { countTimeOffWaiting, decidable, splitPending } from "@/lib/time-off-waiting";
+import { changedFromOtherSide, firstName, mayDelete, myChangesForOtherSide, onSide, publishable, publishLabel, publishLabelSide, publishSide } from "@/lib/schedule-sides";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
 import { Field, SectionInfo } from "./ui";
@@ -148,9 +149,11 @@ function TimeStepper({label, value, onChange}: {label: string; value: string; on
 }
 
 function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, settings, settingsMissing, onSettings, changes, access}: {restaurantId: string; restaurantName: string; userId: string; canManage: boolean; setMessage: (text: string) => void; settings: ScheduleSettings; settingsMissing: boolean; onSettings: (settings: ScheduleSettings) => void; changes: ShiftChange[]; access: ScheduleAccess}) {
-  // A floor manager builds the floor, a head chef the kitchen; Team access builds everything (048).
-  const mayEdit = (position: string) => canManage && canSchedule(position, access, settings);
-  const editablePositions = POSITIONS.filter(p => canSchedule(p, access, settings));
+  // Anyone who schedules changes both sides; each side publishes only its own (077). A floor manager
+  // publishes the floor, a head chef the kitchen, Team access everything (048).
+  const mayEdit = (_position: string) => canManage && (access.all || access.foh || access.kitchen);
+  const mayPublish = (position: string) => canManage && canSchedule(position, access, settings);
+  const editablePositions = POSITIONS.filter(p => mayEdit(p));
   const [start, setStart] = useState(() => weekStart(new Date(), settings.week_start));
   const [editingSettings, setEditingSettings] = useState(false);
   // A new first day of the week moves the grid to the week holding the day it showed.
@@ -210,7 +213,24 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   useEffect(() => { setShifts(null); void load(); }, [load]);
 
   const hours = useMemo(() => hoursByPerson(shifts ?? []), [shifts]);
-  const drafts = (shifts ?? []).filter(s => !s.published && mayEdit(s.position)).length;
+  const drafts = canManage ? publishable(shifts ?? [], access, side, settings).length : 0;
+  // Team access on one side: the other side's drafts wait for its own tab (or Everyone).
+  const otherDrafts = canManage && side !== "all" && publishSide(access, side) !== "all" ? publishable(shifts ?? [], access, side === "foh" ? "boh" : "foh", settings).length : 0;
+  // My drafts on the side I don't publish ("Tell the kitchen"), and the other side's drafts on mine.
+  const mine = canManage ? myChangesForOtherSide(shifts ?? [], userId, access, settings) : [];
+  const incoming = canManage ? (shifts ?? []).filter(s => mayPublish(s.position) && onSide(s.position, publishSide(access, side), settings) && changedFromOtherSide(s, people, userId, settings)) : [];
+  const toldKey = `heat-sched-told:${restaurantId}:${dayKey(start)}`;
+  const mineIds = mine.map(s => s.id).sort().join(",");
+  const [told, setTold] = useState("");
+  useEffect(() => { try { setTold(localStorage.getItem(toldKey) ?? ""); } catch { setTold(""); } }, [toldKey]);
+  const tell = () => {
+    if (!mine.length) return;
+    notify("schedule_side_changed", mine[0].id);
+    try { localStorage.setItem(toldKey, mineIds); } catch {}
+    setTold(mineIds);
+    setMessage(otherSideIsKitchen ? "The kitchen was told." : "Front of house was told.");
+  };
+  const otherSideIsKitchen = access.foh && !access.kitchen;
   const warningsOf = useMemo(() => {
     const found = new Map<string, Warning[]>();
     if (canManage) for (const shift of shifts ?? []) { const w = allWarnings(shift, shifts ?? [], unavailable, timeOff, settings.overtime_daily); if (w.length) found.set(shift.id, w); }
@@ -323,8 +343,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     const [before, after] = await Promise.all([weekOf(addDays(start, -7)), weekOf(end)]);
     setCopying({before, after});
   });
-  const bringLastWeek = copying ? newCopies(copiedWeek(copying.before.filter(s => mayEdit(s.position))), shifts ?? []) : [];
-  const sendToNextWeek = copying ? newCopies(copiedWeek((shifts ?? []).filter(s => mayEdit(s.position))), copying.after) : [];
+  const bringLastWeek = copying ? newCopies(copiedWeek(copying.before.filter(s => mayPublish(s.position))), shifts ?? []) : [];
+  const sendToNextWeek = copying ? newCopies(copiedWeek((shifts ?? []).filter(s => mayPublish(s.position))), copying.after) : [];
   const copyInto = (rows: ReturnType<typeof copiedWeek>, next: boolean) => void act(async () => {
     if (!rows.length) return;
     const result = await supabase!.from("schedule_shifts").insert(rows);
@@ -340,7 +360,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     }
   });
   const publish = () => void act(async () => {
-    const result = await supabase!.rpc("publish_schedule", {rid: restaurantId, from_ts: start.toISOString(), to_ts: end.toISOString()});
+    const result = await supabase!.rpc("publish_schedule", {rid: restaurantId, from_ts: start.toISOString(), to_ts: end.toISOString(), side: publishSide(access, side)});
     if (result.error) throw new Error(result.error.message);
     const done = result.data as {id: string; shifts: number; people: number};
     if (done.shifts) notify("schedule_published", done.id);
@@ -447,6 +467,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     <b><Hours shift={shift} />{kindOf(shift.shift_kind) && <span className="sched-kind" role="img" aria-label={KIND_LABEL[kindOf(shift.shift_kind)!]} title={KIND_LABEL[kindOf(shift.shift_kind)!]}>{KIND_LETTER[kindOf(shift.shift_kind)!]}</span>}</b>
     {changing(shift) && <small className="sched-change"><ArrowLeftRight size={12} aria-hidden="true" />{changing(shift)!.status === "pending" ? "Change to approve" : "Change asked"}</small>}
     <small>{shift.position}{shift.published ? "" : " · Draft"}</small>
+    {(() => { const by = changedFromOtherSide(shift, people, userId, settings); return by ? <small className="sched-by">{`Changed by ${firstName(by.name)}`}</small> : !shift.published && shift.changed_by === userId && !mayPublish(shift.position) && <small className="sched-by">Changed by you</small>; })()}
     {shift.on_call && <small className={`sched-oncall ${shift.on_call_status ?? "waiting"}`}>{onCallText(shift)}</small>}
     {warnings.length > 0 && <small className="sched-warn"><AlertTriangle size={12} aria-hidden="true" />{WARNING_TEXT[warnings[0]]}</small>}
   </>;
@@ -506,12 +527,24 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
         <button type="button" className="btn secondary" disabled={busy} onClick={openCopy}><Copy size={15} />Copy week</button>
         {access.all && <button type="button" className="btn secondary sched-gear" aria-label="Schedule settings" title="Schedule settings" onClick={() => setEditingSettings(true)}><Settings size={17} /></button>}
         </div>
-        <button type="button" className={drafts ? "btn" : "btn secondary"} disabled={busy || !drafts} onClick={publish}>{drafts ? `Publish ${drafts} ${drafts === 1 ? "change" : "changes"}` : "Published"}</button>
+        <button type="button" className={drafts ? "btn" : "btn secondary"} disabled={busy || !drafts} onClick={publish}>{drafts ? publishLabel(drafts, publishLabelSide(access, side)) : "Published"}</button>
         <button type="button" className="btn secondary sched-more-btn" aria-expanded={moreOpen} aria-label="More options" onClick={() => setMoreOpen(open => !open)}><span aria-hidden="true">···</span></button>
       </div>}
     </div>
     {error && <p role="alert" className="notice bad mb-4">{error}</p>}
-    {canManage && !access.all && <p className="sched-side muted mb-3 text-sm">{access.kitchen && !access.foh ? "You build the kitchen schedule. Front-of-house shifts are shown for reference." : access.foh && !access.kitchen ? "You build the front-of-house schedule. Kitchen shifts are shown for reference." : ""}</p>}
+    {canManage && !access.all && access.kitchen !== access.foh && <p className="sched-side muted mb-3 text-sm">{access.kitchen ? "You publish the kitchen. You can change front-of-house shifts too: they stay drafts until front of house publishes them." : "You publish front of house. You can change kitchen shifts too: they stay drafts until the kitchen publishes them."}</p>}
+    {otherDrafts > 0 && <p className="sched-side muted mb-3 text-sm">{`${side === "foh" ? "The kitchen" : "Front of house"} has ${otherDrafts} ${otherDrafts === 1 ? "draft" : "drafts"}. ${otherDrafts === 1 ? "It's" : "They're"} published from the ${side === "foh" ? "BOH" : "FOH"} tab or Everyone.`}</p>}
+    {incoming.length > 0 && <section className="panel sched-incoming mb-3">
+      <p className="sched-incoming-title">{incoming.every(s => isKitchen(s.position, settings)) ? "Changed by front of house" : incoming.every(s => !isKitchen(s.position, settings)) ? "Changed by the kitchen" : "Changed by the other side"}</p>
+      <p className="muted text-sm">Drafts until you publish. Change them or publish them.</p>
+      <ul>{incoming.map(s => { const by = changedFromOtherSide(s, people, userId, settings); const name = people.find(p => p.user_id === s.user_id)?.name ?? "Team member"; return <li key={s.id}>
+        <button type="button" onClick={() => openShift(s)}><span><b>{name}</b>{` · ${dayHeading(new Date(s.starts_at))}`}<small><span>{s.position}</span>{` · ${shiftLabel(s)}`}</small></span><small>{by ? firstName(by.name) : ""}</small></button>
+      </li>; })}</ul>
+    </section>}
+    {mine.length > 0 && told !== mineIds && <div className="panel sched-tell mb-3">
+      <p><b>{`You changed ${mine.length} ${otherSideIsKitchen ? "kitchen" : "front-of-house"} ${mine.length === 1 ? "shift" : "shifts"}.`}</b>{` ${mine.length === 1 ? "It stays a draft" : "They stay drafts"} until ${otherSideIsKitchen ? "the kitchen publishes" : "front of house publishes"} ${mine.length === 1 ? "it" : "them"}.`}</p>
+      <button type="button" className="btn secondary" onClick={tell}>{otherSideIsKitchen ? "Tell the kitchen" : "Tell the floor"}</button>
+    </div>}
     {!shifts ? <p className="muted" role="status">Loading the schedule…</p>
       : !people.length || (!canManage && !rows.length && !query) ? <p className="panel p-5 muted">{canManage ? "Nobody on the team yet. Invite your team from Team." : "Nothing published for this week yet."}</p>
       : <>
@@ -663,6 +696,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           <h2 id="shift-title" className="text-lg font-semibold">{draft.id ? "Edit shift" : "New shift"}</h2>
           <button type="button" className="ml-auto muted" aria-label="Close" onClick={() => setDraft(null)}><X size={18} /></button>
         </div>
+        {!mayPublish(draft.position) && <p className="notice mb-4 text-sm">{`This is a ${isKitchen(draft.position, settings) ? "kitchen" : "front-of-house"} shift. Your change stays a draft until ${isKitchen(draft.position, settings) ? "the kitchen publishes" : "front of house publishes"} it.`}</p>}
         <fieldset disabled={busy}>
           <PillField label="Who" htmlFor="shift-who" text={people.find(p => p.user_id === draft.user_id)?.name ?? "Team member"} icon={<ChevronDown size={14} aria-hidden="true" />}>
             <select id="shift-who" value={draft.user_id} onChange={e => setDraft({...draft, user_id: e.target.value, ...forPerson(e.target.value)})}>{people.map(p => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}</select>
@@ -732,9 +766,10 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                 ? <p role="alert" className="notice bad mb-4 text-xs">{`That's ${length} hours${overnight ? ", ending the next day" : ""}. Check AM and PM: a shift can be at most 16 hours.`}</p>
                 : <p className="muted mb-4 text-xs">{length ? `${length} ${length === 1 ? "hour" : "hours"}${overnight ? ", ending the next day" : ""}.` : "An end time before the start means the shift closes after midnight."}</p>}
               <div className="sched-actions">
-                <button className="btn" disabled={length > 16}>{draft.id ? "Save changes" : "Add shift"}</button>
-                {draft.id && <button type="button" className="btn secondary" onClick={remove}>Delete shift</button>}
+                <button className="btn" disabled={length > 16}>{draft.id ? "Save changes" : mayPublish(draft.position) ? "Add shift" : "Add draft"}</button>
+                {draft.id && (() => { const was = shifts?.find(s => s.id === draft.id); return !was || mayDelete(was, access, settings); })() && <button type="button" className="btn secondary" onClick={remove}>Delete shift</button>}
               </div>
+              {draft.id && (() => { const was = shifts?.find(s => s.id === draft.id); return !!was && !mayDelete(was, access, settings); })() && <p className="muted mt-3 text-xs">{`A published ${isKitchen(draft.position, settings) ? "kitchen" : "front-of-house"} shift can't be deleted from here. Change it, or ask ${isKitchen(draft.position, settings) ? "the kitchen" : "front of house"}.`}</p>}
             </>;
           })()}
         </fieldset>

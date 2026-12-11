@@ -4691,3 +4691,19 @@ span.dash-name { text-decoration:none; }
    the matching text colour (white in light, dark in dark) instead of the old dark-on-lime.
    To undo, revert the commit that added this block. ===== */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-tick { color:var(--ink); }
+
+/* ===== Schedule, both sides (077, mockup schedule-sides.html): the "Changed by Ana" mark on a draft changed
+   from the other side, the list of those changes for the side that publishes them, and the "Tell the
+   kitchen" / "Tell the floor" bar. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root small.sched-by { display:inline-block; align-self:flex-start; margin-top:2px; padding:1px 7px; border-radius:999px; background:var(--c-heat-bg); color:var(--c-heat-text); font-size:11px; font-weight:600; line-height:1.4; }
+:root:root:root:root:root:root:root .sched-grid .sched-shift small.sched-by { flex-basis:auto; }
+:root:root:root:root:root:root:root .sched-incoming { padding:16px; }
+:root:root:root:root:root:root:root .sched-incoming-title { margin:0 0 4px; font-size:14px; font-weight:700; }
+:root:root:root:root:root:root:root .sched-incoming ul { margin:14px 0 0; padding:0; list-style:none; }
+:root:root:root:root:root:root:root .sched-incoming li + li { border-top:1px solid var(--c-line); }
+:root:root:root:root:root:root:root .sched-incoming li button { display:flex; width:100%; min-height:44px; align-items:center; justify-content:space-between; gap:14px; padding:8px 0; text-align:left; font-size:13px; }
+:root:root:root:root:root:root:root .sched-incoming li button > span { min-width:0; }
+:root:root:root:root:root:root:root .sched-incoming li small { display:block; color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root .sched-tell { display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:14px 16px; }
+:root:root:root:root:root:root:root .sched-tell p { flex:1 1 220px; margin:0; font-size:13px; line-height:1.45; }
+:root:root:root:root:root:root:root .sched-grid .sched-shift small.sched-by { white-space:normal; overflow:visible; text-overflow:clip; max-width:100%; }
