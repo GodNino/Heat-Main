@@ -239,6 +239,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
       <div className="ev-form">
         <div className="ev-stack">
           <section className="panel ev-card">
+            <div className="ev-label-row"><span className="section-chip">The event</span></div>
             <Field label="Event name"><input id="ev-name" maxLength={120} value={draft.name} onChange={e => set({name: e.target.value})} placeholder="Company dinner · Grupo Altamar" /></Field>
             <div className="ev-grid3">
               <Field label="Starts"><input id="ev-starts" type="datetime-local" value={draft.starts} onChange={e => set({starts: e.target.value})} /></Field>
@@ -252,7 +253,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           </section>
 
           <section className="panel ev-card">
-            <div className="ev-label-row"><p className="ev-label">Menu</p><small>Pick dishes from your library: their allergen codes come with them.</small></div>
+            <div className="ev-label-row"><span className="section-chip">Menu</span><small>Pick dishes from your library: their allergen codes come with them.</small></div>
             {draft.menu.map((c, i) => <div key={i} className="ev-course-edit">
               <div className="ev-grid2">
                 <Field label="Course"><input id={`ev-course-${i}`} maxLength={60} value={c.course} onChange={e => setCourse(i, {course: e.target.value})} placeholder="First course" /></Field>
@@ -277,7 +278,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           </section>
 
           <section className="panel ev-card">
-            <p className="ev-label">Guests' allergies and diets</p>
+            <div className="ev-label-row"><span className="section-chip ev-allergen-chip">Guests' allergies and diets</span></div>
             {draft.allergies.map((a, i) => <div key={i} className="ev-allergy-edit">
               <input aria-label="Who" maxLength={60} value={a.who} onChange={e => set({allergies: draft.allergies.map((x, n) => n === i ? {...x, who: e.target.value} : x)})} placeholder="Table 2 · seat 4" />
               <input aria-label="Allergy or diet" maxLength={80} value={a.what} onChange={e => set({allergies: draft.allergies.map((x, n) => n === i ? {...x, what: e.target.value} : x)})} placeholder="Shellfish" />
@@ -288,7 +289,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           </section>
 
           <section className="panel ev-card">
-            <p className="ev-label">Run of show</p>
+            <div className="ev-label-row"><span className="section-chip">Run of show</span></div>
             {draft.timeline.map((t, i) => <div key={i} className="ev-moment-edit">
               <input aria-label="Time" className="ev-qty" maxLength={20} value={t.time} onChange={e => set({timeline: draft.timeline.map((x, n) => n === i ? {...x, time: e.target.value} : x)})} placeholder="6:00 PM" />
               <input aria-label="What happens" maxLength={120} value={t.what} onChange={e => set({timeline: draft.timeline.map((x, n) => n === i ? {...x, what: e.target.value} : x)})} placeholder="Guests arrive · passed bites" />
@@ -303,7 +304,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
 
         <div className="ev-stack ev-aside">
           <section className="panel ev-card">
-            <div className="ev-label-row"><p className="ev-label">Team</p><small>{`${draft.staff.length} picked`}</small></div>
+            <div className="ev-label-row"><span className="section-chip">Team</span><small>{`${draft.staff.length} picked`}</small></div>
             {groups.length ? groups.map(g => {
               const expanded = openGroups.includes(g.role);
               const shown = expanded ? g.people : g.people.filter((p, n) => n < SHOWN_PER_GROUP || draft.staff.includes(p.user_id));
@@ -321,7 +322,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           </section>
 
           <section className="panel ev-card">
-            <div className="ev-label-row"><p className="ev-label">Payment</p><small>Managers only</small></div>
+            <div className="ev-label-row"><span className="section-chip">Payment</span><small>Managers only</small></div>
             <div className="ev-grid2">
               <Field label="Minimum spend ($)"><input id="ev-min" inputMode="decimal" value={draft.pay.minimum_spend ?? ""} onChange={e => set({pay: {...draft.pay, minimum_spend: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>
               <Field label="Deposit ($)"><input id="ev-dep" inputMode="decimal" value={draft.pay.deposit ?? ""} onChange={e => set({pay: {...draft.pay, deposit: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>

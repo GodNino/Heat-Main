@@ -4817,3 +4817,14 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-bar-note { font-size:12px; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-bar .btn.secondary { margin-left:auto; }
 }
+
+/* ===== Event form: each card is named with the section chip (dark, white caps, as on Today) instead of a 13 px
+   label smaller than the fields inside it; the allergies card's chip is lime, as allergens always are; and
+   the space inside cards is 14 px (it was 10, not one of the allowed sizes). Approved in
+   mockups/event-form.html. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-card,
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-grid2 { row-gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-label-row { align-items:center; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-label-row small { text-align:right; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .section-chip { margin:0; flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-allergen-chip { --lime:#c7f23a; background:var(--lime); color:var(--allergen-text, #1b1c1a); }
