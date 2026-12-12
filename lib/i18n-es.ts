@@ -911,6 +911,23 @@ const PHRASES: Record<string, string> = {
   "Before the shift": "Antes del turno", "View": "Ver", "Draw": "Dibujar", "Hand out": "Repartir", "Write it": "Escribirlo",
   "Specials, 86 list and today's focus": "Especiales, lista 86 y el enfoque de hoy", "Started, not sent yet": "Empezado, sin enviar",
   "Pre-shift, sections and side work are out": "Pre-turno, secciones y side work ya están enviados",
+  // Dashboard: Needs you, More about today, This week, Training (079).
+  "Nobody is scheduled today": "No hay nadie en el horario hoy", "Open schedule": "Abrir horario", "No report from last night": "Falta el reporte de anoche",
+  "Nobody studied this week": "Nadie estudió esta semana", "Few people studied this week": "Pocos estudiaron esta semana",
+  "More about today": "Más sobre hoy", "Timeline · team · last night": "Línea del día · equipo · anoche",
+  "On the schedule": "En el horario", "No reports yet": "Sin reportes todavía", "This week's schedule isn't published.": "El horario de esta semana no está publicado.",
+  "Reports this week": "Reportes de esta semana", "Every night so far has a report": "Cada noche hasta ahora tiene reporte", "No nights to report yet this week": "Todavía no hay noches que reportar esta semana",
+  "Issues, what ran out and how the nights went appear here once reports come in.": "Los problemas, lo que se acabó y cómo fueron las noches aparecen aquí cuando lleguen los reportes.",
+  "Today, yesterday, this week or any dates · download": "Hoy, ayer, esta semana o cualquier fecha · descargar",
+  "Nothing on the schedule this week": "Nada en el horario esta semana", "Nothing on the schedule today": "Nada en el horario hoy", "Nothing on the schedule yesterday": "Nada en el horario ayer", "Nothing on the schedule in these dates": "Nada en el horario en estas fechas",
+  "goal 80%": "meta 80%", "Studied this week": "Estudiaron esta semana", "Few people are studying.": "Poca gente está estudiando.", "Accuracy · goal 80%": "Precisión · meta 80%",
+  "Under 80% is a low latest score. Changed means the dish changed since the quiz, so it needs taking again. Tap a name to open them.": "Menos de 80% es una nota baja en el último quiz. Cambió quiere decir que el plato cambió desde el quiz, así que hay que hacerlo otra vez. Toca un nombre para abrirlo.",
+  "Show fewer": "Mostrar menos", "Report in": "Reporte enviado",
+  "Completed quizzes by the staff, retakes included. Managers' and the owner's own practice is left out.": "Quizzes completados por el personal, con repeticiones. La práctica de los managers y del dueño no cuenta.",
+  "How much of each library the staff has covered, and how well. Covered counts each person once per item.": "Cuánto de cada biblioteca ha cubierto el personal, y qué tan bien. Cubierto cuenta a cada persona una vez por plato.",
+  "Least covered first. Staff only: managers aren't counted. Tap a name to open their progress in Team.": "Primero quien menos ha cubierto. Solo el personal: los managers no cuentan. Toca un nombre para ver su progreso en Equipo.",
+  "Nobody on the staff yet. Invite your team from Team.": "Todavía no hay personal. Invita a tu equipo desde Equipo.",
+  "The training numbers need database update 079. Ask whoever set up HEAT to apply it.": "Los números de entrenamiento necesitan la actualización 079 de la base de datos. Pídele a quien configuró HEAT que la aplique.",
 };
 
 // Allergens and dietary words: managers type these, and they're the same words in any kitchen,
@@ -976,6 +993,26 @@ const afterMeal = (meal: string) => ({lunch: "del almuerzo", brunch: "del brunch
 const TIME_RE = "(\\d{1,2}:\\d{2} [AP]M)";
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Dashboard: Needs you, This week, Training (079).
+  [/^Last (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) (\d+) (?:person|people) worked ([\d.]+) h\. Publish this week's schedule\.$/, m => `El ${DAYS[m[1]]} pasado ${m[2] === "1" ? "1 persona trabajó" : `${m[2]} personas trabajaron`} ${m[3]} h. Publica el horario de esta semana.`],
+  [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)'s covers, sales and issues are missing\.$/, m => `Faltan los cubiertos, las ventas y los problemas del ${DAYS[m[1]]}.`],
+  [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) has no report$/, m => `El ${DAYS[m[1]]} no tiene reporte`],
+  [/^(\d+) nights have no report$/, m => `${m[1]} noches no tienen reporte`],
+  [/^(\d+) of (\d+) · menu covered (\d+)%$/, m => `${m[1]} de ${m[2]} · menú cubierto ${m[3]}%`],
+  [/^([\d.]+h?) last (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)$/, m => `${m[1]} el ${DAYS[m[2]]} pasado`],
+  [/^Not published · (\d+) drafts?$/, m => `Sin publicar · ${m[1]} ${m[1] === "1" ? "borrador" : "borradores"}`],
+  [/^This week's schedule isn't published\. Last week: ([\d.]+h), (\d+) (?:person|people)\.$/, m => `El horario de esta semana no está publicado. La semana pasada: ${m[1]}, ${m[2]} ${m[2] === "1" ? "persona" : "personas"}.`],
+  [/^Few people are studying\. When they do, accuracy is (good|under the 80% goal) \((\d+)%\)\.$/, m => `Poca gente está estudiando. Cuando lo hacen, la precisión ${m[1] === "good" ? "es buena" : "está bajo la meta de 80%"} (${m[2]}%).`],
+  [/^Accuracy (\d+)% · goal 80%$/, m => `Precisión ${m[1]}% · meta 80%`],
+  [/^Accuracy (\d+)%, under the 80% goal$/, m => `Precisión ${m[1]}%, bajo la meta de 80%`],
+  [/^To review · (\d+) (?:person|people)$/, m => `Por revisar · ${m[1]} ${m[1] === "1" ? "persona" : "personas"}`],
+  [/^(\d+) (?:person|people)$/, m => `${m[1]} ${m[1] === "1" ? "persona" : "personas"}`],
+  [/^(\d+) scored under 80%$/, m => `${m[1]} con menos de 80%`],
+  [/^(\d+) under 80% · (\d+) changed$/, m => `${m[1]} con menos de 80% · ${m[2]} ${m[2] === "1" ? "cambió" : "cambiaron"}`],
+  [/^(\d+) (?:dish|dishes) changed since the quiz$/, m => `${m[1]} ${m[1] === "1" ? "plato cambió" : "platos cambiaron"} desde el quiz`],
+  [/^\+ (\d+) more$/, m => `+ ${m[1]} más`],
+  [/^(\d+) in (\d+) weeks$/, m => `${m[1]} en ${m[2]} semanas`],
+  [/^(.+? (?:\d+%|—))(?: · (.+? (?:\d+%|—)))+$/, m => m[0].split(" · ").map(part => { const at = part.lastIndexOf(" "); const name = part.slice(0, at); return `${translateCore(name) ?? name} ${part.slice(at + 1)}`; }).join(" · ")],
   // Schedule > Settings > Services (078).
   [new RegExp(`^(.+) · opens ${TIME_RE}$`), m => `${daysEs(m[1])} · abre a las ${m[2]}`],
   [new RegExp(`^(Lunch|Brunch|Dinner) ${TIME_RE}$`), m => `${MEAL_ES[m[1]]} ${m[2]}`],
