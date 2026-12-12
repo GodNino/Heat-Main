@@ -116,11 +116,12 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   const unruled = jobs.filter(j => !j.phase).length;
 
   // Give a job to a person; a job can have several people and a person several jobs.
-  async function giveTo(card: Card, userId: string) {
+  // savedJob: a job made a moment ago, not in this render's list yet.
+  async function giveTo(card: Card, userId: string, savedJob?: RuledJob) {
     setError("");
     if (lines.some(l => keyOfLine(l) === card.key && l.user_id === userId)) return;
     if (!isSent) { setDraft(d => [...d, {key: `draft-${++drafted.current}`, title: card.title, user_id: userId, phase: card.phase, jobId: card.jobId}]); return; }
-    const job = jobs.find(j => j.id === card.jobId);
+    const job = savedJob ?? jobs.find(j => j.id === card.jobId);
     const made = await supabase!.from("checklist_assignments").insert({shift_id: shiftId, restaurant_id: restaurantId, job_id: card.jobId, title: card.title, group_name: job?.group_name ?? "", steps: job?.steps ?? [], user_id: userId, locked: true, phase: card.phase, sort_order: (job?.sort_order ?? 0) * 100 + 50 + ++drafted.current}).select("id, title, user_id, phase, done_at, job_id, steps_done").single();
     if (made.error) { setError(explain(made.error)); return; }
     setSent(s => [...s, made.data as Sent]);
@@ -194,6 +195,25 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     } catch (e) { setError(explain(e)); return false; }
   }
 
+  // A new job typed under a part of the shift on Tonight: saved in Setup for that person's role (every day,
+  // its name as its one step, like a job made in Setup), then given to them. Says what went wrong, or "".
+  async function addJob(title: string, phase: Phase, userId: string) {
+    if (!supabase) return "";
+    const name = title.trim();
+    if (!name) return "Give it a name.";
+    const role = roleOfPerson(userId);
+    if (role !== "server" && role !== "sa") return "Only servers and S.A.s get side work here.";
+    const clash = jobs.find(j => j.name.trim().toLowerCase() === name.toLowerCase());
+    if (clash) return `“${clash.name}” already exists. Find it in Setup.`;
+    const made = await supabase.from("checklist_jobs").insert({restaurant_id: restaurantId, name, steps: [name], group_name: "", phase, role, who: "one", days: [],
+      sort_order: jobs.reduce((top, j) => Math.max(top, j.sort_order), 0) + 1}).select(JOB_COLUMNS).single();
+    if (made.error) return /23505|one_per_name/.test(`${made.error.code} ${made.error.message}`) ? `“${name}” already exists. Find it in Setup.` : explain(made.error);
+    const job = made.data as RuledJob;
+    setJobs(js => js.some(j => j.id === job.id) ? js : [...js, job]);
+    await giveTo({key: job.id, title: job.name, phase, jobId: job.id}, userId, job);
+    return "";
+  }
+
   const asJob = (c: Card): TonightJob => ({key: c.key, title: c.title, phase: c.phase});
   const serverKeys = new Set(cardsOf("server").map(c => c.key)), saKeys = new Set(cardsOf("sa").map(c => c.key));
   const sidework: TonightSidework = {
@@ -211,6 +231,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     status: isSent && sentAt ? `Side work sent at ${clock(sentAt)}. Changes go out as you make them.`
       : allCards.length ? `${named} of ${allCards.length} side work jobs named, not sent yet.` : "",
     copyLastWeek,
+    addJob,
     send,
   };
 
