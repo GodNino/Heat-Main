@@ -416,7 +416,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const bar = (printable: boolean) => <div className="tn-bar">
     {toolbar}
     <span className="tn-space" />
-    <details className="tn-more" ref={more}>
+    {/* The list opens toward the side with room, so on a phone it never runs off the screen. */}
+    <details className="tn-more" ref={more} onToggle={e => { const d = e.currentTarget; if (d.open) d.dataset.align = d.getBoundingClientRect().right > window.innerWidth / 2 ? "right" : "left"; }}>
       <summary className="tn-more-btn" aria-label="More"><MoreHorizontal size={16} aria-hidden="true" /><span>More</span></summary>
       <div className="tn-more-list" onClick={e => { if ((e.target as HTMLElement).closest("button")) closeMore(); }}>
         {printable && <DownloadSheet variant="button" buttonLabel="Print sections" busyLabel="Preparing the sections" label="Download tonight's sections to print" build={printSections} />}
