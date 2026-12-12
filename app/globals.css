@@ -4804,3 +4804,16 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root .week-strip li.missing i { border:1.5px solid var(--c-fail); }
 :root:root:root:root:root:root:root:root .week-strip li.today { border-color:var(--c-text); }
 :root:root:root:root:root:root:root:root .week-missing { color:var(--c-fail); font-weight:600; }
+
+/* ===== Event form: the Save bar is a flat strip at the very bottom, with a thin line on top, like the shift
+   report's. It used to float as a white card with round corners, and the form showed around it. On a phone
+   the note takes its own line and Cancel / Save event share one row. Gaby approved mockups/event-form.html.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-bar { margin-top:14px; padding:14px 0 calc(16px + env(safe-area-inset-bottom)); border:0; border-top:1px solid var(--c-line-5); border-radius:0; background:var(--c-bg); box-shadow:none; }
+@media (max-width: 639px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-bar { gap:8px 14px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-bar-note,
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-bar .ev-switch { flex:1 1 100%; margin:0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-bar-note { font-size:12px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-bar .btn.secondary { margin-left:auto; }
+}
