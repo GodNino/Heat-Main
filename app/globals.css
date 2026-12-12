@@ -4766,3 +4766,14 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root .svc-week-row b { color:var(--c-muted); font-size:12px; }
 :root:root:root:root:root:root:root:root .svc-pill { display:inline-flex; align-items:center; height:24px; margin:0 4px 0 0; padding:0 9px; border-radius:999px; background:var(--c-raised); font-size:11px; font-weight:600; }
 :root:root:root:root:root:root:root:root .svc-pill.dinner { background:var(--c-heat-bg); color:var(--c-heat-text); }
+
+/* ===== Today > Before the shift: the pre-shift, sections and side work for the next service, built on the
+   "Needs you" card. A green tick for each step that's out; the service and when it opens under the chip.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root .before-shift .needs-head { margin-bottom:4px; }
+:root:root:root:root:root:root:root:root .bs-when { margin:0 0 14px; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root .bs-when b { color:var(--c-text); }
+:root:root:root:root:root:root:root:root .bs-tick { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:var(--c-pass); color:var(--c-surface); }
+:root:root:root:root:root:root:root:root .bs-later { margin:14px 0 0; padding-top:14px; border-top:1px solid var(--c-line-5); font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root .bs-ready { display:grid; grid-template-columns:26px minmax(0, 1fr) auto; gap:12px; align-items:center; }
+:root:root:root:root:root:root:root:root .bs-open { margin-top:14px; }

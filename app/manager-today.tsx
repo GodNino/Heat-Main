@@ -5,6 +5,7 @@
 // pre-shift and side work; after close, the night's report. Then last night and the event today.
 // Everything is read with the manager's own access; anything that fails to load simply doesn't show.
 import { useEffect, useState } from "react";
+import { Check } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { countTimeOffWaiting } from "@/lib/time-off-waiting";
 import { allergenCode } from "@/lib/allergies";
@@ -12,13 +13,17 @@ import { ISSUE_KINDS, MOODS, money, serviceDay, type ShiftReport } from "@/lib/s
 import { addDays, readSettings, shiftHours, shortTime, weekStart } from "@/lib/schedule";
 import { buildDay, flagPeople, momentTime, type DayInput, type DayJob, type DayShift, type Flag, type Moment } from "@/lib/today-day";
 import { needsFrom, type Facts, type NeedTarget } from "@/lib/today-needs";
+import { clockOf, inHowLong, nextUp, type CardShift, type NextUp } from "@/lib/services";
+import { roleOf } from "@/lib/sidework-plan";
 export type { NeedTarget };
 
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function NeedsYou({restaurantId, canPreshift, canSchedule, canTeam, canReports, onOpen}: {
+export function NeedsYou({restaurantId, canPreshift, canSchedule, canTeam, canReports, onOpen, withBeforeShift = false}: {
   restaurantId: string; canPreshift: boolean; canSchedule: boolean; canTeam: boolean; canReports: boolean; onOpen: (target: NeedTarget) => void;
+  /** The Before the shift card is on the screen: it shows the pre-shift and side work, and has the one blue button. */
+  withBeforeShift?: boolean;
 }) {
   const [facts, setFacts] = useState<Facts | null>(null);
   useEffect(() => {
@@ -59,13 +64,13 @@ export function NeedsYou({restaurantId, canPreshift, canSchedule, canTeam, canRe
     return () => { live = false; };
   }, [restaurantId, canPreshift, canSchedule, canTeam, canReports]);
   if (!facts) return null;
-  const needs = needsFrom(facts, new Date());
+  const needs = needsFrom(facts, new Date()).filter(n => !withBeforeShift || (n.key !== "preshift" && n.key !== "sidework"));
   return <section className="panel needs" aria-label="Needs you">
     <div className="needs-head"><p className="section-chip">Needs you</p>{needs.length > 0 && <small>Most urgent first</small>}</div>
     {needs.length ? <ol className="needs-list">{needs.map((n, i) => <li key={`${n.key}-${i}`} className="needs-row">
       <span className={`needs-num${n.hot ? " hot" : ""}`} aria-hidden="true">{i + 1}</span>
       <span className="needs-text"><b>{n.title}</b><small>{n.sub}</small></span>
-      <button type="button" className={`btn${i === 0 ? "" : " secondary"}`} onClick={() => onOpen(n.key)}>{n.action}</button>
+      <button type="button" className={`btn${i === 0 && !withBeforeShift ? "" : " secondary"}`} onClick={() => onOpen(n.key)}>{n.action}</button>
     </li>)}</ol> : <p className="needs-empty">Nothing is waiting. You're all set for now.</p>}
   </section>;
 }
@@ -223,4 +228,96 @@ export function TodayPlan({restaurantId, items, onOpenSchedule}: {restaurantId: 
       <button type="button" className="btn secondary working-schedule" onClick={onOpenSchedule}>Open the schedule</button>
     </section>}
   </>;
+}
+
+// ── Before the shift (mockup mockups/dashboard-before-service.html) ──
+// The three things a manager does on arrival, for the next service of the day (Schedule > Settings >
+// Services, 078): the pre-shift, the sections and the side work. A tick when each is out, one blue
+// button for the next one. Once all three are out it shrinks to one green line. After the day's last
+// shift it steps aside ("Needs you" asks for the report).
+type Step = {key: "preshift" | "sections" | "sidework"; title: string; done: boolean; sub: string; action: string};
+export function BeforeShiftCard({restaurantId, onOpen, onOpenSchedule}: {restaurantId: string; onOpen: (target: NeedTarget) => void; onOpenSchedule: () => void}) {
+  const [card, setCard] = useState<{up: NextUp; steps: Step[]; sideDone: number; sideJobs: number} | null>(null);
+  const [tick, setTick] = useState(0);
+  // A dashboard left open moves on with the day: read again every five minutes.
+  useEffect(() => { const t = window.setInterval(() => setTick(n => n + 1), 5 * 60_000); return () => window.clearInterval(t); }, []);
+  useEffect(() => {
+    const db = supabase;
+    if (!db) return;
+    let live = true;
+    const quiet = async <T,>(work: () => PromiseLike<T>, fallback: T): Promise<T> => { try { return await work(); } catch { return fallback; } };
+    void (async () => {
+      const from = new Date(); from.setHours(0, 0, 0, 0);
+      const to = new Date(from); to.setDate(to.getDate() + 1);
+      const today = localDay();
+      const [saved, shifts] = await Promise.all([
+        quiet(async () => (await db.from("schedule_settings").select("*").eq("restaurant_id", restaurantId).maybeSingle()).data, null),
+        quiet(async () => { const {data, error} = await db.from("schedule_shifts").select("user_id,starts_at,ends_at,position").eq("restaurant_id", restaurantId).eq("published", true).gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()); return error ? [] : (data ?? []) as CardShift[]; }, [] as CardShift[]),
+      ]);
+      const settings = readSettings(saved);
+      const up = nextUp(new Date(), settings, shifts);
+      if (!live) return;
+      if (!up || (!settings.services && !shifts.length)) return setCard(null);
+      const [board, floor, side] = await Promise.all([
+        quiet(async () => { const {data, error} = await db.rpc("get_preshift_board", {rid: restaurantId}); if (error) return null; const b = (data as {board?: {restaurant_id: string; note: string; updated_at: string; entries: {status: string}[]; focus_item_ids?: string[] | null; focus_item_id?: string | null} | null})?.board;
+          return b && b.restaurant_id === restaurantId && (!!b.note?.trim() || !!b.entries?.length || !!b.focus_item_ids?.length || !!b.focus_item_id) ? {at: b.updated_at, out: b.entries.filter(e => e.status === "86").length} : null; }, null),
+        quiet(async () => { const {data, error} = await db.from("floor_plans").select("rows,posted_at").eq("restaurant_id", restaurantId).eq("service_date", today).eq("service", up.name).maybeSingle(); return error ? null : data as {rows: {server_id: string | null}[]; posted_at: string | null} | null; }, null),
+        quiet(async () => {
+          const s = await db.from("checklist_shifts").select("id,posted_at").eq("restaurant_id", restaurantId).eq("shift_date", today).eq("label", up.name).maybeSingle();
+          if (s.error || !s.data) return null;
+          const a = await db.from("checklist_assignments").select("done_at").eq("shift_id", s.data.id).not("phase", "is", null).not("user_id", "is", null);
+          const rows = (a.data ?? []) as {done_at: string | null}[];
+          return {at: (s.data as {posted_at: string | null}).posted_at, jobs: rows.length, done: rows.filter(r => r.done_at).length};
+        }, null),
+      ]);
+      if (!live) return;
+      const time = (iso: string) => { const d = new Date(iso); return clockOf(d.getHours() * 60 + d.getMinutes()); };
+      const meal = up.name.toLowerCase();
+      const people = [...new Map(up.shifts.map(s => [s.user_id, s.position])).values()];
+      const servers = people.filter(p => roleOf(p, settings) === "server").length, sas = people.filter(p => roleOf(p, settings) === "sa").length;
+      const sections = (floor?.rows ?? []).filter(r => r.server_id).length;
+      const sideSent = !!side?.at && side.jobs > 0;
+      const steps: Step[] = [
+        {key: "preshift", title: "Pre-shift", done: !!board, action: board ? "View" : "Write it",
+          sub: board ? `Posted ${time(board.at)}${board.out ? ` · ${plural(board.out, "item 86'd", "items 86'd")}` : ""}` : "Specials, 86 list and today's focus"},
+        {key: "sections", title: "Sections", done: !!floor?.posted_at, action: floor?.posted_at ? "View" : "Draw",
+          sub: floor?.posted_at ? `Sent ${time(floor.posted_at)} · ${plural(sections, "section", "sections")}` : `${plural(servers, "server", "servers")} and ${plural(sas, "S.A.", "S.A.s")} for ${meal}`},
+        {key: "sidework", title: "Side work", done: sideSent, action: sideSent ? "View" : side ? "Finish" : "Hand out",
+          sub: sideSent ? `Sent ${time(side!.at!)} · ${plural(side!.jobs, "job", "jobs")}` : side ? "Started, not sent yet" : `Give out the jobs for ${meal}`},
+      ];
+      setCard({up, steps, sideDone: side?.done ?? 0, sideJobs: side?.jobs ?? 0});
+    })();
+    return () => { live = false; };
+  }, [restaurantId, tick]);
+  if (!card) return null;
+  const {up, steps} = card;
+  const ready = steps.filter(s => s.done).length;
+  const now = new Date();
+  const when = up.opens !== null
+    ? [up.name, `${now.getHours() * 60 + now.getMinutes() >= up.opens ? "opened" : "opens"} ${clockOf(up.opens)}`, inHowLong(now, up.opens)].filter(Boolean).join(" · ")
+    : up.firstIn !== null ? `${up.name} · first in at ${clockOf(up.firstIn)}` : up.name;
+  const later = up.later && <p className="bs-later">{up.later.opens !== null ? `Next: ${up.later.name} · opens ${clockOf(up.later.opens)}. Its own three steps come after ${up.name.toLowerCase()}.` : `Next: ${up.later.name}. Its own three steps come after ${up.name.toLowerCase()}.`}</p>;
+  if (!up.shifts.length) return <section className="panel needs before-shift" aria-label="Before the shift">
+    <div className="needs-head"><p className="section-chip">Before the shift</p></div>
+    <p className="bs-when"><b>{up.name}</b></p>
+    <p className="needs-empty">{`Nobody is on the schedule for ${up.name.toLowerCase()} yet. Pre-shift, sections and side work go to the people working, so publish the schedule first.`}</p>
+    <button type="button" className="btn bs-open" onClick={onOpenSchedule}>Open the schedule</button>
+  </section>;
+  if (ready === 3) return <section className="panel needs before-shift ready" aria-label="Before the shift">
+    <div className="bs-ready"><span className="bs-tick" aria-hidden="true"><Check size={14} /></span><span className="needs-text"><b>{`Ready for ${up.name.toLowerCase()}`}</b><small>Pre-shift, sections and side work are out</small></span>
+      <button type="button" className="btn secondary" onClick={() => onOpen("sidework")}>View</button></div>
+    {card.sideJobs > 0 && <p className="bs-later">{`Side work done: ${card.sideDone} of ${card.sideJobs}`}</p>}
+    {later}
+  </section>;
+  const next = steps.findIndex(s => !s.done);
+  return <section className="panel needs before-shift" aria-label="Before the shift">
+    <div className="needs-head"><p className="section-chip">Before the shift</p><small>{`${ready} of 3 ready`}</small></div>
+    <p className="bs-when"><b>{up.name}</b>{when.slice(up.name.length)}</p>
+    <ol className="needs-list">{steps.map((s, i) => <li key={s.key} className="needs-row">
+      {s.done ? <span className="bs-tick" aria-label="Done"><Check size={14} /></span> : <span className="needs-num" aria-hidden="true">{i + 1}</span>}
+      <span className="needs-text"><b>{s.title}</b><small>{s.sub}</small></span>
+      <button type="button" className={i === next ? "btn" : "btn secondary"} onClick={() => onOpen(s.key === "preshift" ? "preshift" : "sidework")}>{s.action}</button>
+    </li>)}</ol>
+    {later}
+  </section>;
 }

@@ -93,7 +93,7 @@ import { TeamChat, useChatUnread } from "./team-chat";
 import { MyWeek, Schedule, ShiftChangesWaiting, type ScheduleTab } from "./schedule";
 import { FOH_POSITIONS, KITCHEN_POSITIONS, POSITIONS } from "@/lib/schedule";
 import { type AttentionTarget } from "./home-cards";
-import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, type NeedTarget } from "./manager-today";
+import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, type NeedTarget } from "./manager-today";
 
 // Every screen the workspace can show. Named once: it used to be spelled out in two places.
 type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files";
@@ -1789,7 +1789,8 @@ function Workspace({
     // v2 (docs/mockups/manager-today.html): what needs you first, then your own shift, the day in numbers,
     // and the day itself beside the event and last night. Getting started waits at the bottom.
     return <div className="today">
-      {(can("team") || can("preshift") || can("library") || canSchedule) && <NeedsYou key={`needs-${rid}`} restaurantId={rid} canPreshift={can("preshift")} canSchedule={canSchedule} canTeam={can("team")} canReports={canReports} onOpen={openNeed} />}
+      {can("preshift") && <BeforeShiftCard key={`before-${rid}`} restaurantId={rid} onOpen={openNeed} onOpenSchedule={() => openSchedule("week")} />}
+      {(can("team") || can("preshift") || can("library") || canSchedule) && <NeedsYou key={`needs-${rid}`} restaurantId={rid} canPreshift={can("preshift")} canSchedule={canSchedule} canTeam={can("team")} canReports={canReports} onOpen={openNeed} withBeforeShift={can("preshift")} />}
       <MyWeek key={`week-${rid}`} restaurantId={rid} userId={user.id} onOpen={() => openSchedule("mine")} />
       {(can("preshift") || can("team") || canSchedule) && <TodayFigures key={`figures-${rid}`} restaurantId={rid} canReports={canReports} />}
       <div className="today-columns">
