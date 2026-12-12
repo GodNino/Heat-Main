@@ -4804,3 +4804,13 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root .week-strip li.missing i { border:1.5px solid var(--c-fail); }
 :root:root:root:root:root:root:root:root .week-strip li.today { border-color:var(--c-text); }
 :root:root:root:root:root:root:root:root .week-missing { color:var(--c-fail); font-weight:600; }
+
+/* ===== Dashboard > This week: the report days stay small squares (44 px wide, lined up on the left) instead of
+   stretching across the card on a computer (a little narrower on a small phone, so all 7 fit); today and later
+   days show no circle. Gaby picked option A in
+   mockups/week-strip-size.html. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root .week-strip { display:flex; gap:4px; }
+:root:root:root:root:root:root:root:root .week-strip li { flex:0 1 44px; min-width:0; padding:6px 0; }
+:root:root:root:root:root:root:root:root .week-strip li i { width:16px; height:16px; }
+:root:root:root:root:root:root:root:root .week-strip li.today i,
+:root:root:root:root:root:root:root:root .week-strip li.later i { display:none; }
