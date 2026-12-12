@@ -7,7 +7,7 @@
 // Redesign (Dec 2026, mockups events.html / events-desktop.html): dishes come from the library with their allergen
 // codes, drafts stay with managers (076), saving can tell the team, and the event shows who has confirmed.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Plus, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { allergenCode } from "@/lib/allergies";
 import type { MenuItem } from "@/lib/menu";
@@ -64,7 +64,6 @@ const sentLabel = (at: string) => {
   return d.toDateString() === today.toDateString() ? hour(at) : `${d.toLocaleDateString("en-US", {month: "short", day: "numeric"})}, ${hour(at)}`;
 };
 const dmChannel = (a: string, b: string) => { const [x, y] = [a, b].sort(); return `dm:${x}:${y}`; };
-const SHOWN_PER_GROUP = 6;
 
 export function Events({restaurantId, restaurantName, userId, canManage, items}: {restaurantId: string; restaurantName: string; userId: string; canManage: boolean; items: MenuItem[]}) {
   const [events, setEvents] = useState<EventRow[] | null>(null);
@@ -309,19 +308,21 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
         <div className="ev-stack ev-aside">
           <section className="panel ev-card">
             <div className="ev-label-row"><span className="section-chip">Team</span><small>{`${draft.staff.length} picked`}</small></div>
-            {groups.length ? groups.map(g => {
+            {/* Each role folds shut: closed, it shows only who is picked; tap the role to see everyone. */}
+            {groups.length ? <div className="ev-groups">{groups.map(g => {
               const expanded = openGroups.includes(g.role);
-              const shown = expanded ? g.people : g.people.filter((p, n) => n < SHOWN_PER_GROUP || draft.staff.includes(p.user_id));
-              const hidden = g.people.length - shown.length;
+              const picked = g.people.filter(p => draft.staff.includes(p.user_id));
+              const shown = expanded ? g.people : picked;
               return <div key={g.role} className="ev-group">
-                <p className="ev-group-head"><span>{g.role}</span><span>{`${g.people.filter(p => draft.staff.includes(p.user_id)).length} of ${g.people.length}`}</span></p>
-                <div className="ev-people-pick">
+                <button type="button" className="ev-group-toggle" aria-expanded={expanded} onClick={() => setOpenGroups(expanded ? openGroups.filter(r => r !== g.role) : [...openGroups, g.role])}>
+                  <span>{g.role}</span><small>{`${picked.length} of ${g.people.length}`}</small><ChevronDown size={16} aria-hidden="true" />
+                </button>
+                {shown.length > 0 && <div className="ev-people-pick">
                   {shown.map(p => <button key={p.user_id} type="button" className="ev-chip" aria-pressed={draft.staff.includes(p.user_id)} onClick={() => togglePerson(p.user_id)}>
                     {p.name}{scheduled.includes(p.user_id) && <Check size={14} aria-label="on the schedule that day" />}</button>)}
-                  {hidden > 0 && <button type="button" className="ev-chip" onClick={() => setOpenGroups([...openGroups, g.role])}>{`+ ${hidden} more`}</button>}
-                </div>
+                </div>}
               </div>;
-            }) : <p className="muted">No one on the team yet.</p>}
+            })}</div> : <p className="muted">No one on the team yet.</p>}
             {scheduled.length > 0 && <small className="muted">✓ = on the schedule that day</small>}
           </section>
 

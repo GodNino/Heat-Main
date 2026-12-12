@@ -4836,3 +4836,18 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-course-row .field { margin:0; min-width:0; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-course-row .ev-icon { margin-bottom:0; }
 @media (max-width: 639px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-course-row { grid-template-columns:minmax(0, 1fr) minmax(0, 104px) 44px; } }
+
+/* ===== Event form > Team: each role (Server, S.A., Bartender, Kitchen…) is a 36 px row that folds shut. Closed,
+   it shows only who is picked; tap it to see everyone. Chips nobody picked get a thin grey outline, picked
+   ones stay dark (status and Deposit paid too), so 20+ black outlines no longer compete. Asked for by Gaby with
+   mockups/event-form.html. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-groups { display:grid; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group { gap:0; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group:first-child { border-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group-toggle { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; padding:4px 0; border:0; background:transparent; color:var(--c-text); font:inherit; font-size:13px; font-weight:600; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group-toggle span { flex:1; min-width:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group-toggle small { font-size:12px; font-weight:400; color:var(--c-muted); white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group-toggle svg { flex:none; color:var(--c-muted); transition:transform .15s; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group .ev-people-pick { padding:0 0 14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-chip:not([aria-pressed="true"]) { border-color:var(--c-line-5); }
