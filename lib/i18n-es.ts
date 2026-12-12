@@ -911,6 +911,8 @@ const PHRASES: Record<string, string> = {
   "Before the shift": "Antes del turno", "View": "Ver", "Draw": "Dibujar", "Hand out": "Repartir", "Write it": "Escribirlo",
   "Specials, 86 list and today's focus": "Especiales, lista 86 y el enfoque de hoy", "Started, not sent yet": "Empezado, sin enviar",
   "Pre-shift, sections and side work are out": "Pre-turno, secciones y side work ya están enviados",
+  // Files: PDFs drawn page by page.
+  "Opening the PDF…": "Abriendo el PDF…", "This PDF couldn't be shown here. Tap Download to open it.": "Este PDF no se puede mostrar aquí. Toca Descargar para abrirlo.",
   // Event form: card names.
   "The event": "El evento", "Bar, setup and notes": "Bar, montaje y notas",
   // Dashboard: Needs you, More about today, This week, Training (079).
@@ -995,6 +997,10 @@ const afterMeal = (meal: string) => ({lunch: "del almuerzo", brunch: "del brunch
 const TIME_RE = "(\\d{1,2}:\\d{2} [AP]M)";
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Files: PDFs drawn page by page.
+  [/^Page (\d+) of (\d+)…$/, m => `Página ${m[1]} de ${m[2]}…`],
+  [/^Showing the first (\d+) of (\d+) pages\. Tap Download to see the rest\.$/, m => `Se muestran las primeras ${m[1]} de ${m[2]} páginas. Toca Descargar para ver el resto.`],
+  [/^(.+), page (\d+) of (\d+)$/, m => `${m[1]}, página ${m[2]} de ${m[3]}`],
   // Dashboard: Needs you, This week, Training (079).
   [/^Last (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) (\d+) (?:person|people) worked ([\d.]+) h\. Publish this week's schedule\.$/, m => `El ${DAYS[m[1]]} pasado ${m[2] === "1" ? "1 persona trabajó" : `${m[2]} personas trabajaron`} ${m[3]} h. Publica el horario de esta semana.`],
   [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)'s covers, sales and issues are missing\.$/, m => `Faltan los cubiertos, las ventas y los problemas del ${DAYS[m[1]]}.`],
