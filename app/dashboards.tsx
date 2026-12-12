@@ -7,7 +7,7 @@
 // questions, review below 80%. Charts are one series in the app's own ink; numbers are always
 // written out next to the bars, so nothing depends on reading a colour.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { MenuItem } from "@/lib/menu";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, type ContentType } from "@/lib/categories";
@@ -18,6 +18,9 @@ import { SectionInfo, Stats } from "./ui";
 import { OperationsDashboard, type OpsView } from "./ops-dashboard";
 
 type Week = {week_start: string; quizzes: number; learners: number};
+// Training (079): staff only, with "needs review" split into a low score and a dish changed since the quiz.
+type TrainingLib = {content_type: ContentType; items: number; learners: number; taken: number; correct: number; total: number; under80: number; changed: number; active_7d: number};
+type TrainingPerson = {user_id: string; name: string; role: string; items_taken: number; correct_sum: number; total_sum: number; under80: number; changed: number; last_attempt_at: string | null};
 type LibraryStats = {content_type: ContentType; items: number; learners: number; taken: number; correct: number; total: number; needs_review: number; active_7d: number};
 type Person = {user_id: string; name: string; role: string; is_owner: boolean; items_taken: number; correct_sum: number; total_sum: number; needs_review: number; last_attempt_at: string | null};
 type LocationRow = {restaurant_id: string; name: string; items: number; learners: number; taken: number; correct: number; total: number; needs_review: number; active_7d: number; quizzes_28d: number};
@@ -95,82 +98,105 @@ function WeeksChart({weeks, unit}: {weeks: Week[]; unit: "team" | "me"}) {
   </figure>;
 }
 
-export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, onOpenSchedule, onOpenReports, today}: {restaurantId: string; restaurantName: string; onOpenMember: (id: string) => void; onOpenSchedule?: () => void; onOpenReports?: () => void; today?: ReactNode}) {
+export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, onOpenSchedule, onOpenReports, onAssignStudy, today}: {onAssignStudy?: () => void; restaurantId: string; restaurantName: string; onOpenMember: (id: string) => void; onOpenSchedule?: () => void; onOpenReports?: () => void; today?: ReactNode}) {
   const {labelFor} = useTaxonomy();
   // The read-only previews supply sample training numbers only; operations need a real restaurant.
   const sample = useContext(DashboardSource);
-  const libraries = useRpc<LibraryStats>("location_summary", {rid: restaurantId});
-  const weeks = useRpc<Week>("location_activity", {rid: restaurantId, weeks: 8});
-  const roster = useRpc<Person>("team_learning_roster", {rid: restaurantId});
+  // The read-only previews' sample source answers the older names (036); the app reads the staff-only ones (079).
+  const libraries = useRpc<TrainingLib>(sample ? "location_summary" : "training_by_library", {rid: restaurantId});
+  const weeks = useRpc<Week>(sample ? "location_activity" : "training_weeks", {rid: restaurantId, weeks: 8});
+  const roster = useRpc<TrainingPerson>(sample ? "team_learning_roster" : "training_people", {rid: restaurantId});
   // One part at a time: Today first when the page brings it, then Labor and Service from the schedule
   // and reports, and Training from the quizzes.
   const [view, setView] = useState<OpsView | "today">(today ? "today" : "week");
-  if (libraries.error) return <p className="panel p-5 muted">{NEEDS_UPDATE}</p>;
-  const libs = libraries.data ?? [];
+  const [showAllReview, setShowAllReview] = useState(false);
+  if (libraries.error) return <p className="panel p-5 muted">{"The training numbers need database update 079. Ask whoever set up HEAT to apply it."}</p>;
+  // Older sample rows have one "needs_review" count: read it as low scores.
+  const libs = (libraries.data ?? []).map(l => ({...l, under80: Number(l.under80 ?? (l as unknown as LibraryStats).needs_review ?? 0), changed: Number(l.changed ?? 0)}));
   const learners = libs[0]?.learners ?? 0;
   const items = libs.reduce((sum, l) => sum + l.items, 0);
   const taken = libs.reduce((sum, l) => sum + l.taken, 0);
   const covered = percent(taken, items * learners);
   const accuracy = percent(libs.reduce((s, l) => s + l.correct, 0), libs.reduce((s, l) => s + l.total, 0));
-  const review = libs.reduce((sum, l) => sum + l.needs_review, 0);
-  const people = (roster.data ?? []).filter(p => !p.is_owner)
-    .map(p => ({...p, covered: percent(Number(p.items_taken), items) ?? 0, accuracy: percent(Number(p.correct_sum), Number(p.total_sum))}))
+  const people = (roster.data ?? []).filter(p => !(p as unknown as Person).is_owner)
+    .map(p => ({...p, under80: Number(p.under80 ?? (p as unknown as Person).needs_review ?? 0), changed: Number(p.changed ?? 0),
+      covered: percent(Number(p.items_taken), items) ?? 0, accuracy: percent(Number(p.correct_sum), Number(p.total_sum))}))
     .sort((a, b) => a.covered - b.covered || a.name.localeCompare(b.name));
+  const toReview = people.filter(p => p.under80 + p.changed > 0).sort((a, b) => (b.under80 + b.changed) - (a.under80 + a.changed) || a.name.localeCompare(b.name));
+  const active = libs[0]?.active_7d ?? 0;
+  const slipping = learners > 0 && active < learners / 4;
+  const reviewLine = (p: {under80: number; changed: number}) => p.under80 && p.changed ? `${p.under80} under 80% · ${p.changed} changed`
+    : p.under80 ? `${p.under80} scored under 80%` : `${p.changed} ${p.changed === 1 ? "dish" : "dishes"} changed since the quiz`;
+  const totalQuizzes = (weeks.data ?? []).reduce((n, w) => n + w.quizzes, 0);
+  const libraryLine = CONTENT_TYPES.map(type => { const row = libs.find(l => l.content_type === type); return row && row.items ? `${labelFor(type).name} ${shown(percent(row.taken, row.items * row.learners))}` : ""; }).filter(Boolean).join(" · ");
   const loading = !libraries.data;
   return <section aria-label={`${restaurantName} dashboard`}>
-    {!sample && <div className="category-tabs mb-4" role="group" aria-label="Dashboard view">{([...(today ? [["today", "Today"]] : []), ["week", "This week"], ["training", "Training"]] as [OpsView | "today", string][]).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}{key === "training" && !loading && review > 0 && <span className="dash-badge" aria-label={`${review} to review`}>{review}</span>}</button>)}</div>}
+    {!sample && <div className="category-tabs mb-4" role="group" aria-label="Dashboard view">{([...(today ? [["today", "Today"]] : []), ["week", "This week"], ["training", "Training"]] as [OpsView | "today", string][]).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}{key === "training" && !loading && toReview.length > 0 && <span className="dash-badge" aria-label={`${toReview.length} ${toReview.length === 1 ? "person" : "people"} to review`}>{`${toReview.length} ${toReview.length === 1 ? "person" : "people"}`}</span>}</button>)}</div>}
     {!sample && view === "today" && today}
     {!sample && view !== "today" && <OperationsDashboard restaurantId={restaurantId} restaurantName={restaurantName} onOpenSchedule={onOpenSchedule} onOpenReports={onOpenReports} view={view} />}
-    {!sample && view === "training" && !loading && people.some(p => Number(p.needs_review) > 0) && <div className="panel dash-panel">
-      <SectionInfo heading="Needs review">Dishes where the latest quiz score is under 80%. Tap a name to open them.</SectionInfo>
-      <ul className="dash-review">{[...people].filter(p => Number(p.needs_review) > 0).sort((a, b) => Number(b.needs_review) - Number(a.needs_review) || a.name.localeCompare(b.name)).map(p => <li key={p.user_id}><button type="button" onClick={() => onOpenMember(p.user_id)}><span className="dash-review-name">{p.name}<small>{`${p.needs_review} ${Number(p.needs_review) === 1 ? "dish" : "dishes"} under 80%`}</small></span><span className="dash-badge">{p.needs_review}</span><ChevronRight size={18} aria-hidden="true" /></button></li>)}</ul>
-    </div>}
     {(sample || view === "training") && <>
+    {/* Coverage and this week's study lead, because that's what's low; accuracy is one line under them. */}
     <Stats items={[
-      {value: loading ? "…" : String(learners), label: "Team"},
-      {value: loading ? "…" : shown(covered), label: "Menu covered"},
-      {value: loading ? "…" : shown(accuracy), label: "Accuracy"},
-      {value: loading ? "…" : `${libs[0]?.active_7d ?? 0} of ${learners}`, label: "Active this week"},
-    ]} notes={loading ? [] : [accuracy === null ? {text: "Latest results · goal 80%"} : accuracy >= 80 ? {tone: "pass", text: "Accuracy on track · goal 80%"} : {tone: "fail", text: "Accuracy below the 80% goal"}]} />
+      {value: loading ? "…" : shown(covered), label: "Menu covered", note: "goal 80%", alert: !loading && (covered ?? 0) < 80},
+      {value: loading ? "…" : `${active} of ${learners}`, label: "Studied this week", alert: !loading && slipping},
+    ]} notes={loading ? [] : [slipping
+      ? {tone: "fail", text: accuracy === null ? "Few people are studying." : `Few people are studying. When they do, accuracy is ${accuracy >= 80 ? "good" : "under the 80% goal"} (${accuracy}%).`}
+      : accuracy === null ? {text: "Accuracy · goal 80%"} : accuracy >= 80 ? {tone: "pass", text: `Accuracy ${accuracy}% · goal 80%`} : {tone: "fail", text: `Accuracy ${accuracy}%, under the 80% goal`}]} />
+    {!sample && onAssignStudy && <button type="button" className="btn mb-4" onClick={onAssignStudy}>Assign study</button>}
 
-    <div className="panel dash-panel">
-      <SectionInfo heading="Quizzes per week">Completed quizzes by the team, retakes included. The owner&apos;s own practice is left out.</SectionInfo>
-      {weeks.error ? <p className="muted mt-3">{NEEDS_UPDATE}</p> : !weeks.data ? <p className="muted mt-3" role="status">Loading…</p> : <WeeksChart weeks={weeks.data} unit="team" />}
-    </div>
+    {!loading && toReview.length > 0 && <div className="panel dash-panel">
+      <SectionInfo heading={`To review · ${toReview.length} ${toReview.length === 1 ? "person" : "people"}`}>Under 80% is a low latest score. Changed means the dish changed since the quiz, so it needs taking again. Tap a name to open them.</SectionInfo>
+      <ul className="dash-review">{(showAllReview ? toReview : toReview.slice(0, 4)).map(p => <li key={p.user_id}><button type="button" onClick={() => onOpenMember(p.user_id)}><span className="dash-review-name">{p.name}<small>{reviewLine(p)}</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>)}</ul>
+      {toReview.length > 4 && <button type="button" className="btn secondary dash-more" aria-expanded={showAllReview} onClick={() => setShowAllReview(v => !v)}>{showAllReview ? "Show fewer" : `+ ${toReview.length - 4} more`}</button>}
+    </div>}
 
-    <div className="panel dash-panel">
-      <SectionInfo heading="By library">How much of each library the team has covered, and how well. Covered counts each person once per item.</SectionInfo>
-      <table className="dash-table">
-        <thead><tr><th scope="col">Library</th><th scope="col">Covered</th><th scope="col">Accuracy</th><th scope="col" className="num">Review</th></tr></thead>
-        <tbody>{CONTENT_TYPES.map(type => {
-          const row = libs.find(l => l.content_type === type);
-          if (!row || !row.items) return null;
-          return <tr key={type}>
-            <th scope="row">{labelFor(type).name}<small>{row.items} {row.items === 1 ? labelFor(type).item_one : labelFor(type).item_many}</small></th>
-            <td><Meter value={percent(row.taken, row.items * row.learners)} label="Covered" /></td>
-            <td><Meter value={percent(row.correct, row.total)} label="Accuracy" target /></td>
-            <td className="num">{row.needs_review}</td>
-          </tr>;
-        })}</tbody>
-      </table>
-      {!loading && !items && <p className="muted mt-3">The menu is empty. Coverage starts once the first item is added.</p>}
-    </div>
+    <details className="dash-fold">
+      <summary><span><b>Quizzes per week</b><small>{weeks.data ? `${totalQuizzes} in ${weeks.data.length} weeks` : "…"}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+      <div className="panel dash-panel mt-4">
+        <SectionInfo heading="Quizzes per week">Completed quizzes by the staff, retakes included. Managers&apos; and the owner&apos;s own practice is left out.</SectionInfo>
+        {weeks.error ? <p className="muted mt-3">{weeks.error}</p> : !weeks.data ? <p className="muted mt-3" role="status">Loading…</p> : <WeeksChart weeks={weeks.data} unit="team" />}
+      </div>
+    </details>
 
-    <div className="panel dash-panel">
-      <SectionInfo heading="By person">Least covered first. Tap a name to open their progress in Team.</SectionInfo>
-      {roster.error ? <p className="muted mt-3">The team could not load: {roster.error}</p>
-        : !roster.data ? <p className="muted mt-3" role="status">Loading…</p>
-        : !people.length ? <p className="muted mt-3">Nobody has joined yet. Invite your team from Team.</p>
-        : <table className="dash-table">
-          <thead><tr><th scope="col">Person</th><th scope="col">Covered</th><th scope="col">Accuracy</th><th scope="col" className="num">Review</th></tr></thead>
-          <tbody>{people.map(p => <tr key={p.user_id}>
-            <th scope="row"><button type="button" className="dash-name" onClick={() => onOpenMember(p.user_id)}>{p.name}</button><small>{p.role} · {sinceLabel(p.last_attempt_at)}</small></th>
-            <td><Meter value={p.covered} label="Covered" /></td>
-            <td><Meter value={p.accuracy} label="Accuracy" target /></td>
-            <td className="num">{p.needs_review}</td>
-          </tr>)}</tbody>
-        </table>}
-    </div>
+    <details className="dash-fold">
+      <summary><span><b>By library</b><small>{libraryLine || "…"}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+      <div className="panel dash-panel mt-4">
+        <SectionInfo heading="By library">How much of each library the staff has covered, and how well. Covered counts each person once per item.</SectionInfo>
+        <table className="dash-table">
+          <thead><tr><th scope="col">Library</th><th scope="col">Covered</th><th scope="col">Accuracy</th><th scope="col" className="num">Review</th></tr></thead>
+          <tbody>{CONTENT_TYPES.map(type => {
+            const row = libs.find(l => l.content_type === type);
+            if (!row || !row.items) return null;
+            return <tr key={type}>
+              <th scope="row">{labelFor(type).name}<small>{row.items} {row.items === 1 ? labelFor(type).item_one : labelFor(type).item_many}</small></th>
+              <td><Meter value={percent(row.taken, row.items * row.learners)} label="Covered" /></td>
+              <td><Meter value={percent(row.correct, row.total)} label="Accuracy" target /></td>
+              <td className="num">{row.under80 + row.changed}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+        {!loading && !items && <p className="muted mt-3">The menu is empty. Coverage starts once the first item is added.</p>}
+      </div>
+    </details>
+
+    <details className="dash-fold">
+      <summary><span><b>By person</b><small>{roster.data ? `${people.length} ${people.length === 1 ? "person" : "people"}` : "…"}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+      <div className="panel dash-panel mt-4">
+        <SectionInfo heading="By person">Least covered first. Staff only: managers aren&apos;t counted. Tap a name to open their progress in Team.</SectionInfo>
+        {roster.error ? <p className="muted mt-3">The team could not load: {roster.error}</p>
+          : !roster.data ? <p className="muted mt-3" role="status">Loading…</p>
+          : !people.length ? <p className="muted mt-3">Nobody on the staff yet. Invite your team from Team.</p>
+          : <table className="dash-table">
+            <thead><tr><th scope="col">Person</th><th scope="col">Covered</th><th scope="col">Accuracy</th><th scope="col" className="num">Review</th></tr></thead>
+            <tbody>{people.map(p => <tr key={p.user_id}>
+              <th scope="row"><button type="button" className="dash-name" onClick={() => onOpenMember(p.user_id)}>{p.name}</button><small>{p.role} · {sinceLabel(p.last_attempt_at)}</small></th>
+              <td><Meter value={p.covered} label="Covered" /></td>
+              <td><Meter value={p.accuracy} label="Accuracy" target /></td>
+              <td className="num">{p.under80 + p.changed}</td>
+            </tr>)}</tbody>
+          </table>}
+      </div>
+    </details>
     </>}
   </section>;
 }
