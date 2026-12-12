@@ -119,6 +119,9 @@ export type TonightSidework = {
   // Give tonight's free jobs to whoever had them on the same service a week ago, if they work tonight.
   // Says how many were given.
   copyLastWeek: () => Promise<number>;
+  // Make a new job for this part of the shift (saved in Setup for the person's role) and give it to them.
+  // Says what went wrong, or "" when it worked.
+  addJob: (title: string, phase: Phase, userId: string) => Promise<string>;
   // How many jobs there are tonight in all.
   total: number;
   // Side work given on this screen that isn't sent yet.
@@ -151,6 +154,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const view = shownView ?? ownView, setView = onView ?? setOwnView;
   // The + that's open in the side work grid: "<userId>|<phase>".
   const [menu, setMenu] = useState<string | null>(null);
+  // The new job being typed in an open + menu: which cell it's for, the name, and what went wrong.
+  const [newJob, setNewJob] = useState<{key: string; name: string; error: string; busy: boolean} | null>(null);
   // The section whose Delete was tapped once: it asks again before anything is deleted.
   const [confirming, setConfirming] = useState<number | null>(null);
   const more = useRef<HTMLDetailsElement>(null);
@@ -650,32 +655,55 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     const n = await sidework.copyLastWeek();
     setSaved(n ? `${n} ${n === 1 ? "job" : "jobs"} copied from last ${weekdayName}. Look them over, then send.` : `No side work from last ${weekdayName} to copy.`);
   }
-  const cell = (p: OnShift, phase: Phase, label: string) => {
+  // A new job typed in the + menu: saved in Setup and given to this person.
+  async function addNewJob(p: OnShift, phase: Phase) {
+    if (!sidework || !newJob || newJob.busy) return;
+    setNewJob({...newJob, busy: true, error: ""});
+    const problem = await sidework.addJob(newJob.name, phase, p.user_id);
+    if (problem) { setNewJob(n => n && {...n, busy: false, error: problem}); return; }
+    setNewJob(null); setMenu(null); setSaved("");
+  }
+  const NEW_JOB: Record<Phase, string> = {opening: "New opening job", during: "New during-the-shift job", closing: "New closing job"};
+  const NONE_YET: Record<Phase, string> = {opening: "no opening jobs yet", during: "no during-the-shift jobs yet", closing: "no closing jobs yet"};
+  const cell = (p: OnShift, phase: Phase, label: string, role: "server" | "sa") => {
     if (!sidework) return null;
     const mine = sidework.given(p.user_id).filter(j => j.phase === phase);
     const can = sidework.jobsFor(p.user_id).filter(j => j.phase === phase);
     const key = `${p.user_id}|${phase}`, open = menu === key;
     const free = can.filter(j => !holders.has(j.key)), taken = can.filter(j => holders.has(j.key) && !mine.some(m => m.key === j.key));
+    // With nothing to pick from, the menu opens straight on the new job; otherwise it's a line at the end.
+    const typing = open && (!can.length || newJob?.key === key);
+    const draft = newJob?.key === key ? newJob : {key, name: "", error: "", busy: false};
     return <div key={phase} className={`tn-sw-cell${open ? " has-menu" : ""}`}>
       <span className="tn-sw-ph">{label}</span>
-      {!can.length ? <span className="tn-sw-na" aria-label="Nothing for this part">–</span> : <>
-        {mine.map(j => <span key={j.key} className="tn-job-on"><span data-no-translate>{j.title}</span>
-          <button type="button" aria-label={`Take ${j.title} off`} onClick={() => void sidework.toggle(j, p.user_id)}><X size={12} aria-hidden="true" /></button></span>)}
-        <button type="button" className="tn-sw-add" aria-expanded={open} aria-label={`Give ${nameOf(p)} a job`} onClick={() => setMenu(open ? null : key)}><Plus size={14} aria-hidden="true" /></button>
-        {open && <div className="tn-sw-menu" role="menu">
+      {mine.map(j => <span key={j.key} className="tn-job-on"><span data-no-translate>{j.title}</span>
+        <button type="button" aria-label={`Take ${j.title} off`} onClick={() => void sidework.toggle(j, p.user_id)}><X size={12} aria-hidden="true" /></button></span>)}
+      <button type="button" className="tn-sw-add" aria-expanded={open} aria-label={`Give ${nameOf(p)} a job`} onClick={() => { setNewJob(null); setMenu(open ? null : key); }}><Plus size={14} aria-hidden="true" /></button>
+      {open && <div className="tn-sw-menu" role="menu">
+        {can.length > 0 && <>
           <small>Free</small>
           {free.length ? free.map(j => <button key={j.key} type="button" role="menuitem" onClick={() => void give(j, p.user_id)}><span data-no-translate>{j.title}</span></button>)
             : <span className="tn-sw-none">All given</span>}
           {taken.length > 0 && <><small>Move from someone</small>
             {taken.map(j => <button key={j.key} type="button" role="menuitem" className="muted" onClick={() => void give(j, p.user_id)}>
               <span data-no-translate>{`${j.title} · ${(holders.get(j.key) ?? []).map(nameOfId).join(", ")}`}</span></button>)}</>}
-        </div>}
-      </>}
+        </>}
+        {typing ? <form className="tn-sw-new" onSubmit={e => { e.preventDefault(); void addNewJob(p, phase); }}>
+          <small>{NEW_JOB[phase]}</small>
+          {!can.length && <span className="tn-sw-none">{`${role === "server" ? "Servers have" : "S.A.s have"} ${NONE_YET[phase]}.`}</span>}
+          <input value={draft.name} maxLength={80} autoFocus placeholder="Job name" aria-label="Job name" disabled={draft.busy}
+            onChange={e => setNewJob({...draft, name: e.target.value, error: ""})} />
+          {draft.error && <span className="tn-sw-err" role="alert">{draft.error}</span>}
+          <button type="submit" className="btn secondary" disabled={draft.busy || !draft.name.trim()}>{`Add and give to ${nameOf(p)}`}</button>
+          <span className="tn-sw-help">It&apos;s saved in Setup for every day. Change its days or steps there.</span>
+        </form>
+          : <button type="button" role="menuitem" className="tn-sw-new-line" onClick={() => setNewJob({key, name: "", error: "", busy: false})}><Plus size={12} aria-hidden="true" />{NEW_JOB[phase]}</button>}
+      </div>}
     </div>;
   };
-  const swRow = (p: OnShift, badge: ReactNode) => <div key={p.user_id} className="tn-sw-row">
+  const swRow = (p: OnShift, badge: ReactNode, role: "server" | "sa") => <div key={p.user_id} className="tn-sw-row">
     <div className="tn-sw-name">{badge}<b data-no-translate>{nameOf(p)}</b>{closerTag(p.user_id)}</div>
-    {PHASES.map(([phase, label]) => cell(p, phase, label))}
+    {PHASES.map(([phase, label]) => cell(p, phase, label, role))}
   </div>;
   // Servers and S.A.s each in their own card under a dark section chip, so the two groups stand apart.
   const swGroup = (label: string, list: OnShift[], row: (p: OnShift) => ReactNode) => list.length > 0 && <div className="swb-card tn-sw-table">
@@ -683,14 +711,14 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     <div className="tn-sw-head" aria-hidden="true"><span>Name</span>{PHASES.map(([phase, label]) => <span key={phase}>{label}</span>)}</div>
     {list.map(row)}
   </div>;
-  const swGrid = sidework ? !people.length || !sidework.total ? <section className="swb-card tn-sw" aria-label="Side work">
-    {!people.length ? <><p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
-      {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}</>
-      : <p className="muted text-sm">No side work set up for tonight yet (Setup).</p>}
+  // With nobody working there is nothing to give. With no jobs in Setup yet, each + starts a new one.
+  const swGrid = sidework ? !people.length ? <section className="swb-card tn-sw" aria-label="Side work">
+    <p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
+    {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}
   </section> : <section className="tn-sw tn-sw-groups" aria-label="Side work">
     {swGroup("Servers", servers, p => { const s = sectionOfServer(p.user_id);
-      return swRow(p, s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null); })}
-    {swGroup("S.A.s", sas, p => swRow(p, covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : null))}
+      return swRow(p, s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null, "server"); })}
+    {swGroup("S.A.s", sas, p => swRow(p, covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : null, "sa"))}
   </section> : null;
 
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);

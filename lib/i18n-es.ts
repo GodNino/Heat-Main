@@ -902,6 +902,7 @@ const PHRASES: Record<string, string> = {
   "The tutor is busy. Try again in a minute.": "El tutor está ocupado. Inténtalo de nuevo en un minuto.",
   "The tutor didn't answer. Try again.": "El tutor no respondió. Inténtalo de nuevo.",
   "Long conversation: the tutor now only remembers the most recent messages. Start a new one for a new topic.": "Conversación larga: ahora el tutor solo recuerda los mensajes más recientes. Empieza una nueva para otro tema.",
+  "New opening job": "Nueva tarea de apertura", "New during-the-shift job": "Nueva tarea durante el turno", "New closing job": "Nueva tarea de cierre", "It's saved in Setup for every day. Change its days or steps there.": "Se guarda en Configurar para todos los días. Cambia sus días o pasos ahí.", "Only servers and S.A.s get side work here.": "Aquí solo los meseros y S.A. reciben side work.",
 };
 
 // Allergens and dietary words: managers type these, and they're the same words in any kitchen,
@@ -1003,6 +1004,9 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Take (.+) off$/, m => `Quitar ${m[1]}`],
   [/^Give (.+) a job$/, m => `Darle una tarea a ${m[1]}`],
   [/^New section (\d+)$/, m => `Nueva sección ${m[1]}`],
+  [/^(Servers|S\.A\.s) have no (opening|during-the-shift|closing) jobs yet\.$/, m => `${m[1] === "Servers" ? "Los meseros" : "Los S.A."} aún no tienen tareas ${m[2] === "opening" ? "de apertura" : m[2] === "closing" ? "de cierre" : "durante el turno"}.`],
+  [/^Add and give to (.+)$/, m => `Agregar y dar a ${m[1]}`],
+  [/^“(.+)” already exists\. Find it in Setup\.$/, m => `“${m[1]}” ya existe. Búscala en Configurar.`],
   [/^(Servers|S\.A\.s) · (\d+)$/, m => `${m[1] === "Servers" ? "Meseros" : "S.A."} · ${m[2]}`],
   [/^Copy last (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)$/, m => `Copiar el ${DIA[m[1]]} pasado`],
   [/^(\d+) jobs? copied from last (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\. Look them over, then send\.$/, m => `${m[1]} ${m[1] === "1" ? "tarea copiada" : "tareas copiadas"} del ${DIA[m[2]]} pasado. Revísalas y luego envía.`],

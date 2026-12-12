@@ -4715,3 +4715,13 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-groups .tn-sw-table .section-chip { margin:0; }
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-groups .tn-sw-head { margin-top:14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-table .tn-sw-head + .tn-sw-row { border-top:0; }
+
+/* ===== Tonight side work: the + under Opening, During the shift and Closing is always there. With no jobs
+   for that part yet it opens on a field to type a new one (saved in Setup and given to that person); with
+   jobs, "New … job" is the last line of the menu. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-new { display:grid; gap:6px; padding:0 0 6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-new input { height:44px; margin:0 8px; width:calc(100% - 16px); padding:0 16px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-size:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-menu .tn-sw-new .btn { justify-self:start; height:30px; min-height:30px; max-width:calc(100% - 16px); margin:0 8px; padding:0 12px; overflow:hidden; text-overflow:ellipsis; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); font-size:12px; font-weight:600; text-align:center; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-err { padding:0 8px; font-size:12px; color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-help { padding:0 8px; font-size:12px; line-height:1.4; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-menu button.tn-sw-new-line { display:flex; align-items:center; gap:6px; font-weight:600; color:var(--c-text); }
