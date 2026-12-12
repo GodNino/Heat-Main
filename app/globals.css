@@ -4851,3 +4851,10 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-group .ev-people-pick { padding:0 0 14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-chip:not([aria-pressed="true"]) { border-color:var(--c-line-5); }
+
+/* ===== Event form: in Safari the start and end date-and-time sat high in their boxes. The text now sits in the
+   middle of the 44 px box and starts where the other fields' text does. Approved in mockups/event-form.html.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit input[type="datetime-local"] { display:flex; align-items:center; line-height:normal; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit input[type="datetime-local"]::-webkit-date-and-time-value { text-align:left; min-width:0; margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit input[type="datetime-local"]::-webkit-datetime-edit { padding:0; }
