@@ -4943,3 +4943,6 @@ span.dash-name { text-decoration:none; }
    With four or five tabs the last one ("Time off") sat past the screen edge with nothing to say the row scrolls.
    The tabs now wrap onto a second line instead, so every one is in sight. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs { flex-wrap:wrap; overflow:visible; padding-bottom:0; }
+
+/* ===== Dashboard Training: the count badge on the Training tab and in the Needs review list uses the cobalt token (white text in light mode, dark text in dark mode) instead of a one-off amber. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .category-tabs .dash-badge, :root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-review .dash-badge { background:var(--c-heat); color:var(--c-on-accent); }
