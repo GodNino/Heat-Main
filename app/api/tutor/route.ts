@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   if (!(await claimRequest(db, "tutor"))) return Response.json({error: LIMIT_MESSAGES.tutor}, {status: 429});
   const [place, items, cardRows, story, standards, words, practice] = await Promise.all([
     db.from("restaurants").select("name").eq("id", rid).maybeSingle(),
-    db.from("menu_items").select("id, name, description, ingredients, allergens, category, content_type, price_label, table_setting, observations, details").eq("restaurant_id", rid),
+    db.from("menu_items").select("id, name, description, ingredients, allergens, category, content_type, price_label, table_setting, observations, details").eq("restaurant_id", rid).is("archived_at", null),
     db.from("card_fields").select("content_type, field_key, custom, label, kind, hidden, on_card, show_team, sort_order").eq("restaurant_id", rid),
     db.from("story_topics").select("title, body, section, sort_order").eq("restaurant_id", rid).order("sort_order"),
     db.from("sops").select("name, section, why, steps, sort_order").eq("restaurant_id", rid).order("sort_order"),

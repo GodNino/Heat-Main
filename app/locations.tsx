@@ -142,7 +142,7 @@ function ImportDishes({target, sources, targetItems, busy, action, setMessage, o
   useEffect(() => {
     let live = true;
     setSourceItems(null); setLoadError(""); setPicked(new Set());
-    void supabase!.from("menu_items").select("id,name,category,content_type,photo_path").eq("restaurant_id", sourceId).order("name")
+    void supabase!.from("menu_items").select("id,name,category,content_type,photo_path").eq("restaurant_id", sourceId).is("archived_at", null).order("name")
       .then(({data, error}) => {
         if (!live) return;
         if (error) setLoadError(error.message); else setSourceItems((data ?? []) as SourceItem[]);

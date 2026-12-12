@@ -4894,3 +4894,14 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root .file-view-page { display:block; width:100%; height:auto; border:1px solid var(--c-line-5); border-radius:4px; background:#fff; }
 :root:root:root:root:root:root:root:root .file-view-pdf > p { margin:0; text-align:center; }
 @media (max-width: 639px) { :root:root:root:root:root:root:root:root .file-view-pdf { gap:8px; padding:8px; } }
+
+/* ===== Dish Archive (080, mockups/fixes-and-archive.html): the Archived list in the library (faded photo, Bring back
+   on the right) and the red edge on the Delete permanently confirmation. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .archived-row { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .archived-open { display:flex; flex:1; min-width:0; align-items:center; gap:14px; padding:0; border:0; background:transparent; color:inherit; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .archived-open img { filter:grayscale(1); opacity:.6; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-confirm.danger { border-color:var(--c-fail); }
+/* Five manager buttons on a dish now (Edit quiz, Edit dish, Download, Archive, Delete permanently): each keeps its
+   whole label and they wrap to a second line instead of squeezing. Delete permanently is red. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .card-admin-actions > .btn { flex:1 1 auto; min-width:max-content; padding:0 12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .btn.secondary.card-admin-danger { color:var(--c-fail); border-color:var(--c-fail); }

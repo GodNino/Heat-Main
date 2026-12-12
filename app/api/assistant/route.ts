@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     db.from("restaurants").select("name, owner_id").eq("id", rid).maybeSingle(),
     db.from("restaurant_members").select("access").eq("restaurant_id", rid).eq("user_id", me).maybeSingle(),
     db.rpc("schedule_team", {rid}),
-    db.from("menu_items").select("id, name, category, content_type").eq("restaurant_id", rid).order("name"),
+    db.from("menu_items").select("id, name, category, content_type").eq("restaurant_id", rid).is("archived_at", null).order("name"),
     db.from("schedule_settings").select("*").eq("restaurant_id", rid).maybeSingle(),
   ]);
   if (place.error || !place.data) return Response.json({error: "That restaurant isn't available to you."}, {status: 403});
