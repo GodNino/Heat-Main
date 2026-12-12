@@ -1055,12 +1055,6 @@ function AddDish({
 
 // A pre-shift with ten focus items is no focus at all; the database refuses more than this too.
 const FOCUS_LIMIT = 10;
-function TodayActions({canAssign, onAssign, onLibrary}: {canAssign: boolean; onAssign: () => void; onLibrary: () => void}) {
-  return <div className="today-chips">
-    {canAssign && <button type="button" className="btn secondary" onClick={onAssign}>Assign study</button>}
-    <button type="button" className="btn secondary" onClick={onLibrary}>Open library</button>
-  </div>;
-}
 // The posted pre-shift on Today: the same grouped board the team sees (the note, Out tonight, Running low,
 // Push tonight, Changed, New), in two columns on a wide screen, with the button to print it. It reloads
 // every minute and when the tab comes back, so a dish added from a phone shows here too.
@@ -1793,19 +1787,23 @@ function Workspace({
       {(can("team") || can("preshift") || can("library") || canSchedule) && <NeedsYou key={`needs-${rid}`} restaurantId={rid} canPreshift={can("preshift")} canSchedule={canSchedule} canTeam={can("team")} canReports={canReports} onOpen={openNeed} withBeforeShift={can("preshift")} />}
       <MyWeek key={`week-${rid}`} restaurantId={rid} userId={user.id} onOpen={() => openSchedule("mine")} />
       {(can("preshift") || can("team") || canSchedule) && <TodayFigures key={`figures-${rid}`} restaurantId={rid} canReports={canReports} />}
-      <div className="today-columns">
-        <div className="today-col">
-          <TodayPlan key={`plan-${rid}`} restaurantId={rid} items={items} onOpenSchedule={() => openSchedule("week")} />
-          {can("preshift") && <PostedPreShiftCard key={`posted-${rid}`} restaurantId={rid} items={items} restaurantName={restaurant.name} />}
+      <EventTodayCard key={`event-${rid}`} restaurantId={rid} onOpen={() => navigate("events")} />
+      {/* Calmer Today (mockups/dashboard-before-service.html): the timeline, who's working, the posted pre-shift,
+          last night and recent quizzes wait under one fold. */}
+      <details className="dash-fold">
+        <summary><span><b>More about today</b><small>Timeline · team · last night</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="today-columns">
+          <div className="today-col">
+            <TodayPlan key={`plan-${rid}`} restaurantId={rid} items={items} onOpenSchedule={() => openSchedule("week")} />
+            {can("preshift") && <PostedPreShiftCard key={`posted-${rid}`} restaurantId={rid} items={items} restaurantName={restaurant.name} />}
+          </div>
+          <div className="today-col">
+            {canReports && <LastNightCard key={`night-${rid}`} restaurantId={rid} onOpen={openPastReports} />}
+            {can("team") && !itemsLoading && <RecentCompletions key={`recent-${rid}`} restaurantId={rid} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} />}
+          </div>
         </div>
-        <div className="today-col">
-          <EventTodayCard key={`event-${rid}`} restaurantId={rid} onOpen={() => navigate("events")} />
-          {canReports && <LastNightCard key={`night-${rid}`} restaurantId={rid} onOpen={openPastReports} />}
-        </div>
-      </div>
+      </details>
       {itemsLoading ? <p role="status" className="muted py-10">Loading your library…</p> : <>
-        <TodayActions canAssign={can("team")} onAssign={() => navigate("team")} onLibrary={() => navigate("library")} />
-        {can("team") && <RecentCompletions key={`recent-${rid}`} restaurantId={rid} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} />}
         {!can("preshift") && <>
           <h2 className="text-xl font-semibold">Explore your menu</h2>
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">{counts.filter(c => c.count > 0).map(c => <button key={c.name} className="panel category-card flex items-center gap-2 p-3 text-left" onClick={() => navigate("library", c.name, contentType)}><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{c.name}</span><span className="muted mt-1 block text-xs">{c.count} {c.count === 1 ? wordsIn(taxonomy, contentType).item_one : wordsIn(taxonomy, contentType).item_many}</span></span><ArrowRight size={15} className="muted shrink-0" /></button>)}</div></>}
@@ -1823,7 +1821,9 @@ function Workspace({
     else if (target === "preshift") navigate("preshift");
     else if (target === "sidework") navigate("checklists");
     else if (target === "events") navigate("events");
-    else if (target === "write_report") navigate("reports");
+    else if (target === "write_report" || target === "missed_report") navigate("reports");
+    else if (target === "schedule") openSchedule("week");
+    else if (target === "assign_study") navigate("team");
     else openAttention(target);
   }
   function openAttention(target: AttentionTarget) {
@@ -2486,7 +2486,7 @@ function Workspace({
               </div>}
               {dashboardScope === "brand" && ownsBrand && brand
                 ? <BrandDashboard key={brand.id} organization={brand} currentId={restaurant.id} onOpen={id => {setSelected(id);setDashboardScope("location");window.scrollTo(0, 0);}} />
-                : can("team") ? <ManagerDashboard key={restaurant.id} today={renderToday()} restaurantId={restaurant.id} restaurantName={restaurant.name} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} onOpenSchedule={() => openSchedule("week")} onOpenReports={openPastReports} /> : renderToday()}
+                : can("team") ? <ManagerDashboard key={restaurant.id} today={renderToday()} restaurantId={restaurant.id} restaurantName={restaurant.name} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} onOpenSchedule={() => openSchedule("week")} onOpenReports={openPastReports} onAssignStudy={() => navigate("team")} /> : renderToday()}
             </section> : null) : view === "schedule" ? <Schedule key={`${restaurant.id}-${scheduleTab ?? ""}`} initialTab={scheduleTab} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={(can("team") || can("schedule_foh") || can("schedule_boh")) && !employeeView} access={{all: can("team"), foh: can("schedule_foh"), kitchen: can("schedule_boh")}} setMessage={setMessage} /> : view === "reports" ? (can("preshift") || can("team") ? <ShiftReports key={`${restaurant.id}-${reportsTab ?? ""}`} initialTab={reportsTab ?? undefined} restaurant={restaurant} restaurants={restaurants} brand={brand} ownsBrand={ownsBrand} canWrite={can("preshift")} canManageRecipients={can("team")} setMessage={setMessage} /> : null) : view === "locations" ? (can("library") ? <Locations key={restaurant.id} userId={user.id} restaurant={restaurant} restaurants={restaurants} organizations={organizations} items={items} canImport={can("library")} busy={busy} action={action} setMessage={setMessage} onChanged={loadRestaurants} onItemsChanged={loadItems} onOpen={id => {setDetailItem(null);setSelected(id);setCategory("All");setQuery("");setNavOpen(false);setEmployeeView(false);setInviteLink("");window.scrollTo(0, 0);}} /> : null) : view === "words" ? <WordsManager key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} custom={customTerms} onChanged={loadGlossary} canEdit={can("words")} /> : view === "story" ? <Story key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} canEdit={can("words")} /> : view === "assistant" ? ((isOwner || access.length > 0) && !employeeView ? <Assistant key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} /> : null) : view === "tutor" ? <Tutor key={`${restaurant.id}-${tutorCard?.id ?? ""}`} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} card={tutorCard ? {name: tutorCard.name, onBack: () => openCard(tutorCard)} : undefined} items={items} /> : view === "standards" ? <Standards key={restaurant.id} restaurantId={restaurant.id} canEdit={can("standards")} restaurantName={restaurant.name} /> : view === "chat" ? <TeamChat key={restaurant.id} restaurantId={restaurant.id} userId={user.id} isManager={isOwner || access.length > 0} onUnread={setLiveUnread} /> : view === "files" ? <Files key={restaurant.id} restaurantId={restaurant.id} userId={user.id} isManager={(isOwner || access.length > 0) && !employeeView} /> : view === "events" ? <Events key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={can("preshift") && !employeeView} items={items} /> : view === "checklists" ? <Checklists key={restaurant.id} restaurantId={restaurant.id} canManage={can("preshift")} onOpenSchedule={can("team") ? () => navigate("schedule") : undefined} /> : view === "team" ? (can("team") ? <section className="mx-auto max-w-3xl"><p className="eyebrow muted">Manager workspace · {restaurant.name}</p>{!viewingMember && <h1 className="mt-3 text-2xl font-semibold">Team</h1>}{!viewingMember && <div className="category-tabs team-tabs mt-5" role="group" aria-label="Team view"><button type="button" data-tour="invite" aria-pressed={teamTab === "invite"} onClick={() => setTeamTab("invite")}>Invite</button><button type="button" aria-pressed={teamTab === "team"} onClick={() => setTeamTab("team")}>Your team</button></div>}{!viewingMember && teamTab === "invite" && <><EmailInvites key={`invites-${restaurant.id}`} restaurantId={restaurant.id} restaurantName={restaurant.name} /><section className="panel mt-5 mb-5 p-5"><InfoRow info={<>Create an invitation link and share it through WhatsApp, text, or email. Employees can create an account or sign in to join {restaurant.name}.<br /><br />Links expire after 7 days. Creating a replacement disables the previous link.</>}><h2 className="text-xl font-semibold">Or share a link (WhatsApp, text)</h2></InfoRow>                    {can("team") && (
                       <button
                         disabled={busy}

@@ -13,12 +13,20 @@ import { ISSUE_KINDS, MOODS, money, serviceDay, type ShiftReport } from "@/lib/s
 import { addDays, readSettings, shiftHours, shortTime, weekStart } from "@/lib/schedule";
 import { buildDay, flagPeople, momentTime, type DayInput, type DayJob, type DayShift, type Flag, type Moment } from "@/lib/today-day";
 import { needsFrom, type Facts, type NeedTarget } from "@/lib/today-needs";
-import { clockOf, inHowLong, nextUp, type CardShift, type NextUp } from "@/lib/services";
+import { clockOf, inHowLong, nextUp, readServices, type CardShift, type NextUp } from "@/lib/services";
 import { roleOf } from "@/lib/sidework-plan";
 export type { NeedTarget };
 
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// Published shifts that start between two moments, or null when they can't be read.
+async function publishedBetween(db: NonNullable<typeof supabase>, restaurantId: string, a: Date, b: Date) {
+  try {
+    const {data, error} = await db.from("schedule_shifts").select("user_id,starts_at,ends_at").eq("restaurant_id", restaurantId).eq("published", true).gte("starts_at", a.toISOString()).lt("starts_at", b.toISOString());
+    return error ? null : (data ?? []) as {user_id: string; starts_at: string; ends_at: string}[];
+  } catch { return null; }
+}
 
 export function NeedsYou({restaurantId, canPreshift, canSchedule, canTeam, canReports, onOpen, withBeforeShift = false}: {
   restaurantId: string; canPreshift: boolean; canSchedule: boolean; canTeam: boolean; canReports: boolean; onOpen: (target: NeedTarget) => void;
@@ -26,6 +34,7 @@ export function NeedsYou({restaurantId, canPreshift, canSchedule, canTeam, canRe
   withBeforeShift?: boolean;
 }) {
   const [facts, setFacts] = useState<Facts | null>(null);
+  const [cardSaysEmpty, setCardSaysEmpty] = useState(false);
   useEffect(() => {
     const db = supabase;
     if (!db) return;
@@ -55,16 +64,35 @@ export function NeedsYou({restaurantId, canPreshift, canSchedule, canTeam, canRe
         const done = (read.data ?? []) as {event_id: string; user_id: string; version: number}[];
         return rows.map(r => ({id: r.id, name: r.name, starts_at: r.starts_at, unread: r.staff.filter(id => !done.some(c => c.event_id === r.id && c.user_id === id && c.version === r.version)).length}));
       }, [] as Facts["events"]),
-    ]).then(([shifts, posted, sideJobs, list, timeOff, positions, retakes, reports, events]) => {
+      // The same weekday last week and yesterday, published: is today's empty schedule news, did last night have people?
+      canSchedule ? publishedBetween(db, restaurantId, addDays(from, -7), addDays(from, -6)) : Promise.resolve(null),
+      canReports ? publishedBetween(db, restaurantId, addDays(from, -1), from) : Promise.resolve(null),
+      // The staff's study this week (079, staff only), or the whole team before that update.
+      canTeam ? quiet(async () => {
+        let r = await db.rpc("training_by_library", {rid: restaurantId});
+        if (r.error) r = await db.rpc("location_summary", {rid: restaurantId});
+        const libs = (r.error ? [] : r.data ?? []) as {items: number; learners: number; taken: number; active_7d: number}[];
+        if (!libs.length) return null;
+        const staff = libs[0].learners, items = libs.reduce((n, l) => n + l.items, 0), taken = libs.reduce((n, l) => n + l.taken, 0);
+        return {active: libs[0].active_7d, staff, covered: items && staff ? Math.round(taken / (items * staff) * 100) : null};
+      }, null) : Promise.resolve(null),
+      // Saved Services (078): then the Before the shift card says when nobody is scheduled, so this list doesn't.
+      quiet(async () => { const {data, error} = await db.from("schedule_settings").select("services").eq("restaurant_id", restaurantId).maybeSingle(); return !error && !!readServices((data as {services?: unknown} | null)?.services); }, false),
+    ]).then(([shifts, posted, sideJobs, list, timeOff, positions, retakes, reports, events, lastWeek, yesterdayShifts, study, servicesSaved]) => {
       if (!live) return;
       const last = reports.filter(r => r.service_date === yesterday && r.low_stock.trim()).map(r => r.low_stock.trim());
       setFacts({shifts, posted, sideJobs, pending: list.filter(c => c.status === "pending").length, released: list.filter(c => c.status === "open").length,
-        timeOff, positions, retakes, urgent: reports.filter(r => r.urgent).length, order: last.join(" · "), reportToday: reports.some(r => r.service_date === today), events});
+        timeOff, positions, retakes, urgent: reports.filter(r => r.urgent).length, order: last.join(" · "), reportToday: reports.some(r => r.service_date === today), events,
+        lastWeek: lastWeek && {people: new Set(lastWeek.map(s => s.user_id)).size, hours: lastWeek.reduce((n, s) => n + shiftHours(s), 0)},
+        workedYesterday: yesterdayShifts ? new Set(yesterdayShifts.map(s => s.user_id)).size : 0,
+        reportYesterday: canReports ? reports.some(r => r.service_date === yesterday) : null,
+        study});
+      setCardSaysEmpty(servicesSaved);
     });
     return () => { live = false; };
   }, [restaurantId, canPreshift, canSchedule, canTeam, canReports]);
   if (!facts) return null;
-  const needs = needsFrom(facts, new Date()).filter(n => !withBeforeShift || (n.key !== "preshift" && n.key !== "sidework"));
+  const needs = needsFrom(facts, new Date()).filter(n => !withBeforeShift || (n.key !== "preshift" && n.key !== "sidework" && !(n.key === "schedule" && cardSaysEmpty)));
   return <section className="panel needs" aria-label="Needs you">
     <div className="needs-head"><p className="section-chip">Needs you</p>{needs.length > 0 && <small>Most urgent first</small>}</div>
     {needs.length ? <ol className="needs-list">{needs.map((n, i) => <li key={`${n.key}-${i}`} className="needs-row">
@@ -299,7 +327,7 @@ export function BeforeShiftCard({restaurantId, onOpen, onOpenSchedule}: {restaur
   const later = up.later && <p className="bs-later">{up.later.opens !== null ? `Next: ${up.later.name} · opens ${clockOf(up.later.opens)}. Its own three steps come after ${up.name.toLowerCase()}.` : `Next: ${up.later.name}. Its own three steps come after ${up.name.toLowerCase()}.`}</p>;
   if (!up.shifts.length) return <section className="panel needs before-shift" aria-label="Before the shift">
     <div className="needs-head"><p className="section-chip">Before the shift</p></div>
-    <p className="bs-when"><b>{up.name}</b></p>
+    <p className="bs-when"><b>{up.name}</b>{when.slice(up.name.length)}</p>
     <p className="needs-empty">{`Nobody is on the schedule for ${up.name.toLowerCase()} yet. Pre-shift, sections and side work go to the people working, so publish the schedule first.`}</p>
     <button type="button" className="btn bs-open" onClick={onOpenSchedule}>Open the schedule</button>
   </section>;

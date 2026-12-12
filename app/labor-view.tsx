@@ -148,7 +148,8 @@ export function LaborView({restaurantId, settings, people, released, timeOff, re
   }
 
   const labor = laborRange(nowShifts, beforeShifts, settings);
-  const notes: StatNote[] = labor.overtime.length || labor.drafts
+  // Nothing on the schedule isn't "All clear": it says so plainly.
+  const notes: StatNote[] = !labor.hours && !labor.drafts ? [{text: `Nothing on the schedule ${emptyWord}`}] : labor.overtime.length || labor.drafts
     ? [
       ...(labor.overtime.length ? [{tone: "fail" as const, text: `${labor.overtime.length} in overtime (past ${settings.overtime_weekly}h a week${settings.overtime_daily ? ` or ${settings.overtime_daily}h a day` : ""})`}] : []),
       ...(labor.drafts ? [{tone: "fail" as const, text: `${labor.drafts} draft ${labor.drafts === 1 ? "shift" : "shifts"} not published yet`}] : []),
@@ -156,14 +157,14 @@ export function LaborView({restaurantId, settings, people, released, timeOff, re
     : [{tone: "pass", text: "All clear"}];
   const emptyPositions = labor.byPosition.filter(p => !p.hours && !p.people);
   const livePositions = showEmpty ? labor.byPosition : labor.byPosition.filter(p => p.hours || p.people);
-  const figures = [{value: formatHours(labor.hours), label: "Scheduled hours", note: change(labor.hours, labor.lastHours, against) ?? undefined}, {value: String(labor.people), label: "People scheduled"}];
+  const figures = [{value: formatHours(labor.hours), label: "Scheduled hours", note: (labor.hours ? change(labor.hours, labor.lastHours, against) : undefined) ?? undefined}, {value: String(labor.people), label: "People scheduled"}];
   const print = <DownloadSheet label="Print this report" build={async () => laborSheet({
     range: rangeText, start: dayKey(from), end: dayKey(to), figures, notes: notes.map(n => String(n.text)),
     positions: labor.byPosition.filter(p => p.hours || p.people).map(p => ({position: p.position, hours: formatHours(p.hours), people: p.people})),
     shifts: [], overtime: labor.overtime.map(o => ({name: names.get(o.user_id) ?? "Team member", detail: o.daily ? `Over ${settings.overtime_daily}h in a day` : `${formatHours(o.hours)} in a week`})),
   }, {restaurant: restaurantName})} />;
   return <>{head}{controls(print)}
-    <Stats items={[{value: formatHours(labor.hours), label: "Scheduled hours", note: change(labor.hours, labor.lastHours, against)}, {value: String(labor.people), label: "People scheduled"}]} notes={notes} />
+    <Stats items={[{value: formatHours(labor.hours), label: "Scheduled hours", note: labor.hours ? change(labor.hours, labor.lastHours, against) : undefined}, {value: String(labor.people), label: "People scheduled"}]} notes={notes} />
 
     <div className="panel dash-panel">
       <SectionInfo heading="Hours by position">Drafts included. People counts everyone with at least one shift.</SectionInfo>
