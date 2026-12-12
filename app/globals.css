@@ -4725,3 +4725,15 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-err { padding:0 8px; font-size:12px; color:var(--c-fail); }
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-help { padding:0 8px; font-size:12px; line-height:1.4; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-menu button.tn-sw-new-line { display:flex; align-items:center; gap:6px; font-weight:600; color:var(--c-text); }
+
+/* ===== Tonight's More menu opens toward the side with room (the button's side of the screen), and never wider
+   than the screen, so on a phone it doesn't run off the right edge. To undo, revert the commit that added this
+   block. ===== */
+:root:root:root:root:root:root:root:root:root .tn-more[data-align="right"] .tn-more-list { left:auto; right:0; }
+:root:root:root:root:root:root:root:root:root .tn-more[data-align="left"] .tn-more-list { left:0; right:auto; }
+:root:root:root:root:root:root:root:root:root .tn-more-list { max-width:calc(100vw - 32px); }
+
+/* ===== The EN / ES chips are two fixed buttons, not a row that scrolls, so they don't take the scrolling
+   rows' fade on the right (it made ES look cut off on the homepage). To undo, revert the commit that added
+   this block. ===== */
+:root:root:root:root:root:root:root:root .lang-switch { -webkit-mask-image:none; mask-image:none; padding-right:0; }
