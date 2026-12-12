@@ -4827,7 +4827,7 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-label-row { align-items:center; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-label-row small { text-align:right; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .section-chip { margin:0; flex:none; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-allergen-chip { --lime:#c7f23a; background:var(--lime); color:var(--allergen-text, #1b1c1a); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-allergen-chip { --lime:#c7f23a; background:var(--lime); color:#1b1c1a; }
 
 /* ===== Event form: each course's name, time and an × to remove it share one row (the "Remove course" button under
    every course is gone). Approved in mockups/event-form.html. To undo, revert the commit that added this
