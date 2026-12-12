@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { checkFile, FILE_TYPES, snippetParts } from "@/lib/file-types";
 import { Field, Notice, ScreenHeader } from "./ui";
 import { currentLang } from "./language";
-import { DocxPreview, XlsxPreview } from "./file-preview";
+import { DocxPreview, PdfPreview, XlsxPreview } from "./file-preview";
 
 type Share = "bar" | "boh" | "foh" | "all";
 type Folder = {id: string; name: string; share: Share[]};
@@ -192,7 +192,7 @@ export function Files({restaurantId, userId, isManager}: {restaurantId: string; 
       <Notice text={error} error /><Notice text={message} />
       <div className="panel files-preview">
         {!link ? <p className="muted p-5" role="status">Loading…</p>
-          : isPdf ? <iframe src={link} title={file.name} className="files-frame" />
+          : isPdf ? <PdfPreview url={link} name={file.name} />
           : isImage ? <img src={link} alt={file.name} className="files-image" />
           : file.mime.includes("wordprocessingml") ? <DocxPreview url={link} />
           : file.mime.includes("spreadsheetml") ? <XlsxPreview url={link} />

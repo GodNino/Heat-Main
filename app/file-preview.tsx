@@ -93,3 +93,57 @@ export function XlsxPreview({url}: {url: string}) {
     {sheet.rows.length >= MAX_ROWS && <p className="muted text-sm px-4 pb-3">Showing the first {MAX_ROWS} rows. Download to see everything.</p>}
   </div>;
 }
+
+// A PDF drawn by HEAT itself (pdf.js), each page fitted to the screen's width, one under another, scrolling with
+// the page. Phones drew PDFs at full size inside a box, so people had to drag around to read one corner.
+// Each page becomes a JPEG as soon as it's drawn, so a long PDF doesn't hold dozens of big canvases in memory.
+const MAX_PAGES = 60;
+export function PdfPreview({url, name}: {url: string; name: string}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pages, setPages] = useState<string[]>([]);
+  const [total, setTotal] = useState(0);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  useEffect(() => {
+    let live = true;
+    const made: string[] = [];
+    setPages([]); setTotal(0); setState("loading");
+    void (async () => {
+      try {
+        const [pdfjs, data] = await Promise.all([
+          import("pdfjs-dist/legacy/build/pdf.mjs"),
+          fetch(url).then(r => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }),
+        ]);
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
+        const task = pdfjs.getDocument({data: new Uint8Array(data)});
+        const doc = await task.promise;
+        if (!live) { void task.destroy(); return; }
+        setTotal(doc.numPages);
+        // Draw at the box's width (at least 600 px so text stays sharp when zoomed), up to 2× for sharp screens.
+        const width = Math.max(box.current?.clientWidth ?? 0, 600) * Math.min(window.devicePixelRatio || 1, 2);
+        for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGES) && live; n++) {
+          const page = await doc.getPage(n);
+          const viewport = page.getViewport({scale: width / page.getViewport({scale: 1}).width});
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+          await page.render({canvas, canvasContext: canvas.getContext("2d")!, viewport}).promise;
+          const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, "image/jpeg", 0.85));
+          canvas.width = 0; canvas.height = 0;
+          page.cleanup();
+          if (!blob) throw new Error();
+          const src = URL.createObjectURL(blob);
+          made.push(src);
+          if (live) { setPages([...made]); if (n === 1) setState("ready"); }
+        }
+        void task.destroy();
+      } catch { if (live) setState("failed"); }
+    })();
+    return () => { live = false; made.forEach(src => URL.revokeObjectURL(src)); };
+  }, [url]);
+  return <div ref={box} className="file-view file-view-pdf">
+    {state === "loading" && <p className="muted p-5" role="status">Opening the PDF…</p>}
+    {state === "failed" && <p className="muted p-5">This PDF couldn&apos;t be shown here. Tap Download to open it.</p>}
+    {pages.map((src, i) => <img key={src} src={src} alt={`${name}, page ${i + 1} of ${total}`} className="file-view-page" />)}
+    {state === "ready" && pages.length < Math.min(total, MAX_PAGES) && <p className="muted text-sm" role="status">{`Page ${pages.length + 1} of ${total}…`}</p>}
+    {total > MAX_PAGES && pages.length === MAX_PAGES && <p className="muted text-sm">{`Showing the first ${MAX_PAGES} of ${total} pages. Tap Download to see the rest.`}</p>}
+  </div>;
+}

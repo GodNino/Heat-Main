@@ -4886,3 +4886,11 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .week-strip { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); max-width:420px; gap:6px; }
 :root:root:root:root:root:root:root:root:root .week-strip li { width:auto; min-width:0; padding:8px 0; }
 :root:root:root:root:root:root:root:root:root .week-strip li i { width:18px; height:18px; }
+
+/* ===== Files: a PDF is drawn page by page, each page fitted to the screen's width, one under another and
+   scrolling with the page (it was a fixed box where phones showed the page at full size). To undo, revert the
+   commit that added this block. ===== */
+:root:root:root:root:root:root:root:root .file-view-pdf { gap:14px; padding:16px; background:var(--c-raised); border-radius:16px 16px 0 0; }
+:root:root:root:root:root:root:root:root .file-view-page { display:block; width:100%; height:auto; border:1px solid var(--c-line-5); border-radius:4px; background:#fff; }
+:root:root:root:root:root:root:root:root .file-view-pdf > p { margin:0; text-align:center; }
+@media (max-width: 639px) { :root:root:root:root:root:root:root:root .file-view-pdf { gap:8px; padding:8px; } }
