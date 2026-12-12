@@ -4737,3 +4737,10 @@ span.dash-name { text-decoration:none; }
    rows' fade on the right (it made ES look cut off on the homepage). To undo, revert the commit that added
    this block. ===== */
 :root:root:root:root:root:root:root:root .lang-switch { -webkit-mask-image:none; mask-image:none; padding-right:0; }
+
+/* ===== Shift report on a phone: the Submit bar sits at the very bottom of the screen. It used to stop 65 px
+   above it, room for a bottom menu the app no longer has, so the report showed through under the bar and
+   its last box ended up covered. To undo, revert the commit that added this block. ===== */
+@media (max-width:767px) {
+  :root:root:root:root:root:root:root:root .report-bar { bottom:0; padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+}
