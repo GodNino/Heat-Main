@@ -4788,3 +4788,19 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root .dash-fold > summary svg { flex:none; color:var(--c-muted); transition:transform .15s; }
 :root:root:root:root:root:root:root:root .dash-fold[open] > summary svg { transform:rotate(180deg); }
 :root:root:root:root:root:root:root:root .dash-fold[open] > .today-columns { margin-top:14px; }
+
+/* ===== Dashboard > This week (Labor and Service in one tab): the unpublished-week line, and the week's report strip,
+   one day per square with a green tick for a report in and a red edge for a past night without one. To undo,
+   revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root .week-empty { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root:root .week-empty p { margin:0; font-size:14px; }
+:root:root:root:root:root:root:root:root .week-head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root:root .week-strip { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; list-style:none; margin:14px 0 0; padding:0; }
+:root:root:root:root:root:root:root:root .week-strip li { display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 0; border:1px solid var(--c-line); border-radius:12px; font-size:11px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root .week-strip li b { font-size:13px; color:var(--c-text); }
+:root:root:root:root:root:root:root:root .week-strip li i { display:grid; place-items:center; width:18px; height:18px; border-radius:50%; }
+:root:root:root:root:root:root:root:root .week-strip li.done i { background:var(--c-pass); color:var(--c-surface); }
+:root:root:root:root:root:root:root:root .week-strip li.missing { border-color:var(--c-fail); }
+:root:root:root:root:root:root:root:root .week-strip li.missing i { border:1.5px solid var(--c-fail); }
+:root:root:root:root:root:root:root:root .week-strip li.today { border-color:var(--c-text); }
+:root:root:root:root:root:root:root:root .week-missing { color:var(--c-fail); font-weight:600; }

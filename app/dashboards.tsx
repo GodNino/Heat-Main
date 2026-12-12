@@ -104,7 +104,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
   const roster = useRpc<Person>("team_learning_roster", {rid: restaurantId});
   // One part at a time: Today first when the page brings it, then Labor and Service from the schedule
   // and reports, and Training from the quizzes.
-  const [view, setView] = useState<OpsView | "today">(today ? "today" : "labor");
+  const [view, setView] = useState<OpsView | "today">(today ? "today" : "week");
   if (libraries.error) return <p className="panel p-5 muted">{NEEDS_UPDATE}</p>;
   const libs = libraries.data ?? [];
   const learners = libs[0]?.learners ?? 0;
@@ -118,7 +118,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
     .sort((a, b) => a.covered - b.covered || a.name.localeCompare(b.name));
   const loading = !libraries.data;
   return <section aria-label={`${restaurantName} dashboard`}>
-    {!sample && <div className="category-tabs mb-4" role="group" aria-label="Dashboard view">{([...(today ? [["today", "Today"]] : []), ["labor", "Labor"], ["service", "Service"], ["training", "Training"]] as [OpsView | "today", string][]).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}{key === "training" && !loading && review > 0 && <span className="dash-badge" aria-label={`${review} to review`}>{review}</span>}</button>)}</div>}
+    {!sample && <div className="category-tabs mb-4" role="group" aria-label="Dashboard view">{([...(today ? [["today", "Today"]] : []), ["week", "This week"], ["training", "Training"]] as [OpsView | "today", string][]).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}{key === "training" && !loading && review > 0 && <span className="dash-badge" aria-label={`${review} to review`}>{review}</span>}</button>)}</div>}
     {!sample && view === "today" && today}
     {!sample && view !== "today" && <OperationsDashboard restaurantId={restaurantId} restaurantName={restaurantName} onOpenSchedule={onOpenSchedule} onOpenReports={onOpenReports} view={view} />}
     {!sample && view === "training" && !loading && people.some(p => Number(p.needs_review) > 0) && <div className="panel dash-panel">
