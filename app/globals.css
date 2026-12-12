@@ -4744,3 +4744,25 @@ span.dash-name { text-decoration:none; }
 @media (max-width:767px) {
   :root:root:root:root:root:root:root:root .report-bar { bottom:0; padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
 }
+
+/* ===== Schedule settings > Services (078): one card per service (Lunch, Brunch, Dinner) with an on/off
+   switch, its days as chips (selected = dark) and when it opens, then "Your week". To undo, revert the commit
+   that added this block. ===== */
+:root:root:root:root:root:root:root:root .svc-card { margin:0 0 14px; padding:16px; border:1px solid var(--c-line); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root .svc-card.off { background:transparent; }
+:root:root:root:root:root:root:root:root .svc-head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root:root .svc-head b { display:block; font-size:16px; }
+:root:root:root:root:root:root:root:root .svc-head small { display:block; color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root .svc-head .ev-switch { flex:none; margin:0; min-width:44px; justify-content:flex-end; }
+:root:root:root:root:root:root:root:root .svc-days { display:flex; gap:4px; margin:14px 0 0; }
+:root:root:root:root:root:root:root:root .svc-days .word-chip { flex:1 1 0; min-width:0; min-height:30px; height:30px; padding:0; font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root .svc-days .word-chip[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root .svc-moved { margin:14px 0 0; padding:8px 12px; border-radius:12px; background:var(--c-raised); font-size:12px; }
+:root:root:root:root:root:root:root:root .svc-time { margin:14px 0 0; }
+:root:root:root:root:root:root:root:root .svc-time span { color:var(--c-muted); }
+:root:root:root:root:root:root:root:root .svc-time input { width:170px; }
+:root:root:root:root:root:root:root:root .svc-week { margin:0 0 14px; padding:16px; border:1px solid var(--c-line); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root .svc-week-row { display:grid; grid-template-columns:44px minmax(0,1fr); gap:8px; align-items:center; margin-top:6px; font-size:13px; }
+:root:root:root:root:root:root:root:root .svc-week-row b { color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root .svc-pill { display:inline-flex; align-items:center; height:24px; margin:0 4px 0 0; padding:0 9px; border-radius:999px; background:var(--c-raised); font-size:11px; font-weight:600; }
+:root:root:root:root:root:root:root:root .svc-pill.dinner { background:var(--c-heat-bg); color:var(--c-heat-text); }

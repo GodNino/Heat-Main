@@ -12,7 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { defaultService, localDate, mainList, type SideworkList, type Working } from "./floor-plan";
-import { SERVICES, peopleIn, roleOf, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
+import { chipsFor, readServices, serviceAt } from "@/lib/services";
+import { peopleIn, roleOf, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
 import { DayPill } from "./day-pill";
 import { FloorSections, type TonightJob, type TonightSidework } from "./floor-sections";
 import { notify } from "./notifications";
@@ -29,6 +30,8 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour
 export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; onOpenSchedule?: () => void}) {
   const [day, setDay] = useState(localDate);
   const [service, setService] = useState<string>(defaultService);
+  // Once the manager taps a service chip, the screen stops picking one for them.
+  const picked = useRef(false);
   const [working, setWorking] = useState<Working[]>([]);
   const [jobs, setJobs] = useState<RuledJob[]>([]);
   // The running side work tasks from Setup, shown under "During the shift" for everyone.
@@ -59,7 +62,12 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     try {
       // Read on its own: before database update 060 the columns aren't there, and the usual names apply.
       void supabase.from("schedule_settings").select("*").eq("restaurant_id", restaurantId).maybeSingle()
-        .then(({data, error}) => setRoles(error || !data ? {} : data as SideRoles));
+        .then(({data, error}) => {
+          const saved: SideRoles = error || !data ? {} : {...data as SideRoles, services: readServices((data as {services?: unknown}).services)};
+          setRoles(saved);
+          // Today, start on the service the restaurant's Services say is on now (078).
+          if (!picked.current && day === localDate()) setService(serviceAt(new Date(), saved));
+        });
       const [people, savedJobs, shift, lists] = await Promise.all([
         supabase.rpc("floor_plan_people", {rid: restaurantId, day}),
         supabase.from("checklist_jobs").select(JOB_COLUMNS).eq("restaurant_id", restaurantId).eq("archived", false),
@@ -88,7 +96,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   }, [restaurantId, day, service]);
   useEffect(() => { void load(); }, [load]);
 
-  const people = useMemo(() => peopleIn(service, working, roles.dinner_starts ?? undefined), [working, service, roles.dinner_starts]);
+  const people = useMemo(() => peopleIn(service, working, roles), [working, service, roles]);
   const roleOfPerson = (id: string) => roleOf(working.find(p => p.user_id === id)?.shift_position ?? "", roles);
   const isSent = sent.length > 0;
   const lines: Line[] = isSent
@@ -238,7 +246,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   const toolbar = <>
     <DayPill label="Day" value={day} onChange={setDay} />
     <div className="category-tabs" role="group" aria-label="Service">
-      {SERVICES.map(s => <button key={s} type="button" aria-pressed={service === s} onClick={() => setService(s)}>{s}</button>)}
+      {chipsFor(new Date(`${day}T12:00`), roles, service).map(s => <button key={s} type="button" aria-pressed={service === s} onClick={() => {picked.current = true; setService(s);}}>{s}</button>)}
     </div>
   </>;
 
