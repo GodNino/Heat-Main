@@ -1055,12 +1055,6 @@ function AddDish({
 
 // A pre-shift with ten focus items is no focus at all; the database refuses more than this too.
 const FOCUS_LIMIT = 10;
-function TodayActions({canAssign, onAssign, onLibrary}: {canAssign: boolean; onAssign: () => void; onLibrary: () => void}) {
-  return <div className="today-chips">
-    {canAssign && <button type="button" className="btn secondary" onClick={onAssign}>Assign study</button>}
-    <button type="button" className="btn secondary" onClick={onLibrary}>Open library</button>
-  </div>;
-}
 // The posted pre-shift on Today: the same grouped board the team sees (the note, Out tonight, Running low,
 // Push tonight, Changed, New), in two columns on a wide screen, with the button to print it. It reloads
 // every minute and when the tab comes back, so a dish added from a phone shows here too.
@@ -1793,19 +1787,23 @@ function Workspace({
       {(can("team") || can("preshift") || can("library") || canSchedule) && <NeedsYou key={`needs-${rid}`} restaurantId={rid} canPreshift={can("preshift")} canSchedule={canSchedule} canTeam={can("team")} canReports={canReports} onOpen={openNeed} withBeforeShift={can("preshift")} />}
       <MyWeek key={`week-${rid}`} restaurantId={rid} userId={user.id} onOpen={() => openSchedule("mine")} />
       {(can("preshift") || can("team") || canSchedule) && <TodayFigures key={`figures-${rid}`} restaurantId={rid} canReports={canReports} />}
-      <div className="today-columns">
-        <div className="today-col">
-          <TodayPlan key={`plan-${rid}`} restaurantId={rid} items={items} onOpenSchedule={() => openSchedule("week")} />
-          {can("preshift") && <PostedPreShiftCard key={`posted-${rid}`} restaurantId={rid} items={items} restaurantName={restaurant.name} />}
+      <EventTodayCard key={`event-${rid}`} restaurantId={rid} onOpen={() => navigate("events")} />
+      {/* Calmer Today (mockups/dashboard-before-service.html): the timeline, who's working, the posted pre-shift,
+          last night and recent quizzes wait under one fold. */}
+      <details className="dash-fold">
+        <summary><span><b>More about today</b><small>Timeline · team · last night</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="today-columns">
+          <div className="today-col">
+            <TodayPlan key={`plan-${rid}`} restaurantId={rid} items={items} onOpenSchedule={() => openSchedule("week")} />
+            {can("preshift") && <PostedPreShiftCard key={`posted-${rid}`} restaurantId={rid} items={items} restaurantName={restaurant.name} />}
+          </div>
+          <div className="today-col">
+            {canReports && <LastNightCard key={`night-${rid}`} restaurantId={rid} onOpen={openPastReports} />}
+            {can("team") && !itemsLoading && <RecentCompletions key={`recent-${rid}`} restaurantId={rid} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} />}
+          </div>
         </div>
-        <div className="today-col">
-          <EventTodayCard key={`event-${rid}`} restaurantId={rid} onOpen={() => navigate("events")} />
-          {canReports && <LastNightCard key={`night-${rid}`} restaurantId={rid} onOpen={openPastReports} />}
-        </div>
-      </div>
+      </details>
       {itemsLoading ? <p role="status" className="muted py-10">Loading your library…</p> : <>
-        <TodayActions canAssign={can("team")} onAssign={() => navigate("team")} onLibrary={() => navigate("library")} />
-        {can("team") && <RecentCompletions key={`recent-${rid}`} restaurantId={rid} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} />}
         {!can("preshift") && <>
           <h2 className="text-xl font-semibold">Explore your menu</h2>
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">{counts.filter(c => c.count > 0).map(c => <button key={c.name} className="panel category-card flex items-center gap-2 p-3 text-left" onClick={() => navigate("library", c.name, contentType)}><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{c.name}</span><span className="muted mt-1 block text-xs">{c.count} {c.count === 1 ? wordsIn(taxonomy, contentType).item_one : wordsIn(taxonomy, contentType).item_many}</span></span><ArrowRight size={15} className="muted shrink-0" /></button>)}</div></>}

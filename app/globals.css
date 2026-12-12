@@ -4777,3 +4777,14 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root .bs-later { margin:14px 0 0; padding-top:14px; border-top:1px solid var(--c-line-5); font-size:13px; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root .bs-ready { display:grid; grid-template-columns:26px minmax(0, 1fr) auto; gap:12px; align-items:center; }
 :root:root:root:root:root:root:root:root .bs-open { margin-top:14px; }
+
+/* ===== Today: "More about today" folds the timeline, who's working, the posted pre-shift, last night and recent
+   quizzes under one row, so Today opens with what needs doing. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root .dash-fold { display:block; width:100%; margin:0 0 14px; }
+:root:root:root:root:root:root:root:root .dash-fold > summary { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:44px; padding:12px 16px; border:1px solid var(--c-line); border-radius:16px; background:var(--c-surface); cursor:pointer; list-style:none; }
+:root:root:root:root:root:root:root:root .dash-fold > summary::-webkit-details-marker { display:none; }
+:root:root:root:root:root:root:root:root .dash-fold > summary b { display:block; font-size:14px; }
+:root:root:root:root:root:root:root:root .dash-fold > summary small { display:block; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root .dash-fold > summary svg { flex:none; color:var(--c-muted); transition:transform .15s; }
+:root:root:root:root:root:root:root:root .dash-fold[open] > summary svg { transform:rotate(180deg); }
+:root:root:root:root:root:root:root:root .dash-fold[open] > .today-columns { margin-top:14px; }
