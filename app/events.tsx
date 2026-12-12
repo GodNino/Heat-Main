@@ -7,7 +7,7 @@
 // Redesign (Dec 2026, mockups events.html / events-desktop.html): dishes come from the library with their allergen
 // codes, drafts stay with managers (076), saving can tell the team, and the event shows who has confirmed.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Plus, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { allergenCode } from "@/lib/allergies";
 import type { MenuItem } from "@/lib/menu";
@@ -15,6 +15,7 @@ import { Field, Notice, ScreenHeader } from "./ui";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
 import { eventSheet } from "@/lib/sheets";
+import { eventRole, readSettings } from "@/lib/schedule";
 import { DishPicker } from "./dish-picker";
 
 type Dish = {name: string; qty: number; menu_item_id?: string | null};
@@ -64,7 +65,6 @@ const sentLabel = (at: string) => {
   return d.toDateString() === today.toDateString() ? hour(at) : `${d.toLocaleDateString("en-US", {month: "short", day: "numeric"})}, ${hour(at)}`;
 };
 const dmChannel = (a: string, b: string) => { const [x, y] = [a, b].sort(); return `dm:${x}:${y}`; };
-const SHOWN_PER_GROUP = 6;
 
 export function Events({restaurantId, restaurantName, userId, canManage, items}: {restaurantId: string; restaurantName: string; userId: string; canManage: boolean; items: MenuItem[]}) {
   const [events, setEvents] = useState<EventRow[] | null>(null);
@@ -89,13 +89,16 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
   const load = useCallback(async () => {
     if (!supabase) return;
     const query = (columns: string) => supabase!.from("events").select(columns).eq("restaurant_id", restaurantId).order("starts_at");
-    const [first, people] = await Promise.all([query(COLUMNS + SENT), supabase.rpc("schedule_team", {rid: restaurantId})]);
+    const [first, people, settings] = await Promise.all([query(COLUMNS + SENT), supabase.rpc("schedule_team", {rid: restaurantId}),
+      supabase.from("schedule_settings").select("kitchen_positions").eq("restaurant_id", restaurantId).maybeSingle()]);
     let list = first;
     // Until 076 runs there is no sent_at: load the events without it and leave the sent line out.
     if (list.error && /sent_at|sent_version/.test(list.error.message)) { list = await query(COLUMNS); setCanTrackSent(false); }
     if (list.error) { setError(/relation|does not exist|schema cache/i.test(list.error.message) ? "Events aren't set up yet. Run migration 068." : "Couldn't load events. Check your connection and try again."); setEvents([]); return; }
     setEvents((list.data ?? []) as unknown as EventRow[]);
-    setTeam((people.data ?? []) as Person[]);
+    // Kitchen positions ("Sushi 1", "Sous Chef"…) read "Kitchen" everywhere on an event, with the chef's name.
+    const kitchen = {kitchen_positions: settings.error ? null : readSettings(settings.data as Record<string, unknown> | null).kitchen_positions};
+    setTeam(((people.data ?? []) as Person[]).map(p => ({...p, role: eventRole(p.role ?? "", kitchen)})));
   }, [restaurantId]);
   useEffect(() => { void load(); }, [load]);
 
@@ -231,6 +234,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
       g.people.push(p);
     }
     for (const g of groups) g.people.sort((a, b) => Number(scheduled.includes(b.user_id)) - Number(scheduled.includes(a.user_id)));
+    groups.sort((a, b) => Number(a.role === "Kitchen") - Number(b.role === "Kitchen"));
     const togglePerson = (id: string) => set({staff: draft.staff.includes(id) ? draft.staff.filter(x => x !== id) : [...draft.staff, id]});
     return <section className="mx-auto max-w-5xl ev ev-edit">
       <button type="button" className="btn secondary ev-start" disabled={busy} onClick={close}><ArrowLeft size={16} />{editingId ? "Event" : "Events"}</button>
@@ -239,6 +243,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
       <div className="ev-form">
         <div className="ev-stack">
           <section className="panel ev-card">
+            <div className="ev-label-row"><span className="section-chip">The event</span></div>
             <Field label="Event name"><input id="ev-name" maxLength={120} value={draft.name} onChange={e => set({name: e.target.value})} placeholder="Company dinner · Grupo Altamar" /></Field>
             <div className="ev-grid3">
               <Field label="Starts"><input id="ev-starts" type="datetime-local" value={draft.starts} onChange={e => set({starts: e.target.value})} /></Field>
@@ -252,11 +257,12 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           </section>
 
           <section className="panel ev-card">
-            <div className="ev-label-row"><p className="ev-label">Menu</p><small>Pick dishes from your library: their allergen codes come with them.</small></div>
+            <div className="ev-label-row"><span className="section-chip">Menu</span><small>Pick dishes from your library: their allergen codes come with them.</small></div>
             {draft.menu.map((c, i) => <div key={i} className="ev-course-edit">
-              <div className="ev-grid2">
+              <div className="ev-course-row">
                 <Field label="Course"><input id={`ev-course-${i}`} maxLength={60} value={c.course} onChange={e => setCourse(i, {course: e.target.value})} placeholder="First course" /></Field>
                 <Field label="Time"><input id={`ev-ctime-${i}`} maxLength={20} value={c.time} onChange={e => setCourse(i, {time: e.target.value})} placeholder="7:15 PM" /></Field>
+                <button type="button" className="ev-icon" aria-label={c.course.trim() ? `Remove ${c.course.trim()}` : "Remove course"} onClick={() => set({menu: draft.menu.filter((_, n) => n !== i)})}><X size={16} /></button>
               </div>
               {c.items.some(d => d.name.trim()) && <div className="ev-rows">{c.items.map((d, j) => {
                 if (!d.name.trim()) return null;
@@ -271,13 +277,12 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
                 detail={item => codesOf(item).join(" · ")}
                 onPick={item => addDish(i, {name: item.name, qty: Number(draft.guests) || 0, menu_item_id: item.id})}
                 onFree={name => addDish(i, {name, qty: Number(draft.guests) || 0, menu_item_id: null})} />
-              <button type="button" className="btn secondary ev-start" onClick={() => set({menu: draft.menu.filter((_, n) => n !== i)})}>Remove course</button>
             </div>)}
             <button type="button" className="btn secondary ev-start" onClick={() => set({menu: [...draft.menu, {course: "", time: "", items: []}]})}><Plus size={14} />Add course</button>
           </section>
 
           <section className="panel ev-card">
-            <p className="ev-label">Guests' allergies and diets</p>
+            <div className="ev-label-row"><span className="section-chip ev-allergen-chip">Guests' allergies and diets</span></div>
             {draft.allergies.map((a, i) => <div key={i} className="ev-allergy-edit">
               <input aria-label="Who" maxLength={60} value={a.who} onChange={e => set({allergies: draft.allergies.map((x, n) => n === i ? {...x, who: e.target.value} : x)})} placeholder="Table 2 · seat 4" />
               <input aria-label="Allergy or diet" maxLength={80} value={a.what} onChange={e => set({allergies: draft.allergies.map((x, n) => n === i ? {...x, what: e.target.value} : x)})} placeholder="Shellfish" />
@@ -288,13 +293,17 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           </section>
 
           <section className="panel ev-card">
-            <p className="ev-label">Run of show</p>
+            <div className="ev-label-row"><span className="section-chip">Run of show</span></div>
             {draft.timeline.map((t, i) => <div key={i} className="ev-moment-edit">
               <input aria-label="Time" className="ev-qty" maxLength={20} value={t.time} onChange={e => set({timeline: draft.timeline.map((x, n) => n === i ? {...x, time: e.target.value} : x)})} placeholder="6:00 PM" />
               <input aria-label="What happens" maxLength={120} value={t.what} onChange={e => set({timeline: draft.timeline.map((x, n) => n === i ? {...x, what: e.target.value} : x)})} placeholder="Guests arrive · passed bites" />
               <button type="button" className="ev-icon" aria-label="Remove" onClick={() => set({timeline: draft.timeline.filter((_, n) => n !== i)})}><X size={16} /></button>
             </div>)}
             <button type="button" className="btn secondary ev-start" onClick={() => set({timeline: [...draft.timeline, {time: "", what: ""}]})}><Plus size={14} />Add a moment</button>
+          </section>
+
+          <section className="panel ev-card">
+            <div className="ev-label-row"><span className="section-chip">Bar, setup and notes</span></div>
             <Field label="Bar (one per line)"><textarea id="ev-bar" rows={3} maxLength={2000} value={draft.bar} onChange={e => set({bar: e.target.value})} placeholder={"Premium package · 4 hours\nProsecco toast at 7 PM"} /></Field>
             <Field label="Setup (one per line)"><textarea id="ev-setup" rows={3} maxLength={2000} value={draft.setup} onChange={e => set({setup: e.target.value})} placeholder={"5 rounds of 9 · black linen\nMic and screen for the toast"} /></Field>
             <Field label="Notes"><textarea id="ev-notes" rows={2} maxLength={2000} value={draft.notes} onChange={e => set({notes: e.target.value})} /></Field>
@@ -303,28 +312,30 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
 
         <div className="ev-stack ev-aside">
           <section className="panel ev-card">
-            <div className="ev-label-row"><p className="ev-label">Team</p><small>{`${draft.staff.length} picked`}</small></div>
-            {groups.length ? groups.map(g => {
+            <div className="ev-label-row"><span className="section-chip">Team</span><small>{`${draft.staff.length} picked`}</small></div>
+            {/* Each role folds shut: closed, it shows only who is picked; tap the role to see everyone. */}
+            {groups.length ? <div className="ev-groups">{groups.map(g => {
               const expanded = openGroups.includes(g.role);
-              const shown = expanded ? g.people : g.people.filter((p, n) => n < SHOWN_PER_GROUP || draft.staff.includes(p.user_id));
-              const hidden = g.people.length - shown.length;
+              const picked = g.people.filter(p => draft.staff.includes(p.user_id));
+              const shown = expanded ? g.people : picked;
               return <div key={g.role} className="ev-group">
-                <p className="ev-group-head"><span>{g.role}</span><span>{`${g.people.filter(p => draft.staff.includes(p.user_id)).length} of ${g.people.length}`}</span></p>
-                <div className="ev-people-pick">
+                <button type="button" className="ev-group-toggle" aria-expanded={expanded} onClick={() => setOpenGroups(expanded ? openGroups.filter(r => r !== g.role) : [...openGroups, g.role])}>
+                  <span>{g.role}</span><small>{`${picked.length} of ${g.people.length}`}</small><ChevronDown size={16} aria-hidden="true" />
+                </button>
+                {shown.length > 0 && <div className="ev-people-pick">
                   {shown.map(p => <button key={p.user_id} type="button" className="ev-chip" aria-pressed={draft.staff.includes(p.user_id)} onClick={() => togglePerson(p.user_id)}>
                     {p.name}{scheduled.includes(p.user_id) && <Check size={14} aria-label="on the schedule that day" />}</button>)}
-                  {hidden > 0 && <button type="button" className="ev-chip" onClick={() => setOpenGroups([...openGroups, g.role])}>{`+ ${hidden} more`}</button>}
-                </div>
+                </div>}
               </div>;
-            }) : <p className="muted">No one on the team yet.</p>}
+            })}</div> : <p className="muted">No one on the team yet.</p>}
             {scheduled.length > 0 && <small className="muted">✓ = on the schedule that day</small>}
           </section>
 
           <section className="panel ev-card">
-            <div className="ev-label-row"><p className="ev-label">Payment</p><small>Managers only</small></div>
+            <div className="ev-label-row"><span className="section-chip">Payment</span><small>Managers only</small></div>
             <div className="ev-grid2">
-              <Field label="Minimum spend ($)"><input id="ev-min" inputMode="decimal" value={draft.pay.minimum_spend ?? ""} onChange={e => set({pay: {...draft.pay, minimum_spend: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>
-              <Field label="Deposit ($)"><input id="ev-dep" inputMode="decimal" value={draft.pay.deposit ?? ""} onChange={e => set({pay: {...draft.pay, deposit: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>
+              <Field label="Minimum spend"><input id="ev-min" inputMode="decimal" placeholder="$0" value={draft.pay.minimum_spend ?? ""} onChange={e => set({pay: {...draft.pay, minimum_spend: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>
+              <Field label="Deposit"><input id="ev-dep" inputMode="decimal" placeholder="$0" value={draft.pay.deposit ?? ""} onChange={e => set({pay: {...draft.pay, deposit: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>
             </div>
             <Field label="Gratuity"><input id="ev-grat" maxLength={120} value={draft.pay.gratuity} onChange={e => set({pay: {...draft.pay, gratuity: e.target.value}})} placeholder="20% included" /></Field>
             <div className="ev-chips"><button type="button" className="ev-chip" aria-pressed={draft.pay.deposit_paid} onClick={() => set({pay: {...draft.pay, deposit_paid: !draft.pay.deposit_paid}})}>Deposit paid</button></div>

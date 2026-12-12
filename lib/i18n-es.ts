@@ -911,6 +911,8 @@ const PHRASES: Record<string, string> = {
   "Before the shift": "Antes del turno", "View": "Ver", "Draw": "Dibujar", "Hand out": "Repartir", "Write it": "Escribirlo",
   "Specials, 86 list and today's focus": "Especiales, lista 86 y el enfoque de hoy", "Started, not sent yet": "Empezado, sin enviar",
   "Pre-shift, sections and side work are out": "Pre-turno, secciones y side work ya están enviados",
+  // Event form: card names.
+  "The event": "El evento", "Bar, setup and notes": "Bar, montaje y notas",
   // Dashboard: Needs you, More about today, This week, Training (079).
   "Nobody is scheduled today": "No hay nadie en el horario hoy", "Open schedule": "Abrir horario", "No report from last night": "Falta el reporte de anoche",
   "Nobody studied this week": "Nadie estudió esta semana", "Few people studied this week": "Pocos estudiaron esta semana",
