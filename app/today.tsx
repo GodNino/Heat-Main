@@ -23,7 +23,7 @@ const percentVs = (now: number, before: number) => {
 };
 const weekdayName = (d: Date) => d.toLocaleDateString("en-US", {weekday: "long"});
 export function TodayFigures({restaurantId, canReports = false}: {restaurantId: string; canReports?: boolean}) {
-  const [figures, setFigures] = useState<{people: number; hours: number; hoursBefore: number; night: NightFigures; nightBefore: NightFigures} | null>(null);
+  const [figures, setFigures] = useState<{people: number; peopleBefore: number; hours: number; hoursBefore: number; night: NightFigures; nightBefore: NightFigures} | null>(null);
   useEffect(() => {
     const db = supabase;
     if (!db) return;
@@ -43,7 +43,7 @@ export function TodayFigures({restaurantId, canReports = false}: {restaurantId: 
       return {covers, sales};
     }, null as NightFigures) : Promise.resolve(null);
     void Promise.all([shifts(from, day(1)), shifts(day(-7), day(-6)), night(day(-1)), night(day(-8))]).then(([today, before, last, lastBefore]) => {
-      if (alive) setFigures({people: new Set(today.map(s => s.user_id)).size, hours: today.reduce((sum, s) => sum + shiftHours(s), 0),
+      if (alive) setFigures({people: new Set(today.map(s => s.user_id)).size, peopleBefore: new Set(before.map(s => s.user_id)).size, hours: today.reduce((sum, s) => sum + shiftHours(s), 0),
         hoursBefore: before.reduce((sum, s) => sum + shiftHours(s), 0), night: last, nightBefore: lastBefore});
     });
     return () => {alive = false;};
@@ -53,9 +53,11 @@ export function TodayFigures({restaurantId, canReports = false}: {restaurantId: 
   const compare = (value: number | null | undefined, before: number | null | undefined, when: Date) =>
     value != null && before ? `${percentVs(value, before)} last ${weekdayName(when)}` : undefined;
   const dollars = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+  // An empty day says what the same day last week had, instead of "−100%".
+  const empty = !figures.people && figures.peopleBefore > 0;
   const items: {value: string; label: string; note?: string}[] = [
-    {value: String(figures.people), label: "Working today"},
-    {value: formatHours(figures.hours), label: "Scheduled today", note: compare(figures.hours, figures.hoursBefore, now)},
+    {value: String(figures.people), label: "Working today", note: empty ? `${figures.peopleBefore} last ${weekdayName(now)}` : undefined},
+    {value: formatHours(figures.hours), label: "Scheduled today", note: empty ? `${formatHours(figures.hoursBefore)} last ${weekdayName(now)}` : compare(figures.hours, figures.hoursBefore, now)},
   ];
   if (canReports) items.push(
     {value: figures.night?.covers != null ? String(figures.night.covers) : "—", label: "Covers last night", note: figures.night ? compare(figures.night.covers, figures.nightBefore?.covers, lastNight) : "No report last night"},

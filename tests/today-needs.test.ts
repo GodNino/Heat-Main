@@ -50,3 +50,25 @@ test("the BEO stops asking once the event has started", () => {
   assert.ok(keys(at(17)).includes("events"));
   assert.ok(!keys(at(18, 30)).includes("events"));
 });
+
+test("an empty day, a missing report and slipping study say so, and only when they matter", () => {
+  const quiet: Facts = {...base, posted: null, sideJobs: null, pending: 0, released: 0, timeOff: 0, order: "", events: []};
+  // Nobody on today's schedule while last Thursday had people: the first thing on the list.
+  const empty = needsFrom({...quiet, shifts: [], lastWeek: {people: 12, hours: 71}}, at(10));
+  assert.equal(empty[0].key, "schedule");
+  assert.equal(empty[0].sub, "Last Thursday 12 people worked 71 h. Publish this week's schedule.");
+  // A day you're closed (nobody last week either) raises nothing.
+  assert.deepEqual(keys(at(10), {...quiet, shifts: [], lastWeek: {people: 0, hours: 0}}), []);
+  // Last night had people and no report.
+  const missed = needsFrom({...quiet, workedYesterday: 8, reportYesterday: false}, at(10));
+  assert.deepEqual(missed.map(n => [n.key, n.sub, n.hot]), [["missed_report", "Wednesday's covers, sales and issues are missing.", false]]);
+  assert.deepEqual(keys(at(10), {...quiet, workedYesterday: 0, reportYesterday: false}), [], "closed last night: nothing to report");
+  assert.deepEqual(keys(at(10), {...quiet, workedYesterday: 8, reportYesterday: true}), []);
+  // Study: under a quarter of the staff active this week, after everything else.
+  const study = needsFrom({...quiet, pending: 1, study: {active: 0, staff: 18, covered: 4}}, at(10));
+  assert.deepEqual(study.map(n => n.key), ["shift_changes", "assign_study"]);
+  assert.equal(study[1].title, "Nobody studied this week");
+  assert.equal(study[1].sub, "0 of 18 · menu covered 4%");
+  assert.equal(needsFrom({...quiet, study: {active: 3, staff: 18, covered: 4}}, at(10))[0].title, "Few people studied this week");
+  assert.deepEqual(keys(at(10), {...quiet, study: {active: 5, staff: 18, covered: 40}}), [], "a quarter or more is fine");
+});

@@ -1823,7 +1823,9 @@ function Workspace({
     else if (target === "preshift") navigate("preshift");
     else if (target === "sidework") navigate("checklists");
     else if (target === "events") navigate("events");
-    else if (target === "write_report") navigate("reports");
+    else if (target === "write_report" || target === "missed_report") navigate("reports");
+    else if (target === "schedule") openSchedule("week");
+    else if (target === "assign_study") navigate("team");
     else openAttention(target);
   }
   function openAttention(target: AttentionTarget) {

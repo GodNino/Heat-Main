@@ -3,7 +3,7 @@
 import { shortTime } from "./schedule.ts";
 
 export type NeedTarget = "urgent" | "order" | "preshift" | "sidework" | "released" | "events" | "write_report"
-  | "shift_changes" | "time_off" | "positions" | "retakes";
+  | "shift_changes" | "time_off" | "positions" | "retakes" | "schedule" | "missed_report" | "assign_study";
 export type Need = {key: NeedTarget; title: string; sub: string; action: string; hot: boolean};
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -20,7 +20,15 @@ export type Facts = {
   pending: number; released: number; timeOff: number; positions: number; retakes: number; urgent: number;
   order: string; reportToday: boolean;
   events: {id: string; name: string; starts_at: string; unread: number}[];
+  /** The same weekday last week on the published schedule: an empty day today only matters if that one wasn't. */
+  lastWeek?: {people: number; hours: number} | null;
+  /** Yesterday: how many people were on the schedule, and whether a shift report came in (null: can't tell). */
+  workedYesterday?: number; reportYesterday?: boolean | null;
+  /** The staff's study in the last 7 days (079: staff only), and how much of the menu they've covered. */
+  study?: {active: number; staff: number; covered: number | null} | null;
 };
+const weekday = (d: Date) => d.toLocaleDateString("en-US", {weekday: "long"});
+const hoursText = (h: number) => `${Math.round(h * 10) / 10} h`;
 
 // Builds the list from what was loaded. Pure, so the order can be tested.
 export function needsFrom(f: Facts, now: Date): Need[] {
@@ -32,6 +40,12 @@ export function needsFrom(f: Facts, now: Date): Need[] {
   const working = new Set(f.shifts.map(s => s.user_id)).size;
   const serviceLeft = lastEnd !== null && lastEnd > now.getTime();
   const hot: Need[] = [], later: Need[] = [];
+  // A day with nobody on it, when the same day last week had people: the schedule isn't out yet. A day you're
+  // closed (nobody last week either) says nothing.
+  if (!f.shifts.length && f.lastWeek && f.lastWeek.people > 0) hot.push({key: "schedule", title: "Nobody is scheduled today",
+    sub: `Last ${weekday(now)} ${plural(f.lastWeek.people, "person", "people")} worked ${hoursText(f.lastWeek.hours)}. Publish this week's schedule.`, action: "Open schedule", hot: true});
+  if (f.reportYesterday === false && (f.workedYesterday ?? 0) > 0) hot.push({key: "missed_report", title: "No report from last night",
+    sub: `${weekday(new Date(now.getTime() - 86_400_000))}'s covers, sales and issues are missing.`, action: "Write it", hot: false});
   if (f.urgent) hot.push({key: "urgent", title: plural(f.urgent, "urgent shift report", "urgent shift reports"), sub: "An allergy incident or an injury was reported", action: "Open report", hot: true});
   if (part === "morning" && f.order) hot.push({key: "order", title: "Order from last night's report", sub: f.order, action: "Open report", hot: true});
   if (part !== "close" && serviceLeft && f.posted === false) hot.push({key: "preshift", title: "Pre-shift not posted",
@@ -44,6 +58,10 @@ export function needsFrom(f: Facts, now: Date): Need[] {
   if (f.timeOff) later.push({key: "time_off", title: plural(f.timeOff, "time off request", "time off requests"), sub: "Waiting for an answer", action: "Review", hot: false});
   if (f.positions) later.push({key: "positions", title: plural(f.positions, "new person needs a position", "new people need a position"), sub: "So they show up in the schedule and side work", action: "Assign", hot: false});
   if (f.retakes) later.push({key: "retakes", title: plural(f.retakes, "quiz retake to approve", "quiz retakes to approve"), sub: "Someone asked to take a quiz again", action: "Review", hot: false});
+  // Study slipping: fewer than a quarter of the staff took a quiz in the last 7 days. A reminder, never red.
+  if (f.study && f.study.staff > 0 && f.study.active < f.study.staff / 4) later.push({key: "assign_study",
+    title: f.study.active ? "Few people studied this week" : "Nobody studied this week",
+    sub: `${f.study.active} of ${f.study.staff}${f.study.covered !== null ? ` · menu covered ${f.study.covered}%` : ""}`, action: "Assign study", hot: false});
   return [...hot, ...later];
 }
 
