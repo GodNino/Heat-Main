@@ -15,6 +15,7 @@ import { Field, Notice, ScreenHeader } from "./ui";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
 import { eventSheet } from "@/lib/sheets";
+import { eventRole, readSettings } from "@/lib/schedule";
 import { DishPicker } from "./dish-picker";
 
 type Dish = {name: string; qty: number; menu_item_id?: string | null};
@@ -88,13 +89,16 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
   const load = useCallback(async () => {
     if (!supabase) return;
     const query = (columns: string) => supabase!.from("events").select(columns).eq("restaurant_id", restaurantId).order("starts_at");
-    const [first, people] = await Promise.all([query(COLUMNS + SENT), supabase.rpc("schedule_team", {rid: restaurantId})]);
+    const [first, people, settings] = await Promise.all([query(COLUMNS + SENT), supabase.rpc("schedule_team", {rid: restaurantId}),
+      supabase.from("schedule_settings").select("kitchen_positions").eq("restaurant_id", restaurantId).maybeSingle()]);
     let list = first;
     // Until 076 runs there is no sent_at: load the events without it and leave the sent line out.
     if (list.error && /sent_at|sent_version/.test(list.error.message)) { list = await query(COLUMNS); setCanTrackSent(false); }
     if (list.error) { setError(/relation|does not exist|schema cache/i.test(list.error.message) ? "Events aren't set up yet. Run migration 068." : "Couldn't load events. Check your connection and try again."); setEvents([]); return; }
     setEvents((list.data ?? []) as unknown as EventRow[]);
-    setTeam((people.data ?? []) as Person[]);
+    // Kitchen positions ("Sushi 1", "Sous Chef"…) read "Kitchen" everywhere on an event, with the chef's name.
+    const kitchen = {kitchen_positions: settings.error ? null : readSettings(settings.data as Record<string, unknown> | null).kitchen_positions};
+    setTeam(((people.data ?? []) as Person[]).map(p => ({...p, role: eventRole(p.role ?? "", kitchen)})));
   }, [restaurantId]);
   useEffect(() => { void load(); }, [load]);
 
@@ -230,6 +234,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
       g.people.push(p);
     }
     for (const g of groups) g.people.sort((a, b) => Number(scheduled.includes(b.user_id)) - Number(scheduled.includes(a.user_id)));
+    groups.sort((a, b) => Number(a.role === "Kitchen") - Number(b.role === "Kitchen"));
     const togglePerson = (id: string) => set({staff: draft.staff.includes(id) ? draft.staff.filter(x => x !== id) : [...draft.staff, id]});
     return <section className="mx-auto max-w-5xl ev ev-edit">
       <button type="button" className="btn secondary ev-start" disabled={busy} onClick={close}><ArrowLeft size={16} />{editingId ? "Event" : "Events"}</button>

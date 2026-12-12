@@ -314,6 +314,13 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export function isKitchen(position: string, settings: Pick<ScheduleSettings, "kitchen_positions">) {
   return (settings.kitchen_positions ?? KITCHEN_POSITIONS).some(k => same(k, position));
 }
+// On an event (the form, the event page and the BEO) every kitchen position reads "Kitchen": the restaurant's
+// own kitchen positions, plus any station whose name says it's kitchen ("Sushi 1", "Grill", "Prep AM").
+const KITCHEN_WORDS = /\b(sushi|chef|cooks?|kitchen|prep|pastry|dish ?wash|grill|expo|boh)/i;
+export function eventRole(position: string, settings: Pick<ScheduleSettings, "kitchen_positions">) {
+  const role = position.trim();
+  return role && (isKitchen(role, settings) || KITCHEN_WORDS.test(role)) ? "Kitchen" : role;
+}
 export type ScheduleAccess = {all: boolean; foh: boolean; kitchen: boolean};
 // What this person may build: everything with Team access, otherwise their side of the house.
 export function canSchedule(position: string, access: ScheduleAccess, settings: Pick<ScheduleSettings, "kitchen_positions">) {
