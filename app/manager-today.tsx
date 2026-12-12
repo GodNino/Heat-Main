@@ -188,8 +188,7 @@ export function TodayPlan({restaurantId, items, onOpenSchedule}: {restaurantId: 
       const to = new Date(from); to.setDate(to.getDate() + 1);
       const week = weekStart(new Date(), settings.week_start), weekEnd = addDays(week, 7);
       const today = localDay();
-      type Row = DayShift & {break_minutes?: number | null};
-      const shiftsIn = (a: Date, b: Date) => quiet(async () => { const {data, error} = await db.from("schedule_shifts").select("user_id,starts_at,ends_at,position,break_minutes").eq("restaurant_id", restaurantId).eq("published", true).gte("starts_at", a.toISOString()).lt("starts_at", b.toISOString()); return error ? [] : (data ?? []) as Row[]; }, [] as Row[]);
+      const shiftsIn = (a: Date, b: Date) => quiet(async () => { const {data, error} = await db.from("schedule_shifts").select("user_id,starts_at,ends_at,position").eq("restaurant_id", restaurantId).eq("published", true).gte("starts_at", a.toISOString()).lt("starts_at", b.toISOString()); return error ? [] : (data ?? []) as DayShift[]; }, [] as DayShift[]);
       const [shifts, weekShifts, team, board, jobs, floor, events, filed] = await Promise.all([
         shiftsIn(from, to), shiftsIn(week, weekEnd),
         quiet(async () => ((await db.rpc("schedule_team", {rid: restaurantId})).data ?? []) as {user_id: string; name: string}[], []),
