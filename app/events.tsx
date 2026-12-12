@@ -255,9 +255,10 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           <section className="panel ev-card">
             <div className="ev-label-row"><span className="section-chip">Menu</span><small>Pick dishes from your library: their allergen codes come with them.</small></div>
             {draft.menu.map((c, i) => <div key={i} className="ev-course-edit">
-              <div className="ev-grid2">
+              <div className="ev-course-row">
                 <Field label="Course"><input id={`ev-course-${i}`} maxLength={60} value={c.course} onChange={e => setCourse(i, {course: e.target.value})} placeholder="First course" /></Field>
                 <Field label="Time"><input id={`ev-ctime-${i}`} maxLength={20} value={c.time} onChange={e => setCourse(i, {time: e.target.value})} placeholder="7:15 PM" /></Field>
+                <button type="button" className="ev-icon" aria-label={c.course.trim() ? `Remove ${c.course.trim()}` : "Remove course"} onClick={() => set({menu: draft.menu.filter((_, n) => n !== i)})}><X size={16} /></button>
               </div>
               {c.items.some(d => d.name.trim()) && <div className="ev-rows">{c.items.map((d, j) => {
                 if (!d.name.trim()) return null;
@@ -272,7 +273,6 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
                 detail={item => codesOf(item).join(" · ")}
                 onPick={item => addDish(i, {name: item.name, qty: Number(draft.guests) || 0, menu_item_id: item.id})}
                 onFree={name => addDish(i, {name, qty: Number(draft.guests) || 0, menu_item_id: null})} />
-              <button type="button" className="btn secondary ev-start" onClick={() => set({menu: draft.menu.filter((_, n) => n !== i)})}>Remove course</button>
             </div>)}
             <button type="button" className="btn secondary ev-start" onClick={() => set({menu: [...draft.menu, {course: "", time: "", items: []}]})}><Plus size={14} />Add course</button>
           </section>
@@ -296,6 +296,10 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
               <button type="button" className="ev-icon" aria-label="Remove" onClick={() => set({timeline: draft.timeline.filter((_, n) => n !== i)})}><X size={16} /></button>
             </div>)}
             <button type="button" className="btn secondary ev-start" onClick={() => set({timeline: [...draft.timeline, {time: "", what: ""}]})}><Plus size={14} />Add a moment</button>
+          </section>
+
+          <section className="panel ev-card">
+            <div className="ev-label-row"><span className="section-chip">Bar, setup and notes</span></div>
             <Field label="Bar (one per line)"><textarea id="ev-bar" rows={3} maxLength={2000} value={draft.bar} onChange={e => set({bar: e.target.value})} placeholder={"Premium package · 4 hours\nProsecco toast at 7 PM"} /></Field>
             <Field label="Setup (one per line)"><textarea id="ev-setup" rows={3} maxLength={2000} value={draft.setup} onChange={e => set({setup: e.target.value})} placeholder={"5 rounds of 9 · black linen\nMic and screen for the toast"} /></Field>
             <Field label="Notes"><textarea id="ev-notes" rows={2} maxLength={2000} value={draft.notes} onChange={e => set({notes: e.target.value})} /></Field>
