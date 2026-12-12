@@ -4938,3 +4938,8 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .pos-chips .word-chip { height:30px; min-height:30px; padding:0 12px; font-size:12px; line-height:1; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .pos-chips .word-chip small { font-size:11px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root .position-list { border-style:solid; }
+
+/* ===== Schedule tabs wrap on a phone (Dec 12). To undo, revert the commit that added this block. =====
+   With four or five tabs the last one ("Time off") sat past the screen edge with nothing to say the row scrolls.
+   The tabs now wrap onto a second line instead, so every one is in sight. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs { flex-wrap:wrap; overflow:visible; padding-bottom:0; }
