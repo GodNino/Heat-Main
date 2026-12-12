@@ -19,7 +19,7 @@ export function PositionChips({value, otherOn, onPick, onOther, before}: {value:
   const [open, setOpen] = useState<"foh" | "boh" | null>(holder?.key ?? null);
   const shown = POSITION_GROUPS.find(g => g.key === open);
   return <>
-    <div className="word-chips">
+    <div className="word-chips pos-chips">
       {before}
       {POSITION_GROUPS.map(group => {
         const picked = group.positions.find(p => samePosition(p, value));
@@ -30,7 +30,7 @@ export function PositionChips({value, otherOn, onPick, onOther, before}: {value:
       })}
       <button type="button" className="word-chip" aria-pressed={otherOn} onClick={onOther}><Plus size={14} />Other</button>
     </div>
-    {shown && <div className="word-chips position-list" role="group" aria-label={shown.title}>
+    {shown && <div className="word-chips pos-chips position-list" role="group" aria-label={shown.title}>
       {shown.positions.map(position => <button key={position} type="button" className="word-chip" aria-pressed={!otherOn && samePosition(position, value)} onClick={() => onPick(position)}>{position}</button>)}
     </div>}
   </>;
