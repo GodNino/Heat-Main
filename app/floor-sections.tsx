@@ -413,9 +413,14 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
 
   // The top line: the day and service (from Tonight), then More and the one lime button.
   const closeMore = () => { if (more.current) more.current.open = false; };
+  // The Side work / Sections switch sits in the same row as the day and service, on the right (one line on a computer).
   const bar = (printable: boolean) => <div className="tn-bar">
     {toolbar}
     <span className="tn-space" />
+    {sidework && !loading && <div className="category-tabs tn-show" role="group" aria-label="Show">
+      <button type="button" aria-pressed={view === "sidework"} onClick={() => { setView("sidework"); setSaved(""); setDrawing(new Set()); setSelected(null); }}>Side work</button>
+      <button type="button" aria-pressed={view !== "sidework"} onClick={() => { setView("sections"); setSaved(""); setMenu(null); }}>Sections</button>
+    </div>}
     {/* The list opens toward the side with room, so on a phone it never runs off the screen. */}
     <details className="tn-more" ref={more} onToggle={e => { const d = e.currentTarget; if (d.open) d.dataset.align = d.getBoundingClientRect().right > window.innerWidth / 2 ? "right" : "left"; }}>
       <summary className="tn-more-btn" aria-label="More"><MoreHorizontal size={16} aria-hidden="true" /><span>More</span></summary>
@@ -728,11 +733,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     {bar(!!layout)}
     <Notice text={error} error />
     <div className="tn-views">
-      {sidework && <div className="category-tabs" role="group" aria-label="Show">
-        <button type="button" aria-pressed={showSidework} onClick={() => { setView("sidework"); setSaved(""); setDrawing(new Set()); setSelected(null); }}>Side work</button>
-        <button type="button" aria-pressed={!showSidework} onClick={() => { setView("sections"); setSaved(""); setMenu(null); }}>Sections</button>
-      </div>}
-      <span className="tn-space" />
       {showSidework && sidework.total > 0 && <>
         <span className="muted text-xs">{`${sidework.open.length} of ${sidework.total} left`}</span>
         <button type="button" className="btn secondary" onClick={() => void copySidework()}><Copy size={14} aria-hidden="true" />{`Copy last ${weekdayName}`}</button>

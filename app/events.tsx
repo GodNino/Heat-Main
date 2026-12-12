@@ -269,7 +269,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
                 const item = itemFor(d), codes = codesOf(item);
                 return <div key={j} className="ev-dish-edit">
                   <span className="ev-dish-name"><b>{d.name}</b>{item ? codes.length > 0 && <span className="ev-dish-codes">{codes.map(x => <i key={x}>{x}</i>)}</span> : <small>Not in the library · no allergen codes</small>}</span>
-                  <input aria-label={`How many ${d.name}`} inputMode="numeric" className="ev-qty" value={d.qty || ""} onChange={e => setCourse(i, {items: c.items.map((x, n) => n === j ? {...x, qty: Number(e.target.value.replace(/\D/g, "").slice(0, 4))} : x)})} placeholder="Qty" />
+                  <label className="ev-qty-box"><input aria-label={`How many ${d.name}`} inputMode="numeric" className="ev-qty" value={d.qty || ""} onChange={e => setCourse(i, {items: c.items.map((x, n) => n === j ? {...x, qty: Number(e.target.value.replace(/\D/g, "").slice(0, 4))} : x)})} placeholder="0" /><span aria-hidden="true">servings</span></label>
                   <button type="button" className="ev-icon" aria-label={`Remove ${d.name}`} onClick={() => setCourse(i, {items: c.items.filter((_, n) => n !== j)})}><X size={16} /></button>
                 </div>;
               })}</div>}
