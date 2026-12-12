@@ -677,18 +677,20 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     <div className="tn-sw-name">{badge}<b data-no-translate>{nameOf(p)}</b>{closerTag(p.user_id)}</div>
     {PHASES.map(([phase, label]) => cell(p, phase, label))}
   </div>;
-  const swGrid = sidework ? <section className="swb-card tn-sw" aria-label="Side work">
+  // Servers and S.A.s each in their own card under a dark section chip, so the two groups stand apart.
+  const swGroup = (label: string, list: OnShift[], row: (p: OnShift) => ReactNode) => list.length > 0 && <div className="swb-card tn-sw-table">
+    <p className="section-chip">{`${label} · ${list.length}`}</p>
+    <div className="tn-sw-head" aria-hidden="true"><span>Name</span>{PHASES.map(([phase, label]) => <span key={phase}>{label}</span>)}</div>
+    {list.map(row)}
+  </div>;
+  const swGrid = sidework ? !people.length || !sidework.total ? <section className="swb-card tn-sw" aria-label="Side work">
     {!people.length ? <><p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
       {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}</>
-      : !sidework.total ? <p className="muted text-sm">No side work set up for tonight yet (Setup).</p>
-      : <div className="tn-sw-table">
-        <div className="tn-sw-head" aria-hidden="true"><span>Name</span>{PHASES.map(([phase, label]) => <span key={phase}>{label}</span>)}</div>
-        {servers.length > 0 && <p className="swb-sub">{`Servers · ${servers.length}`}</p>}
-        {servers.map(p => { const s = sectionOfServer(p.user_id);
-          return swRow(p, s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null); })}
-        {sas.length > 0 && <p className="swb-sub">{`S.A.s · ${sas.length}`}</p>}
-        {sas.map(p => swRow(p, covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : null))}
-      </div>}
+      : <p className="muted text-sm">No side work set up for tonight yet (Setup).</p>}
+  </section> : <section className="tn-sw tn-sw-groups" aria-label="Side work">
+    {swGroup("Servers", servers, p => { const s = sectionOfServer(p.user_id);
+      return swRow(p, s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null); })}
+    {swGroup("S.A.s", sas, p => swRow(p, covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : null))}
   </section> : null;
 
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);

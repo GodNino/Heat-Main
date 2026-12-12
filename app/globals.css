@@ -4707,3 +4707,11 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .sched-tell { display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:14px 16px; }
 :root:root:root:root:root:root:root .sched-tell p { flex:1 1 220px; margin:0; font-size:13px; line-height:1.45; }
 :root:root:root:root:root:root:root .sched-grid .sched-shift small.sched-by { white-space:normal; overflow:visible; text-overflow:clip; max-width:100%; }
+
+/* ===== Tonight side work: Servers and S.A.s each in their own card under a dark section chip (the same chip
+   as section names), so the two groups stand apart on a phone. To undo, revert the commit that added this
+   block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-groups { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-groups .tn-sw-table .section-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-groups .tn-sw-head { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-sw-table .tn-sw-head + .tn-sw-row { border-top:0; }
