@@ -108,6 +108,8 @@ import {
 
 // What was picked on the Allergy screen. It lives one level up so that opening a dish from a result and coming back leaves the same allergies selected.
 type AllergyMemory = {allergies: string[]; filter: string; type: ContentType};
+// The library's Archived chip (080). Not a section name anyone can type.
+const ARCHIVED = "\u0000archived";
 const ALLERGY_START: AllergyMemory = {allergies: [], filter: "all", type: "food"};
 function AllergyView({items, loading, refresh, shift, restaurantName, memory, onMemory, onOpen}: {items: MenuItem[]; loading: boolean; refresh: () => Promise<void>; shift: Record<string, ShiftBoardEntry>; restaurantName: string; memory: AllergyMemory; onMemory: (next: (current: AllergyMemory) => AllergyMemory) => void; onOpen: (item: MenuItem) => void}) {
   const selectedAllergies = memory.allergies;
@@ -462,16 +464,33 @@ function CardQuizScore({score}: {score?: ProgressRow}) {
   return <span className={`inline-flex shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${color}`} aria-label={`Your last quiz score: ${percent}%${score.needs_review ? ". Quiz updated; review needed" : ""}`} title={learningStatus(score)}>{score.needs_review ? "Previous: " : ""}{percent}%</span>;
 }
 
-function DeleteMenuItem({item, busy, onDelete}: {item: MenuItem; busy: boolean; onDelete: () => Promise<void>}) {
-  const [confirming, setConfirming] = useState(false);
-  return confirming ? <section className="panel w-full p-5" aria-label="Confirm menu item deletion">
-    <h2 className="font-semibold">Delete {item.name}?</h2>
-    <p className="muted mt-2">This permanently removes the card, its quizzes and saved quiz history, study assignments, and pre-shift board entries. This cannot be undone.</p>
+// Archive (080) for seasonal dishes: off the menu for the team, everything kept, back with one tap.
+// Delete permanently is for mistakes and duplicates, and says plainly what it erases.
+function DishRemoval({item, busy, onArchive, onDelete}: {item: MenuItem; busy: boolean; onArchive: (archived: boolean) => Promise<void>; onDelete: () => Promise<void>}) {
+  const [confirming, setConfirming] = useState<"" | "archive" | "delete">("");
+  const archived = !!item.archived_at;
+  if (confirming === "archive") return <section className="panel w-full p-5 dish-confirm" aria-label="Confirm archiving">
+    <h2 className="font-semibold">{`Archive ${item.name}?`}</h2>
+    <p className="muted mt-2">It comes off the menu for the team: library, search, allergy check, study, quizzes, Tutor and pre-shift. Its photo, video, quiz and everyone&apos;s scores are kept. You can bring it back any time from Archived.</p>
     <div className="mt-4 flex flex-wrap gap-3">
-      <button className="btn secondary" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
-      <button className="btn secondary" disabled={busy} onClick={() => void onDelete()}>{busy ? "Deleting…" : "Delete permanently"}</button>
+      <button className="btn secondary" disabled={busy} onClick={() => setConfirming("")}>Cancel</button>
+      <button className="btn secondary" disabled={busy} onClick={() => void onArchive(true)}>{busy ? "Archiving…" : "Archive"}</button>
     </div>
-  </section> : <button className="btn secondary card-admin-danger" disabled={busy} onClick={() => setConfirming(true)}>Delete</button>;
+  </section>;
+  if (confirming === "delete") return <section className="panel w-full p-5 dish-confirm danger" aria-label="Confirm menu item deletion">
+    <h2 className="font-semibold">{`Delete ${item.name} permanently?`}</h2>
+    <p className="muted mt-2">This can&apos;t be undone. It also erases everyone&apos;s quiz scores and study history for this dish, its quiz, study assignments and pre-shift board entries.{archived ? "" : " If it's seasonal, archive it instead."}</p>
+    <div className="mt-4 flex flex-wrap gap-3">
+      {!archived && <button className="btn secondary" disabled={busy} onClick={() => setConfirming("archive")}>Archive instead</button>}
+      <button className="btn secondary" disabled={busy} onClick={() => setConfirming("")}>Cancel</button>
+      <button className="btn secondary card-admin-danger" disabled={busy} onClick={() => void onDelete()}>{busy ? "Deleting…" : "Delete permanently"}</button>
+    </div>
+  </section>;
+  return <>
+    {archived ? <button className="btn secondary" disabled={busy} onClick={() => void onArchive(false)}>Bring back</button>
+      : <button className="btn secondary" disabled={busy} onClick={() => setConfirming("archive")}>Archive</button>}
+    <button className="btn secondary card-admin-danger" disabled={busy} onClick={() => setConfirming("delete")}>Delete permanently</button>
+  </>;
 }
 
 // The restaurant's words: built-ins plus the manager's own, shared with every card.
@@ -1633,6 +1652,7 @@ function Workspace({
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [selected, setSelected] = useState("");
   const [items, setItems] = useState<MenuItem[]>([]);
+  const [archivedItems, setArchivedItems] = useState<MenuItem[]>([]);
   const [detailItem, setDetailItem] = useState<MenuItem | null>(null);
   // The card the Tutor was opened from ("Practice with the tutor"), so it starts on that card and can
   // go back to it. Opening the Tutor from the menu clears it.
@@ -1709,6 +1729,7 @@ function Workspace({
   const [taxonomy, setTaxonomy] = useState<Taxonomy>({categories: [], sections: {}});
   const glossary = useMemo(() => mergeTerms(customTerms), [customTerms]);
   const libraryItems = items.filter(item => contentTypeOf(item) === contentType);
+  const archivedHere = archivedItems.filter(item => contentTypeOf(item) === contentType);
   const takenIds = new Set(quizProgress.map(row => row.menu_item_id));
   const categoryItems = filterContent(items, category, query, contentType);
   const notTakenCount = categoryItems.filter(item => !takenIds.has(item.id)).length;
@@ -1927,7 +1948,7 @@ function Workspace({
   const loadItems = useCallback(async () => {
     const sequence = ++fetchSequence.current;
     if (!supabase || !selected) {
-      setItems([]);
+      setItems([]); setArchivedItems([]);
       return;
     }
     setItemsLoading(true);
@@ -1941,13 +1962,15 @@ function Workspace({
       if (result.error) throw result.error;
       const records = result.data as MenuItem[];
       const links = await photoLinks(records.map((i) => i.photo_path).filter((p): p is string => !!p));
-      if (sequence === fetchSequence.current)
-        setItems(
-          records.map((item) => ({
-            ...item,
-            photo_url: item.photo_path ? links[item.photo_path] : undefined,
-          })),
-        );
+      if (sequence === fetchSequence.current) {
+        const all = records.map((item) => ({
+          ...item,
+          photo_url: item.photo_path ? links[item.photo_path] : undefined,
+        }));
+        // Archived dishes (080) only reach people who edit the library; they live under Archived, off the menu.
+        setItems(all.filter(item => !item.archived_at));
+        setArchivedItems(all.filter(item => !!item.archived_at));
+      }
     } finally {
       if (sequence === fetchSequence.current) setItemsLoading(false);
     }
@@ -2467,7 +2490,17 @@ function Workspace({
               }}
             />
           ) : detailItem && restaurant ? (
-            <section className="mx-auto max-w-2xl item-detail" {...cardSwipe}><div className="mb-4 flex items-center justify-between gap-3"><button className="btn secondary" onClick={()=>{const back=cameFrom;setDetailItem(null);setCameFrom(null);if(back){setView(back.view);if(back.search)setSearchOpen(true);}else{setView("library");setContentType(contentTypeOf(detailItem));}window.scrollTo(0,0);if(back?.view==="allergy"){const y=allergyScroll.current;setTimeout(()=>window.scrollTo(0,y),80);}}}><ArrowLeft size={16} />{cameFrom ? cameFrom.label : "Menu"}</button></div><CardNavigation items={detailItems} current={detailItem} onOpen={openCard}/><DishCard item={detailItem} shift={shiftFlags[detailItem.id]} score={!progressLoading&&!progressError ? quizProgress.find(row => row.menu_item_id === detailItem.id) : undefined}/><CardNavigation items={detailItems} current={detailItem} onOpen={openCard}/><button className="btn quiz-cta mt-5" onClick={()=>{setQuizEditing(false);setQuizItem(detailItem);window.scrollTo(0,0);}}>QUIZ ME</button><button className="btn secondary tutor-cta mt-3" onClick={()=>{setTutorCard(detailItem);setDetailItem(null);setView("tutor");window.scrollTo(0,0);}}><GraduationCap size={16} />Practice with the tutor</button>{can("library")&&<div className="card-admin"><p className="eyebrow muted mb-3">Manager only</p><div className="card-admin-actions"><button className="btn secondary" onClick={()=>{setQuizEditing(true);setQuizItem(detailItem);window.scrollTo(0,0);}}>Edit quiz</button><button className="btn secondary" onClick={()=>{setEditing(detailItem);setDetailItem(null);window.scrollTo(0,0);}}>Edit {contentTypeOf(detailItem) === "wine" ? "wine" : contentTypeOf(detailItem) === "cocktails" ? "drink" : "dish"}</button><DownloadSheet variant="button" label="Download this card" build={async () => dishCard({item: detailItem, photo: await loadPhoto(detailItem.photo_url), cardFields: cards.rows}, {restaurant: restaurant?.name ?? "HEAT"})} /><DeleteMenuItem key={detailItem.id} item={detailItem} busy={busy} onDelete={() => action(async () => {
+            <section className="mx-auto max-w-2xl item-detail" {...cardSwipe}><div className="mb-4 flex items-center justify-between gap-3"><button className="btn secondary" onClick={()=>{const back=cameFrom;setDetailItem(null);setCameFrom(null);if(back){setView(back.view);if(back.search)setSearchOpen(true);}else{setView("library");setContentType(contentTypeOf(detailItem));}window.scrollTo(0,0);if(back?.view==="allergy"){const y=allergyScroll.current;setTimeout(()=>window.scrollTo(0,y),80);}}}><ArrowLeft size={16} />{cameFrom ? cameFrom.label : "Menu"}</button></div><CardNavigation items={detailItems} current={detailItem} onOpen={openCard}/><DishCard item={detailItem} shift={shiftFlags[detailItem.id]} score={!progressLoading&&!progressError ? quizProgress.find(row => row.menu_item_id === detailItem.id) : undefined}/><CardNavigation items={detailItems} current={detailItem} onOpen={openCard}/><button className="btn quiz-cta mt-5" onClick={()=>{setQuizEditing(false);setQuizItem(detailItem);window.scrollTo(0,0);}}>QUIZ ME</button><button className="btn secondary tutor-cta mt-3" onClick={()=>{setTutorCard(detailItem);setDetailItem(null);setView("tutor");window.scrollTo(0,0);}}><GraduationCap size={16} />Practice with the tutor</button>{can("library")&&<div className="card-admin"><p className="eyebrow muted mb-3">Manager only</p>{detailItem.archived_at&&<p className="muted mb-3 text-sm">Archived: the team doesn&apos;t see this dish. Bring it back to put it on the menu again.</p>}<div className="card-admin-actions"><button className="btn secondary" onClick={()=>{setQuizEditing(true);setQuizItem(detailItem);window.scrollTo(0,0);}}>Edit quiz</button><button className="btn secondary" onClick={()=>{setEditing(detailItem);setDetailItem(null);window.scrollTo(0,0);}}>Edit {contentTypeOf(detailItem) === "wine" ? "wine" : contentTypeOf(detailItem) === "cocktails" ? "drink" : "dish"}</button><DownloadSheet variant="button" label="Download this card" build={async () => dishCard({item: detailItem, photo: await loadPhoto(detailItem.photo_url), cardFields: cards.rows}, {restaurant: restaurant?.name ?? "HEAT"})} /><DishRemoval key={detailItem.id} item={detailItem} busy={busy} onArchive={archived => action(async () => {
+              if (!supabase || !restaurant || !can("library")) throw new Error("Manager access required.");
+              const item = detailItem;
+              const result = await supabase.from("menu_items").update({archived_at: archived ? new Date().toISOString() : null}).eq("id", item.id).eq("restaurant_id", restaurant.id).select("id");
+              if (result.error) throw new Error(result.error.message);
+              if (!result.data?.length) throw new Error("This item changed or is no longer available. Refresh the menu before trying again.");
+              setDetailItem(null);setView("library");setContentType(contentTypeOf(item));setCategory(archived ? "All" : ARCHIVED);
+              await loadItems();await loadProgress();
+              setMessage(archived ? `${item.name} was archived. Bring it back any time from Archived.` : `${item.name} is back on the menu.`);
+              window.scrollTo(0, 0);
+            })} onDelete={() => action(async () => {
               if (!supabase || !restaurant || !can("library")) throw new Error("Manager access required.");
               const item = detailItem;
               const result = await supabase.from("menu_items").delete().eq("id", item.id).eq("restaurant_id", restaurant.id).eq("updated_at", item.updated_at!).select("id");
@@ -2615,13 +2648,14 @@ function Workspace({
                   {wordsIn(taxonomy, contentType).about.trim() && <details className="panel about-kero mb-4"><summary className="cursor-pointer font-semibold">About {wordsIn(taxonomy, contentType).name}</summary><p className="muted text-sm">{wordsIn(taxonomy, contentType).about}</p></details>}
                   <label className="sr-only" htmlFor="content-search">Search content</label><input id="content-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={`Search ${libraryItems.length} ${wordsIn(taxonomy, contentType).item_many} or an ingredient…`} />
                   <div className="category-tabs mt-3" role="group" aria-label="Menu categories">{[{name:"All",count:libraryItems.length},...counts.filter(c => c.count > 0)].map(c => <button key={c.name} type="button" aria-pressed={category === c.name} onClick={() => setCategory(c.name)}>{c.name} <span className="tab-count">· {c.count}</span></button>)}
+                  {can("library") && archivedHere.length > 0 && <button type="button" className="archived-chip" aria-pressed={category === ARCHIVED} onClick={() => setCategory(ARCHIVED)}>{`Archived · ${archivedHere.length}`}</button>}
                   </div>
                 </section>
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-sm font-semibold" aria-live="polite">
-                    {category === "All" ? "All content" : category}{" "}
+                    {category === "All" ? "All content" : category === ARCHIVED ? "Archived" : category}{" "}
                     <span className="muted ml-2">
-                      {filteredItems.length} {filteredItems.length === 1 ? "item" : "items"}
+                      {category === ARCHIVED ? archivedHere.length : filteredItems.length} {(category === ARCHIVED ? archivedHere.length : filteredItems.length) === 1 ? "item" : "items"}
                     </span>
                   </h2>
                   <div className="results-actions">
@@ -2638,7 +2672,24 @@ function Workspace({
                     </button>
                   </div>
                 </div>
-                {itemsLoading ? (
+                {category === ARCHIVED ? (
+                  <div className="menu-list grid items-start gap-2 xl:grid-cols-2" aria-label="Archived">
+                    {archivedHere.map(item => <div key={item.id} className="panel compact-menu-row archived-row w-full">
+                      <button type="button" className="archived-open" onClick={()=>{setDetailItem(item);window.scrollTo(0,0);}}>
+                        {item.photo_url ? <img src={item.photo_url} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-lg object-cover"/> : <BookOpen size={24} className="muted shrink-0"/>}
+                        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{item.name}</span><span className="muted mt-1 block text-xs">{`${categoryOf(item)} · Archived ${new Date(item.archived_at!).toLocaleDateString(currentLang() === "es" ? "es" : "en-US", {month: "short", day: "numeric"})} · quiz and scores kept`}</span></span>
+                      </button>
+                      <button type="button" className="btn secondary shrink-0" disabled={busy} onClick={() => action(async () => {
+                        if (!supabase || !restaurant || !can("library")) throw new Error("Manager access required.");
+                        const result = await supabase.from("menu_items").update({archived_at: null}).eq("id", item.id).eq("restaurant_id", restaurant.id).select("id");
+                        if (result.error) throw new Error(result.error.message);
+                        if (archivedHere.length === 1) setCategory("All");
+                        await loadItems(); await loadProgress();
+                        setMessage(`${item.name} is back on the menu.`);
+                      })}>Bring back</button>
+                    </div>)}
+                  </div>
+                ) : itemsLoading ? (
                   <p role="status" className="muted py-12">
                     Loading the menu…
                   </p>

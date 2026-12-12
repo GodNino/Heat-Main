@@ -2,6 +2,8 @@
 export type Restaurant = { id: string; name: string; owner_id: string; trial_ends_at?: string | null; is_demo?: boolean; organization_id?: string | null; demo_expires_at?: string | null };
 export type MenuItem = {
   id: string;
+  // Set when a manager archives the dish (080): off the menu for the team, kept with its quiz and results.
+  archived_at?: string | null;
   restaurant_id: string;
   name: string;
   description: string;
