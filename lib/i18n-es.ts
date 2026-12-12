@@ -903,6 +903,14 @@ const PHRASES: Record<string, string> = {
   "The tutor didn't answer. Try again.": "El tutor no respondió. Inténtalo de nuevo.",
   "Long conversation: the tutor now only remembers the most recent messages. Start a new one for a new topic.": "Conversación larga: ahora el tutor solo recuerda los mensajes más recientes. Empieza una nueva para otro tema.",
   "New opening job": "Nueva tarea de apertura", "New during-the-shift job": "Nueva tarea durante el turno", "New closing job": "Nueva tarea de cierre", "It's saved in Setup for every day. Change its days or steps there.": "Se guarda en Configurar para todos los días. Cambia sus días o pasos ahí.", "Only servers and S.A.s get side work here.": "Aquí solo los meseros y S.A. reciben side work.",
+  // Schedule > Settings > Services (078) and Today's Before the shift card.
+  "Services": "Servicios", "The meals you serve and when they open. The dashboard, Tonight, Side work and Sections follow these.": "Las comidas que sirves y a qué hora abre cada una. El panel, Hoy, Side work y Secciones las siguen.",
+  "Until you set your services: Lunch on weekdays, Brunch on weekends, and Dinner from this hour.": "Hasta que pongas tus servicios: Almuerzo entre semana, Brunch el fin de semana y Cena desde esta hora.",
+  "Set your services": "Poner tus servicios", "Not served": "No se sirve", "Opens at": "Abre a las", "Closed": "Cerrado",
+  "That's halfway between the two openings.": "Es la mitad entre las dos aperturas.", "Services need database update 078.": "Los servicios necesitan la actualización 078 de la base de datos.",
+  "Before the shift": "Antes del turno", "View": "Ver", "Draw": "Dibujar", "Hand out": "Repartir", "Write it": "Escribirlo",
+  "Specials, 86 list and today's focus": "Especiales, lista 86 y el enfoque de hoy", "Started, not sent yet": "Empezado, sin enviar",
+  "Pre-shift, sections and side work are out": "Pre-turno, secciones y side work ya están enviados",
 };
 
 // Allergens and dietary words: managers type these, and they're the same words in any kitchen,
@@ -960,7 +968,31 @@ const ALLERGY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
 
 // Sentences with a name or a number inside: the automatic quiz's questions, and a few counters.
 const DIA: Record<string, string> = {Sunday: "domingo", Monday: "lunes", Tuesday: "martes", Wednesday: "miércoles", Thursday: "jueves", Friday: "viernes", Saturday: "sábado"};
+// Services (078): a service's days ("Mon – Fri", "Sat, Sun", "Every day") and a meal with its article.
+const daysEs = (text: string) => text === "Every day" ? "Todos los días" : text === "No days yet" ? "Sin días todavía"
+  : text.replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, d => DAYS_SHORT[d][0].toUpperCase() + DAYS_SHORT[d].slice(1));
+const mealWithArticle = (meal: string) => ({lunch: "el almuerzo", brunch: "el brunch", dinner: "la cena"} as Record<string, string>)[meal.toLowerCase()] ?? meal;
+const afterMeal = (meal: string) => ({lunch: "del almuerzo", brunch: "del brunch", dinner: "de la cena"} as Record<string, string>)[meal.toLowerCase()] ?? meal;
+const TIME_RE = "(\\d{1,2}:\\d{2} [AP]M)";
+
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Schedule > Settings > Services (078).
+  [new RegExp(`^(.+) · opens ${TIME_RE}$`), m => `${daysEs(m[1])} · abre a las ${m[2]}`],
+  [new RegExp(`^(Lunch|Brunch|Dinner) ${TIME_RE}$`), m => `${MEAL_ES[m[1]]} ${m[2]}`],
+  [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) moved from (Lunch|Brunch) to (Lunch|Brunch)\. A day has one daytime service\.$/, m => `El ${DAYS[m[1]]} pasó de ${MEAL_ES[m[2]]} a ${MEAL_ES[m[3]]}. Un día tiene un solo servicio de día.`],
+  [new RegExp(`^(.+): shifts that start before ${TIME_RE} are (Lunch or Brunch|Lunch|Brunch); after that, Dinner\\.$`), m => `${daysEs(m[1])}: los turnos que empiezan antes de las ${m[2]} son ${m[3] === "Lunch or Brunch" ? "Almuerzo o Brunch" : MEAL_ES[m[3]]}; después, Cena.`],
+  // Today > Before the shift.
+  [/^(\d) of 3 ready$/, m => `${m[1]} de 3 listos`],
+  [new RegExp(`^· (opens|opened) ${TIME_RE}(?: · in (?:(\\d+) h)? ?(?:(\\d+) min)?)?$`), m => `· ${m[1] === "opens" ? "abre" : "abrió"} a las ${m[2]}${m[3] || m[4] ? ` · en ${[m[3] && `${m[3]} h`, m[4] && `${m[4]} min`].filter(Boolean).join(" ")}` : ""}`],
+  [new RegExp(`^· first in at ${TIME_RE}$`), m => `· el primero entra a las ${m[1]}`],
+  [new RegExp(`^Next: (Lunch|Brunch|Dinner)(?: · opens ${TIME_RE})?\\. Its own three steps come after (lunch|brunch|dinner)\\.$`), m => `Después: ${MEAL_ES[m[1]]}${m[2] ? ` · abre a las ${m[2]}` : ""}. Sus tres pasos vienen después ${afterMeal(m[3])}.`],
+  [/^Nobody is on the schedule for (lunch|brunch|dinner) yet\. Pre-shift, sections and side work go to the people working, so publish the schedule first\.$/, m => `Todavía no hay nadie en el horario para ${mealWithArticle(m[1])}. El pre-turno, las secciones y el side work van a quienes trabajan, así que primero publica el horario.`],
+  [/^Ready for (lunch|brunch|dinner)$/, m => `Listos para ${mealWithArticle(m[1])}`],
+  [/^Side work done: (\d+) of (\d+)$/, m => `Side work hecho: ${m[1]} de ${m[2]}`],
+  [new RegExp(`^Posted ${TIME_RE}(?: · (\\d+) items? 86'd)?$`), m => `Publicado a las ${m[1]}${m[2] ? ` · ${m[2]} ${m[2] === "1" ? "plato 86" : "platos 86"}` : ""}`],
+  [new RegExp(`^Sent ${TIME_RE} · (\\d+) (sections?|jobs?)$`), m => `Enviado a las ${m[1]} · ${m[2]} ${m[3].startsWith("section") ? (m[2] === "1" ? "sección" : "secciones") : (m[2] === "1" ? "tarea" : "tareas")}`],
+  [/^(\d+) servers? and (\d+) S\.A\.s? for (lunch|brunch|dinner)$/, m => `${m[1]} ${m[1] === "1" ? "mesero" : "meseros"} y ${m[2]} S.A. para ${mealWithArticle(m[3])}`],
+  [/^Give out the jobs for (lunch|brunch|dinner)$/, m => `Reparte las tareas ${afterMeal(m[1])}`],
   // Events redesign (Dec 2026)
   // Events (after the merge with main): the list line, the month on each card, notes, deposit, versions, the home card.
   [/^(\d+) guests · (.+)$/, m => `${m[1]} invitados · ${m[2]}`],

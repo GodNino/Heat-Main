@@ -14,6 +14,7 @@ import {
 } from "@/lib/schedule";
 import { scheduleSheet, scheduleWorkbook } from "@/lib/sheets";
 import { roleOf } from "@/lib/sidework-plan";
+import { SERVICE_NAMES, SHORT_DAYS, STARTING_SERVICES, clockOf, daysWords, minutesOf, splitTimes, toggleDay, weekLines, type ServiceName } from "@/lib/services";
 import type { PushEvent } from "@/lib/push-messages";
 import { countTimeOffWaiting, decidable, splitPending } from "@/lib/time-off-waiting";
 import { changedFromOtherSide, firstName, mayDelete, myChangesForOtherSide, onSide, publishable, publishLabel, publishLabelSide, publishSide } from "@/lib/schedule-sides";
@@ -798,6 +799,23 @@ function SettingsSheet({restaurantId, settings, positions, missing, onClose, onS
     if (hours) next[kind] = hours; else delete next[kind];
     return {...current, shift_kind_hours: next};
   });
+  // Services (078): a day moved from Lunch to Brunch (or back) says so under the days, until the next tap.
+  const [moved, setMoved] = useState<{day: number; from: ServiceName; to: ServiceName} | null>(null);
+  const tapDay = (name: ServiceName, day: number) => {
+    const {services, movedFrom} = toggleDay(form.services!, name, day);
+    setForm({...form, services});
+    setMoved(movedFrom ? {day, from: movedFrom, to: name} : null);
+  };
+  const setService = (name: ServiceName, on: boolean) => {
+    setMoved(null);
+    setForm(current => {
+      const all = current.services!, rule = all[name];
+      // Turned back on with no days: its usual days, minus any the other daytime service already has.
+      const other = name === "Lunch" ? all.Brunch : name === "Brunch" ? all.Lunch : null;
+      const days = rule.days.length ? rule.days : STARTING_SERVICES[name].days.filter(d => !(other?.on && other.days.includes(d)));
+      return {...current, services: {...all, [name]: {...rule, on, days}}};
+    });
+  };
   async function save(event: FormEvent) {
     event.preventDefault();
     const presets = form.shift_presets.map(p => ({...p, name: p.name.trim()})).filter(p => p.name);
@@ -814,11 +832,13 @@ function SettingsSheet({restaurantId, settings, positions, missing, onClose, onS
       ...(form.server_positions || settings.server_positions ? {server_positions: form.server_positions} : {}),
       ...(form.sa_positions || settings.sa_positions ? {sa_positions: form.sa_positions} : {}),
       ...(form.dinner_starts !== null || settings.dinner_starts !== null ? {dinner_starts: form.dinner_starts} : {}),
+      // Only sent once set, so the rest of the settings still save before database update 078.
+      ...(form.services || settings.services ? {services: form.services && Object.fromEntries(SERVICE_NAMES.map(n => [n, {...form.services![n], on: form.services![n].on && form.services![n].days.length > 0}]))} : {}),
     };
     setBusy(true); setError("");
     const result = await supabase!.from("schedule_settings").upsert(row);
     setBusy(false);
-    if (result.error) return setError(/server_positions|sa_positions/.test(result.error.message) ? "Choosing servers and S.A.s needs database update 060." : /dinner_starts/.test(result.error.message) ? "When dinner starts needs database update 063." : /shift_kind_hours/.test(result.error.message) ? "Shift types need database update 053." : /schedule_settings|PGRST205|42P01/.test(result.error.message) ? "Schedule settings need database update 044." : result.error.message);
+    if (result.error) return setError(/server_positions|sa_positions/.test(result.error.message) ? "Choosing servers and S.A.s needs database update 060." : /services/.test(result.error.message) ? "Services need database update 078." : /dinner_starts/.test(result.error.message) ? "When dinner starts needs database update 063." : /shift_kind_hours/.test(result.error.message) ? "Shift types need database update 053." : /schedule_settings|PGRST205|42P01/.test(result.error.message) ? "Schedule settings need database update 044." : result.error.message);
     onSaved(readSettings(row));
   }
   return <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -871,10 +891,36 @@ function SettingsSheet({restaurantId, settings, positions, missing, onClose, onS
           </div>)}
         </fieldset>
 
-        <Field label="Dinner starts at"><select id="settings-dinner" value={form.dinner_starts ?? 16} onChange={e => setForm({...form, dinner_starts: Number(e.target.value)})}>
-          {Array.from({length: 10}, (_, i) => i + 12).map(h => <option key={h} value={h}>{new Date(2026, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"})}</option>)}
-        </select></Field>
-        <p className="muted -mt-2 mb-5 text-xs">Shifts that start before this are Lunch (or Brunch) on Side work and Sections; from this hour on, Dinner.</p>
+        <fieldset className="mb-5 svc-set">
+          <legend className="mb-1 block text-sm font-semibold">Services</legend>
+          <p className="muted mb-2 text-xs">The meals you serve and when they open. The dashboard, Tonight, Side work and Sections follow these.</p>
+          {!form.services ? <>
+            <Field label="Dinner starts at"><select id="settings-dinner" value={form.dinner_starts ?? 16} onChange={e => setForm({...form, dinner_starts: Number(e.target.value)})}>
+              {Array.from({length: 10}, (_, i) => i + 12).map(h => <option key={h} value={h}>{new Date(2026, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"})}</option>)}
+            </select></Field>
+            <p className="muted -mt-2 mb-3 text-xs">Until you set your services: Lunch on weekdays, Brunch on weekends, and Dinner from this hour.</p>
+            <button type="button" className="btn secondary" onClick={() => setForm({...form, services: STARTING_SERVICES})}><Plus size={15} />Set your services</button>
+          </> : <>
+            {SERVICE_NAMES.map(name => { const rule = form.services![name]; return <div key={name} className={`svc-card${rule.on ? "" : " off"}`}>
+              <div className="svc-head">
+                <span><b>{name}</b><small>{rule.on ? `${daysWords(rule.days)} · opens ${clockOf(minutesOf(rule.opens))}` : "Not served"}</small></span>
+                <button type="button" role="switch" aria-checked={rule.on} aria-label={name} className="ev-switch" onClick={() => setService(name, !rule.on)}><i aria-hidden="true" /></button>
+              </div>
+              {rule.on && <>
+                <div className="svc-days" role="group" aria-label={name}>{[1, 2, 3, 4, 5, 6, 0].map(d => <button key={d} type="button" className="word-chip" aria-pressed={rule.days.includes(d)} onClick={() => tapDay(name, d)}>{SHORT_DAYS[d]}</button>)}</div>
+                {moved?.to === name && <p className="svc-moved">{`${WEEKDAYS[moved.day]} moved from ${moved.from} to ${name}. A day has one daytime service.`}</p>}
+                <label className="set-inline svc-time"><span>Opens at</span><input type="time" step={900} required value={rule.opens} onChange={e => setForm(f => ({...f, services: {...f.services!, [name]: {...f.services![name], opens: e.target.value}}}))} /></label>
+              </>}
+            </div>; })}
+            <div className="svc-week">
+              <p className="text-sm font-semibold">Your week</p>
+              {weekLines(form.services).map(({day, items}) => <div key={day} className="svc-week-row"><b>{SHORT_DAYS[day]}</b><span>{items.length ? items.map(i => <span key={i.name} className={`svc-pill${i.name === "Dinner" ? " dinner" : ""}`}>{`${i.name} ${clockOf(minutesOf(i.opens))}`}</span>) : <span className="muted">Closed</span>}</span></div>)}
+              {splitTimes(form.services).map(({minutes, days}) => { const brunch = days.every(d => form.services!.Brunch.on && form.services!.Brunch.days.includes(d)), lunch = days.every(d => form.services!.Lunch.on && form.services!.Lunch.days.includes(d));
+                return <p key={minutes} className="muted mt-2 text-xs">{`${daysWords(days)}: shifts that start before ${clockOf(minutes)} are ${brunch ? "Brunch" : lunch ? "Lunch" : "Lunch or Brunch"}; after that, Dinner.`}</p>; })}
+              {splitTimes(form.services).length > 0 && <p className="muted mt-1 text-xs">That's halfway between the two openings.</p>}
+            </div>
+          </>}
+        </fieldset>
 
         <fieldset className="mb-5">
           <legend className="mb-2 block text-sm font-semibold">Overtime</legend>
@@ -1256,7 +1302,7 @@ export function MyWeek({restaurantId, userId, onOpen}: {restaurantId: string; us
         <span className="my-week-date"><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span> <b>{day.getDate()}</b></span>
         {!shifts ? <small className="muted">…</small>
           : theirs.length ? theirs.map(s => <span key={s.id} className={`my-week-shift ${paint(s.position, settings)}${s.on_call ? " on-call" : ""}`}><b><Hours shift={s} /></b><small>{s.on_call ? onCallText(s) : s.position}</small></span>)
-          : <small className="muted">{away ? "Time off" : "Off"}</small>}
+          : <small className="muted">{away ? "Time off" : "Not served"}</small>}
       </li>;
     })}</ol>
   </section>;

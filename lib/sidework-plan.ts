@@ -8,6 +8,8 @@
 //   * "Everyone" jobs go to everybody in the role; "closer" jobs to that role's closer.
 //   * A job set for certain weekdays only appears on those days.
 
+import { worksService, type ServiceSettings, type Services } from "./services.ts";
+
 export type Phase = "opening" | "during" | "closing";
 export type Role = "server" | "sa";
 export type Who = "one" | "all" | "closer";
@@ -21,7 +23,7 @@ export const isServer = (position: string) => /^\s*server\s*$/i.test(position);
 export const isHelper = (position: string) => /assistant|^\s*s\.?\s*a\.?\s*$|runner|busser/i.test(position);
 // Which positions are servers and S.A.s here (schedule_settings, 060). A list the restaurant saved wins;
 // without one (null), the usual names above decide.
-export type SideRoles = {server_positions?: string[] | null; sa_positions?: string[] | null; dinner_starts?: number | null};
+export type SideRoles = {server_positions?: string[] | null; sa_positions?: string[] | null; dinner_starts?: number | null; services?: Services | null};
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const roleOf = (position: string, roles: SideRoles = {}): Role | null => {
   const server = roles.server_positions ? roles.server_positions.some(p => sameName(p, position)) : isServer(position);
@@ -54,10 +56,12 @@ export function dayNumber(day: string) {
 export const weekdayOf = (day: string) => new Date(dayNumber(day) * 864e5).getUTCDay();
 
 // One entry per person (someone on two shifts in a service counts once, at their earliest start).
-export function peopleIn(service: string, onShift: OnShift[], dinnerStarts = DINNER_STARTS) {
+// The split is the restaurant's Services once saved (078, lib/services.ts), otherwise "Dinner starts at" (063).
+export function peopleIn(service: string, onShift: OnShift[], split: number | ServiceSettings = DINNER_STARTS) {
   const seen = new Map<string, OnShift>();
   for (const p of onShift) {
-    if (serviceOf(p.starts_at, dinnerStarts) !== halfOf(service)) continue;
+    const works = typeof split === "number" ? serviceOf(p.starts_at, split) === halfOf(service) : worksService(p.starts_at, service, split);
+    if (!works) continue;
     const had = seen.get(p.user_id);
     if (!had || Date.parse(p.starts_at) < Date.parse(had.starts_at)) seen.set(p.user_id, p);
   }

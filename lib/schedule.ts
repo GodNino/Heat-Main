@@ -2,6 +2,8 @@
 // while building it. Kept free of React and Supabase so the screen and the tests share one copy.
 // Everything is in the device's local time: the manager and the team are in the restaurant's city.
 
+import { readServices, type Services } from "./services.ts";
+
 export type Shift = {
   id: string;
   restaurant_id: string;
@@ -202,12 +204,14 @@ export type ScheduleSettings = {
   sa_positions: string[] | null;
   /** The hour dinner starts, for splitting side work into Lunch and Dinner, or null for 4pm (063). */
   dinner_starts: number | null;
+  /** Lunch, Brunch and Dinner: their days and when each opens, or null for the old rule (078, lib/services.ts). */
+  services: Services | null;
   /** Releases, offers and swaps close this many hours before the shift (045). */
   change_cutoff_hours: number;
 };
 // What a restaurant without saved settings gets: the schedule as it always was.
 export const DEFAULT_SETTINGS: ScheduleSettings = {
-  week_start: 1, position_colors: {}, overtime_weekly: OVERTIME_HOURS, overtime_daily: null, shift_presets: [], shift_kind_hours: {}, team_sees_all: true, change_cutoff_hours: 24, kitchen_positions: null, server_positions: null, sa_positions: null, dinner_starts: null,
+  week_start: 1, position_colors: {}, overtime_weekly: OVERTIME_HOURS, overtime_daily: null, shift_presets: [], shift_kind_hours: {}, team_sees_all: true, change_cutoff_hours: 24, kitchen_positions: null, server_positions: null, sa_positions: null, dinner_starts: null, services: null,
 };
 // Whatever the database row holds, read safely: anything missing or malformed falls back to the default.
 export function readSettings(row: Partial<Record<keyof ScheduleSettings, unknown>> | null | undefined): ScheduleSettings {
@@ -229,6 +233,7 @@ export function readSettings(row: Partial<Record<keyof ScheduleSettings, unknown
     kitchen_positions: Array.isArray(row.kitchen_positions) ? (row.kitchen_positions as unknown[]).filter((p): p is string => typeof p === "string") : null,
     server_positions: Array.isArray(row.server_positions) ? (row.server_positions as unknown[]).filter((p): p is string => typeof p === "string") : null,
     dinner_starts: Number.isInteger(Number(row.dinner_starts)) && row.dinner_starts !== null && Number(row.dinner_starts) >= 0 && Number(row.dinner_starts) <= 23 ? Number(row.dinner_starts) : null,
+    services: readServices(row.services),
     sa_positions: Array.isArray(row.sa_positions) ? (row.sa_positions as unknown[]).filter((p): p is string => typeof p === "string") : null,
     change_cutoff_hours: Number.isInteger(Number(row.change_cutoff_hours)) && Number(row.change_cutoff_hours) >= 0 ? Number(row.change_cutoff_hours) : 24,
   };
