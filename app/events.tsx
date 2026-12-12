@@ -329,8 +329,8 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           <section className="panel ev-card">
             <div className="ev-label-row"><span className="section-chip">Payment</span><small>Managers only</small></div>
             <div className="ev-grid2">
-              <Field label="Minimum spend ($)"><input id="ev-min" inputMode="decimal" value={draft.pay.minimum_spend ?? ""} onChange={e => set({pay: {...draft.pay, minimum_spend: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>
-              <Field label="Deposit ($)"><input id="ev-dep" inputMode="decimal" value={draft.pay.deposit ?? ""} onChange={e => set({pay: {...draft.pay, deposit: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>
+              <Field label="Minimum spend"><input id="ev-min" inputMode="decimal" placeholder="$0" value={draft.pay.minimum_spend ?? ""} onChange={e => set({pay: {...draft.pay, minimum_spend: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>
+              <Field label="Deposit"><input id="ev-dep" inputMode="decimal" placeholder="$0" value={draft.pay.deposit ?? ""} onChange={e => set({pay: {...draft.pay, deposit: e.target.value === "" ? null : Number(e.target.value.replace(/[^\d.]/g, "")) || 0}})} /></Field>
             </div>
             <Field label="Gratuity"><input id="ev-grat" maxLength={120} value={draft.pay.gratuity} onChange={e => set({pay: {...draft.pay, gratuity: e.target.value}})} placeholder="20% included" /></Field>
             <div className="ev-chips"><button type="button" className="ev-chip" aria-pressed={draft.pay.deposit_paid} onClick={() => set({pay: {...draft.pay, deposit_paid: !draft.pay.deposit_paid}})}>Deposit paid</button></div>
