@@ -4,7 +4,7 @@
 // only managers see them; a folder can be shared with Bar, Kitchen, Front of house or everyone, and a
 // single file can be shared on its own. The team sees only what is shared with them, read only.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, FolderPlus, Search, Star, Upload, X } from "lucide-react";
+import { ChevronDown, Download, FolderPlus, Search, Star, Upload, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { checkFile, FILE_TYPES, snippetParts } from "@/lib/file-types";
 import { Field, Notice, ScreenHeader } from "./ui";
@@ -208,8 +208,8 @@ export function Files({restaurantId, userId, isManager}: {restaurantId: string; 
         {isManager && <>
           <button type="button" className="btn secondary" onClick={() => setSharing({kind: "file", id: file.id, picked: file.share ?? [], inherit: file.share === null})}>Share</button>
           <label className={`btn secondary${busy ? " disabled" : ""}`}><input type="file" hidden accept={Object.keys(FILE_TYPES).join(",")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; void replace(file, f); }} />Replace</label>
-          <select aria-label="Move to folder" className="files-move" value={file.folder_id} onChange={e => void move(file, e.target.value)}>{folders.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-          {!confirmDelete ? <button type="button" className="btn secondary" onClick={() => setConfirmDelete(true)}>Delete</button>
+          <label className="btn secondary files-folder"><span>{`Folder: ${folderName(file.folder_id)}`}</span><ChevronDown size={14} aria-hidden="true" /><select aria-label="Move to folder" className="files-move" value={file.folder_id} onChange={e => void move(file, e.target.value)}>{folders.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+          {!confirmDelete ? <button type="button" className="btn secondary files-delete" onClick={() => setConfirmDelete(true)}>Delete</button>
             : <span className="files-confirm">Delete for everyone? <button type="button" className="btn secondary" onClick={() => setConfirmDelete(false)}>Keep it</button><button type="button" className="btn secondary" disabled={busy} onClick={() => void remove(file)}>Delete</button></span>}
         </>}
       </div>
