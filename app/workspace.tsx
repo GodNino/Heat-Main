@@ -465,7 +465,7 @@ function CardQuizScore({score}: {score?: ProgressRow}) {
 }
 
 // Archive (080) for seasonal dishes: off the menu for the team, everything kept, back with one tap.
-// Delete permanently is for mistakes and duplicates, and says plainly what it erases.
+// Delete is for mistakes and duplicates, and says plainly what it erases.
 function DishRemoval({item, busy, onArchive, onDelete}: {item: MenuItem; busy: boolean; onArchive: (archived: boolean) => Promise<void>; onDelete: () => Promise<void>}) {
   const [confirming, setConfirming] = useState<"" | "archive" | "delete">("");
   const archived = !!item.archived_at;
@@ -478,18 +478,18 @@ function DishRemoval({item, busy, onArchive, onDelete}: {item: MenuItem; busy: b
     </div>
   </section>;
   if (confirming === "delete") return <section className="panel w-full p-5 dish-confirm danger" aria-label="Confirm menu item deletion">
-    <h2 className="font-semibold">{`Delete ${item.name} permanently?`}</h2>
+    <h2 className="font-semibold">{`Delete ${item.name}?`}</h2>
     <p className="muted mt-2">This can&apos;t be undone. It also erases everyone&apos;s quiz scores and study history for this dish, its quiz, study assignments and pre-shift board entries.{archived ? "" : " If it's seasonal, archive it instead."}</p>
     <div className="mt-4 flex flex-wrap gap-3">
       {!archived && <button className="btn secondary" disabled={busy} onClick={() => setConfirming("archive")}>Archive instead</button>}
       <button className="btn secondary" disabled={busy} onClick={() => setConfirming("")}>Cancel</button>
-      <button className="btn secondary card-admin-danger" disabled={busy} onClick={() => void onDelete()}>{busy ? "Deleting…" : "Delete permanently"}</button>
+      <button className="btn secondary card-admin-danger" disabled={busy} onClick={() => void onDelete()}>{busy ? "Deleting…" : "Delete"}</button>
     </div>
   </section>;
   return <>
     {archived ? <button className="btn secondary" disabled={busy} onClick={() => void onArchive(false)}>Bring back</button>
       : <button className="btn secondary" disabled={busy} onClick={() => setConfirming("archive")}>Archive</button>}
-    <button className="btn secondary card-admin-danger" disabled={busy} onClick={() => setConfirming("delete")}>Delete permanently</button>
+    <button className="btn secondary card-admin-danger" disabled={busy} onClick={() => setConfirming("delete")}>Delete</button>
   </>;
 }
 

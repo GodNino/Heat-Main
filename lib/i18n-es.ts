@@ -1404,6 +1404,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(.+) \(CC\)$/, m => `${translateCore(m[1]) ?? m[1]} (CC)`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
+  // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.
+  [/^Delete (.+)\?$/, m => `¿Eliminar ${m[1]}?`],
 ];
 
 const UPPER = new Map<string, string>();
