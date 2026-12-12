@@ -919,6 +919,7 @@ const PHRASES: Record<string, string> = {
   "Confirm archiving": "Confirmar que quieres archivar",
   "It comes off the menu for the team: library, search, allergy check, study, quizzes, Tutor and pre-shift. Its photo, video, quiz and everyone's scores are kept. You can bring it back any time from Archived.": "Sale del menú para el equipo: biblioteca, búsqueda, revisión de alergias, estudio, quizzes, Tutor y pre-shift. Se guardan su foto, video, quiz y los puntajes de todos. Puedes recuperarlo cuando quieras desde Archivados.",
   "Archived: the team doesn't see this dish. Bring it back to put it on the menu again.": "Archivado: el equipo no ve este plato. Recupéralo para volver a ponerlo en el menú.",
+  "servings": "porciones",
   "Opening the PDF…": "Abriendo el PDF…", "This PDF couldn't be shown here. Tap Download to open it.": "Este PDF no se puede mostrar aquí. Toca Descargar para abrirlo.",
   // Event form: card names.
   "The event": "El evento", "Bar, setup and notes": "Bar, montaje y notas",
@@ -1011,6 +1012,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(.+) is back on the menu\.$/, m => `${m[1]} volvió al menú.`],
   [/^(.+) · Archived (.+) · quiz and scores kept$/, m => `${m[1]} · Archivado ${m[2]} · quiz y puntajes guardados`],
   [/^This can't be undone\. It also erases everyone's quiz scores and study history for this dish, its quiz, study assignments and pre-shift board entries\.( If it's seasonal, archive it instead\.)?$/, m => `No se puede deshacer. También borra los puntajes y el historial de estudio de todos para este plato, su quiz, las asignaciones de estudio y las entradas del pre-shift.${m[1] ? " Si es de temporada, mejor archívalo." : ""}`],
+  [/^Folder: (.+)$/, m => `Carpeta: ${m[1]}`],
   // Files: PDFs drawn page by page.
   [/^Page (\d+) of (\d+)…$/, m => `Página ${m[1]} de ${m[2]}…`],
   [/^Showing the first (\d+) of (\d+) pages\. Tap Download to see the rest\.$/, m => `Se muestran las primeras ${m[1]} de ${m[2]} páginas. Toca Descargar para ver el resto.`],

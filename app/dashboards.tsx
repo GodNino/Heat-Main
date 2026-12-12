@@ -98,7 +98,7 @@ function WeeksChart({weeks, unit}: {weeks: Week[]; unit: "team" | "me"}) {
   </figure>;
 }
 
-export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, onOpenSchedule, onOpenReports, onAssignStudy, today}: {onAssignStudy?: () => void; restaurantId: string; restaurantName: string; onOpenMember: (id: string) => void; onOpenSchedule?: () => void; onOpenReports?: () => void; today?: ReactNode}) {
+export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, onOpenSchedule, onOpenReports, onAssignStudy, today, jump, onJumped}: {jump?: OpsView | null; onJumped?: () => void; onAssignStudy?: () => void; restaurantId: string; restaurantName: string; onOpenMember: (id: string) => void; onOpenSchedule?: () => void; onOpenReports?: () => void; today?: ReactNode}) {
   const {labelFor} = useTaxonomy();
   // The read-only previews supply sample training numbers only; operations need a real restaurant.
   const sample = useContext(DashboardSource);
@@ -109,6 +109,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
   // One part at a time: Today first when the page brings it, then Labor and Service from the schedule
   // and reports, and Training from the quizzes.
   const [view, setView] = useState<OpsView | "today">(today ? "today" : "week");
+  useEffect(() => { if (jump) { setView(jump); onJumped?.(); } }, [jump, onJumped]);
   const [showAllReview, setShowAllReview] = useState(false);
   if (libraries.error) return <p className="panel p-5 muted">{"The training numbers need database update 079. Ask whoever set up HEAT to apply it."}</p>;
   // Older sample rows have one "needs_review" count: read it as low scores.
