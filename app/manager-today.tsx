@@ -299,7 +299,7 @@ export function BeforeShiftCard({restaurantId, onOpen, onOpenSchedule}: {restaur
   const later = up.later && <p className="bs-later">{up.later.opens !== null ? `Next: ${up.later.name} · opens ${clockOf(up.later.opens)}. Its own three steps come after ${up.name.toLowerCase()}.` : `Next: ${up.later.name}. Its own three steps come after ${up.name.toLowerCase()}.`}</p>;
   if (!up.shifts.length) return <section className="panel needs before-shift" aria-label="Before the shift">
     <div className="needs-head"><p className="section-chip">Before the shift</p></div>
-    <p className="bs-when"><b>{up.name}</b></p>
+    <p className="bs-when"><b>{up.name}</b>{when.slice(up.name.length)}</p>
     <p className="needs-empty">{`Nobody is on the schedule for ${up.name.toLowerCase()} yet. Pre-shift, sections and side work go to the people working, so publish the schedule first.`}</p>
     <button type="button" className="btn bs-open" onClick={onOpenSchedule}>Open the schedule</button>
   </section>;
