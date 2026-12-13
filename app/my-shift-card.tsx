@@ -10,12 +10,14 @@ type Plan = {service: string; rows: FloorRow[]; posted_at?: string | null};
 type Mine = {title: string; phase: "opening" | "during" | "closing"; done_at: string | null; shift_id: string};
 type Shift = {id: string; label: string};
 
-export function MyShiftCard({restaurantId, userId: given, onOpen}: {restaurantId: string; userId?: string; onOpen?: () => void}) {
+/** Today's floor and side work for one person: what MyShiftCard shows, also used by the Today card on Home.
+ *  `ready` turns true once loaded; `service` is null when nothing was sent for them today. */
+export function useMyShift(restaurantId: string, given?: string) {
   const [userId, setUserId] = useState(given ?? "");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [mine, setMine] = useState<Mine[]>([]);
-  const [showFloor, setShowFloor] = useState(false);
+  const [ready, setReady] = useState(false);
   useEffect(() => { if (!given && supabase) void supabase.auth.getUser().then(({data}) => setUserId(data.user?.id ?? "")); }, [given]);
   useEffect(() => {
     if (!supabase || !userId) return;
@@ -33,6 +35,7 @@ export function MyShiftCard({restaurantId, userId: given, onOpen}: {restaurantId
       setPlans(((floor.data ?? []) as Plan[]).map(p => p.posted_at ? p : {...p, rows: p.rows.filter(r => !r.tables)}));
       setShifts((posted.data ?? []) as Shift[]);
       setMine((jobs.data ?? []) as Mine[]);
+      setReady(true);
     })();
     return () => { live = false; };
   }, [restaurantId, userId]);
@@ -40,13 +43,21 @@ export function MyShiftCard({restaurantId, userId: given, onOpen}: {restaurantId
   // The service this person is on: the one where they have a row or jobs, tonight's first.
   const order = defaultService() === "Dinner" ? ["Dinner", "Lunch", "Brunch"] : [defaultService(), ...["Brunch", "Lunch", "Dinner"].filter(s => s !== defaultService())];
   const service = order.find(s => plans.some(p => p.service === s && p.rows.some(r => r.server_id === userId || r.sa.some(h => h.id === userId)))
-    || mine.some(m => shifts.find(x => x.id === m.shift_id)?.label === s));
-  if (!userId || !service) return null;
-  const plan = plans.find(p => p.service === service);
+    || mine.some(m => shifts.find(x => x.id === m.shift_id)?.label === s)) ?? null;
+  const plan = service ? plans.find(p => p.service === service) : undefined;
   const row = plan?.rows.find(r => r.server_id === userId || r.sa.some(h => h.id === userId));
   const asServer = row?.server_id === userId;
   const sectionsAsSA = plan?.rows.filter(r => r.sa.some(h => h.id === userId)).map(r => r.section).filter(Boolean) ?? [];
-  const jobs = mine.filter(m => shifts.find(x => x.id === m.shift_id)?.label === service);
+  const jobs = service ? mine.filter(m => shifts.find(x => x.id === m.shift_id)?.label === service) : [];
+  // The section line people read first: "Section 3", "Sections 2/3" for an S.A., or "No section".
+  const section = row ? (asServer ? (row.section ? `Section ${row.section}` : "No section") : (sectionsAsSA.length ? (sectionsAsSA.every(n => /^\d+$/.test(n)) ? `Sections ${sectionsAsSA.join("/")}` : sectionsAsSA.join(" · ")) : "No section")) : "";
+  return {ready: ready && !!userId, userId, service, plan, row, asServer, section, jobs};
+}
+
+export function MyShiftCard({restaurantId, userId: given, onOpen}: {restaurantId: string; userId?: string; onOpen?: () => void}) {
+  const {userId, service, plan, row, asServer, section, jobs} = useMyShift(restaurantId, given);
+  const [showFloor, setShowFloor] = useState(false);
+  if (!userId || !service) return null;
   const opening = jobs.filter(j => j.phase === "opening");
   const during = jobs.filter(j => j.phase === "during");
   const closing = jobs.filter(j => j.phase === "closing");
@@ -54,7 +65,7 @@ export function MyShiftCard({restaurantId, userId: given, onOpen}: {restaurantId
   return <section className="panel my-shift mb-4" aria-label="My shift">
     <p className="eyebrow muted">{`My shift · ${service}`}</p>
     {row && <div className="my-shift-floor">
-      <b>{asServer ? (row.section ? `Section ${row.section}` : "No section") : (sectionsAsSA.length ? (sectionsAsSA.every(n => /^\d+$/.test(n)) ? `Sections ${sectionsAsSA.join("/")}` : sectionsAsSA.join(" · ")) : "No section")}</b>
+      <b>{section}</b>
       {asServer && row.where && <span className="muted" data-no-translate>{row.where}</span>}
       <span className="muted">{asServer ? (row.sa.length ? `S.A.: ${helpers(row.sa)}` : "No S.A. assigned") : `Server: ${row.server_name || "Team member"}`}</span>
     </div>}

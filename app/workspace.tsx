@@ -74,7 +74,6 @@ import { Story } from "./story";
 import { Checklists } from "./checklists";
 import { Tutor, TutorProgress } from "./tutor";
 import { Assistant } from "./assistant";
-import { MyShiftCard } from "./my-shift-card";
 import { Locations, setUpLibraries, type Organization } from "./locations";
 import { BrandDashboard, ManagerDashboard, MyActivity } from "./dashboards";
 import { Tour, tourSeen, tourSteps } from "./tour";
@@ -87,7 +86,7 @@ import { DishMedia, DishVideoEditor } from "./dish-video";
 import { EmailInvites } from "./email-invites";
 import { Files } from "./files";
 import { PositionChips, samePosition } from "./position-chips";
-import { Events, NextEventCard } from "./events";
+import { Events } from "./events";
 import { DishPicker } from "./dish-picker";
 import { TeamChat, useChatUnread } from "./team-chat";
 import { MyWeek, Schedule, ShiftChangesWaiting, type ScheduleTab } from "./schedule";
@@ -2614,7 +2613,7 @@ function Workspace({
             </section>;
           })() : view === "home" ? (
               <section>
-                {!isManager ? <EmployeeHome key={restaurant.id} waiting={<><ShiftChangesWaiting key={`waiting-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => openSchedule("mine")} setMessage={setMessage} />{!user.is_anonymous && <NextEventCard key={`event-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => navigate("events")} />}</>} schedule={<><NotificationSwitch variant="card" /><MyWeek key={`week-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => navigate("schedule")} /><MyShiftCard key={`shift-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => navigate("checklists")} /></>} onProgress={() => navigate("progress")} onChecklists={() => navigate("checklists")} restaurantId={restaurant.id} canDownloadBoard={can("preshift")} restaurantName={restaurant.name} onFocusQuiz={item => {navigate("library", "All", contentTypeOf(item));setDetailItem(item);setQuizEditing(false);setQuizItem(item);}} onBoardItem={item => {navigate("library", "All", contentTypeOf(item));setCameFrom({view: "home", label: "Pre-shift board"});openCard(item);}} user={user} items={items} progress={quizProgress} loading={itemsLoading || progressLoading} error={progressError || error} onRetry={() => {void loadItems();void loadProgress();}} onStudy={(item, mode) => {if(item && mode === "list"){setStudyType(CONTENT_TYPES.find(type => items.some(other => contentTypeOf(other) === type && !takenIds.has(other.id))) ?? "food");navigate("tostudy");return;}navigate("library", item ? categoryOf(item) : "All", item ? contentTypeOf(item) : "food");setHideTaken(false);if(item)setQuery(item.name);}} /> : null}
+                {!isManager ? <EmployeeHome key={restaurant.id} waiting={<><ShiftChangesWaiting key={`waiting-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => openSchedule("mine")} setMessage={setMessage} /></>} schedule={<NotificationSwitch variant="card" />} onSchedule={() => openSchedule("mine")} onEvents={() => navigate("events")} onProgress={() => navigate("progress")} onChecklists={() => navigate("checklists")} restaurantId={restaurant.id} canDownloadBoard={can("preshift")} restaurantName={restaurant.name} onFocusQuiz={item => {navigate("library", "All", contentTypeOf(item));setDetailItem(item);setQuizEditing(false);setQuizItem(item);}} onBoardItem={item => {navigate("library", "All", contentTypeOf(item));setCameFrom({view: "home", label: "Pre-shift board"});openCard(item);}} user={user} items={items} progress={quizProgress} loading={itemsLoading || progressLoading} error={progressError || error} onRetry={() => {void loadItems();void loadProgress();}} onStudy={(item, mode) => {if(item && mode === "list"){setStudyType(CONTENT_TYPES.find(type => items.some(other => contentTypeOf(other) === type && !takenIds.has(other.id))) ?? "food");navigate("tostudy");return;}navigate("library", item ? categoryOf(item) : "All", item ? contentTypeOf(item) : "food");setHideTaken(false);if(item)setQuery(item.name);}} /> : null}
               </section>
             ) : view === "allergy" ? <AllergyView key={restaurant.id} items={items} loading={itemsLoading} refresh={loadItems} shift={shiftFlags} restaurantName={restaurant.name} memory={allergyPick} onMemory={setAllergyPick} onOpen={item => {allergyScroll.current = window.scrollY; setContentType(contentTypeOf(item)); setCameFrom({view: "allergy", label: "Allergy"}); openCard(item);}} /> : <>
                 {/* The switch below already says which library you are in, in coral.

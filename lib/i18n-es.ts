@@ -940,6 +940,15 @@ const PHRASES: Record<string, string> = {
   "Least covered first. Staff only: managers aren't counted. Tap a name to open their progress in Team.": "Primero quien menos ha cubierto. Solo el personal: los managers no cuentan. Toca un nombre para ver su progreso en Equipo.",
   "Nobody on the staff yet. Invite your team from Team.": "Todavía no hay personal. Invita a tu equipo desde Equipo.",
   "The training numbers need database update 079. Ask whoever set up HEAT to apply it.": "Los números de entrenamiento necesitan la actualización 079 de la base de datos. Pídele a quien configuró HEAT que la aplique.",
+  // ── Home: the Today card and the Study and My progress blocks (Dec 13) ──
+  "My section": "Mi sección", "Not sent yet": "Aún no enviado",
+  "You’ll get a notification as soon as your manager posts them.": "Te llegará una notificación en cuanto tu manager lo publique.",
+  "Read today’s pre-shift": "Leer el pre-turno de hoy", "Next shift": "Próximo turno", "See my schedule": "Ver mi horario",
+  "This morning": "Esta mañana", "This afternoon": "Esta tarde", "Study": "Estudiar", "Updated": "Actualizado",
+  "Changed by your manager": "Tu manager lo cambió", "Start reviewing": "Empezar a repasar", "Explore the menu": "Explorar el menú",
+  "You’ve reached the review target on every item.": "Llegaste a la meta en todos los platos.", 
+  "Goal 80%": "Meta 80%", "See my progress": "Ver mi progreso",
+  "Completion counts finished quizzes. The goal is 80% or better on each one. Accuracy and anything to review are in My progress.": "El avance cuenta los quizzes terminados. La meta es 80% o más en cada uno. La precisión y lo que hay que repasar están en Mi progreso.",
 };
 
 // Allergens and dietary words: managers type these, and they're the same words in any kitchen,
@@ -1005,6 +1014,14 @@ const afterMeal = (meal: string) => ({lunch: "del almuerzo", brunch: "del brunch
 const TIME_RE = "(\\d{1,2}:\\d{2} [AP]M)";
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Home, Today card and Study (Dec 13).
+  [/^Hi (.+)$/, m => `Hola, ${m[1]}`],
+  [/^Starts in (?:(\d+) h )?(\d+) min$/, m => `Empieza en ${m[1] ? `${m[1]} h ` : ""}${m[2]} min`],
+  [/^(\d+) to review$/, m => `${m[1]} por repasar`],
+  [/^See all (\d+) to review$/, m => `Ver los ${m[1]} por repasar`],
+  [/^(\d+) of (\d+) right$/, m => `${m[1]} de ${m[2]} bien`],
+  [/^Pick up where you left off: (\d+) still to learn\.$/, m => `Sigue donde lo dejaste: faltan ${m[1]}.`],
+  [/^(.+) BEO$/, m => `BEO de ${m[1]}`],
   // Learning progress on Home and My progress (Dec 12): the numbers vary, so these are patterns.
   [/^Welcome, (.+)$/, m => `Te damos la bienvenida, ${m[1]}`],
   [/^(\d+)% accuracy$/, m => `${m[1]}% de precisión`],
