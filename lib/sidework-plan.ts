@@ -13,7 +13,7 @@ import { worksService, type ServiceSettings, type Services } from "./services.ts
 export type Phase = "opening" | "during" | "closing";
 export type Role = "server" | "sa";
 export type Who = "one" | "all" | "closer";
-export type RuledJob = {id: string; name: string; group_name: string; steps: string[]; sort_order: number; phase: Phase | null; role: Role | null; who: Who; days: number[]};
+export type RuledJob = {id: string; name: string; group_name: string; steps: string[]; sort_order: number; phase: Phase | null; role: Role | null; who: Who; days: number[]; due_by?: string | null};
 export type OnShift = {user_id: string; name: string; shift_position: string; starts_at: string};
 export type PlannedJob = {job: RuledJob; user_id: string | null; phase: Phase};
 // A job someone was given on an earlier day (checklist_assignments), for the rotation.

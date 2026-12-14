@@ -29,7 +29,7 @@ export function useMyShift(restaurantId: string, given?: string) {
         supabase!.from("checklist_shifts").select("id, label").eq("restaurant_id", restaurantId).eq("shift_date", today).neq("status", "draft"),
       ]);
       const ids = ((posted.data ?? []) as Shift[]).map(s => s.id);
-      const jobs = ids.length ? await supabase!.from("checklist_assignments").select("title, phase, done_at, shift_id").in("shift_id", ids).eq("user_id", userId).not("phase", "is", null).order("sort_order") : {data: []};
+      const jobs = ids.length ? await supabase!.from("checklist_assignments").select("title, phase, done_at, shift_id").in("shift_id", ids).eq("user_id", userId).is("removed_at", null).not("phase", "is", null).order("sort_order") : {data: []};
       if (!live) return;
       // Sections drawn on the floor map (059) show only once the manager has sent them.
       setPlans(((floor.data ?? []) as Plan[]).map(p => p.posted_at ? p : {...p, rows: p.rows.filter(r => !r.tables)}));

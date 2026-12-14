@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, Plus, X } from "lucide-react";
 import type { OnShift, Phase, Role } from "@/lib/sidework-plan";
-import { PHASE_TITLES, doorsOpenIn, isLate, phaseNow, phaseTime } from "@/lib/sidework-times";
+import { PHASE_TITLES, doorsOpenIn, isLate, ownTime, phaseNow, phaseTime } from "@/lib/sidework-times";
 import type { BoardJob, TonightSidework } from "./floor-sections";
 
 type Pick = {key: string} | {phase: Phase} | null;
@@ -29,6 +29,8 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
   // "Someone else on tonight" opened.
   const [showOthers, setShowOthers] = useState(false);
   const [problem, setProblem] = useState("");
+  // Someone already started or finished this job: Remove asks first (082).
+  const [confirm, setConfirm] = useState<{key: string; user_id: string; done: boolean} | null>(null);
   const [busy, setBusy] = useState(false);
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -55,22 +57,33 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
     const hs = sidework.holders(c.key);
     const done = hs.length > 0 && hs.every(h => h.done);
     const started = hs.some(h => h.done || h.stepsDone > 0);
-    const late = hs.length > 0 && isLate(c.phase, done, opens, now, today);
+    const late = hs.length > 0 && isLate(c.phase, done, opens, now, today, c.dueBy);
     return {hs, done, started, late};
   };
   const detailOf = (c: BoardJob) => {
     const {hs, done, late} = stateOf(c);
-    if (!sent) return c.oneOff ? "Just tonight" : c.who === "both" ? "Servers and S.A.s" : c.steps ? `${c.steps} steps` : c.who === "sa" ? "S.A." : "";
+    const own = ownTime(c.phase, opens, c.dueBy);
+    if (!sent) return [c.oneOff ? "Just tonight" : c.who === "both" ? "Servers and S.A.s" : c.steps ? `${c.steps} steps` : c.who === "sa" ? "S.A." : "", own].filter(Boolean).join(" · ");
     if (!hs.length) return "Nobody has it";
     if (done) return `${hs.map(h => short(h.user_id)).join(", ")} · done`;
     const h = hs.find(x => !x.done)!;
     const where = h.stepsDone ? (c.steps ? `${h.stepsDone} of ${c.steps} steps` : "started") : "not started";
-    return `${short(h.user_id)} · ${where}${late ? " · late" : ""}`;
+    return `${short(h.user_id)} · ${where}${late ? " · late" : own ? ` · ${own}` : ""}`;
   };
 
   async function give(c: BoardJob, id: string) {
     setProblem("");
+    const h = sidework.holders(c.key).find(x => x.user_id === id);
+    if (sent && h && (h.done || h.stepsDone > 0)) { setConfirm({key: c.key, user_id: id, done: h.done}); return; }
+    setConfirm(null);
     await sidework.toggle(c, id);
+  }
+  async function remove(c: BoardJob) {
+    if (!confirm) return;
+    setBusy(true);
+    await sidework.toggle(c, confirm.user_id, true);
+    setBusy(false);
+    setConfirm(null);
   }
   async function addNew(phase: Phase) {
     if (busy || !newName.trim() || !newFor) return;
@@ -80,7 +93,7 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
     if (said) { setProblem(said); return; }
     setNewName(""); setNewFor(""); setEveryDay(false); setPick(null);
   }
-  const openPick = (next: Pick) => { setProblem(""); setNewName(""); setNewFor(""); setEveryDay(false); setShowOthers(false); setPick(next); };
+  const openPick = (next: Pick) => { setProblem(""); setConfirm(null); setNewName(""); setNewFor(""); setEveryDay(false); setShowOthers(false); setPick(next); };
   // A job saved every day is for servers or S.A.s; it starts on the picked person's (S.A.s for anyone else).
   const pickFor = (id: string) => { setNewFor(id); setNewRole(servers.some(p => p.user_id === id) ? "server" : "sa"); };
 
@@ -119,6 +132,12 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
       {people.length ? people.map(p => personRow(p, holders.includes(p.user_id), () => void give(c, p.user_id), "checkbox", true))
         : !others.length && <p className="muted text-sm">Nobody is on the schedule for tonight yet.</p>}
       {othersBlock(id => holders.includes(id), id => void give(c, id), "checkbox", true, "Just for this job, tonight.")}
+      {confirm?.key === c.key && <div className="swj-confirm" role="alert">
+        <p><b data-no-translate>{short(confirm.user_id)}</b>{confirm.done ? " already finished this job. Remove it anyway?" : " already started this job. Remove it anyway?"}</p>
+        <p className="swj-note">It comes off their list. History keeps it, marked removed by you.</p>
+        <div className="swj-confirm-row"><button type="button" className="btn secondary" disabled={busy} onClick={() => setConfirm(null)}>Keep it</button>
+          <button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => void remove(c)}>{busy ? "Removing…" : "Remove"}</button></div>
+      </div>}
       {problem && <p className="tn-sw-err" role="alert">{problem}</p>}
       <button type="button" className="btn secondary swj-done" onClick={() => setPick(null)}>Done</button>
     </div>;

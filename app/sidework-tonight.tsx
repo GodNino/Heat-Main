@@ -19,13 +19,13 @@ import { DayPill } from "./day-pill";
 import { FloorSections, type TonightJob, type TonightSidework } from "./floor-sections";
 import { notify } from "./notifications";
 
-type Sent = {id: string; title: string; user_id: string | null; phase: Phase; done_at: string | null; job_id: string | null; steps_done: number[]};
+type Sent = {id: string; title: string; user_id: string | null; phase: Phase; done_at: string | null; job_id: string | null; steps_done: number[]; removed_at?: string | null};
 // One person on one job: saved (key is its row id) or only on this screen (key starts with "draft-").
 type Line = {key: string; title: string; user_id: string; phase: Phase; jobId: string | null; started?: boolean};
 // A job someone can be given: a saved job for their role and weekday, or a job only the assignments still name.
-type Card = {key: string; title: string; phase: Phase; jobId: string | null; running?: boolean; oneOff?: boolean};
+type Card = {key: string; title: string; phase: Phase; jobId: string | null; running?: boolean; oneOff?: boolean; dueBy?: string | null};
 
-const JOB_COLUMNS = "id, name, group_name, steps, sort_order, phase, role, who, days";
+const JOB_COLUMNS = "id, name, group_name, steps, sort_order, phase, role, who, days, due_by";
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
 
 export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; onOpenSchedule?: () => void}) {
@@ -42,6 +42,8 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   const [shiftId, setShiftId] = useState<string | null>(null);
   const [sentAt, setSentAt] = useState<string | null>(null);
   const [sent, setSent] = useState<Sent[]>([]);
+  // Sent tonight even if every job was removed since (082): the board stays in its sent state.
+  const [anySent, setAnySent] = useState(false);
   // What the manager has given out on this screen, before it's sent.
   const [draft, setDraft] = useState<Line[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,12 +94,14 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
       setShiftId(shiftRow?.id ?? null);
       let given: Sent[] = [];
       if (shiftRow) {
-        const a = await supabase.from("checklist_assignments").select("id, title, user_id, phase, done_at, job_id, steps_done").eq("shift_id", shiftRow.id).not("phase", "is", null).order("sort_order");
+        const a = await supabase.from("checklist_assignments").select("id, title, user_id, phase, done_at, job_id, steps_done, removed_at").eq("shift_id", shiftRow.id).not("phase", "is", null).order("sort_order");
         if (a.error) throw a.error;
         given = (a.data ?? []) as Sent[];
       }
-      setSent(given);
+      // A removed job (082) stays in the table for the record, but not on tonight's board.
+      setSent(given.filter(g => !g.removed_at));
       setSentAt(given.length ? shiftRow?.posted_at ?? null : null);
+      setAnySent(given.length > 0);
       setDraft([]);
     } catch (e) { setError(explain(e)); }
     finally { setLoading(false); }
@@ -111,7 +115,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     void (async () => {
       const shift = await supabase!.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", localDate(before)).eq("label", service).maybeSingle();
       const id = (shift.data as {id: string} | null)?.id;
-      const rows = id ? await supabase!.from("checklist_assignments").select("title, user_id, job_id").eq("shift_id", id).not("phase", "is", null) : {data: []};
+      const rows = id ? await supabase!.from("checklist_assignments").select("title, user_id, job_id").eq("shift_id", id).not("phase", "is", null).is("removed_at", null) : {data: []};
       if (!live) return;
       const map: Record<string, string[]> = {};
       for (const r of (rows.data ?? []) as {title: string; user_id: string | null; job_id: string | null}[]) {
@@ -126,7 +130,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
 
   const people = useMemo(() => peopleIn(service, working, roles), [working, service, roles]);
   const roleOfPerson = (id: string) => roleOf(working.find(p => p.user_id === id)?.shift_position ?? "", roles);
-  const isSent = sent.length > 0;
+  const isSent = sent.length > 0 || anySent;
   const lines: Line[] = isSent
     ? sent.filter(s => s.user_id).map(s => ({key: s.id, title: s.title, user_id: s.user_id!, phase: s.phase, jobId: s.job_id, started: !!s.done_at || s.steps_done.length > 0}))
     : draft;
@@ -138,7 +142,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     if (role !== "server" && role !== "sa") return [];
     const cards: Card[] = jobs.filter(j => j.phase && (j.role === role || j.phase === "during") && (!j.days?.length || j.days.includes(weekday)))
       .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
-      .map(j => ({key: j.id, title: j.name, phase: j.phase!, jobId: j.id}));
+      .map(j => ({key: j.id, title: j.name, phase: j.phase!, jobId: j.id, dueBy: j.due_by ?? null}));
     for (const task of running) if (!cards.some(c => c.title === task)) cards.push({key: `title-${task}`, title: task, phase: "during", jobId: null, running: true});
     for (const l of lines) {
       const key = l.jobId ?? `title-${l.title}`;
@@ -170,11 +174,19 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     setSent(s => [...s, made.data as Sent]);
   }
 
-  // Take one person off a job. A job someone already started stays theirs.
-  async function takeOff(line: Line) {
+  // Take one person off a job. A job nobody started is simply deleted. One they already started or finished is
+  // only taken off when the manager said Remove: it's kept for the record, marked removed by them (082).
+  async function takeOff(line: Line, remove = false) {
     setError("");
-    if (line.started) { setError("They already started this job, so it can't be taken off."); return; }
+    if (line.started && !remove) { setError("They already started this job. Tap Remove to take it off anyway."); return; }
     if (!isSent) { setDraft(d => d.filter(l => l.key !== line.key)); return; }
+    if (line.started) {
+      const me = (await supabase!.auth.getUser()).data.user?.id ?? null;
+      const marked = await supabase!.from("checklist_assignments").update({removed_at: new Date().toISOString(), removed_by: me}).eq("id", line.key);
+      if (marked.error) { setError(/removed_/.test(marked.error.message) ? "Removing a started job needs database update 082." : explain(marked.error)); return; }
+      setSent(s => s.filter(a => a.id !== line.key));
+      return;
+    }
     const gone = await supabase!.from("checklist_assignments").delete().eq("id", line.key);
     if (gone.error) { setError(explain(gone.error)); return; }
     setSent(s => s.filter(a => a.id !== line.key));
@@ -190,7 +202,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     const shift = await supabase.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", localDate(before)).eq("label", service).maybeSingle();
     if (shift.error) { setError(explain(shift.error)); return 0; }
     if (!shift.data) return 0;
-    const a = await supabase.from("checklist_assignments").select("title, user_id, phase, job_id").eq("shift_id", (shift.data as {id: string}).id).not("phase", "is", null).order("sort_order");
+    const a = await supabase.from("checklist_assignments").select("title, user_id, phase, job_id").eq("shift_id", (shift.data as {id: string}).id).not("phase", "is", null).is("removed_at", null).order("sort_order");
     if (a.error) { setError(explain(a.error)); return 0; }
     const here = new Set(people.map(p => p.user_id));
     const taken = new Set(lines.map(keyOfLine));
@@ -262,7 +274,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     return "";
   }
 
-  const asJob = (c: Card): TonightJob => ({key: c.key, title: c.title, phase: c.phase});
+  const asJob = (c: Card): TonightJob => ({key: c.key, title: c.title, phase: c.phase, dueBy: c.dueBy ?? null});
   const serverKeys = new Set(cardsOf("server").map(c => c.key)), saKeys = new Set(cardsOf("sa").map(c => c.key));
   const order: Phase[] = ["opening", "during", "closing"];
   const stepsOf = (c: Card) => { const job = jobs.find(j => j.id === c.jobId); return job ? realSteps(job.name, job.steps).length : 0; };
@@ -279,9 +291,9 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     opens: opensAt(new Date(`${day}T12:00:00`), service, roles),
     jobsFor: () => allCards.map(asJob),
     given: userId => allCards.filter(c => lines.some(l => keyOfLine(l) === c.key && l.user_id === userId)).map(asJob),
-    toggle: async (job, userId) => {
+    toggle: async (job, userId, remove) => {
       const line = lines.find(l => keyOfLine(l) === job.key && l.user_id === userId);
-      if (line) return takeOff(line);
+      if (line) return takeOff(line, remove);
       const card = allCards.find(c => c.key === job.key);
       if (card) await giveTo(card, userId);
     },

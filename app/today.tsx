@@ -98,7 +98,7 @@ export function TodayStatus({restaurantId, canPreshift, canReports, onPreshift, 
         try {
           const shifts = await db.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", localDay());
           if (shifts.error || !shifts.data?.length) {if (alive) setSide({total: 0, done: 0});return;}
-          const jobs = await db.from("checklist_assignments").select("done_at").in("shift_id", shifts.data.map(row => row.id as string));
+          const jobs = await db.from("checklist_assignments").select("done_at").in("shift_id", shifts.data.map(row => row.id as string)).is("removed_at", null);
           const rows = jobs.error ? [] : (jobs.data ?? []) as {done_at: string | null}[];
           if (alive) setSide({total: rows.length, done: rows.filter(row => !!row.done_at).length});
         } catch {if (alive) setSide({total: 0, done: 0});}

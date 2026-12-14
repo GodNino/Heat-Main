@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { readServices, serviceAt, type ServiceSettings } from "@/lib/services";
-import { PHASE_TITLES, doorsOpenIn, isLate, opensAt, phaseNow, phaseTime, realSteps } from "@/lib/sidework-times";
+import { PHASE_TITLES, doorsOpenIn, isLate, opensAt, ownTime, phaseNow, phaseTime, realSteps } from "@/lib/sidework-times";
 import type { Phase } from "@/lib/sidework-plan";
 import { Notice } from "./ui";
 import { FloorTable, helpers, localDate } from "./floor-plan";
@@ -19,7 +19,7 @@ import { useMyShift } from "./my-shift-card";
 import { clock, markSeen } from "./checklist-mine";
 
 type Shift = {id: string; label: string};
-type Job = {id: string; shift_id: string; title: string; steps: string[]; steps_done: number[]; done_at: string | null; note: string; phase: Phase | null; sort_order: number};
+type Job = {id: string; shift_id: string; title: string; steps: string[]; steps_done: number[]; done_at: string | null; note: string; phase: Phase | null; sort_order: number; job_id?: string | null};
 const MEALS = ["Brunch", "Lunch", "Dinner"];
 const REFRESH_MS = 30000;
 
@@ -28,6 +28,8 @@ export function MySidework({restaurantId}: {restaurantId: string}) {
   const [first, setFirst] = useState("");
   const [settings, setSettings] = useState<ServiceSettings>({});
   const [shifts, setShifts] = useState<Shift[]>([]);
+  // A Before service job's own Due by time from Setup (082), by saved job id.
+  const [dueBys, setDueBys] = useState<Record<string, string | null>>({});
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -57,11 +59,14 @@ export function MySidework({restaurantId}: {restaurantId: string}) {
       const list = ((today.data ?? []) as Shift[]).sort((a, b) => MEALS.indexOf(a.label) - MEALS.indexOf(b.label));
       setShifts(list);
       if (list.length && id) {
-        const mine = await supabase.from("checklist_assignments").select("id, shift_id, title, steps, steps_done, done_at, note, phase, sort_order")
-          .in("shift_id", list.map(s => s.id)).eq("user_id", id).order("sort_order");
+        const mine = await supabase.from("checklist_assignments").select("id, shift_id, title, steps, steps_done, done_at, note, phase, sort_order, job_id")
+          .in("shift_id", list.map(s => s.id)).eq("user_id", id).is("removed_at", null).order("sort_order");
         if (mine.error) throw mine.error;
         const found = (mine.data ?? []) as Job[];
         setJobs(found);
+        const ids = [...new Set(found.map(j => j.job_id).filter((x): x is string => !!x))];
+        if (ids.length) void supabase.from("checklist_jobs").select("id, due_by").in("id", ids)
+          .then(({data, error}) => setDueBys(error ? {} : Object.fromEntries(((data ?? []) as {id: string; due_by: string | null}[]).map(r => [r.id, r.due_by]))));
         // Opening Side work counts as having seen your jobs (the "new" cue on Home goes away).
         markSeen(restaurantId, id, found.map(j => j.id));
       } else setJobs([]);
@@ -161,8 +166,9 @@ export function MySidework({restaurantId}: {restaurantId: string}) {
         {group.map(job => {
           const steps = realSteps(job.title, job.steps);
           const expanded = open === job.id;
-          const late = isLate(phaseOf(job), !!job.done_at, opens, now, true);
-          const detail = job.done_at ? `Done ${clock(job.done_at)}` : steps.length ? `${job.steps_done.length} of ${steps.length} steps` : "";
+          const dueBy = job.job_id ? dueBys[job.job_id] : null;
+          const late = isLate(phaseOf(job), !!job.done_at, opens, now, true, dueBy);
+          const detail = job.done_at ? `Done ${clock(job.done_at)}` : [ownTime(phaseOf(job), opens, dueBy), steps.length ? `${job.steps_done.length} of ${steps.length} steps` : ""].filter(Boolean).join(" · ");
           return <div key={job.id} className={`msw-job${job.done_at ? " done" : ""}`}>
             <div className="msw-row">
               <button type="button" role="checkbox" aria-checked={!!job.done_at} aria-label={job.done_at ? `${job.title}: done. Tap to undo` : `Mark ${job.title} done`}

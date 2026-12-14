@@ -49,7 +49,7 @@ export function NeedsYou({restaurantId, canPreshift, canSchedule, canTeam, canRe
     void Promise.all([
       quiet(async () => { const {data, error} = await db.from("schedule_shifts").select("user_id,starts_at,ends_at").eq("restaurant_id", restaurantId).eq("published", true).gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()); return error ? [] : (data ?? []) as Facts["shifts"]; }, [] as Facts["shifts"]),
       canPreshift ? quiet(async () => { const {data, error} = await db.rpc("get_preshift_board", {rid: restaurantId}); if (error) return null; const b = (data as {board?: {restaurant_id: string; note: string; entries: unknown[]; focus_item_ids?: string[] | null; focus_item_id?: string | null} | null} | null)?.board; return !!b && b.restaurant_id === restaurantId && (!!b.note?.trim() || !!b.entries?.length || !!b.focus_item_ids?.length || !!b.focus_item_id); }, null) : Promise.resolve(null),
-      canPreshift ? quiet(async () => { const shifts = await db.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", today); if (shifts.error) return null; if (!shifts.data?.length) return 0; const jobs = await db.from("checklist_assignments").select("id", {count: "exact", head: true}).in("shift_id", shifts.data.map(r => r.id as string)); return jobs.error ? null : jobs.count ?? 0; }, null) : Promise.resolve(null),
+      canPreshift ? quiet(async () => { const shifts = await db.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", today); if (shifts.error) return null; if (!shifts.data?.length) return 0; const jobs = await db.from("checklist_assignments").select("id", {count: "exact", head: true}).in("shift_id", shifts.data.map(r => r.id as string)).is("removed_at", null); return jobs.error ? null : jobs.count ?? 0; }, null) : Promise.resolve(null),
       changes,
       // The same rule as the Time off list: upcoming, not yours, on your side (lib/time-off-waiting.ts).
       canSchedule ? quiet(() => countTimeOffWaiting(db, restaurantId), 0) : Promise.resolve(0),
@@ -201,7 +201,7 @@ export function TodayPlan({restaurantId, items, onOpenSchedule}: {restaurantId: 
           const s = await db.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", today);
           if (s.error) return null;
           if (!s.data?.length) return [] as DayJob[];
-          const a = await db.from("checklist_assignments").select("job_id,user_id,done_at").in("shift_id", s.data.map(r => r.id as string));
+          const a = await db.from("checklist_assignments").select("job_id,user_id,done_at").in("shift_id", s.data.map(r => r.id as string)).is("removed_at", null);
           if (a.error) return null;
           const rows = (a.data ?? []) as {job_id: string | null; user_id: string | null; done_at: string | null}[];
           const ids = [...new Set(rows.map(r => r.job_id).filter((x): x is string => !!x))];
@@ -292,7 +292,7 @@ export function BeforeShiftCard({restaurantId, onOpen, onOpenSchedule}: {restaur
         quiet(async () => {
           const s = await db.from("checklist_shifts").select("id,posted_at").eq("restaurant_id", restaurantId).eq("shift_date", today).eq("label", up.name).maybeSingle();
           if (s.error || !s.data) return null;
-          const a = await db.from("checklist_assignments").select("done_at").eq("shift_id", s.data.id).not("phase", "is", null).not("user_id", "is", null);
+          const a = await db.from("checklist_assignments").select("done_at").eq("shift_id", s.data.id).not("phase", "is", null).not("user_id", "is", null).is("removed_at", null);
           const rows = (a.data ?? []) as {done_at: string | null}[];
           return {at: (s.data as {posted_at: string | null}).posted_at, jobs: rows.length, done: rows.filter(r => r.done_at).length};
         }, null),

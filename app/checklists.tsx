@@ -16,25 +16,26 @@ import { SideworkLists, mainList, type SideworkList } from "./floor-plan";
 import { MySidework } from "./my-sidework";
 import { Tonight } from "./sidework-tonight";
 import type { Phase, Role, Who } from "@/lib/sidework-plan";
+import { clockOf, minutesOf } from "@/lib/sidework-times";
 
 // How a job hands itself out (051): when, to which role, one person / everyone / the closer, which weekdays.
-export type Job = {id: string; name: string; group_name: string; steps: string[]; sort_order: number; phase?: Phase | null; role?: Role | null; who?: Who; days?: number[]};
-type Draft = {name: string; steps: string[]; phase: Phase | ""; role: Role; who: Who; days: number[]};
+export type Job = {id: string; name: string; group_name: string; steps: string[]; sort_order: number; phase?: Phase | null; role?: Role | null; who?: Who; days?: number[]; due_by?: string | null};
+type Draft = {name: string; steps: string[]; phase: Phase | ""; role: Role; who: Who; days: number[]; dueBy: string};
 type Tab = "tonight" | "setup" | "today" | "history";
 
-const EMPTY: Draft = {name: "", steps: [""], phase: "", role: "server", who: "one", days: []};
+const EMPTY: Draft = {name: "", steps: [""], phase: "", role: "server", who: "one", days: [], dueBy: ""};
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const TABS: Array<[Tab, string]> = [["tonight", "Tonight"], ["setup", "Setup"], ["history", "History"]];
 // Setup lists the jobs in the order of a shift, the same three parts the team sees on Side work.
 const GROUPS: Array<{phase: Phase; title: string; hint: string}> = [
-  {phase: "opening", title: "Before service", hint: "Due half an hour before the doors open."},
+  {phase: "opening", title: "Before service", hint: "Due half an hour before the doors open, or at the time you set on the job."},
   {phase: "during", title: "During service", hint: "Servers and S.A.s both see these."},
   {phase: "closing", title: "After close", hint: "Once the last tables are done."},
 ];
 const WHEN: Array<[Phase | "", string]> = [["opening", "Before service"], ["during", "During"], ["closing", "After close"], ["", "By hand"]];
 // Under each job: whose it is, which days, and how many steps.
 const whoText = (row: Job) => [row.role === "sa" ? "S.A.s" : "Servers", row.days?.length ? row.days.map(d => WEEKDAYS[d]).join(" ") : "Every day",
-  row.steps.length > 1 ? `${row.steps.length} steps` : ""].filter(Boolean).join(" · ");
+  row.phase === "opening" && minutesOf(row.due_by) !== null ? `by ${clockOf(minutesOf(row.due_by)!)}` : "", row.steps.length > 1 ? `${row.steps.length} steps` : ""].filter(Boolean).join(" · ");
 
 export function Checklists({restaurantId, canManage, onOpenSchedule}: {restaurantId: string; canManage: boolean; onOpenSchedule?: () => void}) {
   const [tab, setTab] = useState<Tab>("tonight");
@@ -56,7 +57,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
     if (!supabase || !restaurantId) return;
     setLoading(true);
     const [result, saved] = await Promise.all([
-      supabase.from("checklist_jobs").select("id, name, group_name, steps, sort_order, phase, role, who, days").eq("restaurant_id", restaurantId).eq("archived", false),
+      supabase.from("checklist_jobs").select("id, name, group_name, steps, sort_order, phase, role, who, days, due_by").eq("restaurant_id", restaurantId).eq("archived", false),
       supabase.from("running_sidework_lists").select("id, name, tasks").eq("restaurant_id", restaurantId).order("name"),
     ]);
     if (result.error) setError(explain(result.error)); else setRows((result.data ?? []) as Job[]);
@@ -82,7 +83,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
   function closeForm() { setForm(null); setConfirmDelete(false); setError(""); }
   // A new job opened from a section of Setup already knows when it is and whose it is.
   function openForm(row?: Job, preset?: {phase: Phase | ""; role: Role}) {
-    setDraft(row ? {name: row.name, steps: row.steps.length ? [...row.steps] : [""], phase: row.phase ?? "", role: row.role ?? "server", who: row.who ?? "one", days: row.days ?? []} : {...EMPTY, ...(preset ?? {})});
+    setDraft(row ? {name: row.name, steps: row.steps.length ? [...row.steps] : [""], phase: row.phase ?? "", role: row.role ?? "server", who: row.who ?? "one", days: row.days ?? [], dueBy: row.due_by?.slice(0, 5) ?? ""} : {...EMPTY, ...(preset ?? {})});
     setForm({row}); setError(""); setMessage(""); setConfirmDelete(false);
     if (window.innerWidth < 900) window.scrollTo(0, 0);
   }
@@ -96,7 +97,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
     const clash = rows.find(r => r.name.trim().toLowerCase() === name.toLowerCase() && r.id !== row?.id);
     if (clash) { setError("“" + clash.name + "” already exists. Find it in the list and tap it."); return; }
     await run(async () => {
-      const values = {name, steps, phase: draft.phase || null, role: draft.phase ? draft.role : null, who: draft.who, days: draft.days, updated_at: new Date().toISOString()};
+      const values = {name, steps, phase: draft.phase || null, role: draft.phase ? draft.role : null, who: draft.who, days: draft.days, due_by: draft.phase === "opening" && draft.dueBy ? draft.dueBy : null, updated_at: new Date().toISOString()};
       const result = row
         ? await supabase!.from("checklist_jobs").update(values).eq("id", row.id).eq("restaurant_id", restaurantId)
         : await supabase!.from("checklist_jobs").insert({...values, group_name: "", restaurant_id: restaurantId, sort_order: rows.reduce((top, r) => Math.max(top, r.sort_order), 0) + 1});
@@ -124,8 +125,13 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
           <Field label="Name"><input id="job-name" maxLength={80} value={draft.name} onChange={e => setDraft({...draft, name: e.target.value})} placeholder="Silverware" required /></Field>
           <div className="field"><label id="job-when-label">When</label>
             <div className="category-tabs" role="group" aria-labelledby="job-when-label">{WHEN.map(([value, label]) => <button key={label} type="button" aria-pressed={draft.phase === value} onClick={() => setDraft({...draft, phase: value})}>{label}</button>)}</div>
-            <p className="muted mt-1 text-xs">{draft.phase === "opening" ? "Due half an hour before the doors open." : draft.phase === "during" ? "From when the doors open." : draft.phase === "closing" ? "After close." : "Not on Tonight. You give it for a day."}</p>
+            <p className="muted mt-1 text-xs">{draft.phase === "opening" ? "Done before the doors open." : draft.phase === "during" ? "From when the doors open." : draft.phase === "closing" ? "After close." : "Not on Tonight. You give it for a day."}</p>
           </div>
+          {draft.phase === "opening" && <div className="field"><label htmlFor="job-due">Due by</label>
+            <div className="job-due"><input id="job-due" type="time" step={300} value={draft.dueBy} onChange={e => setDraft({...draft, dueBy: e.target.value})} />
+              {draft.dueBy && <button type="button" className="btn secondary" onClick={() => setDraft({...draft, dueBy: ""})}>Clear</button>}</div>
+            <p className="muted mt-1 text-xs">{draft.dueBy ? `Before service ends at ${clockOf(minutesOf(draft.dueBy)!)} for this job. On a service that opens earlier, it's half an hour before the doors.` : "Leave it empty for half an hour before the doors open, or pick a time: 5:00, 5:30, 5:45…"}</p>
+          </div>}
           {draft.phase && <>
             <div className="field"><label id="job-role-label">For</label>
               <div className="category-tabs" role="group" aria-labelledby="job-role-label">{([["server", "Servers"], ["sa", "S.A.s"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={draft.role === value} onClick={() => setDraft({...draft, role: value})}>{label}</button>)}</div>
