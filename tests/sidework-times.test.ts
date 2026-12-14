@@ -1,7 +1,7 @@
 // Side work times (lib/sidework-times.ts): when each part of the shift is due, from the service's opening.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clockOf, doorsOpenIn, isLate, phaseNow, phaseTime, realSteps } from "../lib/sidework-times.ts";
+import { clockOf, doorsOpenIn, extraOn, isLate, phaseNow, phaseTime, realSteps, untilText } from "../lib/sidework-times.ts";
 
 const at = (h: number, m = 0) => { const d = new Date(2026, 11, 14); d.setHours(h, m, 0, 0); return d; };
 const five = 17 * 60;
@@ -37,4 +37,13 @@ test("the part of the shift happening now, and the countdown to the doors", () =
 test("a job whose only step is its own name has no steps to show", () => {
   assert.deepEqual(realSteps("Fold napkins", ["Fold napkins"]), []);
   assert.deepEqual(realSteps("Polish glassware", ["Wine glasses", "Sake cups"]), ["Wine glasses", "Sake cups"]);
+});
+
+test("someone given side work for a while: on until their last day, then off by themselves", () => {
+  assert.equal(extraOn(undefined, "2026-12-14"), false);
+  assert.equal(extraOn(null, "2026-12-14"), true);
+  assert.equal(extraOn("2027-01-31", "2027-01-31"), true);
+  assert.equal(extraOn("2027-01-31", "2027-02-01"), false);
+  assert.equal(untilText("2027-01-31"), "until Jan 31");
+  assert.equal(untilText(null), "");
 });

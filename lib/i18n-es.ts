@@ -963,6 +963,8 @@ const PHRASES: Record<string, string> = {
   "Your manager will post today’s side work here. You’ll get a notification.": "Tu manager publicará aquí el side work de hoy. Te llegará una notificación.",
   "Add a note for my manager": "Agregar una nota para mi manager", "Edit my note for the manager": "Editar mi nota para el manager",
   "Save note": "Guardar nota", "Nobody is on the schedule for tonight yet.": "Todavía no hay nadie en el horario de hoy.", "Side work isn’t ready yet.": "El side work todavía no está listo.",
+  // ── Side work for anyone on tonight (Dec 14) ──
+  "Someone else on tonight": "Alguien más de hoy", "Also on tonight": "También hoy", "Just for this job, tonight.": "Solo para esta tarea, hoy.", "Just tonight": "Solo hoy", "Tonight only. It isn’t saved in Setup.": "Solo hoy. No se guarda en Configurar.", "Always": "Siempre", "Until a date": "Hasta una fecha", "Side work saved.": "Side work guardado.", "Pick today or a later day.": "Elige hoy o un día después.", "Side work for a person needs database update 081.": "El side work para una persona necesita la actualización 081 de la base de datos.",
 };
 
 // Allergens and dietary words: managers type these, and they're the same words in any kitchen,
@@ -1029,6 +1031,13 @@ const TIME_RE = "(\\d{1,2}:\\d{2} [AP]M)";
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // Side work (Dec 14): times, counts and who-has-it lines.
+  [/^Saved in Setup under (Before service|During service|After close)\. It comes back every night\.$/, m => `Se guarda en Configurar en ${PHRASES[m[1]]?.toLowerCase()}. Vuelve cada noche.`],
+  [/^(.+) · until (\w{3} \d{1,2})$/, m => `${m[1]} · hasta ${(([mo, d]) => `${d} ${MONTHS[mo] ?? mo}`)(m[2].split(" "))}`],
+  [/^Until (\w{3} \d{1,2})$/, m => `Hasta ${(([mo, d]) => `${d} ${MONTHS[mo] ?? mo}`)(m[1].split(" "))}`],
+  [/^Can (.+) get side work\?$/, m => `¿${m[1]} puede tener side work?`],
+  [/^(?:(.+)s don’t usually\. )?Turn it on for a while and (.+) shows up in Give to… on the nights they work\.$/, m => `${m[1] ? `Normalmente un ${m[1].toLowerCase()} no tiene. ` : ""}Actívalo por un tiempo y ${m[2]} aparece en Dar a… las noches que trabaje.`],
+  [/^From (\w{3} \d{1,2}) (.+) is back to no side work, on their own\.$/, m => `Desde el ${(([mo, d]) => `${d} ${MONTHS[mo] ?? mo}`)(m[1].split(" "))} ${m[2]} vuelve a no tener side work, automáticamente.`],
+  [/^(.+) shows up in Give to… every night they work, until you change this\.$/, m => `${m[1]} aparece en Dar a… cada noche que trabaje, hasta que lo cambies.`],
   [/^S\.A\.: (.+)$/, m => `S.A.: ${m[1]}`],
   [/^(\d+) of (\d+)$/, m => `${m[1]} de ${m[2]}`],
   [/^Doors open in (?:(\d+) h ?)?(?:(\d+) min)?$/, m => `Abren en ${[m[1] && `${m[1]} h`, m[2] && `${m[2]} min`].filter(Boolean).join(" ")}`],

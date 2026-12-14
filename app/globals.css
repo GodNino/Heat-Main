@@ -5112,3 +5112,18 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .swj-person,:root:root:root:root:root:root:root .swj-mate-head,:root:root:root:root:root:root:root .swj-open,:root:root:root:root:root:root:root .msw-name,:root:root:root:root:root:root:root .msw-step{border-left:0;border-right:0;border-bottom:0;border-radius:0;box-shadow:none;height:auto}
 :root:root:root:root:root:root:root .swj-mate-head,:root:root:root:root:root:root:root .swj-open,:root:root:root:root:root:root:root .msw-name{border-top:0}
 :root:root:root:root:root:root:root .setup-panel .category-tabs{flex-wrap:wrap;overflow:visible}
+
+/* ===== Side work for anyone on tonight (mockups/sidework-anyone.html): "Someone else on tonight" in Give to… and
+   New job, the Just tonight / Every day chips, and Team › Side work. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .swj-more{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;background:none;border:0;border-radius:0;padding:0;font-size:13px;font-weight:600;color:var(--c-heat-text);text-align:left;box-shadow:none;height:auto}
+:root:root:root:root:root:root:root .swj-more-n{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:500;color:var(--c-muted)}
+:root:root:root:root:root:root:root .swj-others{border-top:1px solid var(--c-line-5);margin-top:4px}
+:root:root:root:root:root:root:root .swj-others-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+:root:root:root:root:root:root:root .swj-others-head .swj-inline{font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;color:var(--c-muted)}
+:root:root:root:root:root:root:root .swj-note{font-size:12px;color:var(--c-muted);margin:4px 0 4px;line-height:1.4}
+:root:root:root:root:root:root:root .swj-when{margin:14px 0 0;flex-wrap:wrap;overflow:visible}
+:root:root:root:root:root:root:root .swj-pick input{width:100%}
+:root:root:root:root:root:root:root .msw-sw-panel .category-tabs{flex-wrap:wrap;overflow:visible}
+:root:root:root:root:root:root:root .msw-sw-panel input[type=date]{width:100%;max-width:320px}
+:root:root:root:root:root:root:root .swj-head{flex-wrap:wrap;row-gap:2px}
+:root:root:root:root:root:root:root .swj-pick-head{flex-wrap:wrap;row-gap:2px}:root:root:root:root:root:root:root .swj-pick-head > b{white-space:nowrap}
