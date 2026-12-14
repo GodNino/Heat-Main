@@ -30,10 +30,33 @@ export function phaseTime(phase: Phase, opens: number | null) {
   return phase === "opening" ? `by ${clockOf(opens - OPENING_LEAD)}` : phase === "during" ? `from ${clockOf(opens)}` : "";
 }
 
-/** An opening job not done after its time is late (today only, and only with a saved opening time). */
-export function isLate(phase: Phase, done: boolean, opens: number | null, now: Date, today: boolean) {
-  if (done || !today || opens === null || phase !== "opening") return false;
-  return now.getHours() * 60 + now.getMinutes() > opens - OPENING_LEAD;
+/** "17:30:00" or "17:30" (a Before service job's own Due by, 082) → minutes after midnight; null when empty. */
+export function minutesOf(time: string | null | undefined): number | null {
+  const m = /^(\d{1,2}):(\d{2})/.exec(time ?? "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/** When a Before service job is due, in minutes after midnight: its own Due by time when it has one that's
+ *  before the doors open (a 5:30 job means nothing for a lunch that opens at 12), otherwise half an hour
+ *  before the doors open. Null with neither. */
+export function dueAt(opens: number | null, dueBy?: string | null): number | null {
+  const own = minutesOf(dueBy);
+  if (own !== null && (opens === null || own <= opens)) return own;
+  return opens === null ? null : opens - OPENING_LEAD;
+}
+
+/** "by 5:30" for one job when its own time differs from its part of the shift's usual time; "" otherwise. */
+export function ownTime(phase: Phase, opens: number | null, dueBy?: string | null) {
+  if (phase !== "opening") return "";
+  const due = dueAt(opens, dueBy);
+  return due === null || due === dueAt(opens) ? "" : `by ${clockOf(due)}`;
+}
+
+/** An opening job not done after its time is late (today only, and only with a time to go by). */
+export function isLate(phase: Phase, done: boolean, opens: number | null, now: Date, today: boolean, dueBy?: string | null) {
+  const due = dueAt(opens, dueBy);
+  if (done || !today || due === null || phase !== "opening") return false;
+  return now.getHours() * 60 + now.getMinutes() > due;
 }
 
 /** The part of the shift happening now: before the opening time it's opening, then during (closing is never "now"

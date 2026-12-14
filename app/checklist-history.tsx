@@ -8,7 +8,7 @@ import { clock } from "./checklist-mine";
 
 type Person = {user_id: string; name: string};
 type Shift = {id: string; label: string; shift_date: string};
-type Row = {shift_id: string; title: string; steps: string[]; user_id: string | null; steps_done: number[]; done_at: string | null; note: string; sort_order: number};
+type Row = {shift_id: string; title: string; steps: string[]; user_id: string | null; steps_done: number[]; done_at: string | null; note: string; sort_order: number; removed_at?: string | null; removed_by?: string | null};
 
 const localDate = () => {
   const d = new Date();
@@ -52,7 +52,7 @@ export function History({restaurantId}: {restaurantId: string}) {
         const list = (past.data ?? []) as Shift[];
         let jobs: Row[] = [];
         if (list.length) {
-          const found = await supabase.from("checklist_assignments").select("shift_id, title, steps, user_id, steps_done, done_at, note, sort_order").in("shift_id", list.map(s => s.id)).order("sort_order");
+          const found = await supabase.from("checklist_assignments").select("*").in("shift_id", list.map(s => s.id)).order("sort_order");
           if (found.error) throw found.error;
           jobs = (found.data ?? []) as Row[];
         }
@@ -77,17 +77,20 @@ export function History({restaurantId}: {restaurantId: string}) {
     {!days.length && !error && <div className="panel p-6"><p className="muted">No jobs yet. Jobs you assign are kept here for 7 days.</p></div>}
     <div className="space-y-2">{days.map(shift => {
       const jobs = rows.filter(row => row.shift_id === shift.id);
-      const done = jobs.filter(row => row.done_at).length;
-      const all = jobs.length > 0 && done === jobs.length;
+      // A job a manager removed (082) is listed for the record but doesn't count.
+      const kept = jobs.filter(row => !row.removed_at);
+      const done = kept.filter(row => row.done_at).length;
+      const all = kept.length > 0 && done === kept.length;
       const shown = open === shift.id;
       return <div key={shift.id} className="panel" style={{padding: 0}}>
         <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? "" : shift.id)} className="flex w-full items-center gap-3 text-left" style={{padding: "14px 16px"}}>
           <span className="min-w-0 flex-1 font-semibold">{dayLabel(shift.shift_date)} · {shift.label}{shift.shift_date === localDate() && <span className="muted ml-2 text-xs font-normal">Today</span>}</span>
-          <span style={{flexShrink: 0, padding: "2px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, color: all ? "var(--c-ok)" : "var(--c-warning)", background: all ? "var(--c-ok-bg)" : "var(--c-warning-bg)", border: "1px solid " + (all ? "var(--c-ok-line)" : "var(--c-warning-line)")}}>{all ? "✓ " : ""}{done} of {jobs.length}</span>
+          <span style={{flexShrink: 0, padding: "2px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, color: all ? "var(--c-ok)" : "var(--c-warning)", background: all ? "var(--c-ok-bg)" : "var(--c-warning-bg)", border: "1px solid " + (all ? "var(--c-ok-line)" : "var(--c-warning-line)")}}>{all ? "✓ " : ""}{done} of {kept.length}</span>
         </button>
         {shown && <div style={{padding: "0 16px 16px"}}>
           <div className="space-y-2">{jobs.map((row, i) => <div key={i}>
             <div className="flex items-baseline justify-between gap-3 text-sm"><span><b>{row.title}</b> · {nameOf(row.user_id)}</span><span className="muted shrink-0 text-xs">{row.done_at ? clock(row.done_at) : row.steps_done.length + " of " + row.steps.length + " steps"}</span></div>
+            {row.removed_at && <p className="history-removed mt-1 text-xs">{`Removed by ${nameOf(row.removed_by ?? null)} at ${clock(row.removed_at)}`}</p>}
             {!!row.note.trim() && <p className="muted mt-1 text-xs">Note from {nameOf(row.user_id)}: {row.note}</p>}
           </div>)}</div>
         </div>}

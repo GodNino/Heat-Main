@@ -950,6 +950,17 @@ const PHRASES: Record<string, string> = {
   "Goal 80%": "Meta 80%", "See my progress": "Ver mi progreso",
   "Completion counts finished quizzes. The goal is 80% or better on each one. Accuracy and anything to review are in My progress.": "El avance cuenta los quizzes terminados. La meta es 80% o más en cada uno. La precisión y lo que hay que repasar están en Mi progreso.",
   // ── Side work, made simple (Dec 14): the team's checklist, Tonight job by job, Setup in three parts ──
+  "already finished this job. Remove it anyway?": "ya terminó esta tarea. ¿Quitarla igual?",
+  "already started this job. Remove it anyway?": "ya empezó esta tarea. ¿Quitarla igual?",
+  "It comes off their list. History keeps it, marked removed by you.": "Sale de su lista. El historial la guarda, marcada como quitada por ti.",
+  "Removing…": "Quitando…",
+  "They already started this job. Tap Remove to take it off anyway.": "Ya empezaron esta tarea. Toca Quitar para sacarla igual.",
+  "Removing a started job needs database update 082.": "Para quitar una tarea empezada hace falta la actualización 082 de la base de datos.",
+  "A manager removed this job.": "Un manager quitó esta tarea.",
+  "Due by": "Hora límite",
+  "Done before the doors open.": "Lista antes de abrir.",
+  "Leave it empty for half an hour before the doors open, or pick a time: 5:00, 5:30, 5:45…": "Déjalo vacío para media hora antes de abrir, o elige una hora: 5:00, 5:30, 5:45…",
+  "Due half an hour before the doors open, or at the time you set on the job.": "Para media hora antes de abrir, o a la hora que pongas en la tarea.",
   "Before service": "Antes del servicio", "During service": "Durante el servicio", "After close": "Después del cierre", "During": "Durante",
   "By hand": "A mano", "Edit job": "Editar tarea", "Late": "Tarde", "Started": "Empezada", "By job": "Por tarea",
   "Give to…": "Dar a…", "No jobs for this part yet.": "Todavía no hay tareas para esta parte.", "Nobody on tonight can do this job.": "Nadie de hoy puede hacer esta tarea.",
@@ -1030,6 +1041,10 @@ const afterMeal = (meal: string) => ({lunch: "del almuerzo", brunch: "del brunch
 const TIME_RE = "(\\d{1,2}:\\d{2} [AP]M)";
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Side work (Dec 14, 082): removed jobs and a job's own Due by time.
+  [/^(.+) · by (\d{1,2}:\d{2})$/, m => { const head = translateCore(m[1]); return head === null ? null as unknown as string : `${head} · antes de las ${m[2]}`; }],
+  [/^Removed by (.+) at (\d{1,2}:\d{2}(?: ?[AP]M)?)$/i, m => `Quitada por ${m[1]} a las ${m[2]}`],
+  [/^Before service ends at (\d{1,2}:\d{2}) for this job\. On a service that opens earlier, it's half an hour before the doors\.$/, m => `Para esta tarea, antes del servicio termina a las ${m[1]}. En un servicio que abre antes, es media hora antes de abrir.`],
   // Side work (Dec 14): times, counts and who-has-it lines.
   [/^Saved in Setup under (Before service|During service|After close)\. It comes back every night\.$/, m => `Se guarda en Configurar en ${PHRASES[m[1]]?.toLowerCase()}. Vuelve cada noche.`],
   [/^(.+) · until (\w{3} \d{1,2})$/, m => `${m[1]} · hasta ${(([mo, d]) => `${d} ${MONTHS[mo] ?? mo}`)(m[2].split(" "))}`],

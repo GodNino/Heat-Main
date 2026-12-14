@@ -1,7 +1,7 @@
 // Side work times (lib/sidework-times.ts): when each part of the shift is due, from the service's opening.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clockOf, doorsOpenIn, extraOn, isLate, phaseNow, phaseTime, realSteps, untilText } from "../lib/sidework-times.ts";
+import { clockOf, doorsOpenIn, dueAt, extraOn, isLate, minutesOf, ownTime, phaseNow, phaseTime, realSteps, untilText } from "../lib/sidework-times.ts";
 
 const at = (h: number, m = 0) => { const d = new Date(2026, 11, 14); d.setHours(h, m, 0, 0); return d; };
 const five = 17 * 60;
@@ -46,4 +46,19 @@ test("someone given side work for a while: on until their last day, then off by 
   assert.equal(extraOn("2027-01-31", "2027-02-01"), false);
   assert.equal(untilText("2027-01-31"), "until Jan 31");
   assert.equal(untilText(null), "");
+});
+
+test("a Before service job's own Due by time", () => {
+  assert.equal(minutesOf("17:30:00"), 1050);
+  assert.equal(minutesOf(null), null);
+  assert.equal(dueAt(1080, "17:30"), 1050); // doors 6:00, due 5:30
+  assert.equal(dueAt(1080, null), 1050); // no own time: half an hour before
+  assert.equal(dueAt(720, "17:30"), 690); // lunch at 12: 5:30 doesn't apply
+  assert.equal(dueAt(null, "17:45"), 1065); // no doors time saved: its own time still counts
+  assert.equal(ownTime("opening", 1080, "17:00"), "by 5:00");
+  assert.equal(ownTime("opening", 1080, "17:30"), "");
+  assert.equal(ownTime("closing", 1080, "17:00"), "");
+  const at = (h: number, m: number) => new Date(2026, 11, 14, h, m);
+  assert.equal(isLate("opening", false, 1080, at(17, 10), true, "17:00"), true);
+  assert.equal(isLate("opening", false, 1080, at(17, 10), true), false);
 });

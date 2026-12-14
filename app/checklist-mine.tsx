@@ -68,7 +68,7 @@ export function MyShift({restaurantId, showFloor = true}: {restaurantId: string;
       setShifts(list);
       if (list.length) {
         const jobs = await supabase.from("checklist_assignments").select("id, shift_id, title, steps, user_id, steps_done, done_at, note, sort_order")
-          .in("shift_id", list.map(s => s.id)).order("sort_order");
+          .in("shift_id", list.map(s => s.id)).is("removed_at", null).order("sort_order");
         if (jobs.error) throw jobs.error;
         const found = ((jobs.data ?? []) as Row[]).sort((a, b) => list.findIndex(s => s.id === a.shift_id) - list.findIndex(s => s.id === b.shift_id) || a.sort_order - b.sort_order);
         setRows(found);

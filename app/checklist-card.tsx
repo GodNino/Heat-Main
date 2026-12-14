@@ -36,7 +36,7 @@ export function MyJobCard({restaurantId, onOpen, manager = false}: {restaurantId
       const today = await supabase.from("checklist_shifts").select("id, label").eq("restaurant_id", restaurantId).eq("shift_date", localDate()).neq("status", "draft");
       const list = ((today.data ?? []) as Shift[]).sort((a, b) => MEALS.indexOf(a.label) - MEALS.indexOf(b.label));
       if (today.error || !list.length) { setRows([]); return; }
-      const jobs = await supabase.from("checklist_assignments").select("id, shift_id, title, steps, user_id, steps_done, done_at, sort_order, note").in("shift_id", list.map(s => s.id)).order("sort_order");
+      const jobs = await supabase.from("checklist_assignments").select("id, shift_id, title, steps, user_id, steps_done, done_at, sort_order, note").in("shift_id", list.map(s => s.id)).is("removed_at", null).order("sort_order");
       if (jobs.error) { setRows([]); return; }
       const names = await supabase.rpc("checklist_names", {rid: restaurantId});
       setMe(id); setShifts(list); setSeen(seenJobs(restaurantId, id));

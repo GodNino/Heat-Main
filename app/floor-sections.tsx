@@ -112,7 +112,8 @@ function fromRows(rows: FloorRow[]): Section[] {
 // What Tonight (app/sidework-tonight.tsx) hands this screen about side work: the jobs a person can be given,
 // the ones they have, a tap to give or take one, and the send. Side work stays Tonight's; this only shows it
 // on each person's row, so a manager sees and changes someone's whole night in one place.
-export type TonightJob = {key: string; title: string; phase: Phase};
+// dueBy: a Before service job's own Due by time from Setup ("17:30:00", 082), or none.
+export type TonightJob = {key: string; title: string; phase: Phase; dueBy?: string | null};
 // One job on tonight's board: who can do it (servers, S.A.s or both) and how many steps it has.
 export type BoardJob = TonightJob & {who: "server" | "sa" | "both"; steps: number; oneOff?: boolean};
 // One person on a job, and how far they are (after sending).
@@ -129,7 +130,9 @@ export type TonightSidework = {
   opens: number | null;
   jobsFor: (userId: string) => TonightJob[];
   given: (userId: string) => TonightJob[];
-  toggle: (job: TonightJob, userId: string) => Promise<void>;
+  // Give a job or take it off. A job they already started or finished is only taken off with remove: then
+  // it's kept for the record as removed by this manager (082) and drops off their list.
+  toggle: (job: TonightJob, userId: string, remove?: boolean) => Promise<void>;
   // The jobs nobody has yet, and who can do each: servers, S.A.s or both (during the shift).
   open: (TonightJob & {who: "server" | "sa" | "both"})[];
   // Give tonight's free jobs to whoever had them on the same service a week ago, if they work tonight.
