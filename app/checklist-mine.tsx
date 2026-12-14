@@ -34,9 +34,9 @@ export function markSeen(restaurantId: string, me: string, ids: string[]) {
 
 export function Status({row}: {row: {done_at: string | null; steps_done: number[]}}) {
   const style = row.done_at
-    ? {color: "var(--ink)", background: "var(--lime)", border: "1px solid var(--edge)"}
+    ? {color: "var(--c-pass)", background: "var(--c-pass-bg)", border: "1px solid var(--c-pass-bg)"}
     : row.steps_done.length
-      ? {color: "var(--c-warning)", background: "var(--c-warning-bg)", border: "1px solid var(--c-warning-line)"}
+      ? {color: "var(--c-heat-text)", background: "var(--c-heat-bg)", border: "1px solid var(--c-heat-bg)"}
       : {color: "var(--c-muted)", background: "transparent", border: "1px solid var(--c-line-3)"};
   return <span style={{...style, flexShrink: 0, padding: "2px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700}}>{row.done_at ? "✓ Done" : row.steps_done.length ? "In progress" : "Not yet"}</span>;
 }

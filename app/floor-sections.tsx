@@ -7,8 +7,8 @@
 // gives the team both the sections and the side work.
 // The map zooms (− 100% + in its head, pinch, or Ctrl + scroll) from 50% (smaller, centred) to 300%; drag to move.
 // On a phone the whole floor fits the screen width and the card sits under the map, covering nothing.
-// Side work has its own view: one line per person, a column for each part of the shift, and a + in each
-// cell that lists the jobs still free (or lets you move one from someone else).
+// Side work has its own view (app/sidework-board.tsx): each job once, in the order of the shift, with who has it
+// or "Give to…", and everyone on tonight with how many jobs they have.
 //
 // The map is the restaurant's floor_maps row (058). Sections are saved, on every change, as the rows
 // of that service's floor plan (050), which My shift already shows to each server and S.A.
@@ -16,6 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Copy, Minus, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
+import { SideworkBoard } from "./sidework-board";
 import { closers, roleOf, type OnShift, type Phase, type SideRoles } from "@/lib/sidework-plan";
 import { byTableNumber, PHASES, sectionTone } from "@/lib/tonight-team";
 import { localDate, type FloorRow } from "./floor-plan";
@@ -110,7 +111,20 @@ function fromRows(rows: FloorRow[]): Section[] {
 // the ones they have, a tap to give or take one, and the send. Side work stays Tonight's; this only shows it
 // on each person's row, so a manager sees and changes someone's whole night in one place.
 export type TonightJob = {key: string; title: string; phase: Phase};
+// One job on tonight's board: who can do it (servers, S.A.s or both) and how many steps it has.
+export type BoardJob = TonightJob & {who: "server" | "sa" | "both"; steps: number};
+// One person on a job, and how far they are (after sending).
+export type BoardHolder = {user_id: string; done: boolean; stepsDone: number};
 export type TonightSidework = {
+  // Every job tonight, in the order of the shift and of Setup.
+  cards: BoardJob[];
+  holders: (key: string) => BoardHolder[];
+  // Who had this job on the same service a week ago (a suggestion in the picker).
+  lastWeek: (key: string) => string[];
+  // Sent to the team: the board shows how far each job is.
+  sent: boolean;
+  // When the doors open for this service and day, in minutes after midnight (Services, 078), or null.
+  opens: number | null;
   jobsFor: (userId: string) => TonightJob[];
   given: (userId: string) => TonightJob[];
   toggle: (job: TonightJob, userId: string) => Promise<void>;
@@ -154,8 +168,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const view = shownView ?? ownView, setView = onView ?? setOwnView;
   // The + that's open in the side work grid: "<userId>|<phase>".
   const [menu, setMenu] = useState<string | null>(null);
-  // The new job being typed in an open + menu: which cell it's for, the name, and what went wrong.
-  const [newJob, setNewJob] = useState<{key: string; name: string; error: string; busy: boolean} | null>(null);
   // The section whose Delete was tapped once: it asks again before anything is deleted.
   const [confirming, setConfirming] = useState<number | null>(null);
   const more = useRef<HTMLDetailsElement>(null);
@@ -641,19 +653,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const coverBadges = (id: string) => covers(id).map(s => isPost(s) ? <span key={s.name} className="tn-post-word">{s.name}</span>
     : <span key={s.n} className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>);
 
-  // Side work: one line per person and a column for each part of the shift. Each person's jobs sit in their
-  // cell with an x to take one off; the + lists the jobs for that part still free, and the ones someone
-  // else has (tapping one moves it here).
-  const everyone = [...servers, ...sas];
-  const holders = new Map<string, string[]>();
-  if (sidework) for (const p of everyone) for (const j of sidework.given(p.user_id)) holders.set(j.key, [...(holders.get(j.key) ?? []), p.user_id]);
-  const nameOfId = (id: string) => nameOf(everyone.find(p => p.user_id === id) ?? {name: ""});
-  async function give(j: TonightJob, userId: string) {
-    if (!sidework) return;
-    setMenu(null); setSaved("");
-    for (const other of holders.get(j.key) ?? []) if (other !== userId) await sidework.toggle(j, other);
-    await sidework.toggle(j, userId);
-  }
+  // Side work: job by job, in the order of the shift (app/sidework-board.tsx).
   const weekdayName = new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {weekday: "long"});
   async function copySidework() {
     if (!sidework) return;
@@ -661,71 +661,19 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     const n = await sidework.copyLastWeek();
     setSaved(n ? `${n} ${n === 1 ? "job" : "jobs"} copied from last ${weekdayName}. Look them over, then send.` : `No side work from last ${weekdayName} to copy.`);
   }
-  // A new job typed in the + menu: saved in Setup and given to this person.
-  async function addNewJob(p: OnShift, phase: Phase) {
-    if (!sidework || !newJob || newJob.busy) return;
-    setNewJob({...newJob, busy: true, error: ""});
-    const problem = await sidework.addJob(newJob.name, phase, p.user_id);
-    if (problem) { setNewJob(n => n && {...n, busy: false, error: problem}); return; }
-    setNewJob(null); setMenu(null); setSaved("");
-  }
-  const NEW_JOB: Record<Phase, string> = {opening: "New opening job", during: "New during-the-shift job", closing: "New closing job"};
-  const NONE_YET: Record<Phase, string> = {opening: "no opening jobs yet", during: "no during-the-shift jobs yet", closing: "no closing jobs yet"};
-  const cell = (p: OnShift, phase: Phase, label: string, role: "server" | "sa") => {
-    if (!sidework) return null;
-    const mine = sidework.given(p.user_id).filter(j => j.phase === phase);
-    const can = sidework.jobsFor(p.user_id).filter(j => j.phase === phase);
-    const key = `${p.user_id}|${phase}`, open = menu === key;
-    const free = can.filter(j => !holders.has(j.key)), taken = can.filter(j => holders.has(j.key) && !mine.some(m => m.key === j.key));
-    // With nothing to pick from, the menu opens straight on the new job; otherwise it's a line at the end.
-    const typing = open && (!can.length || newJob?.key === key);
-    const draft = newJob?.key === key ? newJob : {key, name: "", error: "", busy: false};
-    return <div key={phase} className={`tn-sw-cell${open ? " has-menu" : ""}`}>
-      <span className="tn-sw-ph">{label}</span>
-      {mine.map(j => <span key={j.key} className="tn-job-on"><span data-no-translate>{j.title}</span>
-        <button type="button" aria-label={`Take ${j.title} off`} onClick={() => void sidework.toggle(j, p.user_id)}><X size={12} aria-hidden="true" /></button></span>)}
-      <button type="button" className="tn-sw-add" aria-expanded={open} aria-label={`Give ${nameOf(p)} a job`} onClick={() => { setNewJob(null); setMenu(open ? null : key); }}><Plus size={14} aria-hidden="true" /></button>
-      {open && <div className="tn-sw-menu" role="menu">
-        {can.length > 0 && <>
-          <small>Free</small>
-          {free.length ? free.map(j => <button key={j.key} type="button" role="menuitem" onClick={() => void give(j, p.user_id)}><span data-no-translate>{j.title}</span></button>)
-            : <span className="tn-sw-none">All given</span>}
-          {taken.length > 0 && <><small>Move from someone</small>
-            {taken.map(j => <button key={j.key} type="button" role="menuitem" className="muted" onClick={() => void give(j, p.user_id)}>
-              <span data-no-translate>{`${j.title} · ${(holders.get(j.key) ?? []).map(nameOfId).join(", ")}`}</span></button>)}</>}
-        </>}
-        {typing ? <form className="tn-sw-new" onSubmit={e => { e.preventDefault(); void addNewJob(p, phase); }}>
-          <small>{NEW_JOB[phase]}</small>
-          {!can.length && <span className="tn-sw-none">{`${role === "server" ? "Servers have" : "S.A.s have"} ${NONE_YET[phase]}.`}</span>}
-          <input value={draft.name} maxLength={80} autoFocus placeholder="Job name" aria-label="Job name" disabled={draft.busy}
-            onChange={e => setNewJob({...draft, name: e.target.value, error: ""})} />
-          {draft.error && <span className="tn-sw-err" role="alert">{draft.error}</span>}
-          <button type="submit" className="btn secondary" disabled={draft.busy || !draft.name.trim()}>{`Add and give to ${nameOf(p)}`}</button>
-          <span className="tn-sw-help">It&apos;s saved in Setup for every day. Change its days or steps there.</span>
-        </form>
-          : <button type="button" role="menuitem" className="tn-sw-new-line" onClick={() => setNewJob({key, name: "", error: "", busy: false})}><Plus size={12} aria-hidden="true" />{NEW_JOB[phase]}</button>}
-      </div>}
-    </div>;
+  const roleLine = (p: OnShift) => {
+    if (roleOf(p.shift_position, roles) === "server") { const s = sectionOfServer(p.user_id); return s ? `Section ${s.n}` : "Server"; }
+    const c = covers(p.user_id).filter(s => !isPost(s)).map(s => s.n);
+    return c.length ? `S.A. · ${c.join("/")}` : "S.A.";
   };
-  const swRow = (p: OnShift, badge: ReactNode, role: "server" | "sa") => <div key={p.user_id} className="tn-sw-row">
-    <div className="tn-sw-name">{badge}<b data-no-translate>{nameOf(p)}</b>{closerTag(p.user_id)}</div>
-    {PHASES.map(([phase, label]) => cell(p, phase, label, role))}
-  </div>;
-  // Servers and S.A.s each in their own card under a dark section chip, so the two groups stand apart.
-  const swGroup = (label: string, list: OnShift[], row: (p: OnShift) => ReactNode) => list.length > 0 && <div className="swb-card tn-sw-table">
-    <p className="section-chip">{`${label} · ${list.length}`}</p>
-    <div className="tn-sw-head" aria-hidden="true"><span>Name</span>{PHASES.map(([phase, label]) => <span key={phase}>{label}</span>)}</div>
-    {list.map(row)}
-  </div>;
-  // With nobody working there is nothing to give. With no jobs in Setup yet, each + starts a new one.
+  const badgeOf = (p: OnShift) => {
+    if (roleOf(p.shift_position, roles) === "server") { const s = sectionOfServer(p.user_id); return s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null; }
+    return covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : null;
+  };
   const swGrid = sidework ? !people.length ? <section className="swb-card tn-sw" aria-label="Side work">
     <p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
     {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}
-  </section> : <section className="tn-sw tn-sw-groups" aria-label="Side work">
-    {swGroup("Servers", servers, p => { const s = sectionOfServer(p.user_id);
-      return swRow(p, s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null, "server"); })}
-    {swGroup("S.A.s", sas, p => swRow(p, covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : null, "sa"))}
-  </section> : null;
+  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} badge={badgeOf} where={roleLine} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} /> : null;
 
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);
   const showSidework = view === "sidework" && !!sidework;
@@ -734,7 +682,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     <Notice text={error} error />
     <div className="tn-views">
       {showSidework && sidework.total > 0 && <>
-        <span className="muted text-xs">{`${sidework.open.length} of ${sidework.total} left`}</span>
         <button type="button" className="btn secondary" onClick={() => void copySidework()}><Copy size={14} aria-hidden="true" />{`Copy last ${weekdayName}`}</button>
       </>}
     </div>

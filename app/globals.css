@@ -4987,3 +4987,128 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .home-bar i b{display:block;height:100%;border-radius:999px;background:var(--c-heat)}
 :root:root:root:root:root:root:root .home-bar em{font-style:normal;text-align:right;color:var(--c-muted)}
 :root:root:root:root:root:root:root .home-progress-link{display:inline-flex;align-items:center;gap:4px;margin-top:14px;font-size:13px;font-weight:600;color:var(--c-heat-text);background:none;padding:0}
+
+/* ===== Side work, made simple: the team member's checklist (Before service / During service / After close with a
+   countdown banner), the manager's Tonight board job by job with a "Give to…" picker, and Setup in the same three
+   parts with the job editor beside the list on a computer. Colors are tokens only; spacing 14 / 16 / 20.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .msw-banner{display:flex;flex-direction:column;gap:2px;background:var(--c-heat);color:var(--c-on-heat);border-radius:16px;padding:14px 16px;margin:14px 0}
+:root:root:root:root:root:root:root .msw-banner b{font-size:20px;line-height:1.25}
+:root:root:root:root:root:root:root .msw-banner span{font-size:13px;opacity:.9}
+:root:root:root:root:root:root:root .msw-banner.done{background:var(--c-pass-bg);color:var(--c-pass)}
+:root:root:root:root:root:root:root .msw-group{background:var(--c-surface);border:1px solid var(--c-line);border-radius:16px;padding:6px 16px 6px;margin-bottom:14px}
+:root:root:root:root:root:root:root .msw-group.now{border-color:var(--c-heat);box-shadow:inset 0 0 0 .5px var(--c-heat)}
+:root:root:root:root:root:root:root .msw-group.later{opacity:.72}
+:root:root:root:root:root:root:root .msw-head{display:flex;align-items:center;gap:14px;min-height:36px}
+:root:root:root:root:root:root:root .msw-head b{flex:1;min-width:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--c-muted)}
+:root:root:root:root:root:root:root .msw-group.now .msw-head b{color:var(--c-heat-text)}
+:root:root:root:root:root:root:root .msw-time{font-family:var(--font-mono,"IBM Plex Mono",monospace);font-size:12px;font-weight:600;color:var(--c-text);white-space:nowrap}
+:root:root:root:root:root:root:root .msw-job{border-top:1px solid var(--c-line)}
+:root:root:root:root:root:root:root .msw-row{display:flex;align-items:center;gap:14px;min-height:44px}
+:root:root:root:root:root:root:root .msw-check{width:26px;height:26px;flex:none;border-radius:999px;border:1.5px solid var(--c-line-5);background:transparent;color:var(--c-on-heat);display:inline-flex;align-items:center;justify-content:center;position:relative;padding:0}
+:root:root:root:root:root:root:root .msw-check:after{content:"";position:absolute;inset:-9px}
+:root:root:root:root:root:root:root .msw-check.on{background:var(--c-pass);border-color:var(--c-pass);color:var(--c-surface)}
+:root:root:root:root:root:root:root .msw-check.small{width:20px;height:20px}
+:root:root:root:root:root:root:root .msw-check.small:after{display:none}
+:root:root:root:root:root:root:root .msw-name{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:44px;background:none;padding:0;text-align:left;color:var(--c-text)}
+:root:root:root:root:root:root:root .msw-title{display:block;font-size:14px;font-weight:600;line-height:1.3}
+:root:root:root:root:root:root:root .msw-name small{display:block;font-size:12px;color:var(--c-muted)}
+:root:root:root:root:root:root:root .msw-name small.late,:root:root:root:root:root:root:root .swb-open small.late{color:var(--c-fail)}
+:root:root:root:root:root:root:root .msw-job.done .msw-title{color:var(--c-muted);text-decoration:line-through}
+:root:root:root:root:root:root:root .msw-steps{background:var(--c-bg);border-radius:12px;padding:4px 14px 8px;margin:0 0 14px 40px}
+:root:root:root:root:root:root:root .msw-step{display:flex;align-items:center;gap:14px;width:100%;min-height:36px;font-size:13px;text-align:left;background:none;padding:0;color:var(--c-text);border-top:1px solid var(--c-line)}
+:root:root:root:root:root:root:root .msw-step:first-child{border-top:0}
+:root:root:root:root:root:root:root .msw-step.on span:last-child{color:var(--c-muted);text-decoration:line-through}
+:root:root:root:root:root:root:root .msw-box{width:20px;height:20px;flex:none;border-radius:6px;border:1.5px solid var(--c-line-5);display:inline-flex;align-items:center;justify-content:center;color:var(--c-surface)}
+:root:root:root:root:root:root:root .msw-step.on .msw-box{background:var(--c-pass);border-color:var(--c-pass)}
+:root:root:root:root:root:root:root .msw-link{background:none;padding:0;font-size:13px;font-weight:600;color:var(--c-heat-text);min-height:30px}
+:root:root:root:root:root:root:root .msw-note{display:flex;gap:14px;align-items:center;margin-top:8px}
+:root:root:root:root:root:root:root .msw-note input{flex:1;min-width:0}
+:root:root:root:root:root:root:root .msw-floor{margin-top:14px}
+:root:root:root:root:root:root:root .msw-bar{height:6px;border-radius:999px;background:var(--c-line);overflow:hidden;margin:8px 0 6px}
+:root:root:root:root:root:root:root .msw-bar i{display:block;height:100%;background:var(--c-heat);border-radius:999px}
+/* Tonight › Side work, job by job */
+:root:root:root:root:root:root:root .swb{position:relative;margin-top:14px}
+:root:root:root:root:root:root:root .swb-switch{margin-bottom:14px}
+:root:root:root:root:root:root:root .swb-layout{display:flex;flex-direction:column;gap:14px}
+:root:root:root:root:root:root:root .swb-side{order:-1}
+:root:root:root:root:root:root:root .swb-side .swb-team,:root:root:root:root:root:root:root .swb-people{display:none}
+:root:root:root:root:root:root:root .swb-layout.by-person .swb-groups,:root:root:root:root:root:root:root .swb-layout.by-person .swb-side{display:none}
+:root:root:root:root:root:root:root .swb-layout.by-person .swb-people{display:block}
+:root:root:root:root:root:root:root .swb-groups{display:flex;flex-direction:column;gap:14px}
+:root:root:root:root:root:root:root .swb-group,:root:root:root:root:root:root:root .swb-summary,:root:root:root:root:root:root:root .swb-team{background:var(--c-surface);border:1px solid var(--c-line);border-radius:16px;padding:6px 16px}
+:root:root:root:root:root:root:root .swb-group.now{border-color:var(--c-heat);box-shadow:inset 0 0 0 .5px var(--c-heat)}
+:root:root:root:root:root:root:root .swb-head{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:36px;margin:0}
+:root:root:root:root:root:root:root .swb-head b{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--c-muted);white-space:nowrap}
+:root:root:root:root:root:root:root .swb-group.now .swb-head b{color:var(--c-heat-text)}
+:root:root:root:root:root:root:root .swb-head span{font-family:var(--font-mono,"IBM Plex Mono",monospace);font-size:12px;font-weight:600;white-space:nowrap}
+:root:root:root:root:root:root:root .swb-job{position:relative;display:flex;align-items:center;gap:14px;border-top:1px solid var(--c-line)}
+:root:root:root:root:root:root:root .swb-state{width:20px;height:20px;flex:none;border-radius:999px;border:1.5px solid var(--c-line-5);display:inline-flex;align-items:center;justify-content:center;color:var(--c-surface)}
+:root:root:root:root:root:root:root .swb-state.done{background:var(--c-pass);border-color:var(--c-pass)}
+:root:root:root:root:root:root:root .swb-state.started{border-color:var(--c-heat)}
+:root:root:root:root:root:root:root .swb-state.late{border-color:var(--c-fail)}
+:root:root:root:root:root:root:root .swb-open{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:44px;background:none;padding:4px 0;text-align:left;color:var(--c-text)}
+:root:root:root:root:root:root:root .swb-open b{display:block;font-size:13px;font-weight:600;line-height:1.3}
+:root:root:root:root:root:root:root .swb-open small{display:block;font-size:12px;color:var(--c-muted)}
+:root:root:root:root:root:root:root .swb-chips{display:flex;gap:6px;flex:none}
+:root:root:root:root:root:root:root .swb-who{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 6px;border-radius:999px;background:var(--c-surface-2);border:1px solid var(--c-line);font-size:12px;font-weight:600;white-space:nowrap}
+:root:root:root:root:root:root:root .swb-give{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--c-heat);color:var(--c-heat-text);font-size:12px;font-weight:600;white-space:nowrap;flex:none}
+:root:root:root:root:root:root:root .swb-empty{padding:8px 0}
+:root:root:root:root:root:root:root .swb-new{position:relative;border-top:1px solid var(--c-line)}
+:root:root:root:root:root:root:root .swb-add{display:inline-flex;align-items:center;gap:6px;min-height:36px;background:none;padding:0;font-size:12px;font-weight:600;color:var(--c-heat-text)}
+:root:root:root:root:root:root:root .swb-backdrop{position:fixed;inset:0;z-index:40;background:transparent}
+:root:root:root:root:root:root:root .swb-pick{position:absolute;z-index:41;top:calc(100% + 4px);left:0;width:320px;max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;background:var(--c-surface);border:1px solid var(--c-line);border-radius:16px;box-shadow:0 16px 40px rgba(16,24,40,.2);padding:14px 16px}
+:root:root:root:root:root:root:root .swb-pick-head{display:flex;align-items:baseline;gap:14px;margin-bottom:8px}
+:root:root:root:root:root:root:root .swb-pick-head b{flex:1;min-width:0;font-size:16px}
+:root:root:root:root:root:root:root .swb-pick-head .muted{font-size:12px;white-space:nowrap}
+:root:root:root:root:root:root:root .swb-x{background:none;padding:0;color:var(--c-muted);align-self:center}
+:root:root:root:root:root:root:root .swb-sug{background:var(--c-heat-bg);color:var(--c-heat-text);border-radius:12px;padding:6px 10px;font-size:12px;font-weight:600;margin:0 0 6px}
+:root:root:root:root:root:root:root .swb-sub{font-size:12px;color:var(--c-muted);margin:14px 0 4px}
+:root:root:root:root:root:root:root .swb-person{display:flex;align-items:center;gap:14px;width:100%;min-height:44px;border-top:1px solid var(--c-line);background:none;padding:0;text-align:left;color:var(--c-text);font-size:13px}
+:root:root:root:root:root:root:root .swb-person b{display:block;font-weight:600}
+:root:root:root:root:root:root:root .swb-person small{display:block;font-size:12px;color:var(--c-muted)}
+:root:root:root:root:root:root:root .swb-count{font-family:var(--font-mono,"IBM Plex Mono",monospace);font-size:12px;color:var(--c-muted);white-space:nowrap}
+:root:root:root:root:root:root:root .swb-count.zero{color:var(--c-fail)}
+:root:root:root:root:root:root:root .swb-done{width:100%;margin-top:14px}
+:root:root:root:root:root:root:root .swb-pick input{width:100%}
+:root:root:root:root:root:root:root .swb-label{display:flex;justify-content:space-between;gap:14px;align-items:center;min-height:36px;margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--c-muted)}
+:root:root:root:root:root:root:root .swb-free{color:var(--c-fail)}
+:root:root:root:root:root:root:root .swb-all{color:var(--c-pass)}
+:root:root:root:root:root:root:root .swb-summary{padding:6px 16px 12px}
+:root:root:root:root:root:root:root .swb-summary small{font-size:12px;color:var(--c-muted)}
+:root:root:root:root:root:root:root .swb .msw-banner{margin:0}
+:root:root:root:root:root:root:root .swb-people .swb-summary,:root:root:root:root:root:root:root .swb-people .msw-banner{margin-bottom:14px}
+:root:root:root:root:root:root:root .swb-team{padding:6px 16px}
+:root:root:root:root:root:root:root .swb-team.expanded{background:none;border:0;padding:0}
+:root:root:root:root:root:root:root .swb-team.expanded .swb-mate{background:var(--c-surface);border:1px solid var(--c-line);border-radius:16px;padding:6px 16px;margin-bottom:14px}
+:root:root:root:root:root:root:root .swb-team.expanded .swb-mate.none{border-color:var(--c-fail)}
+:root:root:root:root:root:root:root .swb-team:not(.expanded) .swb-mate{border-top:1px solid var(--c-line)}
+:root:root:root:root:root:root:root .swb-mate-head{display:flex;align-items:center;gap:14px;width:100%;min-height:44px;background:none;padding:0;text-align:left;color:var(--c-text);font-size:13px}
+:root:root:root:root:root:root:root .swb-mate-head b{font-weight:600;margin-right:6px}
+:root:root:root:root:root:root:root .swb-mate-head small{display:block;font-size:12px;color:var(--c-muted)}
+:root:root:root:root:root:root:root .swb-mate-jobs{padding:0 0 8px;font-size:13px;line-height:1.6}
+:root:root:root:root:root:root:root .swb-mate-jobs p{margin:0}
+:root:root:root:root:root:root:root .swb-inline{background:none;padding:0;font-size:13px;color:var(--c-text);text-decoration:underline;text-decoration-color:var(--c-line-5);text-underline-offset:3px}
+@media (max-width:899px){
+  :root:root:root:root:root:root:root .swb-pick{position:fixed;top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;max-height:80vh;border-radius:20px 20px 0 0;padding:16px 16px 20px}
+  :root:root:root:root:root:root:root .swb-backdrop{background:rgba(16,24,40,.35)}
+}
+@media (min-width:900px){
+  :root:root:root:root:root:root:root .swb-switch,:root:root:root:root:root:root:root .swb-layout .swb-people{display:none}
+  :root:root:root:root:root:root:root .swb-layout,:root:root:root:root:root:root:root .swb-layout.by-person{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:20px;align-items:start}
+  :root:root:root:root:root:root:root .swb-layout.by-person .swb-groups,:root:root:root:root:root:root:root .swb-layout.by-person .swb-side{display:flex}
+  :root:root:root:root:root:root:root .swb-side{order:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:14px}
+  :root:root:root:root:root:root:root .swb-side .swb-team{display:block}
+  :root:root:root:root:root:root:root .swb-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+  :root:root:root:root:root:root:root .setup-split{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:20px;align-items:start}
+  :root:root:root:root:root:root:root .setup-split .setup-panel{position:sticky;top:14px;background:var(--c-surface);border:1px solid var(--c-line);border-radius:16px;padding:16px 20px;max-height:calc(100vh - 28px);overflow:auto}
+  :root:root:root:root:root:root:root .setup-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+  :root:root:root:root:root:root:root .setup-split .setup-groups{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:899px){
+  :root:root:root:root:root:root:root .setup-split .setup-list{display:none}
+}
+:root:root:root:root:root:root:root .setup-job.on{border-color:var(--c-heat);background:var(--c-heat-bg)}
+:root:root:root:root:root:root:root .swb-person,:root:root:root:root:root:root:root .swb-mate-head,:root:root:root:root:root:root:root .swb-open,:root:root:root:root:root:root:root .msw-name,:root:root:root:root:root:root:root .msw-step{border-left:0;border-right:0;border-bottom:0;border-radius:0;box-shadow:none;height:auto}
+:root:root:root:root:root:root:root .swb-mate-head,:root:root:root:root:root:root:root .swb-open,:root:root:root:root:root:root:root .msw-name{border-top:0}
+:root:root:root:root:root:root:root .setup-panel .category-tabs{flex-wrap:wrap;overflow:visible}
