@@ -55,8 +55,8 @@ test('an item with nothing recorded is printed as unknown, never as safe',()=>{
 test('both dates reach the paper',()=>{
  const bytes=dishCard({item:item({name:'Dish',updated_at:'2026-09-28T10:00:00Z'})},ctx).bytes;
  const body=text(bytes);
- assert.ok(body.includes('Printed 2 Oct 2026'));
- assert.ok(body.includes('28 Sep 2026'));
+ assert.ok(body.includes('Printed Fri, Oct 2, 2026 at'));
+ assert.ok(body.includes('Mon, Sep 28'));
  assert.equal(printDate('not a date'),'');
 });
 
@@ -98,10 +98,10 @@ test('an empty everything still produces a sheet rather than throwing',()=>{
  assert.ok(isPdf(allergySheet({allergies:[],items:[]},ctx).bytes));
 });
 
-test('a one page sheet does not say "1 of 1"',()=>{
+test('a one page sheet says "Page 1 of 1"',()=>{
  const sheet=new Sheet({restaurant:'Osaka',kind:'Standard',printed:'2 Oct 2026'});
  sheet.body('short');
- assert.ok(!text(sheet.finish('t')).includes('1 of 1'));
+ assert.ok(text(sheet.finish('t')).includes('Page 1 of 1'));
 });
 
 test('a sheet names itself correctly in a viewer, not in the wrong encoding',()=>{
@@ -215,7 +215,7 @@ const pages = (bytes:Uint8Array) => Number(/\/Type \/Pages \/Count (\d+)/.exec(p
 function checkPlainBounds(bytes:Uint8Array) {
  const body=pdfText(bytes);
  for(const match of body.matchAll(/\/(F\d) ([\d.]+) Tf 1 0 0 1 ([\d.]+) ([\d.]+) Tm/g)) {
-  assert.ok(Number(match[2])>=6 && Number(match[2])<=24,'text stays between the smallest label and the title size');
+  assert.ok(Number(match[2])>=6 && Number(match[2])<=24,`text stays between the smallest label and the title size: ${match[0]}`);
   assert.ok(Number(match[3])>=48 && Number(match[3])<565,'text starts within the margins');
   assert.ok(Number(match[4])>=25 && Number(match[4])<=760,'text stays above the footer and below the header');
  }
@@ -246,7 +246,7 @@ test('all allergy statuses survive and same-named dishes keep their own categori
  item({id:'e',name:'No match',allergens:['Fish'],ingredients:['Rice']}),
  ]},ctx).bytes;
  const body=pdfText(bytes);
- for(const value of ['DO NOT SERVE','CROSS-CONTAMINATION','ASK THE KITCHEN','NO RECORDED MATCH','Starters','Mains'])assert.ok(body.includes(value),value);
+ for(const value of ['DO NOT SERVE','CROSS-CONTAMINATION','ASK THE KITCHEN','NOTHING RECORDED','Starters','Mains'])assert.ok(body.includes(value),value);
  assert.equal((body.match(/\(Shared name\) Tj/g)||[]).length,2);
  checkPlainBounds(bytes);
 });
@@ -318,9 +318,9 @@ test('matching quiz copies preserve questions while blank copies never disclose 
  const trainer=quizSheet({itemName:'Training',questions,answers:true},ctx);
  for(const sheet of [blank,trainer]) {checkPlainBounds(sheet.bytes);assert.ok(pages(sheet.bytes)>1);assert.ok(pdfText(sheet.bytes).includes('Question 17'));}
  assert.ok(!pdfText(blank.bytes).includes('PRIVATEANSWER'));
- assert.ok(!pdfText(blank.bytes).includes(' - correct'));
+ assert.ok(!pdfText(blank.bytes).includes(' - CORRECT'));
  assert.ok(pdfText(trainer.bytes).includes('PRIVATEANSWER 17'));
- assert.ok(pdfText(trainer.bytes).includes('Second choice - correct'));
+ assert.ok(pdfText(trainer.bytes).includes('Second choice - CORRECT'));
  const invalid=quizSheet({itemName:'Unknown',answers:true,questions:[{prompt:'Q',options:['A'],correct:-1}]},ctx);
  assert.equal(invalid.filename,'unknown-quiz.pdf');
 });
@@ -329,7 +329,7 @@ test('employee summary reports current results without inventing attempt history
  const input={name:'Alex',role:'Server',owner:false,access:['Words & Guides'],items:[item({id:'a',name:'Ceviche'}),item({id:'b',name:'Sour',content_type:'cocktails'})],results:[{menu_item_id:'a',item_name:'Ceviche',attempt_count:2,correct:3,total:5,created_at:'2026-10-01T12:00:00Z'}],assignments:[{menu_item_id:'b',item_name:'Sour',note:'Study the spec',due_on:'2026-10-10'}]};
  const sheet=employeeSheet(input,ctx),body=pdfText(sheet.bytes);
  checkPlainBounds(sheet.bytes);assert.equal(pages(sheet.bytes),1,'the summary fits one page');
- for(const value of ['1 of 2','60%','Study the spec','2026-10-10','Ceviche','Sour','COACHING NOTES','QUIZZES NOT YET COMPLETED','No quiz yet']) assert.ok(body.includes(value),value);
+ for(const value of ['1 of 2','60%','Study the spec','Oct 10','Ceviche','Sour','COACHING NOTES','QUIZZES NOT YET COMPLETED','No quiz yet']) assert.ok(body.includes(value),value);
  assert.ok(body.includes('2x'));
  assert.ok(!body.includes('continued'));
  const updated=employeeSheet({...input,results:[{...input.results[0],correct:5,needs_review:true}],assignments:[{...input.assignments[0],menu_item_id:'a'}]},ctx);
@@ -364,7 +364,7 @@ test('pre-shift matches the 11pt Letter style and preserves board details and se
  const body=pdfText(bytes);
  checkPlainBounds(bytes);assert.equal(pages(bytes),1);
  assert.ok(body.includes('/MediaBox [0 0 612 792]'));
- for(const value of ['5 Oct 2026','Posted by Alex','Review reservations before service.',"Tonight's focus",'Seasonal tasting menu',"86'd",'Toro','Unavailable tonight','Low count','Only 8 portions','Changed','New garnish','Sake flight','Offer with tasting menu','Content last updated 4 Oct 2026']) assert.ok(body.includes(value),value);
+ for(const value of ['Mon, Oct 5','Posted by Alex','Review reservations before service.',"Tonight's focus",'Seasonal tasting menu',"86'd",'Toro','Unavailable tonight','Low count','Only 8 portions','Changed','New garnish','Sake flight','Offer with tasting menu','Content last updated Sun, Oct 4']) assert.ok(body.includes(value),value);
 });
 
 test('long pre-shift groups repeat their status and preserve all entries across pages',()=>{
@@ -403,7 +403,7 @@ test('an allergy sheet shrinks to stay on one page for a long menu and keeps eve
  checkPlainBounds(bytes);
  const body=pdfText(bytes);
  for(let i=0;i<120;i++)assert.equal((body.match(new RegExp(`\\(Plate ${String(i).padStart(3,'0')}\\) Tj`,'g'))||[]).length,1,`plate ${i} printed once`);
- for(const value of ['DO NOT SERVE','NO RECORDED MATCH'])assert.ok(body.includes(value),value);
+ for(const value of ['DO NOT SERVE','NOTHING RECORDED'])assert.ok(body.includes(value),value);
 });
 
 test('the printed card follows the restaurant\'s card-field settings',()=>{

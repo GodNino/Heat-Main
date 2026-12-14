@@ -35,13 +35,30 @@ export type SheetContext = {
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/** "2 Oct 2026". Short enough for a footer, unambiguous between US and EU readers. */
-export function printDate(value: Date | string | null | undefined): string {
-  if (!value) return "";
-  const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return "";
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+const asDate = (value: Date | string | null | undefined): Date | null => {
+  if (!value) return null;
+  // A bare calendar date ("2026-12-14") is that day where the restaurant is, not midnight UTC.
+  const date = typeof value === "string" ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value) : value;
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+/**
+ * "Mon, Dec 14", the way the app writes dates (print review, Dec 2026). The year is added only when it is not
+ * this year's (or `year` is set), so an old "last updated" date still says how old it is.
+ */
+export function printDate(value: Date | string | null | undefined, year = false, now = new Date()): string {
+  const date = asDate(value);
+  if (!date) return "";
+  const day = `${DAYS[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()}`;
+  return year || date.getFullYear() !== now.getFullYear() ? `${day}, ${date.getFullYear()}` : day;
+}
+
+/** "5:02 PM". */
+export function printTime(value: Date): string {
+  const hours = value.getHours() % 12 || 12;
+  return `${hours}:${String(value.getMinutes()).padStart(2, "0")} ${value.getHours() < 12 ? "AM" : "PM"}`;
 }
 
 /** A filename somebody can still read a month later, in a folder of thirty. */
@@ -58,11 +75,14 @@ export function slug(value: string): string {
 }
 
 function header(context: SheetContext, kind: string, updated?: string | Date | null): SheetHeader {
+  const printed = context.printed ?? new Date();
+  // "Printed Mon, Dec 14, 2026 at 5:02 PM": a sheet in a binder needs the year, and the time tells
+  // two copies printed on the same day apart.
   return {
     restaurant: context.restaurant,
     kind,
-    printed: printDate(context.printed ?? new Date()),
-    updated: printDate(updated ?? null) || undefined,
+    printed: `${printDate(printed, true, printed)} at ${printTime(printed)}`,
+    updated: printDate(updated ?? null, false, printed) || undefined,
   };
 }
 
@@ -167,7 +187,7 @@ export function preshiftSheet(input: PreshiftInput, context: SheetContext): Prin
   // Service dates are calendar dates, not UTC timestamps.
   const serviceDate = typeof input.serviceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.serviceDate)
     ? `${input.serviceDate}T12:00:00` : input.serviceDate;
-  const date = printDate(serviceDate);
+  const date = printDate(serviceDate, false, context.printed ?? new Date());
   const stamp = typeof input.serviceDate === "string"
     ? input.serviceDate.slice(0, 10)
     : input.serviceDate.toISOString().slice(0, 10);

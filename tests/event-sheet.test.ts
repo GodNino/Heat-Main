@@ -16,8 +16,8 @@ test("a printed BEO has the facts, the allergies first, the menu, the run of sho
   const sheet = eventSheet(base, {restaurant: "Osaka - Miami"});
   const body = text(sheet.bytes);
   assert.equal(sheet.filename, "beo-company-dinner-grupo-altamar-2026-12-06.pdf");
-  for (const words of ["Company dinner - Grupo Altamar", "45 guaranteed", "Shellfish \\(SHL\\) / Plan: Swap the bites", "Always confirm with the kitchen before serving.",
-    "Yellowtail Tiradito", "FSH / SOY", "Guests arrive", "Premium package", "5 rounds of 9", "Ana, Server", "Mariana Ortiz", "Version 3"]) {
+  for (const words of ["Company dinner - Grupo Altamar", "45 guaranteed", "Shellfish / Plan: Swap the bites", "SHL", "Always confirm with the kitchen before serving.",
+    "Yellowtail Tiradito", "FSH", "SOY", "Guests arrive", "Premium package", "5 rounds of 9", "Ana, Server", "Mariana Ortiz", "Version 3"]) {
     assert.ok(body.includes(words), `missing "${words}"`);
   }
   assert.ok(body.indexOf("allergies and diets") < body.indexOf("Yellowtail Tiradito"), "allergies come before the menu");

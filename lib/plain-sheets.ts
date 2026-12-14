@@ -1,11 +1,11 @@
 import { learningStatus, summarizeLearning } from './learning.ts';
-// Binder-friendly print sheets: Helvetica, a spec-sheet layout, and the app's own palette: lime, charcoal and grays,
-// with red, amber and green kept for warnings and results.
+// Binder-friendly print sheets: Helvetica, a spec-sheet layout, black and white first (Dec 2026 print review).
 // Colour only ever backs up words that are already on the page, so a black-and-white copy still reads
-// correctly. Only lime and amber print in colour; every other tone becomes black or white.
-import { Pdf, measure, wrap, type Ink, type Jpeg, type Weight, type SheetHeader } from './pdf.ts';
+// correctly. Only two things print in colour: the cobalt label naming the sheet, and the small lime allergen
+// codes (SHL, SES…). Every other tone becomes black or white; a band or tag that turns white gets an outline.
+import { Pdf, brandHeader, measure, wrap, type Ink, type Jpeg, type Weight, type SheetHeader } from './pdf.ts';
 import { dishDescription, serviceSummary } from './menu-summary.ts';
-import { assessAllergies, isCC } from './allergies.ts';
+import { allergenCode, assessAllergies, isCC } from './allergies.ts';
 import { timeLabel } from './detail-fields.ts';
 import { cardEntries, hiddenCore, type CardFieldRow } from './card-fields.ts';
 import type { QuizInput, PreshiftInput } from './sheets.ts';
@@ -17,7 +17,8 @@ import { expandCrossContamination, type MenuItem } from './menu.ts';
 type Tone = { color: readonly [number, number, number]; gray: number };
 const tone = (r: number, g: number, b: number, gray: number): Tone => ({ color: [r / 255, g / 255, b / 255], gray });
 const OLIVE = tone(18, 18, 18, 0.1);      // charcoal: rules, labels, outlines
-const LIME = tone(199, 242, 58, 0.80);
+const LIME = tone(199, 242, 58, 0.80);    // allergen codes only
+const COBALT = tone(47, 91, 234, 0.3);    // the label naming the sheet
 const GREEN = tone(23, 128, 63, 0.3);
 const MID = tone(106, 106, 102, 0.42);
 const LIGHT = tone(206, 206, 202, 0.82);
@@ -31,8 +32,10 @@ const SOFT_OLIVE = tone(238, 249, 196, 0.92);
 const PALE = tone(237, 237, 237, 0.93);
 const SAGE = tone(228, 246, 162, 0.86);      // category chips on the allergy sheet
 const DARK_OLIVE = tone(18, 18, 18, 0.05);   // text on those chips
-// Black and white, with two brand accents: lime and amber. Every other tone prints as black or white.
-const paint = (value: Tone): Ink => (value === LIME || value === AMBER ? value.color : value.gray < 0.5 ? 0 : 1);
+// Black and white, with cobalt for the sheet's label and lime for allergen codes. Every other tone prints as black
+// or white (amber, the old "low" and "not done" colour, comes out white with an outline: see band and tag).
+const paint = (value: Tone): Ink => (value === COBALT ? value.color : value.gray < 0.5 ? 0 : 1);
+const LIME_INK: Ink = LIME.color;
 const WHITE: Ink = 1;
 const BLACK: Ink = 0;
 const MUTED: Ink = 0.3;
@@ -114,21 +117,9 @@ class PlainSheet {
   }
 
   private page(continued: boolean): void {
-    this.y = 32;
-    const kind = this.header.kind.toUpperCase();
-    const tag = measure(kind, 'bold', LABEL) + kind.length * 0.8 + 18;
-    const restaurant = lines(`HEAT / ${this.header.restaurant}`, 'bold', WIDTH - tag - 24);
-    // The sheet type sits in a coloured tag, so a stack of sheets in a binder is easy to leaf through.
-    this.rect(LEFT + WIDTH - tag, 29, tag, 18, paint(LIME));
-    this.pdf.stroke(LEFT + WIDTH - tag, 29, tag, 18, paint(OLIVE), 1.1);
-    this.put(kind, LEFT + WIDTH - tag + 8.6, 32.55, 'bold', LABEL, BLACK, 0.8);
-    for (const line of restaurant) {
-      this.put(line.text, LEFT, this.y - 1, line.weight, SIZE);
-      this.y += LEAD;
-    }
-    this.y = Math.max(this.y, 48) + 6;
-    this.hair(this.y, HAIR);
-    this.y += 12;
+    // The same header as every HEAT sheet (lib/pdf.ts brandHeader): HEAT, the restaurant, and a cobalt label for
+    // what the sheet is, so a stack of sheets in a binder is easy to leaf through.
+    this.y = brandHeader(this.pdf, LEFT, LEFT + WIDTH, 32, this.header.restaurant, this.header.kind) + 14;
     if (this.employeeHeader && continued) { this.body(`${this.identity} / Employee summary`, 'bold'); this.y += 8; }
     else if (continued) { this.body(`${this.identity} (continued)`, 'bold'); this.y += 8; }
     this.top = this.y;
@@ -180,6 +171,8 @@ class PlainSheet {
   band(label: string, fill: Tone, ink: Ink = WHITE, right = '', note = ''): void {
     this.need(18 + 6);
     this.rect(LEFT, this.y, WIDTH, 18, paint(fill));
+    // A band that prints white (amber, lime, light grey) keeps its shape with a black outline and black words.
+    if (paint(fill) === WHITE) { this.pdf.stroke(LEFT, this.y, WIDTH, 18, BLACK, 1.1); ink = BLACK; }
     this.put(label, LEFT + 8, this.y + 2, 'bold', SIZE, ink);
     if (note) this.put(note, LEFT + 8 + measure(label, 'bold', SIZE) + 8, this.y + 2, 'regular', SIZE, ink);
     if (right) this.putRight(right, LEFT + WIDTH - 8, this.y + 2, 'bold', SIZE, ink);
@@ -277,6 +270,7 @@ class PlainSheet {
   tag(text: string, right: number, top: number, fill: Tone, ink: Ink): void {
     const width = measure(text, 'bold', 8.5) + text.length * 0.5 + 14;
     this.rect(right - width, top, width, 14, paint(fill));
+    if (paint(fill) === WHITE) { this.pdf.stroke(right - width, top, width, 14, BLACK, 1); ink = BLACK; }
     this.put(text, right - width + 6.75, top + 1.55, 'bold', 8.5, ink, 0.5);
   }
 
@@ -296,6 +290,63 @@ class PlainSheet {
     }
   }
 
+  /** One small allergen code chip (SHL, SES…): the only lime on a sheet. Returns its width. */
+  code(text: string, x: number, top: number, size = 7.5): number {
+    const w = measure(text, 'bold', size) + text.length * 0.4 + 7;
+    this.rect(x, top, w, size + 4.5, LIME_INK);
+    this.pdf.stroke(x, top, w, size + 4.5, BLACK, 0.7);
+    this.put(text, x + 3.5, top + 2, 'bold', size, BLACK, 0.4);
+    return w;
+  }
+
+  /**
+   * Allergen notes as "[SHL] Shellfish" pieces running along the line, wrapping like words. Measures only when
+   * draw is false, so a box can be sized before it is drawn. Returns the height used.
+   */
+  codeRun(notes: string[], x: number, top: number, width: number, draw: boolean, lead = LEAD + 2): number {
+    let cx = x, cy = top;
+    for (const note of notes) {
+      const code = allergenCode(note);
+      const chip = code === 'NOTE' || code === 'NONE' ? 0 : measure(code, 'bold', 7.5) + code.length * 0.4 + 7 + 4;
+      const words = measure(note, 'regular', SIZE);
+      if (cx > x && cx + chip + words > x + width) { cx = x; cy += lead; }
+      if (draw) {
+        if (chip) this.code(code, cx, cy + 1);
+        this.put(note, cx + chip, cy, 'regular', SIZE);
+      }
+      cx += chip + words + 12;
+    }
+    return cy - top + lead;
+  }
+
+  /**
+   * The allergen box (print review, Dec 2026): a black outline, the word ALLERGENS, each note with its lime code,
+   * cross-contact on its own line, and the confirm line. Lime is used only on the codes.
+   */
+  allergenBox(contains: string[], cross: string[], empty: string, confirm: string, x = LEFT, width = WIDTH): void {
+    const inner = width - 20;
+    const crossLabel = cross.length ? measure('Cross-contact: ', 'bold', SIZE) : 0;
+    const emptyRows = !contains.length && !cross.length ? lines(empty, 'bold', inner) : [];
+    const height = 8 + 11
+      + (contains.length ? this.codeRun(contains, 0, 0, inner, false) : 0)
+      + (cross.length ? this.codeRun(cross, 0, 0, inner - crossLabel, false) : 0)
+      + emptyRows.length * LEAD
+      + (confirm ? 12 : 0) + 6;
+    this.need(height);
+    const top = this.y;
+    this.pdf.stroke(x, top, width, height, BLACK, 1.4);
+    this.put('ALLERGENS', x + 10, top + 7, 'bold', 7.5, BLACK, 0.8);
+    let y = top + 19;
+    if (contains.length) y += this.codeRun(contains, x + 10, y, inner, true);
+    if (cross.length) {
+      this.put('Cross-contact:', x + 10, y, 'bold', SIZE);
+      y += this.codeRun(cross, x + 10 + crossLabel, y, inner - crossLabel, true);
+    }
+    emptyRows.forEach(row => { this.put(row.text, x + 10, y, 'bold', SIZE); y += LEAD; });
+    if (confirm) this.put(confirm, x + 10, y, 'regular', 8.5, MUTED);
+    this.y = top + height;
+  }
+
   finish(title: string): Uint8Array {
     const total = this.pdf.pageCount;
     for (let index = 0; index < total; index++) {
@@ -304,10 +355,7 @@ class PlainSheet {
         this.pdf.fill(LEFT, 731, WIDTH, 0.5, HAIR);
         this.put(`Printed ${this.header.printed}`, LEFT, 738, 'regular', 9, MUTED);
         if (this.header.updated) this.put(`Content last updated ${this.header.updated}`, LEFT, 751, 'oblique', 9, MUTED);
-        if (total > 1) {
-          const number = `${index + 1} of ${total}`;
-          this.putRight(number, LEFT + WIDTH, 738, 'regular', 9, MUTED);
-        }
+        this.putRight(`Page ${index + 1} of ${total}`, LEFT + WIDTH, 738, 'regular', 9, MUTED);
       });
     }
     return this.pdf.build(title);
@@ -317,13 +365,11 @@ class PlainSheet {
 /* ------------------------------------------------------------------ helpers -- */
 
 type Palette = { fill: Tone; ink: Ink; tint: Tone };
-/** The pre-shift groups are named by the manager, so the colour follows what the name says. */
-function groupPalette(label: string): Palette {
-  const text = label.toLowerCase();
-  if (/86|\bout\b|sold|unavailable|off the menu/.test(text)) return { fill: RED, ink: WHITE, tint: SOFT_RED };
-  if (/low|limited|short|count|running/.test(text)) return { fill: AMBER, ink: BLACK, tint: SOFT_AMBER };
-  if (/new|special|feature|added|launch/.test(text)) return { fill: LIME, ink: BLACK, tint: SOFT_OLIVE };
-  if (/chang|updat|swap|substitut/.test(text)) return { fill: YELLOW, ink: BLACK, tint: PALE };
+/**
+ * The pre-shift groups. Every group gets the same black band with white words (print review, Dec 2026): the
+ * group's name already says what it is, and amber or lime bands came out as nothing on a black and white printer.
+ */
+function groupPalette(_label: string): Palette {
   return { fill: CHARCOAL, ink: WHITE, tint: PALE };
 }
 
@@ -390,7 +436,16 @@ export function plainShiftReportSheet(input: ShiftReportSheetInput, header: Shee
   for (const [title, text] of blocks) {
     if (!text.trim()) continue;
     sheet.section(title);
-    for (const paragraph of text.split(/\r?\n/)) sheet.body(paragraph);
+    for (const paragraph of text.split(/\r?\n/)) {
+      // The next shift's to-dos get a box to tick (print review, Dec 2026).
+      if (title === 'For the next shift' && paragraph.trim()) {
+        const rows = lines(paragraph.trim(), 'regular', WIDTH - 20);
+        sheet.need(rows.length * LEAD);
+        sheet.pdf.stroke(LEFT, sheet.y + 2.5, 9, 9, BLACK, 0.9);
+        rows.forEach((row, i) => sheet.put(row.text, LEFT + 20, sheet.y + i * LEAD, 'regular', SIZE));
+        sheet.y += rows.length * LEAD + 2;
+      } else sheet.body(paragraph);
+    }
   }
   if (!input.issues.length && !input.fromHeat.length && blocks.every(([, text]) => !text.trim())) {
     sheet.y += 8;
@@ -447,9 +502,18 @@ export function plainEventSheet(input: EventSheetInput, header: SheetHeader): Ui
   if (input.allergies.length) {
     for (const a of input.allergies) {
       const label = `${a.who || 'Guest'}`;
-      const value = `${a.what}${a.code && a.code !== 'NOTE' && a.code !== 'NONE' ? ` (${a.code})` : ''}${a.plan ? ` / Plan: ${a.plan}` : ''}`;
+      const value = `${a.what}${a.plan ? ` / Plan: ${a.plan}` : ''}`;
       sheet.y += 4;
-      sheet.labelled(label, value);
+      // The allergen's lime code leads the row, as on the dish card.
+      if (a.code && a.code !== 'NOTE' && a.code !== 'NONE') {
+        sheet.need(LEAD);
+        const w = sheet.code(a.code, LEFT, sheet.y + 1.5) + 8;
+        const head = `${label}: `;
+        const rows = wrap(value, 'regular', SIZE, WIDTH - w - measure(head, 'bold', SIZE));
+        sheet.put(head, LEFT + w, sheet.y, 'bold', SIZE);
+        rows.forEach((row, i) => sheet.put(row, LEFT + w + measure(head, 'bold', SIZE), sheet.y + i * LEAD, 'regular', SIZE));
+        sheet.y += rows.length * LEAD;
+      } else sheet.labelled(label, value);
     }
   } else {
     sheet.y += 4;
@@ -467,11 +531,13 @@ export function plainEventSheet(input: EventSheetInput, header: SheetHeader): Ui
     for (const dish of course.items) {
       // One line per dish: the name, its allergen codes, and how many, so a 4-course menu fits on the first page.
       const qty = dish.qty ? String(dish.qty) : '-';
-      const codes = dish.codes.length ? dish.codes.join(' / ') : '';
+      const codes = dish.codes.filter(code => code && code !== 'NOTE' && code !== 'NONE');
       const name = lines(dish.name, 'regular', WIDTH - 12 - 170);
       sheet.need(LEAD * name.length + 4);
       name.forEach((row, i) => sheet.put(row.text, LEFT + 12, sheet.y + i * LEAD, 'regular', SIZE));
-      if (codes) sheet.putRight(codes, LEFT + WIDTH - 44, sheet.y + 1.5, 'regular', 8.5, MUTED);
+      // Lime code chips, right-aligned before the count.
+      let cx = LEFT + WIDTH - 44 - codesWidth(codes, 10.7) + 3;
+      for (const code of codes) cx += sheet.code(code, cx, sheet.y + 1.5) + 3;
       sheet.putRight(qty, LEFT + WIDTH, sheet.y, 'bold', SIZE);
       sheet.y += name.length * LEAD;
       sheet.hair(sheet.y, HAIR, LEFT + 12, WIDTH - 12);
@@ -506,7 +572,9 @@ export function plainEventSheet(input: EventSheetInput, header: SheetHeader): Ui
 
 export function plainPreshiftSheet(input: PreshiftInput, date: string, header: SheetHeader): Uint8Array {
   const sheet = new PlainSheet(header, `Pre-shift / ${date || 'Tonight'}`);
-  sheet.title(date || 'Tonight', input.postedBy ? `Posted by ${input.postedBy}` : '');
+  const at = input.updated ? new Date(input.updated) : null;
+  const time = at && !Number.isNaN(at.getTime()) ? ` at ${(at.getHours() % 12) || 12}:${String(at.getMinutes()).padStart(2, '0')} ${at.getHours() < 12 ? 'AM' : 'PM'}` : '';
+  sheet.title(date || 'Tonight', input.postedBy ? `Posted by ${input.postedBy}${time}` : '');
   sheet.y += 8;
   if (input.note?.trim()) {
     sheet.band('From the manager', SOFT_OLIVE, BLACK);
@@ -598,7 +666,7 @@ function cardSheet(item: MenuItem, photo: Jpeg | null | undefined, header: Sheet
   const time = item.fire_minutes != null && !off.has('fire') ? `${item.fire_minutes} min` : '';
   const meta = item.category ? `${label} / ${item.category}` : label;
   const cells = type === 'food'
-    ? [{ label: 'Price', value: price }, { label: timeLabel(type), value: time }, { label: 'Allergens', value: contains.length ? `${contains.length} contained` : notes.length ? 'Cross-contamination' : 'Not recorded', ink: paint(RED) }]
+    ? [{ label: 'Price', value: price }, { label: timeLabel(type), value: time }]
     : type === 'cocktails'
       ? [{ label: 'Price', value: price }, { label: timeLabel(type), value: time }, { label: 'Glass', value: detail('glassware') }]
       : [{ label: 'Price', value: price }, { label: 'Serve', value: detail('serve') }, { label: 'Vintage', value: detail('vintage') }];
@@ -607,7 +675,22 @@ function cardSheet(item: MenuItem, photo: Jpeg | null | undefined, header: Sheet
   const hasPhoto = !!photo && photo.width > 0 && photo.height > 0;
   let shown: string[] = [];
   let remainder = '';
-  if (hasPhoto && photo) {
+  if (hasPhoto && photo && type !== 'wine') {
+    // Food and cocktails: the photo runs the width of the page (print review, Dec 2026), then the name under it.
+    const scale = Math.min(WIDTH / photo.width, box / photo.height);
+    const drawnW = photo.width * scale; const drawnH = photo.height * scale;
+    sheet.need(drawnH + 8);
+    const px = LEFT + (WIDTH - drawnW) / 2;
+    sheet.pdf.image(photo, px, sheet.y, drawnW, drawnH);
+    sheet.pdf.stroke(px, sheet.y, drawnW, drawnH, 0.7, 0.6);
+    sheet.y += drawnH + 14;
+    sheet.title(item.name || `${label} card`, meta);
+    sheet.y += 4;
+    shown = sheet.glance(cells.filter(c => c.value));
+    if (quoteText) { sheet.y += 8; sheet.quote('What to say', quoteText); }
+    sheet.y += 10;
+    if (parsed.intro.trim()) { sheet.body(parsed.intro.trim()); sheet.y += 6; }
+  } else if (hasPhoto && photo) {
     const maxW = type === 'wine' ? Math.round(box * 0.82) : box;
     const maxH = type === 'wine' ? Math.round(box * 1.25) : box;
     const scale = Math.min(maxW / photo.width, maxH / photo.height);
@@ -639,14 +722,9 @@ function cardSheet(item: MenuItem, photo: Jpeg | null | undefined, header: Sheet
     sheet.y += 10;
   }
 
-  if (!notes.length) {
-    sheet.tabRow('ALLERGENS', type === 'food'
-      ? 'Nothing recorded. This is not the same as safe.\nPlease ask the kitchen before answering a guest.'
-      : 'None recorded.\nPlease ask the bar before answering a guest.', RED, WHITE, SOFT_RED, true);
-  } else {
-    if (contains.length) sheet.tabRow('ALLERGENS', contains.join(', '), RED, WHITE, SOFT_RED, true);
-    if (cross.length) sheet.tabRow('CROSS-CONTAMINATION', cross.join(', '), AMBER, BLACK, SOFT_AMBER, false, !contains.length);
-  }
+  const who = type === 'food' ? 'kitchen' : 'bar';
+  sheet.allergenBox(contains, cross, type === 'food' ? 'Nothing recorded. This is not the same as safe.' : 'None recorded.',
+    `Always ask the ${who} before answering a guest.`);
   sheet.y += 10;
 
   // Facts that already sit in the strip under the name are not printed again below.
@@ -710,7 +788,19 @@ const BAND_HEIGHT = 18;
 const chipText = (d: Density) => d.colW - 14;
 const gapAfter = (d: Density) => Math.round(d.lead * 0.65);
 
-function blocks(items: MenuItem[], d: Density, order?: readonly string[]): Block[] {
+// A dish's allergen codes ride on the end of its last name line after this mark, so the column and page
+// splitting below (which only moves lines around) never separates a dish from its codes.
+const CODE_MARK = '\u0000';
+// Codes are never set below 6pt, the smallest text on any sheet, even when a long menu shrinks the names.
+const codeSize = (size: number) => Math.max(6, size * 0.7);
+const codesWidth = (codes: string[], size: number) => codes.reduce((sum, code) => sum + measure(code, 'bold', codeSize(size)) + code.length * 0.4 + 7 + 3, 0);
+/** Which of the asked allergies make this dish unsafe (or cross-contact), as codes: "Shellfish: …" → SHL. */
+function reasonCodes(reasons: string[]): string[] {
+  const codes = reasons.map(reason => allergenCode(reason.split(':')[0])).filter(code => code !== 'NOTE' && code !== 'NONE');
+  return [...new Set(codes)];
+}
+
+function blocks(items: MenuItem[], d: Density, order?: readonly string[], codesOf?: (item: MenuItem) => string[]): Block[] {
   const grouped = new Map<string, MenuItem[]>();
   for (const item of items) {
     const category = categoryOf(item);
@@ -719,7 +809,17 @@ function blocks(items: MenuItem[], d: Density, order?: readonly string[]): Block
   }
   const categories = [...new Set([...(order ?? []), ...grouped.keys()])].filter(category => grouped.has(category));
   return categories.map(title => {
-    const names = grouped.get(title)!.map(item => wrap(item.name || 'Unnamed item', 'regular', d.size, d.colW));
+    const names = grouped.get(title)!.map(item => {
+      const codes = codesOf?.(item) ?? [];
+      const rows = wrap(item.name || 'Unnamed item', 'regular', d.size, d.colW);
+      if (codes.length) {
+        // The codes follow the name on its last line when they fit there, and get a line of their own when not.
+        const last = rows[rows.length - 1];
+        if (measure(last, 'regular', d.size) + 5 + codesWidth(codes, d.size) <= d.colW) rows[rows.length - 1] = last + CODE_MARK + codes.join(' ');
+        else rows.push(CODE_MARK + codes.join(' '));
+      }
+      return rows;
+    });
     const height = (wrap(title, 'bold', d.size, chipText(d)).length + names.flat().length) * d.lead + gapAfter(d) + 3 + d.pad;
     return { title, names, height };
   });
@@ -762,7 +862,16 @@ function buildAllergySheet(input: AllergyInput, header: SheetHeader, first: Dens
   const asked = input.allergies.filter(Boolean);
   const identity = asked.join(' + ') || 'Allergy';
   const sheet = new PlainSheet(header, identity, false, true);
-  sheet.title(identity, `Allergy sheet · ${input.items.length} ${input.items.length === 1 ? 'item' : 'items'} checked`);
+  sheet.title(identity, '');
+  // "For a guest asking about [SHL] [SES] · 4 items checked": the codes the sheet is about, in lime.
+  {
+    const lead = 'For a guest asking about';
+    let x = LEFT + measure(lead, 'regular', SIZE) + 6;
+    sheet.put(lead, LEFT, sheet.y + 1, 'regular', SIZE, MUTED);
+    for (const code of [...new Set(asked.map(allergenCode))].filter(code => code !== 'NOTE')) x += sheet.code(code, x, sheet.y + 2) + 4;
+    sheet.put(`· ${input.items.length} ${input.items.length === 1 ? 'item' : 'items'} checked`, x + 2, sheet.y + 1, 'regular', SIZE, MUTED);
+    sheet.y += LEAD;
+  }
   sheet.y += d.small ? 6 : 10;
   panelText(sheet, 'Confirm current ingredients, sauces and preparation with the kitchen before answering a guest.', SOFT_OLIVE, OLIVE, 'bold');
   sheet.y += d.small ? 6 : 10;
@@ -774,11 +883,14 @@ function buildAllergySheet(input: AllergyInput, header: SheetHeader, first: Dens
     {key: 'unknown', label: 'ASK THE KITCHEN', note: 'Incomplete records. Do not offer until confirmed.', palette: {fill: MID, ink: WHITE, tint: PALE}, items: []},
     // Nothing recorded is not the same as safe: the band says only what HEAT knows, in a neutral grey
     // rather than the go-ahead lime, matching "No listed match" in the app.
-    {key: 'no-match', label: 'NO RECORDED MATCH', note: '', palette: {fill: PALE, ink: BLACK, tint: PALE}, items: []},
+    {key: 'no-match', label: 'NOTHING RECORDED', note: '', palette: {fill: PALE, ink: BLACK, tint: PALE}, items: []},
   ];
+  const codesById = new Map<MenuItem, string[]>();
   for (const item of [...input.items].sort((a, b) => a.name.localeCompare(b.name))) {
-    const status = assessAllergies(item, asked).status;
-    buckets.find(bucket => bucket.key === status)!.items.push(item);
+    const result = assessAllergies(item, asked);
+    buckets.find(bucket => bucket.key === result.status)!.items.push(item);
+    // Do not serve and cross-contact say why: the code of each asked allergen the dish has.
+    if (result.status === 'avoid' || result.status === 'cross-contact') codesById.set(item, reasonCodes(result.reasons));
   }
   if (!input.items.length) sheet.body('No menu items to print.');
   else {
@@ -800,7 +912,7 @@ function buildAllergySheet(input: AllergyInput, header: SheetHeader, first: Dens
     d = bucket.key === 'no-match' ? rest : first;
     const band = d.small ? 16 : BAND_HEIGHT;
     const heading = `${bucket.label} / ${bucket.items.length} ITEMS`;
-    const columns = balanced(blocks(bucket.items, d, input.sections), d);
+    const columns = balanced(blocks(bucket.items, d, input.sections, item => codesById.get(item) ?? []), d);
     const noteHeight = !bucket.note ? 0 : d.small ? 11 : lines(bucket.note, 'regular').length * LEAD;
     const headingHeight = band + 6 + noteHeight + 10;
     const tallest = Math.max(...columns.map(column => column.reduce((sum, block) => sum + block.height, 0)));
@@ -813,8 +925,9 @@ function buildAllergySheet(input: AllergyInput, header: SheetHeader, first: Dens
       const title = heading + (continued ? ' (continued)' : '');
       sheet.need(band + 6);
       sheet.rect(LEFT, sheet.y, WIDTH, band, paint(bucket.palette.fill));
-      if (bucket.key === 'no-match') sheet.pdf.stroke(LEFT, sheet.y, WIDTH, band, paint(OLIVE), 1.1);
-      sheet.put(title, LEFT + 8, sheet.y + (d.small ? 2.5 : 2), 'bold', d.small ? 9.5 : SIZE, bucket.palette.ink);
+      const light = paint(bucket.palette.fill) === WHITE;
+      if (light) sheet.pdf.stroke(LEFT, sheet.y, WIDTH, band, BLACK, 1.1);
+      sheet.put(title, LEFT + 8, sheet.y + (d.small ? 2.5 : 2), 'bold', d.small ? 9.5 : SIZE, light ? BLACK : bucket.palette.ink);
       sheet.y += band + (d.small ? 3 : 6);
       if (!bucket.note) sheet.y += 2;
       else if (d.small) { sheet.put(bucket.note, LEFT, sheet.y, 'regular', 8.5, MUTED); sheet.y += 11 + 4; }
@@ -849,7 +962,13 @@ function buildAllergySheet(input: AllergyInput, header: SheetHeader, first: Dens
             const name = block.names[0];
             if (y + name.length * d.lead > BOTTOM && name.length * d.lead <= BOTTOM - sheet.top - headingHeight - titleHeight) break;
             while (name.length && y + d.lead <= BOTTOM) {
-              sheet.put(name.shift()!, x, y, 'regular', d.size); y += d.lead;
+              const [text, codes] = name.shift()!.split(CODE_MARK);
+              sheet.put(text, x, y, 'regular', d.size);
+              if (codes) {
+                let cx = x + (text ? measure(text, 'regular', d.size) + 5 : 0);
+                for (const code of codes.split(' ')) cx += sheet.code(code, cx, y + Math.max(0, d.lead - codeSize(d.size) - 4.5) / 2 - 1, codeSize(d.size)) + 3;
+              }
+              y += d.lead;
             }
             if (name.length) break;
             block.names.shift();
@@ -1037,7 +1156,7 @@ export function plainQuizSheet(input: QuizInput, withAnswers: boolean, header: S
     ops.push({ h: 3, draw: () => {} });
     q.options.forEach((option, choice) => {
       const right = withAnswers && validAnswer && q.correct === choice;
-      const rows = lines(`${String.fromCharCode(65 + choice)}. ${option}${right ? ' - correct' : ''}`, right ? 'bold' : 'regular', WIDTH - 26);
+      const rows = lines(`${String.fromCharCode(65 + choice)}. ${option}${right ? ' - CORRECT' : ''}`, right ? 'bold' : 'regular', WIDTH - 26);
       ops.push({ h: rows.length * LEAD + 1, draw: top => {
         if (right) sheet.rect(LEFT, top - 1, WIDTH, rows.length * LEAD + 1, paint(SOFT_OLIVE));
         sheet.pdf.stroke(LEFT + 4, top + 2, 10, 10, paint(OLIVE), 1.1);
@@ -1104,7 +1223,13 @@ export function plainEmployeeSheet(input: EmployeeSheetInput, header: SheetHeade
   const review = results.filter(row => learningStatus(row) !== 'At target');
   const pending = input.items.filter(item => !byId.has(item.id));
   const last = results.map(row => row.created_at).sort().at(-1);
-  const shortDate = (value: string) => value.slice(0, 10);
+  // "Dec 10", as the app writes it (the year only when it is not this year's).
+  const shortDate = (value: string) => {
+    const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value.slice(0, 10)) && value.length <= 10 ? `${value}T12:00:00` : value);
+    if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+    const day = `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][date.getMonth()]} ${date.getDate()}`;
+    return date.getFullYear() === new Date().getFullYear() ? day : `${day}, ${date.getFullYear()}`;
+  };
   const passedAssignments = input.assignments.filter(a => learningStatus(byId.get(a.menu_item_id)) === 'At target').length;
   const summary = summarizeLearning(input.items, results);
   const {correct, answered: total} = summary;
