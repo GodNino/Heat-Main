@@ -307,6 +307,14 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [menu]);
+  // The More menu closes on a tap anywhere outside it, or on Escape.
+  useEffect(() => {
+    const away = (e: PointerEvent) => { const d = more.current; if (d?.open && !d.contains(e.target as Node)) d.open = false; };
+    const esc = (e: KeyboardEvent) => { const d = more.current; if (e.key === "Escape" && d?.open) d.open = false; };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, []);
   // Escape closes the section card.
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !menu) { setSelected(null); setDrawing(new Set()); setChanging(false); setConfirming(null); } };
