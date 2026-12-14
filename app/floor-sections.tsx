@@ -17,7 +17,9 @@ import { Copy, Minus, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { SideworkBoard } from "./sidework-board";
-import { closers, roleOf, type OnShift, type Phase, type SideRoles } from "@/lib/sidework-plan";
+import { isKitchen } from "@/lib/schedule";
+import { untilText } from "@/lib/sidework-times";
+import { closers, roleOf, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
 import { byTableNumber, PHASES, sectionTone } from "@/lib/tonight-team";
 import { localDate, type FloorRow } from "./floor-plan";
 import { DownloadSheet } from "./sheet-download";
@@ -112,7 +114,7 @@ function fromRows(rows: FloorRow[]): Section[] {
 // on each person's row, so a manager sees and changes someone's whole night in one place.
 export type TonightJob = {key: string; title: string; phase: Phase};
 // One job on tonight's board: who can do it (servers, S.A.s or both) and how many steps it has.
-export type BoardJob = TonightJob & {who: "server" | "sa" | "both"; steps: number};
+export type BoardJob = TonightJob & {who: "server" | "sa" | "both"; steps: number; oneOff?: boolean};
 // One person on a job, and how far they are (after sending).
 export type BoardHolder = {user_id: string; done: boolean; stepsDone: number};
 export type TonightSidework = {
@@ -133,9 +135,12 @@ export type TonightSidework = {
   // Give tonight's free jobs to whoever had them on the same service a week ago, if they work tonight.
   // Says how many were given.
   copyLastWeek: () => Promise<number>;
-  // Make a new job for this part of the shift (saved in Setup for the person's role) and give it to them.
-  // Says what went wrong, or "" when it worked.
-  addJob: (title: string, phase: Phase, userId: string) => Promise<string>;
+  // Make a new job for this part of the shift and give it to them: just tonight (not saved anywhere), or every
+  // day (saved in Setup for "role"). Says what went wrong, or "" when it worked.
+  addJob: (title: string, phase: Phase, userId: string, keep?: {role: Role}) => Promise<string>;
+  // People who don't usually get side work but are on for now (Team › Side work, 081): user id → last day, or
+  // null for always. Only those on for this day.
+  extras: Record<string, string | null>;
   // How many jobs there are tonight in all.
   total: number;
   // Side work given on this screen that isn't sent yet.
@@ -326,6 +331,13 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const sas = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "sa").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
   // Runners on tonight who aren't servers or S.A.s: they can be given side work too.
   const runners = useMemo(() => people.filter(p => !roleOf(p.shift_position, roles) && /runner/i.test(p.shift_position)).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
+  // Everyone else on tonight who isn't kitchen (hosts, bartenders, bussers…). Those turned on in Team › Side work
+  // (081) join the main list; the rest are behind "Someone else on tonight", for a job just tonight.
+  const kitchenList = (roles as {kitchen_positions?: string[] | null}).kitchen_positions ?? null;
+  const notUsual = useMemo(() => people.filter(p => !roleOf(p.shift_position, roles) && !/runner/i.test(p.shift_position) && !isKitchen(p.shift_position, {kitchen_positions: kitchenList}))
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles, kitchenList]);
+  const extraIds = sidework?.extras ?? {};
+  const extras = notUsual.filter(p => p.user_id in extraIds), others = notUsual.filter(p => !(p.user_id in extraIds));
   const closing = useMemo(() => new Set([...closers(servers), ...closers(sas)]), [servers, sas]);
 
   async function save(next: Section[]) {
@@ -673,7 +685,11 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   }
   const roleLine = (p: OnShift) => {
     if (roleOf(p.shift_position, roles) === "server") { const s = sectionOfServer(p.user_id); return s ? `Section ${s.n}` : "Server"; }
-    if (!roleOf(p.shift_position, roles)) return "Runner";
+    if (!roleOf(p.shift_position, roles)) {
+      if (/runner/i.test(p.shift_position)) return "Runner";
+      const until = untilText(sidework?.extras[p.user_id]);
+      return until ? `${p.shift_position} · ${until}` : p.shift_position;
+    }
     const c = covers(p.user_id).filter(s => !isPost(s)).map(s => s.n);
     return c.length ? `S.A. · ${c.join("/")}` : "S.A.";
   };
@@ -684,7 +700,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const swGrid = sidework ? !people.length ? <section className="swb-card tn-sw" aria-label="Side work">
     <p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
     {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}
-  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} badge={badgeOf} where={roleLine} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} /> : null;
+  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} extras={extras} others={others} badge={badgeOf} where={roleLine} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} /> : null;
 
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);
   const showSidework = view === "sidework" && !!sidework;

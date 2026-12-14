@@ -91,6 +91,8 @@ import { DishPicker } from "./dish-picker";
 import { TeamChat, useChatUnread } from "./team-chat";
 import { MyWeek, Schedule, ShiftChangesWaiting, type ScheduleTab } from "./schedule";
 import { FOH_POSITIONS, KITCHEN_POSITIONS, POSITIONS } from "@/lib/schedule";
+import { isHelper, isServer } from "@/lib/sidework-plan";
+import { MemberSideworkPanel, useMemberSidework } from "./member-sidework";
 import { type AttentionTarget } from "./home-cards";
 import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, type NeedTarget } from "./manager-today";
 
@@ -1535,7 +1537,11 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
   const [name, setName] = useState(member.name);
   // Name & role and Can change start closed, so what this person studies is the first thing you see.
   // Someone new with no position yet opens straight on it, with nothing picked for them.
-  const [openPanel, setOpenPanel] = useState<"" | "profile" | "access">(needsPosition ? "profile" : "");
+  const [openPanel, setOpenPanel] = useState<"" | "profile" | "access" | "sidework">(needsPosition ? "profile" : "");
+  // Side work for someone who doesn't usually get it (a host, a bartender…; 081). Servers, S.A.s, runners and
+  // the kitchen don't get the box.
+  const sidework = useMemberSidework(restaurantId, member.user_id);
+  const offersSidework = !!member.role.trim() && !isServer(member.role) && !isHelper(member.role) && !KITCHEN_POSITIONS.some(k => k.toLowerCase() === member.role.trim().toLowerCase());
   const [role, setRole] = useState(needsPosition ? "" : member.role);
   // The box starts hidden unless this person already has a title none of the chips offer.
   const [typing, setTyping] = useState(!needsPosition && !TEAM_ROLES.some(value => value.toLowerCase() === member.role.trim().toLowerCase()));
@@ -1593,6 +1599,7 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
     <div className="team-chips" role="group" aria-label="Edit this person" style={{gap: 12, margin: "0 0 12px"}}>
       <button type="button" className="team-chip" aria-expanded={openPanel === "profile"} onClick={() => setOpenPanel(openPanel === "profile" ? "" : "profile")}>Name &amp; role<small>{needsPosition ? "Choose position" : member.role}</small></button>
       <button type="button" className="team-chip" aria-expanded={openPanel === "access"} onClick={() => setOpenPanel(openPanel === "access" ? "" : "access")}>Can change<small>{accessSummary(member.is_owner ? ACCESS_AREAS.map(area => area.key) : access)}</small></button>
+      {offersSidework && <button type="button" className="team-chip" aria-expanded={openPanel === "sidework"} onClick={() => setOpenPanel(openPanel === "sidework" ? "" : "sidework")}>Side work<small>{sidework.summary}</small></button>}
     </div>
     <div hidden={openPanel !== "profile"}>
     <form className="panel my-5 p-5" onSubmit={event => {event.preventDefault();void action(async () => {
@@ -1613,6 +1620,7 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
         </fieldset>
         {needsPosition && !role.trim() && <p className="muted mt-3 text-xs">Choose a position to save. It's what the schedule uses for their shifts.</p>}
         <button className="btn mt-4" type="submit" disabled={!role.trim()}>Save profile</button></fieldset></form></div>
+    {offersSidework && <div hidden={openPanel !== "sidework"}><MemberSideworkPanel restaurantId={restaurantId} userId={member.user_id} name={member.name} position={member.role.trim()} value={sidework.value} missing={sidework.missing} busy={busy} action={action} setMessage={setMessage} onSaved={sidework.reload} /></div>}
     <div hidden={openPanel !== "access"}><AccessPanel restaurantId={restaurantId} member={member} current={access} myAccess={myAccess} meId={meId} busy={busy} action={action} setMessage={setMessage} onSaved={onReload} /></div>
     {loading ? <p role="status" className="muted py-8">Loading member details…</p> : error ? <div className="panel p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadDetail()}>Try again</button></div> : <>
       <AssignDishes items={items} practiceIds={new Set(review.map(row => row.menu_item_id))} quizzedIds={new Set(attempts.filter(row => row.total > 0).map(row => row.menu_item_id))} scores={scores} assignedIds={assignedIds} busy={busy} group={list => CONTENT_TYPES.map(type => ({key: type, heading: labelFor(type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesFor(type))})).filter(section => section.items.length)} onAssign={(ids, note, due) => action(async () => {

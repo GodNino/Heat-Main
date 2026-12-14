@@ -13,7 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { defaultService, localDate, mainList, type SideworkList, type Working } from "./floor-plan";
 import { chipsFor, readServices, serviceAt } from "@/lib/services";
-import { opensAt, realSteps } from "@/lib/sidework-times";
+import { extraOn, opensAt, realSteps } from "@/lib/sidework-times";
 import { peopleIn, roleOf, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
 import { DayPill } from "./day-pill";
 import { FloorSections, type TonightJob, type TonightSidework } from "./floor-sections";
@@ -23,7 +23,7 @@ type Sent = {id: string; title: string; user_id: string | null; phase: Phase; do
 // One person on one job: saved (key is its row id) or only on this screen (key starts with "draft-").
 type Line = {key: string; title: string; user_id: string; phase: Phase; jobId: string | null; started?: boolean};
 // A job someone can be given: a saved job for their role and weekday, or a job only the assignments still name.
-type Card = {key: string; title: string; phase: Phase; jobId: string | null; running?: boolean};
+type Card = {key: string; title: string; phase: Phase; jobId: string | null; running?: boolean; oneOff?: boolean};
 
 const JOB_COLUMNS = "id, name, group_name, steps, sort_order, phase, role, who, days";
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
@@ -50,6 +50,8 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   const [error, setError] = useState("");
   // Who had each job on the same service a week ago, for the suggestion in the picker.
   const [lastWeek, setLastWeek] = useState<Record<string, string[]>>({});
+  // Who doesn't usually get side work but is on for a while (Team › Side work, 081): user id → last day or null.
+  const [extraPeople, setExtraPeople] = useState<Record<string, string | null>>({});
   const drafted = useRef(0);
 
   const explain = (e: unknown) => {
@@ -63,6 +65,9 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     if (!quiet) setLoading(true);
     setError("");
     try {
+      // Read on its own: before database update 081 the table isn't there, and nobody extra shows.
+      void supabase.from("sidework_people").select("user_id, until_day").eq("restaurant_id", restaurantId)
+        .then(({data, error}) => setExtraPeople(error ? {} : Object.fromEntries(((data ?? []) as {user_id: string; until_day: string | null}[]).map(r => [r.user_id, r.until_day]))));
       // Read on its own: before database update 060 the columns aren't there, and the usual names apply.
       void supabase.from("schedule_settings").select("*").eq("restaurant_id", restaurantId).maybeSingle()
         .then(({data, error}) => {
@@ -142,7 +147,14 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     return cards;
   };
   const keyOfLine = (l: Line) => l.jobId ?? `title-${l.title}`;
-  const allCards = [...new Map([...cardsOf("server"), ...cardsOf("sa")].map(c => [c.key, c])).values()];
+  // Every job tonight. A job typed for tonight only (no saved job, not from the running list) is on the board
+  // whoever has it, a host included.
+  const byKey = new Map([...cardsOf("server"), ...cardsOf("sa")].map(c => [c.key, c]));
+  for (const l of lines) {
+    const key = l.jobId ?? `title-${l.title}`;
+    if (!byKey.has(key)) byKey.set(key, {key, title: l.title, phase: l.phase, jobId: l.jobId, oneOff: !l.jobId});
+  }
+  const allCards = [...byKey.values()];
   const named = allCards.filter(c => lines.some(l => keyOfLine(l) === c.key)).length;
   const unruled = jobs.filter(j => !j.phase).length;
 
@@ -226,14 +238,19 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     } catch (e) { setError(explain(e)); return false; }
   }
 
-  // A new job typed under a part of the shift on Tonight: saved in Setup for that person's role (every day,
-  // its name as its one step, like a job made in Setup), then given to them. Says what went wrong, or "".
-  async function addJob(title: string, phase: Phase, userId: string) {
+  // A new job typed under a part of the shift on Tonight, given to one person. Just tonight: nothing is saved,
+  // it's only tonight's (gone tomorrow). Every day: saved in Setup for keep.role (every day, its name as its one
+  // step, like a job made in Setup), then given. Says what went wrong, or "".
+  async function addJob(title: string, phase: Phase, userId: string, keep?: {role: Role}) {
     if (!supabase) return "";
     const name = title.trim();
     if (!name) return "Give it a name.";
-    // Saved in Setup for the person's role; a runner's job is saved with the S.A.s'.
-    const role = roleOfPerson(userId) ?? "sa";
+    if (!keep) {
+      const same = allCards.find(c => c.title.trim().toLowerCase() === name.toLowerCase() && c.phase === phase);
+      await giveTo(same ?? {key: `title-${name}`, title: name, phase, jobId: null, oneOff: true}, userId);
+      return "";
+    }
+    const role = keep.role;
     const clash = jobs.find(j => j.name.trim().toLowerCase() === name.toLowerCase());
     if (clash) return `“${clash.name}” already exists. Find it in Setup.`;
     const made = await supabase.from("checklist_jobs").insert({restaurant_id: restaurantId, name, steps: [name], group_name: "", phase, role, who: "one", days: [],
@@ -250,13 +267,14 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   const order: Phase[] = ["opening", "during", "closing"];
   const stepsOf = (c: Card) => { const job = jobs.find(j => j.id === c.jobId); return job ? realSteps(job.name, job.steps).length : 0; };
   const sidework: TonightSidework = {
-    cards: allCards.map(c => ({...asJob(c), steps: stepsOf(c), who: serverKeys.has(c.key) && saKeys.has(c.key) ? "both" as const : serverKeys.has(c.key) ? "server" as const : "sa" as const}))
+    cards: allCards.map(c => ({...asJob(c), steps: stepsOf(c), oneOff: !!c.oneOff, who: serverKeys.has(c.key) && saKeys.has(c.key) ? "both" as const : serverKeys.has(c.key) ? "server" as const : "sa" as const}))
       .sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase)),
     holders: key => lines.filter(l => keyOfLine(l) === key).map(l => {
       const row = sent.find(r => r.id === l.key);
       return {user_id: l.user_id, done: !!row?.done_at, stepsDone: row?.steps_done.length ?? 0};
     }),
     lastWeek: key => lastWeek[key] ?? [],
+    extras: Object.fromEntries(Object.entries(extraPeople).filter(([, until]) => extraOn(until, day))),
     sent: isSent,
     opens: opensAt(new Date(`${day}T12:00:00`), service, roles),
     jobsFor: () => allCards.map(asJob),

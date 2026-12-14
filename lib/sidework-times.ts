@@ -56,3 +56,16 @@ export function doorsOpenIn(opens: number | null, now: Date) {
 export function realSteps(title: string, steps: string[]) {
   return steps.length === 1 && steps[0].trim().toLowerCase() === title.trim().toLowerCase() ? [] : steps;
 }
+
+// Side work for someone who usually doesn't get it (Team › Side work, 081). until is the last day ("YYYY-MM-DD")
+// or null for always; undefined means it isn't on. On for a day when there's no end or the end hasn't passed.
+export function extraOn(until: string | null | undefined, day: string) {
+  if (until === undefined) return false;
+  return until === null || until >= day;
+}
+// "until Jan 31" for the line under their name; "" when it's always on.
+export function untilText(until: string | null | undefined) {
+  if (!until) return "";
+  const [y, m, d] = until.split("-").map(Number);
+  return `until ${new Date(y, m - 1, d).toLocaleDateString("en-US", {month: "short", day: "numeric"})}`;
+}
