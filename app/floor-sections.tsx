@@ -324,6 +324,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
 
   const servers = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "server").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
   const sas = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "sa").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
+  // Runners on tonight who aren't servers or S.A.s: they can be given side work too.
+  const runners = useMemo(() => people.filter(p => !roleOf(p.shift_position, roles) && /runner/i.test(p.shift_position)).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
   const closing = useMemo(() => new Set([...closers(servers), ...closers(sas)]), [servers, sas]);
 
   async function save(next: Section[]) {
@@ -671,6 +673,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   }
   const roleLine = (p: OnShift) => {
     if (roleOf(p.shift_position, roles) === "server") { const s = sectionOfServer(p.user_id); return s ? `Section ${s.n}` : "Server"; }
+    if (!roleOf(p.shift_position, roles)) return "Runner";
     const c = covers(p.user_id).filter(s => !isPost(s)).map(s => s.n);
     return c.length ? `S.A. · ${c.join("/")}` : "S.A.";
   };
@@ -681,7 +684,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const swGrid = sidework ? !people.length ? <section className="swb-card tn-sw" aria-label="Side work">
     <p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
     {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}
-  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} badge={badgeOf} where={roleLine} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} /> : null;
+  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} badge={badgeOf} where={roleLine} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} /> : null;
 
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);
   const showSidework = view === "sidework" && !!sidework;

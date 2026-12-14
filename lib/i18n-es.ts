@@ -962,7 +962,7 @@ const PHRASES: Record<string, string> = {
   "You don’t have side work today": "Hoy no tienes side work", "Nothing was given to you for today’s service.": "No te dieron nada para el servicio de hoy.",
   "Your manager will post today’s side work here. You’ll get a notification.": "Tu manager publicará aquí el side work de hoy. Te llegará una notificación.",
   "Add a note for my manager": "Agregar una nota para mi manager", "Edit my note for the manager": "Editar mi nota para el manager",
-  "Save note": "Guardar nota", "Side work isn’t ready yet.": "El side work todavía no está listo.",
+  "Save note": "Guardar nota", "Nobody is on the schedule for tonight yet.": "Todavía no hay nadie en el horario de hoy.", "Side work isn’t ready yet.": "El side work todavía no está listo.",
 };
 
 // Allergens and dietary words: managers type these, and they're the same words in any kitchen,
