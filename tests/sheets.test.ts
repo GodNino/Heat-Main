@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {measure,wrap,transliterate,readJpeg,Sheet} from '../lib/pdf.ts';
-import {dishCard,quizSheet,standardSheet,preshiftSheet,allergySheet,employeeSheet,wordsSheet,guideSheet,storySheet,slug,printDate} from '../lib/sheets.ts';
+import {dishCard,quizSheet,standardSheet,preshiftSheet,allergySheet,employeeSheet,wordsSheet,guideSheet,storySheet,sideworkSheet,slug,printDate} from '../lib/sheets.ts';
 import type {CustomTerm} from '../lib/glossary.ts';
 import type {MenuItem} from '../lib/menu.ts';
 import {withHidden} from '../lib/card-fields.ts';
@@ -434,4 +434,17 @@ test('the printed card leaves out the built-in extras a restaurant has hidden',(
  assert.ok(printed(labelled).includes('LabelMarket'),'the label prints by default');
  const noLabel=printed(labelled,['price_label']);
  assert.ok(!noLabel.includes('LabelMarket')&&noLabel.includes('87.25'),'a hidden label falls back to the plain price');
+});
+
+test('the side work sheet lists every job by part of the shift, with who has it and a box to tick',()=>{
+ const sheet=sideworkSheet({day:'2026-12-14',service:'Dinner',title:'Mon, Dec 14 · Dinner',doors:'5:30',sent:false,phases:[
+  {title:'Before service',time:'by 5:00',jobs:[{title:'Polish glassware',time:'',who:['Ana'],done:true,tonightOnly:false},{title:'Light candles',time:'by 5:15',who:[],done:false,tonightOnly:true}]},
+  {title:'During service',time:'from 5:30',jobs:[]},
+  {title:'After close',time:'',jobs:Array.from({length:60},(_,i)=>({title:`Close job ${i}`,time:'',who:['Leo'],done:false,tonightOnly:false}))}]},ctx);
+ assert.equal(sheet.filename,'side-work-2026-12-14-dinner.pdf');
+ const body=pdfText(sheet.bytes);checkPlainBounds(sheet.bytes);
+ for(const value of ['BEFORE SERVICE','BY 5:00','Polish glassware','Light candles \\267 by 5:15','JUST TONIGHT','Nobody yet','Not sent to the team yet','Doors open 5:30','Close job 59','INITIALS']) assert.ok(body.includes(value),value);
+ assert.ok(!body.includes('DURING SERVICE'),'an empty part of the shift is left off');
+ assert.ok(pages(sheet.bytes)>1);
+ assert.equal((body.match(/AFTER CLOSE/g)||[]).length,pages(sheet.bytes),'the part of the shift repeats on the next page');
 });

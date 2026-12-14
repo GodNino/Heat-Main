@@ -21,7 +21,7 @@ import type { CustomTerm } from "./glossary.ts";
 import { contentTypeOf, CONTENT_LABELS } from "./categories.ts";
 import { plainScheduleSheet, type ScheduleSheetInput } from "./schedule-sheet.ts";
 import { scheduleWorkbookBytes } from "./schedule-workbook.ts";
-import { plainShiftReportSheet, type ShiftReportSheetInput, plainEventSheet, type EventSheetInput } from "./plain-sheets.ts";
+import { plainShiftReportSheet, type ShiftReportSheetInput, plainEventSheet, type EventSheetInput, plainSideworkSheet, type SideworkSheetInput } from "./plain-sheets.ts";
 import { plainLaborSheet, type LaborSheetInput } from "./labor-sheet.ts";
 import { plainSectionsSheet, type SectionsSheetInput } from "./sections-sheet.ts";
 
@@ -291,5 +291,17 @@ export function eventSheet(input: EventSheetInput & { startsAt: string; updated?
   return {
     filename: `${input.kitchen ? "kitchen" : "beo"}-${slug(input.name)}-${stamp}.pdf`,
     bytes: plainEventSheet(input, header(context, input.kitchen ? "Kitchen sheet" : "BEO", input.updated)),
+  };
+}
+
+/* ------------------------------------------------------------- side work --- */
+
+export type { SideworkSheetInput };
+
+/** Tonight's side work, to pin up by the station (Tonight › More › Print side work). */
+export function sideworkSheet(input: SideworkSheetInput & { day: string; service: string }, context: SheetContext): PrintedSheet {
+  return {
+    filename: `side-work-${input.day}-${slug(input.service)}.pdf`,
+    bytes: plainSideworkSheet(input, header(context, "Side work")),
   };
 }
