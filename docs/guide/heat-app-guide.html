@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>HEAT app guide</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Printable guide to the HEAT app (US Letter). Same layout as docs/proposal/heat-operations-overview.html,
+   in the Cobalt palette the app uses since Dec 2026. Screenshots are the real web app on a computer,
+   running against a local copy of the database with sample data (docs/guide/README.md). */
+@page { size: Letter; margin: 0.7in 0.75in; }
+:root { --main:#2F5BEA; --main-soft:#E8EEFE; --dark:#101828; --text:#101828; --muted:#5D6B82; --line:#DFE5EE; --surface:#F5F7FA; --lime:#C7F23A; }
+* { box-sizing:border-box; }
+html { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+body { margin:0; font:10.5pt/1.5 "IBM Plex Sans", Helvetica, Arial, sans-serif; color:var(--text); }
+h1 { font-size:30pt; line-height:1.05; margin:0; }
+h2 { font-size:15pt; line-height:1.2; margin:0; }
+h3 { font-size:15pt; margin:0 0 4pt; }
+p { margin:0 0 8pt; }
+ul, ol { margin:0; padding-left:15pt; } li { margin:0 0 3pt; }
+.label { font-size:8pt; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 4pt; }
+.fill { background:var(--main-soft); border-bottom:1px solid var(--main); padding:0 2pt; }
+.cover { height:9.4in; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; break-after:page; }
+.cover-top { background:var(--dark); color:#EEF2F8; border-radius:14pt; padding:28pt; }
+.logo { font-size:26pt; font-weight:700; } .logo span { color:#6E8EFF; }
+.cover h1 { color:#EEF2F8; margin-top:56pt; } .cover h1 em { font-style:normal; color:#6E8EFF; }
+.cover-sub { margin-top:14pt; font-size:12.5pt; color:#C9D1DE; max-width:5in; }
+.cover-shot { display:block; width:100%; max-height:3.6in; object-fit:cover; object-position:top left; border:1px solid var(--line); border-radius:10pt; margin:16pt 0 0; }
+.meta { display:grid; grid-template-columns:repeat(3, 1fr); gap:10pt; }
+.meta div { border-top:1.5px solid var(--text); padding-top:6pt; }
+.small { font-size:8.5pt; color:var(--muted); }
+.page { break-after:page; }
+.box { border:1px solid var(--line); border-radius:10pt; padding:12pt 14pt; background:var(--surface); break-inside:avoid; }
+.box.main { background:var(--main); border-color:var(--main); color:#fff; }
+.box.main .label { color:#DCE4FD; }
+.grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10pt; margin:10pt 0; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10pt; margin:10pt 0; }
+table { width:100%; border-collapse:collapse; margin:6pt 0 10pt; }
+th, td { text-align:left; vertical-align:top; padding:6pt 8pt; border-bottom:1px solid var(--line); font-size:9.5pt; }
+th { font-size:8pt; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); border-bottom:1.5px solid var(--text); }
+.part { break-before:page; break-after:avoid; border-top:3px solid var(--main); padding-top:10pt; margin:0 0 16pt; }
+.part .label { color:var(--main); }
+.part h2 { font-size:22pt; margin-bottom:6pt; }
+.part p { color:var(--muted); max-width:5.6in; }
+.feat { margin:0; break-before:page; break-inside:avoid; }
+.part + .feat { break-before:auto; }
+.feat .text { display:grid; grid-template-columns:2.6in 1fr; gap:16pt; align-items:start; margin-bottom:10pt; }
+.num { font-family:"IBM Plex Mono", monospace; font-size:9pt; color:var(--main); margin:0 0 2pt; }
+.line { font-size:11.5pt; font-weight:600; margin:0 0 6pt; }
+.steps { counter-reset:s; list-style:none; padding:0; }
+.steps li { counter-increment:s; position:relative; padding-left:20pt; margin:0 0 5pt; }
+.steps li::before { content:counter(s); position:absolute; left:0; top:1pt; width:14pt; height:14pt; border-radius:50%; background:var(--main); color:#fff; font-size:8pt; font-weight:700; display:flex; align-items:center; justify-content:center; }
+.shots { display:flex; gap:10pt; align-items:flex-start; justify-content:center; }
+.shots figure { margin:0; flex:0 1 auto; min-width:0; }
+.shots img { display:block; max-width:100%; max-height:5.3in; width:auto; height:auto; border:1px solid var(--line); border-radius:8pt; }
+.shots.tall img { max-height:5.6in; }
+.shots.short img { max-height:5.3in; }
+.part + .feat .shots img { max-height:4.1in; }
+.shots.two figure { max-width:calc(50% - 5pt); }
+.shots figcaption { font-size:8pt; color:var(--muted); margin-top:4pt; }
+.tip { font-size:9pt; color:var(--muted); border-left:2px solid var(--main); padding-left:8pt; margin-top:8pt; }
+.allergen { background:var(--lime); color:#101828; border-radius:4pt; padding:0 4pt; font-weight:600; }
+</style></head><body>
+
+<section class="cover">
+  <div>
+    <div class="cover-top">
+      <div class="logo">heat<span>.</span></div>
+      <h1>The HEAT app<br><em>screen by screen</em></h1>
+      <p class="cover-sub">A guide to what HEAT does for a restaurant, how each part works, and what managers and the team see every day.</p>
+    </div>
+    <img class="cover-shot" src="shots/01-window.jpg" alt="The HEAT dashboard on a computer">
+  </div>
+  <div>
+    <div class="meta">
+      <div><p class="label">Prepared for</p><span class="fill">[Name, title]</span><br><span class="fill">[Company]</span></div>
+      <div><p class="label">Prepared by</p>Diego Martínez and Gaby <span class="fill">[last name]</span><br><span class="fill">[HEAT Platform LLC]</span></div>
+      <div><p class="label">Date</p>December 14, 2026</div>
+    </div>
+    <p class="small" style="margin-top:14pt">Every screen in this guide is the real HEAT web app on a computer, running with sample data: a sample restaurant, team, menu and numbers. The same screens work on a phone.</p>
+  </div>
+</section>
+
+<section class="page">
+  <p class="label">Before you start</p>
+  <h2 style="font-size:20pt;margin-bottom:10pt">One app for what the team needs to know and what managers need to run</h2>
+  <p>A full-service restaurant runs on many loose pieces: a menu binder, a schedule app, a whiteboard for side work, printed BEOs, a group chat and a paper report at the end of the night. HEAT puts them in one place, in the browser on any phone or computer, in English and Spanish. It was built inside a working restaurant.</p>
+
+  <p class="label" style="margin-top:14pt">Who sees what</p>
+  <table>
+    <tr><th style="width:1.6in">Person</th><th>What they get</th></tr>
+    <tr><td><b>Owner or general manager</b></td><td>Everything: the dashboard, every manager tool, every location they own, billing and access for the rest of the team.</td></tr>
+    <tr><td><b>Managers</b></td><td>Only the parts they run, given one by one: menu, pre-shift, team, front-of-house schedule or kitchen schedule. A chef can run the kitchen schedule without seeing the floor's.</td></tr>
+    <tr><td><b>The team</b></td><td>Their own home screen: tonight's shift, pre-shift, section, side work, schedule, chat and study. They never see sales, reports or other people's results.</td></tr>
+  </table>
+
+  <p class="label" style="margin-top:14pt">How the menu is organized</p>
+  <div class="grid3">
+    <div class="box"><p class="label">Today</p>Dashboard, Pre-shift, Side work, Events, Chat and the Shift report. What a manager uses before, during and after service.</div>
+    <div class="box"><p class="label">Team</p>Schedule, Team (invitations and access), the Assistant and Files.</div>
+    <div class="box"><p class="label">Menu &amp; training</p>The content library (food, cocktails, wine), the Allergy check, Glossary, Standards and Our story.</div>
+  </div>
+  <p class="tip">The icons at the top right open the team chat, the allergy check and a search of the whole menu, from any screen. Everyone picks their own language (English or Español) and light or dark mode.</p>
+
+  <p class="label" style="margin-top:14pt">In this guide</p>
+  <table>
+    <tr><th style="width:1.6in">Part</th><th>Screens</th></tr>
+    <tr><td><b>1. A manager's day</b></td><td>Dashboard, Training, Pre-shift, Side work, Sections, Events, Chat, Shift report</td></tr>
+    <tr><td><b>2. Running the team</b></td><td>Schedule and time off, Team and invitations, Files, Assistant</td></tr>
+    <tr><td><b>3. Menu and training</b></td><td>Content library and dish cards, Allergy check, Glossary and Standards</td></tr>
+    <tr><td><b>4. What the team sees</b></td><td>Home, Side work, My schedule, My progress, Tutor, Our story</td></tr>
+  </table>
+</section>
+
+<!-- ===================== PART 1 ===================== -->
+<section class="part"><p class="label">Part 1</p><h2>A manager's day</h2><p>In the order a manager uses them: open the dashboard, post the pre-shift, hand out side work and sections, check the event, talk to the team and close with the report.</p></section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">01</p><h3>Dashboard</h3><p class="line">The first screen a manager sees: is the shift ready, and what needs them.</p>
+      <p>At the top, one line says whether dinner is ready: pre-shift posted, sections and side work sent. Below it, <b>Needs you</b> lists only what is waiting on a manager, most urgent first, each with the button that fixes it.</p></div>
+    <div><p class="label">What's on it</p><ul>
+      <li><b>Needs you:</b> a shift nobody took, people who haven't read the BEO, time-off requests, urgent reports.</li>
+      <li><b>On shift now:</b> the manager's own week.</li>
+      <li><b>The numbers:</b> who works today, scheduled hours against the same day last week, covers and sales last night.</li>
+      <li><b>Event today:</b> time, guests, who read the BEO and the guest allergies in their lime box.</li>
+    </ul></div>
+  </div>
+  <div class="shots tall"><figure><img src="shots/02-dashboard.jpg" alt="Dashboard"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">01</p><h3>Dashboard: more about today</h3><p class="line">The whole day on one line, and everyone who is working.</p>
+      <p><b>More about today</b> opens the day hour by hour (opening side work, lunch, pre-shift, dinner, the event, closing) with what is done and what is late, next to last night's report. <b>Working today</b> lists each person with their hours and flags anyone near overtime or without side work or a section.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Open <b>More about today</b> at the bottom of the dashboard.</li>
+      <li>Read the day: a filled dot is done, an open dot is still ahead.</li>
+      <li>Tap <b>See all</b> for the full list of who is working.</li>
+    </ol></div>
+  </div>
+  <div class="shots"><figure><img src="shots/03-more-today.jpg" alt="The day and who is working"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">02</p><h3>Training on the dashboard</h3><p class="line">How much of the menu the team knows, and who needs help.</p>
+      <p>The <b>Training</b> tab shows how much of the menu the staff has covered against the 80% goal, how many studied this week, and who scored under 80% and should review. Managers see results; the team only sees their own.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Tap <b>Training</b> at the top of the dashboard.</li>
+      <li>Open a name under <b>To review</b> to see which dishes they missed.</li>
+      <li>Tap <b>Assign study</b> to give someone dishes to learn by a date.</li>
+    </ol></div>
+  </div>
+  <div class="shots short"><figure><img src="shots/05-training.jpg" alt="Training tab"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">03</p><h3>Pre-shift</h3><p class="line">The pre-shift board on every phone, before the team walks in.</p>
+      <p>One card with the manager's note and the board: what is out tonight (86), what is running low, what to push and what is new. Posting it sends a notification to everyone on tonight's schedule, and the card shows how many people it reached.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Write the note for tonight.</li>
+      <li>Add dishes as <b>Out tonight</b>, <b>Running low</b>, <b>Push tonight</b> or <b>New</b>, with a short detail.</li>
+      <li>Tap <b>Post</b>. Edit it any time; the team sees the change.</li>
+    </ol></div>
+  </div>
+  <div class="shots short"><figure><img src="shots/06-preshift.jpg" alt="Pre-shift"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">04</p><h3>Side work</h3><p class="line">The whiteboard, replaced: every job, who has it and whether it's done.</p>
+      <p>Tonight's side work in three columns: before service (with a due time), during service and after close. Each job shows who has it and their progress, step by step. On the right, the countdown to doors open and everyone on tonight with how many of their jobs are done.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Set the jobs once in <b>Setup</b>: who does them (server or S.A.) and on which days.</li>
+      <li>HEAT hands them out from the schedule; tap a job to give it to someone else.</li>
+      <li>Add a job just for tonight with <b>+ New job</b>. Changes go out as you make them.</li>
+    </ol></div>
+  </div>
+  <div class="shots"><figure><img src="shots/07-sidework.jpg" alt="Side work board"></figure></div>
+  <p class="tip"><b>History</b> keeps who did what, and a job already done can be removed without losing the record. On the Sections screen, <b>Print side work</b> makes a sheet to pin up by the station.</p>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">05</p><h3>Sections</h3><p class="line">The floor map, with each server's section in its own colour.</p>
+      <p>The restaurant's real floor map. Each section has a colour and a number, and each table shows its section. Servers, S.A.s and runners are placed from tonight's schedule; each person sees their own section on their phone.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Draw the map once: tables, bar, host stand and patio.</li>
+      <li>Tap free tables to make a section, then pick the server and the S.A.</li>
+      <li>Send it. Zoom in and out on a phone or a computer.</li>
+    </ol></div>
+  </div>
+  <div class="shots"><figure><img src="shots/08-sections.jpg" alt="Sections map"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">06</p><h3>Events and the BEO</h3><p class="line">Private events with the BEO on every phone, and proof the team read it.</p>
+      <p>Every event as a card. The BEO has the menu by course with each dish's allergen codes, the guest allergies in lime, the run of show, bar, room setup, team and payment (payment is for managers only). Each change makes a new version, and HEAT tracks who confirmed it.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Tap <b>New event</b>; a draft is visible only to managers.</li>
+      <li>Fill the menu from the content library, the allergies, timeline and team, then confirm.</li>
+      <li>Send it to the team. <b>Remind</b> nudges whoever hasn't confirmed. <b>Kitchen sheet</b> and <b>Print</b> make the paper copies.</li>
+    </ol></div>
+  </div>
+  <div class="shots two"><figure><img src="shots/09-events.jpg" alt="Events list"></figure><figure><img src="shots/10-event.jpg" alt="An event's BEO"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">07</p><h3>Team chat</h3><p class="line">The group chat, but by area and with notices that reach every phone.</p>
+      <p>Chats for front of house, servers, S.A.s and runners, bar, kitchen and managers, plus direct messages. A manager can send a message as a <b>Notice</b>, pin it, and send photos or voice notes. Messages clear after 30 days; pinned ones stay.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Pick a chat on the left, or start a direct message.</li>
+      <li>Write, or add a photo or a voice note.</li>
+      <li>Mark it <b>Notice</b> when everyone must see it.</li>
+    </ol></div>
+  </div>
+  <div class="shots"><figure><img src="shots/11-chat.jpg" alt="Team chat"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">08</p><h3>End-of-shift report</h3><p class="line">Two minutes at close, and the owners have it by email.</p>
+      <p>How the night went, covers and sales (compared with the same night last week), anything to flag (allergy incidents and injuries are marked urgent), low stock, shout-outs and a note for the next shift. HEAT adds what it already knows: what was 86'd and how much side work got done. The draft is kept if the manager is interrupted.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Pick how the night went and the service.</li>
+      <li>Add covers, sales and any flags.</li>
+      <li>Tap <b>Submit report</b>. It goes to the managers and the people on the list.</li>
+    </ol></div>
+  </div>
+  <div class="shots two"><figure><img src="shots/12-report.jpg" alt="Tonight's report"></figure><figure><img src="shots/13-past-reports.jpg" alt="Past reports"></figure></div>
+  <p class="tip"><b>Past reports</b> shows the last seven nights at a glance, comps included, and opens any night in full.</p>
+</section>
+
+<!-- ===================== PART 2 ===================== -->
+<section class="part"><p class="label">Part 2</p><h2>Running the team</h2><p>The schedule for floor and kitchen, who is on the team and what they can change, the restaurant's documents and an assistant that answers from the restaurant's own data.</p></section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">09</p><h3>Schedule</h3><p class="line">One schedule for the floor and the kitchen, each run by its own manager.</p>
+      <p>The week by person, with each position in its own colour, hours per person and per day, and overtime flagged. Front of house and kitchen each change and publish their own side; HEAT shows when someone from the other side changed a shift. Drafts stay hidden until published.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Build the week, or <b>Copy week</b> from the last one. Drag a shift to move it.</li>
+      <li>Tap <b>Publish</b>: everyone gets their shifts on their phone.</li>
+      <li>Approve swaps, released shifts and time off under <b>Requests</b> and <b>Time off</b>. <b>Download</b> makes Excel or PDF.</li>
+    </ol></div>
+  </div>
+  <div class="shots"><figure><img src="shots/14-schedule.jpg" alt="Schedule"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">09</p><h3>Time off</h3><p class="line">Requests come in the app and get an answer in one tap.</p>
+      <p>Each request shows the dates and the reason. Approved time off shows on the schedule, so nobody gets scheduled on a day they asked for.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Open <b>Schedule › Time off</b>.</li>
+      <li>Tap <b>Approve</b> or <b>Deny</b>. The person is notified.</li>
+    </ol></div>
+  </div>
+  <div class="shots short"><figure><img src="shots/15-timeoff.jpg" alt="Time off"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">10</p><h3>Team and invitations</h3><p class="line">Invite by email or by link, and give each manager only what they run.</p>
+      <p>Invite someone by email with their position (front of house or kitchen) and the language of the email, or share a link by WhatsApp or text. <b>Your team</b> lists everyone with their role and how much they have to review; open a person to change their access, assign study or see their side work.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Type the email, pick the position and tap <b>Send invite</b>. The link works for 7 days.</li>
+      <li>Resend, cancel or delete invitations from the list.</li>
+      <li>In <b>Your team</b>, open a person to give or take away access.</li>
+    </ol></div>
+  </div>
+  <div class="shots two"><figure><img src="shots/17-invite.jpg" alt="Invite someone"></figure><figure><img src="shots/16-team.jpg" alt="Your team"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">11</p><h3>Files</h3><p class="line">The restaurant's documents, out of personal email and phones.</p>
+      <p>Folders that managers share only with who needs them: front of house, kitchen, bar, everyone, or managers only. PDFs, Word and Excel files open right in the app, and search looks inside the files, not just their names.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Make a folder and choose who sees it.</li>
+      <li>Tap <b>Upload</b>; star the files you open most.</li>
+      <li>Search by any word inside a document.</li>
+    </ol></div>
+  </div>
+  <div class="shots short"><figure><img src="shots/18-files.jpg" alt="Files"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">12</p><h3>Assistant</h3><p class="line">Ask about the restaurant in plain words.</p>
+      <p>An AI assistant for managers that answers only from the restaurant's own data: who is working and who closes, who is close to overtime, who is struggling with allergens, what keeps coming up in the shift reports. It starts with ready-made questions.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Tap a suggested question, or type your own.</li>
+      <li>Ask a follow-up; it keeps the thread.</li>
+    </ol></div>
+  </div>
+  <div class="shots short"><figure><img src="shots/24-assistant.jpg" alt="Assistant"></figure></div>
+</section>
+
+<!-- ===================== PART 3 ===================== -->
+<section class="part"><p class="label">Part 3</p><h2>Menu and training</h2><p>The menu as cards the team studies on their phone, with allergens always in lime and always with the line to confirm with the kitchen.</p></section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">13</p><h3>Content library</h3><p class="line">Food, cocktails and wine as cards, by category.</p>
+      <p>Every item with its price, fire time and allergen codes, filtered by category. What the pre-shift marked (86'd, low count) shows on the card. Managers add and edit items; old dishes can be archived and brought back.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Pick Food, Cocktails or Wine, then a category.</li>
+      <li>Search by name or by an ingredient.</li>
+      <li>Tap <b>Add menu item</b> to add a new one.</li>
+    </ol></div>
+  </div>
+  <div class="shots short"><figure><img src="shots/19-library.jpg" alt="Content library"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">13</p><h3>The dish card</h3><p class="line">Everything a server needs to sell and serve one dish.</p>
+      <p>Photo or short video, the description, ingredients, table setting, notes for service and the allergen box in lime with its codes (<span class="allergen">FSH</span> <span class="allergen">SOY</span>) and the line to confirm with the kitchen. From the card, the team can take a quiz or practise with the tutor.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Move between dishes with the round arrows.</li>
+      <li>Tap <b>Quiz me</b> to test yourself on this dish.</li>
+      <li>Managers: edit the dish or its quiz, download it or archive it.</li>
+    </ol></div>
+  </div>
+  <div class="shots tall"><figure><img src="shots/20-dish.jpg" alt="Dish card"></figure></div>
+  <p class="tip">This sample menu has no photos. A real restaurant's cards carry a photo, and a short video when the kitchen records one.</p>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">14</p><h3>Allergy check</h3><p class="line">A guest says their allergies; HEAT shows what is safe to offer.</p>
+      <p>Pick one or more allergies. HEAT splits the menu into what has none of them on the card and what not to offer, with the reason for each dish. It checks only what the cards record, so the lime line at the top is always there: confirm with the kitchen before offering.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Pick Food, Cocktails or Wine.</li>
+      <li>Tap the guest's allergies (here: shellfish and gluten).</li>
+      <li>Offer from <b>No allergen found</b>, then confirm with the kitchen.</li>
+    </ol></div>
+  </div>
+  <div class="shots"><figure><img src="shots/21-allergy.jpg" alt="Allergy check"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">15</p><h3>Glossary and Standards</h3><p class="line">The restaurant's words and its way of doing things.</p>
+      <p>The <b>Glossary</b> has the words the team needs, with how to say them and what they mean. <b>Standards</b> are the steps of service and safety, each with why it matters, by section (service, safety, bar).</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Managers tap <b>Add a word</b> or <b>Add an SOP</b>.</li>
+      <li>The team searches and opens them from their phone.</li>
+    </ol></div>
+  </div>
+  <div class="shots two"><figure><img src="shots/22-glossary.jpg" alt="Glossary"></figure><figure><img src="shots/23-standards.jpg" alt="A standard"></figure></div>
+</section>
+
+<!-- ===================== PART 4 ===================== -->
+<section class="part"><p class="label">Part 4</p><h2>What the team sees</h2><p>A server's view of the same day. Everything they need for tonight on one screen, and nothing that is only for managers.</p></section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">16</p><h3>Home</h3><p class="line">Tonight's shift, pre-shift, section and side work on one card.</p>
+      <p>When the shift starts, whether the pre-shift is posted, their section, how much of their side work is done and the 86 board. Under it, the pre-shift itself, the dishes they should review and their progress against the goal.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Tap <b>Read today's pre-shift</b>.</li>
+      <li>Tap any line on the card to open it.</li>
+      <li>Tap <b>Start reviewing</b> to study what they missed.</li>
+    </ol></div>
+  </div>
+  <div class="shots tall"><figure><img src="shots/30-emp-home.jpg" alt="Employee home"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">17</p><h3>Side work and My schedule</h3><p class="line">Their jobs for tonight, and their week.</p>
+      <p><b>Side work</b> is a checklist: their jobs before service and after close, step by step, with the time it's due. <b>See the whole floor</b> shows everyone's. <b>Schedule</b> shows their shifts and hours, and lets them say they can't make a shift, set their availability and ask for time off.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>Tick a job, or each step, as it's done; the manager sees it.</li>
+      <li>On a shift they can't work, tap <b>Can't make it?</b></li>
+    </ol></div>
+  </div>
+  <div class="shots two"><figure><img src="shots/31-emp-sidework.jpg" alt="My side work"></figure><figure><img src="shots/32-emp-schedule.jpg" alt="My schedule"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">18</p><h3>My progress and the Tutor</h3><p class="line">Study the menu a few minutes at a time.</p>
+      <p><b>My progress</b> shows what to review, how much of each part of the menu they've covered and their accuracy, and their quizzes per week. The <b>Tutor</b> is an AI coach that uses only the restaurant's own menu: it quizzes, explains dishes or practises selling them, and remembers what they missed.</p></div>
+    <div><p class="label">How to use it</p><ol class="steps">
+      <li>In the Tutor, pick how to practise: <b>Quiz me</b>, <b>Explain it</b> or <b>Practise selling</b>.</li>
+      <li>Pick Food, Cocktails or Wine and a section, then <b>Start</b>.</li>
+    </ol></div>
+  </div>
+  <div class="shots two"><figure><img src="shots/33-emp-progress.jpg" alt="My progress"></figure><figure><img src="shots/34-emp-tutor.jpg" alt="Tutor"></figure></div>
+</section>
+
+<section class="feat">
+  <div class="text">
+    <div><p class="num">19</p><h3>Our story</h3><p class="line">Who the restaurant is, in its own words.</p>
+      <p>Short pages the managers write about the restaurant's history, its cooking and how it serves, so a new hire learns the culture along with the menu. The Tutor can quiz them on it too.</p></div>
+    <div></div>
+  </div>
+  <div class="shots short"><figure><img src="shots/35-emp-story.jpg" alt="Our story"></figure></div>
+</section>
+
+<!-- ===================== CLOSE ===================== -->
+<section style="break-before:page">
+  <p class="label">Getting started</p>
+  <h2 style="font-size:20pt;margin-bottom:10pt">A restaurant is running on HEAT in about a week</h2>
+  <table>
+    <tr><th style="width:0.9in">When</th><th>What happens</th></tr>
+    <tr><td><b>Day 1</b></td><td>We load the menu (food, cocktails, wine) with allergens, and the floor map.</td></tr>
+    <tr><td><b>Day 2</b></td><td>Managers are invited and given their access. The services (lunch, brunch, dinner) and positions are set.</td></tr>
+    <tr><td><b>Day 3</b></td><td>The team is invited by email or link. They open HEAT in the browser and add it to their home screen.</td></tr>
+    <tr><td><b>Days 4–5</b></td><td>The first schedule is published, side work jobs are set up and the managers have about an hour of training.</td></tr>
+    <tr><td><b>From week 2</b></td><td>Pre-shift, side work, sections and the end-of-shift report run every day. Study starts.</td></tr>
+  </table>
+
+  <p class="label" style="margin-top:14pt">Good to know</p>
+  <div class="grid2">
+    <div class="box"><p class="label">Any phone, any computer</p>HEAT opens in the browser and installs to the home screen with notifications. Nothing to download from a store.</div>
+    <div class="box"><p class="label">English and Spanish</p>Every screen, every notification and the invitation emails. Each person picks their own.</div>
+    <div class="box"><p class="label">Each location separate</p>Its own menu, team and schedule. The owner switches between them and can compare them.</div>
+    <div class="box"><p class="label">Private by design</p>One restaurant can never read another's data, the team never sees managers' numbers, and files open only through short-lived links.</div>
+  </div>
+
+  <div class="box main" style="margin-top:14pt"><p class="label">Next step</p><b>See it with your own team.</b> We set up one location, train the managers and check in every week. Contact: <span class="fill" style="color:var(--text)">[diego@heatplatform.io]</span> · <span class="fill" style="color:var(--text)">[phone]</span> · heatplatform.io</div>
+</section>
+</body></html>
