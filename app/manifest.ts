@@ -6,7 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "HEAT · Know your menu",
     short_name: "HEAT",
     description: "Menu knowledge, ready for service.",
-    start_url: "/",
+    // The icon opens the app itself, not the public website, whose "Sign in" button made people think
+    // they had been signed out (Dec 2026). Icons added before this are sent on by app/auth-forward.tsx.
+    start_url: "/app",
     display: "standalone",
     // The page color (--c-bg), shown behind the logo while HEAT opens.
     background_color: "#F5F7FA",
