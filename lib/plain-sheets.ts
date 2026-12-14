@@ -1448,3 +1448,70 @@ export function plainStorySheet(input: { topics: StoryTopicInput[]; photo?: Jpeg
   }
   return sheet.finish('Our story');
 }
+
+/* -------------------------------------------------------------- side work -- */
+
+export type SideworkSheetInput = {
+  /** "Mon, Dec 14 · Dinner". */
+  title: string;
+  /** When the doors open, "5:30", or "". */
+  doors: string;
+  /** Whether tonight's side work has been sent to the team. */
+  sent: boolean;
+  /** Before service, During service, After close: each with its usual time ("by 5:00") and its jobs. */
+  phases: { title: string; time: string; jobs: { title: string; time: string; who: string[]; done: boolean; tonightOnly: boolean }[] }[];
+};
+
+/**
+ * Tonight's side work on one page, to pin up by the station (print review, Dec 2026): each part of the shift,
+ * every job with a box, who has it and a line for their initials. Ticking it here does not record it in HEAT.
+ */
+export function plainSideworkSheet(input: SideworkSheetInput, header: SheetHeader): Uint8Array {
+  const sheet = new PlainSheet(header, `Side work / ${input.title}`);
+  const meta = [input.sent ? 'Sent to the team' : 'Not sent to the team yet', input.doors ? `Doors open ${input.doors}` : ''].filter(Boolean).join(' · ');
+  sheet.title(input.title, meta);
+  sheet.y += 10;
+  const COL = { job: LEFT + 22, who: LEFT + 290, initials: LEFT + 420 };
+  const phases = input.phases.filter(phase => phase.jobs.length);
+  if (!phases.length) sheet.body('No side work tonight.');
+  for (const phase of phases) {
+    const head = () => {
+      sheet.band(phase.title.toUpperCase(), CHARCOAL, WHITE, phase.time.toUpperCase());
+      sheet.y += 4;
+      for (const [label, x] of [['JOB', COL.job], ['WHO', COL.who], ['INITIALS', COL.initials]] as const) sheet.put(label, x, sheet.y, 'bold', 7.5, MUTED, 0.7);
+      sheet.y += 12;
+      sheet.hair(sheet.y, BLACK, LEFT, WIDTH, 0.8);
+      sheet.y += 1;
+    };
+    sheet.need(18 + 17 + LEAD + 10);
+    head();
+    for (const job of phase.jobs) {
+      const name = job.time ? `${job.title} · ${job.time}` : job.title;
+      const tag = job.tonightOnly ? 'JUST TONIGHT' : '';
+      const tagW = tag ? measure(tag, 'bold', 7) + tag.length * 0.5 + 10 : 0;
+      const rows = wrap(name, 'regular', SIZE, COL.who - COL.job - 12 - (tagW ? tagW + 6 : 0));
+      const who = wrap(job.who.join(', ') || 'Nobody yet', job.who.length ? 'regular' : 'oblique', SIZE, COL.initials - COL.who - 12);
+      const height = Math.max(rows.length, who.length) * LEAD + 9;
+      if (sheet.y + height > BOTTOM) { sheet.next(); head(); }
+      const top = sheet.y + 4.5;
+      // The box: empty to tick, filled when the job is already done in HEAT.
+      sheet.pdf.stroke(LEFT + 2, top + 2, 10, 10, BLACK, 1);
+      if (job.done) sheet.rect(LEFT + 4.5, top + 4.5, 5, 5, BLACK);
+      rows.forEach((row, i) => sheet.put(row, COL.job, top + i * LEAD, 'regular', SIZE));
+      if (tag) {
+        const x = COL.job + measure(rows[rows.length - 1], 'regular', SIZE) + 6;
+        const y = top + (rows.length - 1) * LEAD + 1;
+        sheet.pdf.stroke(x, y, tagW, 11, BLACK, 0.8);
+        sheet.put(tag, x + 5, y + 1.8, 'bold', 7, BLACK, 0.5);
+      }
+      who.forEach((row, i) => sheet.put(row, COL.who, top + i * LEAD, job.who.length ? 'regular' : 'oblique', SIZE, job.who.length ? BLACK : MUTED));
+      sheet.hair(top + LEAD - 1, BLACK, COL.initials, LEFT + WIDTH - COL.initials, 0.6);
+      sheet.y += height;
+      sheet.hair(sheet.y, HAIR);
+    }
+    sheet.y += 14;
+  }
+  sheet.need(LEAD + 4);
+  sheet.body("Ticking it on paper doesn't record it in HEAT. Tick it on your phone too.", 'oblique', MUTED);
+  return sheet.finish(`Side work - ${input.title}`);
+}

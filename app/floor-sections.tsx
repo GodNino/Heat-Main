@@ -25,7 +25,8 @@ import { localDate, type FloorRow } from "./floor-plan";
 import { DownloadSheet } from "./sheet-download";
 import { photoLinks, shrinkPhoto } from "./photos";
 import { notify } from "./notifications";
-import { sectionsSheet } from "@/lib/sheets";
+import { printDate, sectionsSheet, sideworkSheet } from "@/lib/sheets";
+import { PHASE_TITLES, clockOf, ownTime, phaseTime } from "@/lib/sidework-times";
 
 // Shapes: r round, s square, w long (a booth or a long table), c a seat at a counter; and two things on the
 // floor that aren't tables, bar and host (the host stand), drawn for reference and never in a section.
@@ -462,6 +463,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     <details className="tn-more" ref={more} onToggle={e => { const d = e.currentTarget; if (d.open) d.dataset.align = d.getBoundingClientRect().right > window.innerWidth / 2 ? "right" : "left"; }}>
       <summary className="tn-more-btn" aria-label="More"><MoreHorizontal size={16} aria-hidden="true" /><span>More</span></summary>
       <div className="tn-more-list" onClick={e => { if ((e.target as HTMLElement).closest("button")) closeMore(); }}>
+        {sidework && sidework.total > 0 && <DownloadSheet variant="button" buttonLabel="Print side work" busyLabel="Preparing the side work" label="Download tonight's side work to print" build={printSidework} />}
         {printable && <DownloadSheet variant="button" buttonLabel="Print sections" busyLabel="Preparing the sections" label="Download tonight's sections to print" build={printSections} />}
         <button type="button" className="btn secondary" onClick={() => {setSaved(""); setEditing(true);}}>{layout ? "Edit map" : "Create the floor map"}</button>
         {layout && <button type="button" className="btn secondary" onClick={() => void copyLastWeek()}>Copy sections from a week ago</button>}
@@ -469,6 +471,29 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     </details>
     {(sectionsWaiting || sideworkWaiting) && !drawing.size && <button type="button" className="btn" disabled={sending} onClick={() => void sendAll()}>{sending ? "Sending…" : "Send to the team"}</button>}
   </div>;
+
+  // Tonight's side work on paper, to pin up by the station: every job by part of the shift, who has it, a box.
+  const printSidework = async () => {
+    if (!sidework) throw new Error("There is no side work tonight.");
+    const named = await supabase?.from("restaurants").select("name").eq("id", restaurantId).maybeSingle();
+    const restaurant = (named?.data as {name: string} | null)?.name ?? "";
+    const names = new Map(people.map(p => [p.user_id, nameOf(p)]));
+    const opens = sidework.opens;
+    return sideworkSheet({
+      day, service,
+      title: `${printDate(day)} · ${service}`,
+      doors: opens === null ? "" : clockOf(opens),
+      sent: sidework.sent,
+      phases: PHASE_TITLES.map(([phase, title]) => ({
+        title, time: phaseTime(phase, opens),
+        jobs: sidework.cards.filter(c => c.phase === phase).map(c => {
+          const holders = sidework.holders(c.key);
+          return {title: c.title, time: ownTime(c.phase, opens, c.dueBy), who: holders.map(h => names.get(h.user_id) ?? "Team member"),
+            done: holders.length > 0 && holders.every(h => h.done), tonightOnly: !!c.oneOff};
+        }),
+      })),
+    }, {restaurant});
+  };
 
   // The sheet to pin up on the floor: the map with each section, and the list of who works what.
   const printSections = async () => {
