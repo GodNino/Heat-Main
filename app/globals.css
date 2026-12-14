@@ -5127,3 +5127,11 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .msw-sw-panel input[type=date]{width:100%;max-width:320px}
 :root:root:root:root:root:root:root .swj-head{flex-wrap:wrap;row-gap:2px}
 :root:root:root:root:root:root:root .swj-pick-head{flex-wrap:wrap;row-gap:2px}:root:root:root:root:root:root:root .swj-pick-head > b{white-space:nowrap}
+
+/* Give to… / New job pop-up header: the job name on its own line (wrapping if it's long), the ✕ beside it, and
+   the part of the shift and its time on the line below, so a long name never runs into the time.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .swj-pick-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:14px;row-gap:2px}
+:root:root:root:root:root:root:root .swj-pick-head > b{grid-column:1;grid-row:1;white-space:normal;overflow-wrap:anywhere;flex:none}
+:root:root:root:root:root:root:root .swj-pick-head > .swj-x{grid-column:2;grid-row:1}
+:root:root:root:root:root:root:root .swj-pick-head > .muted{grid-column:1;grid-row:2;white-space:normal}
