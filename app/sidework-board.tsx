@@ -13,8 +13,8 @@ import type { BoardJob, TonightSidework } from "./floor-sections";
 
 type Pick = {key: string} | {phase: Phase} | null;
 
-export function SideworkBoard({sidework, servers, sas, badge, where, closerTag, nameOf, today}: {
-  sidework: TonightSidework; servers: OnShift[]; sas: OnShift[];
+export function SideworkBoard({sidework, servers, sas, runners = [], badge, where, closerTag, nameOf, today}: {
+  sidework: TonightSidework; servers: OnShift[]; sas: OnShift[]; runners?: OnShift[];
   badge: (p: OnShift) => ReactNode; where: (p: OnShift) => string; closerTag: (id: string) => ReactNode;
   nameOf: (p: {name: string}) => string; today: boolean;
 }) {
@@ -34,12 +34,12 @@ export function SideworkBoard({sidework, servers, sas, badge, where, closerTag, 
     return () => document.removeEventListener("keydown", esc);
   }, [pick]);
 
-  const everyone = useMemo(() => [...servers, ...sas], [servers, sas]);
+  // Servers, S.A.s and runners: any of them can be given any job.
+  const everyone = useMemo(() => [...servers, ...sas, ...runners], [servers, sas, runners]);
   const person = (id: string) => everyone.find(p => p.user_id === id);
   const short = (id: string) => nameOf(person(id) ?? {name: ""}).split(" ")[0];
   const {cards, opens, sent} = sidework;
   const jobsOf = (id: string) => cards.filter(c => sidework.holders(c.key).some(h => h.user_id === id));
-  const canDo = (id: string, key: string) => sidework.jobsFor(id).some(j => j.key === key);
   const free = cards.filter(c => !sidework.holders(c.key).length);
   const current = phaseNow(opens, now, today);
 
@@ -80,7 +80,7 @@ export function SideworkBoard({sidework, servers, sas, badge, where, closerTag, 
     const holders = sidework.holders(c.key).map(h => h.user_id);
     // Sorted by their other jobs, so a tap here doesn't move the person under your finger.
     const others = (id: string) => jobsOf(id).filter(j => j.key !== c.key).length;
-    const people = everyone.filter(p => canDo(p.user_id, c.key)).sort((a, b) => others(a.user_id) - others(b.user_id) || nameOf(a).localeCompare(nameOf(b)));
+    const people = [...everyone].sort((a, b) => others(a.user_id) - others(b.user_id) || nameOf(a).localeCompare(nameOf(b)));
     const before = sidework.lastWeek(c.key).filter(id => person(id)).map(short);
     return <div className="swj-pick" role="dialog" aria-label={`Give ${c.title} to`}>
       <div className="swj-pick-head"><b data-no-translate>{c.title}</b><span className="muted">{[PHASE_TITLES.find(([p]) => p === c.phase)![1], phaseTime(c.phase, opens)].filter(Boolean).join(" · ")}</span>
@@ -93,7 +93,7 @@ export function SideworkBoard({sidework, servers, sas, badge, where, closerTag, 
           <span className={`swj-count${n ? "" : " zero"}`}>{`${n} ${n === 1 ? "job" : "jobs"}`}</span>
           <span className={`msw-check small${on ? " on" : ""}`} aria-hidden="true">{on && <Check size={12} strokeWidth={3} />}</span>
         </button>;
-      }) : <p className="muted text-sm">Nobody on tonight can do this job.</p>}
+      }) : <p className="muted text-sm">Nobody is on the schedule for tonight yet.</p>}
       {problem && <p className="tn-sw-err" role="alert">{problem}</p>}
       <button type="button" className="btn secondary swj-done" onClick={() => setPick(null)}>Done</button>
     </div>;

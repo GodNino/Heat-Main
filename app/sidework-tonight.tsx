@@ -169,7 +169,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   }
 
   // Copy from the same service a week ago: each job still free tonight goes to whoever had it then, if they
-  // work tonight and their role can do it. Nothing is sent; it's given like any other tap.
+  // work tonight. Nothing is sent; it's given like any other tap.
   async function copyLastWeek() {
     if (!supabase) return 0;
     setError("");
@@ -187,7 +187,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
       if (!r.user_id || !here.has(r.user_id)) continue;
       const key = r.job_id ?? `title-${r.title}`;
       if (taken.has(key)) continue;
-      const card = cardsOf(roleOfPerson(r.user_id)).find(c => c.key === key);
+      const card = allCards.find(c => c.key === key);
       if (!card) continue;
       await giveTo(card, r.user_id);
       given++;
@@ -232,8 +232,8 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     if (!supabase) return "";
     const name = title.trim();
     if (!name) return "Give it a name.";
-    const role = roleOfPerson(userId);
-    if (role !== "server" && role !== "sa") return "Only servers and S.A.s get side work here.";
+    // Saved in Setup for the person's role; a runner's job is saved with the S.A.s'.
+    const role = roleOfPerson(userId) ?? "sa";
     const clash = jobs.find(j => j.name.trim().toLowerCase() === name.toLowerCase());
     if (clash) return `“${clash.name}” already exists. Find it in Setup.`;
     const made = await supabase.from("checklist_jobs").insert({restaurant_id: restaurantId, name, steps: [name], group_name: "", phase, role, who: "one", days: [],
@@ -259,12 +259,12 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     lastWeek: key => lastWeek[key] ?? [],
     sent: isSent,
     opens: opensAt(new Date(`${day}T12:00:00`), service, roles),
-    jobsFor: userId => cardsOf(roleOfPerson(userId)).map(asJob),
-    given: userId => cardsOf(roleOfPerson(userId)).filter(c => lines.some(l => keyOfLine(l) === c.key && l.user_id === userId)).map(asJob),
+    jobsFor: () => allCards.map(asJob),
+    given: userId => allCards.filter(c => lines.some(l => keyOfLine(l) === c.key && l.user_id === userId)).map(asJob),
     toggle: async (job, userId) => {
       const line = lines.find(l => keyOfLine(l) === job.key && l.user_id === userId);
       if (line) return takeOff(line);
-      const card = cardsOf(roleOfPerson(userId)).find(c => c.key === job.key);
+      const card = allCards.find(c => c.key === job.key);
       if (card) await giveTo(card, userId);
     },
     open: allCards.filter(c => !lines.some(l => keyOfLine(l) === c.key)).map(c => ({...asJob(c), who: serverKeys.has(c.key) && saKeys.has(c.key) ? "both" as const : serverKeys.has(c.key) ? "server" as const : "sa" as const})),
