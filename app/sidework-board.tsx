@@ -82,52 +82,52 @@ export function SideworkBoard({sidework, servers, sas, badge, where, closerTag, 
     const others = (id: string) => jobsOf(id).filter(j => j.key !== c.key).length;
     const people = everyone.filter(p => canDo(p.user_id, c.key)).sort((a, b) => others(a.user_id) - others(b.user_id) || nameOf(a).localeCompare(nameOf(b)));
     const before = sidework.lastWeek(c.key).filter(id => person(id)).map(short);
-    return <div className="swb-pick" role="dialog" aria-label={`Give ${c.title} to`}>
-      <div className="swb-pick-head"><b data-no-translate>{c.title}</b><span className="muted">{[PHASE_TITLES.find(([p]) => p === c.phase)![1], phaseTime(c.phase, opens)].filter(Boolean).join(" · ")}</span>
-        <button type="button" className="swb-x" aria-label="Close" onClick={() => setPick(null)}><X size={16} aria-hidden="true" /></button></div>
-      {before.length > 0 && <p className="swb-sug">{`Last week: ${before.join(", ")}`}</p>}
+    return <div className="swj-pick" role="dialog" aria-label={`Give ${c.title} to`}>
+      <div className="swj-pick-head"><b data-no-translate>{c.title}</b><span className="muted">{[PHASE_TITLES.find(([p]) => p === c.phase)![1], phaseTime(c.phase, opens)].filter(Boolean).join(" · ")}</span>
+        <button type="button" className="swj-x" aria-label="Close" onClick={() => setPick(null)}><X size={16} aria-hidden="true" /></button></div>
+      {before.length > 0 && <p className="swj-sug">{`Last week: ${before.join(", ")}`}</p>}
       {people.length ? people.map(p => {
         const on = holders.includes(p.user_id), n = jobsOf(p.user_id).length;
-        return <button key={p.user_id} type="button" role="checkbox" aria-checked={on} className="swb-person" onClick={() => void give(c, p.user_id)}>
+        return <button key={p.user_id} type="button" role="checkbox" aria-checked={on} className="swj-person" onClick={() => void give(c, p.user_id)}>
           {badge(p)}<span className="min-w-0 flex-1"><b data-no-translate>{nameOf(p)}</b><small>{where(p)}</small></span>
-          <span className={`swb-count${n ? "" : " zero"}`}>{`${n} ${n === 1 ? "job" : "jobs"}`}</span>
+          <span className={`swj-count${n ? "" : " zero"}`}>{`${n} ${n === 1 ? "job" : "jobs"}`}</span>
           <span className={`msw-check small${on ? " on" : ""}`} aria-hidden="true">{on && <Check size={12} strokeWidth={3} />}</span>
         </button>;
       }) : <p className="muted text-sm">Nobody on tonight can do this job.</p>}
       {problem && <p className="tn-sw-err" role="alert">{problem}</p>}
-      <button type="button" className="btn secondary swb-done" onClick={() => setPick(null)}>Done</button>
+      <button type="button" className="btn secondary swj-done" onClick={() => setPick(null)}>Done</button>
     </div>;
   };
   // A new job for one part of the shift: its name, and who gets it (saved in Setup for that person's role).
-  const newJob = (phase: Phase) => <div className="swb-pick" role="dialog" aria-label="New job">
-    <div className="swb-pick-head"><b>New job</b><span className="muted">{PHASE_TITLES.find(([p]) => p === phase)![1]}</span>
-      <button type="button" className="swb-x" aria-label="Close" onClick={() => setPick(null)}><X size={16} aria-hidden="true" /></button></div>
+  const newJob = (phase: Phase) => <div className="swj-pick" role="dialog" aria-label="New job">
+    <div className="swj-pick-head"><b>New job</b><span className="muted">{PHASE_TITLES.find(([p]) => p === phase)![1]}</span>
+      <button type="button" className="swj-x" aria-label="Close" onClick={() => setPick(null)}><X size={16} aria-hidden="true" /></button></div>
     <form onSubmit={e => { e.preventDefault(); void addNew(phase); }}>
       <input value={newName} maxLength={80} autoFocus placeholder="Job name" aria-label="Job name" disabled={busy} onChange={e => { setNewName(e.target.value); setProblem(""); }} />
-      <p className="swb-sub">Give it to</p>
-      {everyone.map(p => <button key={p.user_id} type="button" role="radio" aria-checked={newFor === p.user_id} className="swb-person" onClick={() => setNewFor(p.user_id)}>
+      <p className="swj-sub">Give it to</p>
+      {everyone.map(p => <button key={p.user_id} type="button" role="radio" aria-checked={newFor === p.user_id} className="swj-person" onClick={() => setNewFor(p.user_id)}>
         {badge(p)}<span className="min-w-0 flex-1"><b data-no-translate>{nameOf(p)}</b><small>{where(p)}</small></span>
         <span className={`msw-check small${newFor === p.user_id ? " on" : ""}`} aria-hidden="true">{newFor === p.user_id && <Check size={12} strokeWidth={3} />}</span>
       </button>)}
       {problem && <p className="tn-sw-err" role="alert">{problem}</p>}
-      <button type="submit" className="btn secondary swb-done" disabled={busy || !newName.trim() || !newFor}>{newFor ? `Add and give to ${short(newFor)}` : "Add the job"}</button>
-      <p className="swb-sub">It’s saved in Setup for every day. Change its days or steps there.</p>
+      <button type="submit" className="btn secondary swj-done" disabled={busy || !newName.trim() || !newFor}>{newFor ? `Add and give to ${short(newFor)}` : "Add the job"}</button>
+      <p className="swj-sub">It’s saved in Setup for every day. Change its days or steps there.</p>
     </form>
   </div>;
 
   const chips = (c: BoardJob) => {
     const hs = sidework.holders(c.key);
-    if (!hs.length) return <span className="swb-give">Give to…</span>;
+    if (!hs.length) return <span className="swj-give">Give to…</span>;
     const shown = hs.slice(0, 2);
-    return <span className="swb-chips">{shown.map(h => <span key={h.user_id} className="swb-who">{person(h.user_id) && badge(person(h.user_id)!)}<span data-no-translate>{short(h.user_id)}</span></span>)}
-      {hs.length > 2 && <span className="swb-who">{`+${hs.length - 2}`}</span>}</span>;
+    return <span className="swj-chips">{shown.map(h => <span key={h.user_id} className="swj-who">{person(h.user_id) && badge(person(h.user_id)!)}<span data-no-translate>{short(h.user_id)}</span></span>)}
+      {hs.length > 2 && <span className="swj-who">{`+${hs.length - 2}`}</span>}</span>;
   };
   const row = (c: BoardJob) => {
     const {done, started, late} = stateOf(c);
     const open = !!pick && "key" in pick && pick.key === c.key;
-    return <div key={c.key} className={`swb-job${open ? " has-pick" : ""}`}>
-      {sent && <span className={`swb-state${done ? " done" : late ? " late" : started ? " started" : ""}`} aria-label={done ? "Done" : late ? "Late" : started ? "Started" : "Not started"}>{done && <Check size={12} strokeWidth={3} aria-hidden="true" />}</span>}
-      <button type="button" className="swb-open" aria-haspopup="dialog" aria-expanded={open} onClick={() => open ? setPick(null) : openPick({key: c.key})}>
+    return <div key={c.key} className={`swj-job${open ? " has-pick" : ""}`}>
+      {sent && <span className={`swj-state${done ? " done" : late ? " late" : started ? " started" : ""}`} aria-label={done ? "Done" : late ? "Late" : started ? "Started" : "Not started"}>{done && <Check size={12} strokeWidth={3} aria-hidden="true" />}</span>}
+      <button type="button" className="swj-open" aria-haspopup="dialog" aria-expanded={open} onClick={() => open ? setPick(null) : openPick({key: c.key})}>
         <span className="min-w-0 flex-1"><b data-no-translate>{c.title}</b>{detailOf(c) && <small className={late ? "late" : ""}>{detailOf(c)}</small>}</span>
         {sent && late ? <span className="today-pill no">Late</span> : chips(c)}
       </button>
@@ -136,21 +136,21 @@ export function SideworkBoard({sidework, servers, sas, badge, where, closerTag, 
   };
 
   // Everyone on tonight with how many jobs they have (and, once sent, how far they are).
-  const team = (expanded: boolean) => <div className={`swb-team${expanded ? " expanded" : ""}`}>
-    {!expanded && <p className="swb-label"><span>{`On tonight · ${everyone.length}`}</span><span>Jobs</span></p>}
+  const team = (expanded: boolean) => <div className={`swj-team${expanded ? " expanded" : ""}`}>
+    {!expanded && <p className="swj-label"><span>{`On tonight · ${everyone.length}`}</span><span>Jobs</span></p>}
     {everyone.map(p => {
       const mine = jobsOf(p.user_id), isOpen = expanded || openPerson === p.user_id;
       const doneN = mine.filter(c => sidework.holders(c.key).find(h => h.user_id === p.user_id)?.done).length;
-      return <div key={p.user_id} className={`swb-mate${mine.length ? "" : " none"}`}>
-        <button type="button" className="swb-mate-head" aria-expanded={isOpen} onClick={() => !expanded && setOpenPerson(isOpen ? null : p.user_id)}>
+      return <div key={p.user_id} className={`swj-mate${mine.length ? "" : " none"}`}>
+        <button type="button" className="swj-mate-head" aria-expanded={isOpen} onClick={() => !expanded && setOpenPerson(isOpen ? null : p.user_id)}>
           {badge(p)}<span className="min-w-0 flex-1"><b data-no-translate>{nameOf(p)}</b>{closerTag(p.user_id)}<small>{where(p)}</small></span>
           {!mine.length ? <span className="today-pill no">No jobs yet</span>
             : sent ? <span className={`today-pill ${doneN === mine.length ? "ok" : "go"}`}>{`${doneN} of ${mine.length} done`}</span>
-            : <span className="swb-count">{mine.length}</span>}
+            : <span className="swj-count">{mine.length}</span>}
         </button>
-        {isOpen && mine.length > 0 && <div className="swb-mate-jobs">{PHASE_TITLES.map(([phase, title]) => {
+        {isOpen && mine.length > 0 && <div className="swj-mate-jobs">{PHASE_TITLES.map(([phase, title]) => {
           const list = mine.filter(c => c.phase === phase);
-          return list.length ? <p key={phase}><span className="muted">{`${title}: `}</span>{list.map((c, i) => <span key={c.key}>{i > 0 && " · "}<button type="button" className="swb-inline" onClick={() => openPick({key: c.key})} data-no-translate>{c.title}</button></span>)}</p> : null;
+          return list.length ? <p key={phase}><span className="muted">{`${title}: `}</span>{list.map((c, i) => <span key={c.key}>{i > 0 && " · "}<button type="button" className="swj-inline" onClick={() => openPick({key: c.key})} data-no-translate>{c.title}</button></span>)}</p> : null;
         })}</div>}
       </div>;
     })}
@@ -163,39 +163,39 @@ export function SideworkBoard({sidework, servers, sas, badge, where, closerTag, 
   const countdown = today ? doorsOpenIn(opens, now) : "";
   const summary = sent
     ? <div className="msw-banner"><b>{countdown || "Side work is out"}</b><span>{[opening.length ? `Opening: ${openingDone} of ${opening.length} done` : "", lateN ? `${lateN} late` : ""].filter(Boolean).join(" · ")}</span></div>
-    : <div className="swb-summary">
-      <p className="swb-label"><span>Side work</span>{free.length > 0 ? <span className="swb-free">{`${free.length} not given`}</span> : <span className="swb-all">All given</span>}</p>
+    : <div className="swj-summary">
+      <p className="swj-label"><span>Side work</span>{free.length > 0 ? <span className="swj-free">{`${free.length} not given`}</span> : <span className="swj-all">All given</span>}</p>
       <div className="msw-bar"><i style={{width: `${cards.length ? Math.round((cards.length - free.length) / cards.length * 100) : 0}%`}} /></div>
       <small>{`${cards.length - free.length} of ${cards.length} given · not sent yet`}</small>
     </div>;
 
   return <section className="swb" aria-label="Side work">
-    {pick && <div className="swb-backdrop" onClick={() => setPick(null)} aria-hidden="true" />}
-    <div className="category-tabs swb-switch" role="group" aria-label="Show">
+    {pick && <div className="swj-backdrop" onClick={() => setPick(null)} aria-hidden="true" />}
+    <div className="category-tabs swj-switch" role="group" aria-label="Show">
       <button type="button" aria-pressed={view === "job"} onClick={() => setView("job")}>By job</button>
       <button type="button" aria-pressed={view === "person"} onClick={() => setView("person")}>By person</button>
     </div>
-    <div className={`swb-layout${view === "person" ? " by-person" : ""}`}>
-      <div className="swb-groups">
+    <div className={`swj-layout${view === "person" ? " by-person" : ""}`}>
+      <div className="swj-groups">
         {PHASE_TITLES.map(([phase, title]) => {
           const list = cards.filter(c => c.phase === phase);
           const isNow = sent && current === phase && list.some(c => !stateOf(c).done);
           const making = !!pick && "phase" in pick && pick.phase === phase;
-          return <div key={phase} className={`swb-group${isNow ? " now" : ""}`}>
-            <p className="swb-head"><b>{isNow ? `${title} · now` : title}</b><span>{phaseTime(phase, opens)}</span></p>
-            {list.length ? list.map(row) : <p className="muted text-xs swb-empty">No jobs for this part yet.</p>}
-            <div className={`swb-new${making ? " has-pick" : ""}`}>
-              <button type="button" className="swb-add" onClick={() => making ? setPick(null) : openPick({phase})}><Plus size={14} aria-hidden="true" />New job</button>
+          return <div key={phase} className={`swj-group${isNow ? " now" : ""}`}>
+            <p className="swj-head"><b>{isNow ? `${title} · now` : title}</b><span>{phaseTime(phase, opens)}</span></p>
+            {list.length ? list.map(row) : <p className="muted text-xs swj-empty">No jobs for this part yet.</p>}
+            <div className={`swj-new${making ? " has-pick" : ""}`}>
+              <button type="button" className="swj-add" onClick={() => making ? setPick(null) : openPick({phase})}><Plus size={14} aria-hidden="true" />New job</button>
               {making && newJob(phase)}
             </div>
           </div>;
         })}
       </div>
-      <aside className="swb-side">
+      <aside className="swj-side">
         {summary}
         {team(false)}
       </aside>
-      <div className="swb-people">{summary}{team(true)}</div>
+      <div className="swj-people">{summary}{team(true)}</div>
     </div>
   </section>;
 }
