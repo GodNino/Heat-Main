@@ -11,10 +11,9 @@ import { supabase } from "@/lib/supabase";
 import { Notice, Field, ScreenHeader } from "./ui";
 import { StepsEditor } from "./checklist-steps";
 import { Today } from "./checklist-today";
-import { MyShift } from "./checklist-mine";
 import { History } from "./checklist-history";
 import { SideworkLists, mainList, type SideworkList } from "./floor-plan";
-import { MyShiftCard } from "./my-shift-card";
+import { MySidework } from "./my-sidework";
 import { Tonight } from "./sidework-tonight";
 import type { Phase, Role, Who } from "@/lib/sidework-plan";
 
@@ -26,16 +25,16 @@ type Tab = "tonight" | "setup" | "today" | "history";
 const EMPTY: Draft = {name: "", steps: [""], phase: "", role: "server", who: "one", days: []};
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const TABS: Array<[Tab, string]> = [["tonight", "Tonight"], ["setup", "Setup"], ["history", "History"]];
-const SECTIONS: Array<{key: string; title: string; hint: string; phase: Phase; role: Role}> = [
-  {key: "server-opening", title: "Server opening", hint: "Before service, for servers.", phase: "opening", role: "server"},
-  {key: "server-during", title: "Server during the shift", hint: "What servers and S.A.s keep an eye on in service. Both see it on Tonight.", phase: "during", role: "server"},
-  {key: "server-closing", title: "Server closing", hint: "After service, for servers.", phase: "closing", role: "server"},
-  {key: "sa-opening", title: "S.A. opening", hint: "Before service, for S.A.s.", phase: "opening", role: "sa"},
-  {key: "sa-during", title: "S.A. during the shift", hint: "Also shown to servers: during the shift is the same work for both.", phase: "during", role: "sa"},
-  {key: "sa-closing", title: "S.A. closing", hint: "After service, for S.A.s.", phase: "closing", role: "sa"},
+// Setup lists the jobs in the order of a shift, the same three parts the team sees on Side work.
+const GROUPS: Array<{phase: Phase; title: string; hint: string}> = [
+  {phase: "opening", title: "Before service", hint: "Due half an hour before the doors open."},
+  {phase: "during", title: "During service", hint: "Servers and S.A.s both see these."},
+  {phase: "closing", title: "After close", hint: "Once the last tables are done."},
 ];
-// Inside a section, when and whose are already said: only who does it and on which days.
-const whoText = (row: Job) => row.days?.length ? row.days.map(d => WEEKDAYS[d]).join(" ") : "Every day";
+const WHEN: Array<[Phase | "", string]> = [["opening", "Before service"], ["during", "During"], ["closing", "After close"], ["", "By hand"]];
+// Under each job: whose it is, which days, and how many steps.
+const whoText = (row: Job) => [row.role === "sa" ? "S.A.s" : "Servers", row.days?.length ? row.days.map(d => WEEKDAYS[d]).join(" ") : "Every day",
+  row.steps.length > 1 ? `${row.steps.length} steps` : ""].filter(Boolean).join(" · ");
 
 export function Checklists({restaurantId, canManage, onOpenSchedule}: {restaurantId: string; canManage: boolean; onOpenSchedule?: () => void}) {
   const [tab, setTab] = useState<Tab>("tonight");
@@ -85,7 +84,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
   function openForm(row?: Job, preset?: {phase: Phase | ""; role: Role}) {
     setDraft(row ? {name: row.name, steps: row.steps.length ? [...row.steps] : [""], phase: row.phase ?? "", role: row.role ?? "server", who: row.who ?? "one", days: row.days ?? []} : {...EMPTY, ...(preset ?? {})});
     setForm({row}); setError(""); setMessage(""); setConfirmDelete(false);
-    window.scrollTo(0, 0);
+    if (window.innerWidth < 900) window.scrollTo(0, 0);
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -113,31 +112,30 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
     closeForm();
   }, "“" + row.name + "” was deleted.");
 
-  // One job on a screen of its own: add it, or change it.
-  if (canManage && form) {
-    const row = form.row;
-    return <section className="mx-auto max-w-3xl">
+  // One job: add it, or change it. On a computer it opens beside the list; on a phone it takes the screen.
+  const row = form?.row;
+  const panel = canManage && form && <section className="setup-panel" aria-label={row ? `Edit ${row.name}` : "New job"}>
       <button className="btn secondary" disabled={busy} onClick={closeForm}><ArrowLeft size={16} />Setup</button>
-      <p className="eyebrow muted mt-5">{draft.phase ? `${draft.role === "sa" ? "S.A." : "Server"} ${draft.phase}` : "Given by hand"}</p>
+      <p className="eyebrow muted mt-5">{row ? "Edit job" : "New job"}</p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">{row ? row.name : "New job"}</h1>
       <div><Notice text={error} error /></div>
       <form className="mt-5 space-y-5" onSubmit={save}>
         <fieldset disabled={busy} className="space-y-5">
           <Field label="Name"><input id="job-name" maxLength={80} value={draft.name} onChange={e => setDraft({...draft, name: e.target.value})} placeholder="Silverware" required /></Field>
+          <div className="field"><label id="job-when-label">When</label>
+            <div className="category-tabs" role="group" aria-labelledby="job-when-label">{WHEN.map(([value, label]) => <button key={label} type="button" aria-pressed={draft.phase === value} onClick={() => setDraft({...draft, phase: value})}>{label}</button>)}</div>
+            <p className="muted mt-1 text-xs">{draft.phase === "opening" ? "Due half an hour before the doors open." : draft.phase === "during" ? "From when the doors open." : draft.phase === "closing" ? "After close." : "Not on Tonight. You give it for a day."}</p>
+          </div>
+          {draft.phase && <>
+            <div className="field"><label id="job-role-label">For</label>
+              <div className="category-tabs" role="group" aria-labelledby="job-role-label">{([["server", "Servers"], ["sa", "S.A.s"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={draft.role === value} onClick={() => setDraft({...draft, role: value})}>{label}</button>)}</div>
+            </div>
+            <div className="field"><label id="job-days-label">Days</label>
+              <div className="word-chips" role="group" aria-labelledby="job-days-label">{WEEKDAYS.map((d, i) => <button key={d} type="button" className="word-chip" aria-pressed={draft.days.includes(i)} onClick={() => setDraft({...draft, days: draft.days.includes(i) ? draft.days.filter(x => x !== i) : [...draft.days, i].sort()})}>{d}</button>)}</div>
+              <p className="muted mt-1 text-xs">{draft.days.length ? "Only on the days marked." : "Every day. Mark days to limit it."}</p>
+            </div>
+          </>}
           <StepsEditor steps={draft.steps} onChange={steps => setDraft({...draft, steps})} idPrefix="job-step" />
-          <fieldset className="job-rules">
-            <legend>Where it shows on Tonight</legend>
-            <Field label="When"><select id="job-phase" value={draft.phase} onChange={e => setDraft({...draft, phase: e.target.value as Phase | ""})}>
-              <option value="">Not on the board (I give it for a day)</option><option value="opening">Opening</option><option value="during">During the shift</option><option value="closing">Closing</option>
-            </select></Field>
-            {draft.phase && <>
-              <Field label="For"><select id="job-role" value={draft.role} onChange={e => setDraft({...draft, role: e.target.value as Role})}><option value="server">Servers</option><option value="sa">S.A.s</option></select></Field>
-              <div className="field"><label id="job-days-label">Days</label>
-                <div className="word-chips" role="group" aria-labelledby="job-days-label">{WEEKDAYS.map((d, i) => <button key={d} type="button" className="word-chip" aria-pressed={draft.days.includes(i)} onClick={() => setDraft({...draft, days: draft.days.includes(i) ? draft.days.filter(x => x !== i) : [...draft.days, i].sort()})}>{d}</button>)}</div>
-                <p className="muted mt-1 text-xs">{draft.days.length ? "Only on the days marked." : "Every day. Mark days to limit it."}</p>
-              </div>
-            </>}
-          </fieldset>
           <button className="btn w-full" type="submit">{busy ? "Saving…" : "Save job"}</button>
           {row && (confirmDelete
             ? <div className="flex flex-wrap gap-3"><button className="btn secondary card-admin-danger" type="button" onClick={() => void remove(row)}>Yes, delete</button><button className="btn secondary" type="button" onClick={() => setConfirmDelete(false)}>Keep</button></div>
@@ -145,17 +143,15 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
         </fieldset>
       </form>
     </section>;
-  }
 
   // Everyone else sees their own job and the floor, nothing to set up.
   if (!canManage) return <section className="mx-auto max-w-3xl">
-    <ScreenHeader eyebrow="Know the floor" title="Side work" info="Your section, your jobs for this shift, and how the rest of the floor is doing. Home shows the short version." />
-    <MyShiftCard restaurantId={restaurantId} />
-    <MyShift restaurantId={restaurantId} />
+    <ScreenHeader eyebrow="Know the floor" title="Side work" info="Your jobs for this shift, in order: before service, during, after close. Tap the circle when a job is done." />
+    <MySidework restaurantId={restaurantId} />
   </section>;
 
   // Tonight's board uses the whole width, like the Schedule; Setup and History stay a readable column.
-  return <section className={tab === "tonight" && !deep ? "mx-auto w-full" : "mx-auto max-w-3xl"}>
+  return <section className={(tab === "tonight" || tab === "setup") && !deep && !editingList ? "mx-auto w-full" : "mx-auto max-w-3xl"}>
     <ScreenHeader
       eyebrow="Manager workspace"
       title="Side work"
@@ -169,23 +165,23 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
     {tab === "today" && <Today restaurantId={restaurantId} jobs={rows} onOpenSaved={() => setTab("setup")} onSavedJobsChanged={() => void load()} onDeep={setDeep} />}
     {tab === "history" && <History restaurantId={restaurantId} />}
     {tab === "setup" && editingList && <SideworkLists restaurantId={restaurantId} lists={lists} initial={editingList} onBack={() => {setEditingList(null); void load();}} />}
-    {tab === "setup" && !editingList && (loading ? <p className="muted py-6" role="status">Loading jobs…</p> : <div className="mt-4">
-      <p className="muted mb-4 text-sm">Set up the jobs once. Every night, on Tonight, you tap the + next to a name to give out a job.</p>
-      {/* One section per kind of side work, in the order of a shift, each with its own Add. */}
-      {SECTIONS.map(section => {
-        const group = sorted.filter(row => row.phase === section.phase && row.role === section.role);
-        return <section key={section.key} className="setup-section" aria-labelledby={`setup-${section.key}`}>
+    {tab === "setup" && !editingList && (loading ? <p className="muted py-6" role="status">Loading jobs…</p> : <div className={`mt-4${panel ? " setup-split" : ""}`}><div className="setup-list">
+      <p className="muted mb-4 text-sm">Set up the jobs once. Every night, on Tonight, you give each one out with “Give to…”.</p>
+      {/* One group per part of the shift, side by side on a computer, each with its own New job. */}
+      <div className="setup-groups">{GROUPS.map(group => {
+        const list = sorted.filter(row => row.phase === group.phase && row.role);
+        return <section key={group.phase} className="setup-section" aria-labelledby={`setup-${group.phase}`}>
           <div className="setup-section-head">
-            <div><h3 id={`setup-${section.key}`}>{section.title}</h3><p className="muted text-xs">{section.hint}</p></div>
-            <span className="setup-count">{group.length}</span>
+            <div><h3 id={`setup-${group.phase}`}>{group.title}</h3><p className="muted text-xs">{group.hint}</p></div>
+            <span className="setup-count">{list.length}</span>
           </div>
-          {group.length ? <div className="space-y-2">{group.map(row => <button key={row.id} type="button" className="setup-job" onClick={() => openForm(row)}>
+          {list.length ? <div className="space-y-2">{list.map(row => <button key={row.id} type="button" className={`setup-job${form?.row?.id === row.id ? " on" : ""}`} onClick={() => openForm(row)}>
             <span className="min-w-0 flex-1"><b>{row.name}</b><small>{whoText(row)}</small></span>
             <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
           </button>)}</div> : <p className="muted text-xs">Nothing here yet.</p>}
-          <button type="button" className="setup-add" onClick={() => openForm(undefined, {phase: section.phase, role: section.role})}><Plus size={14} />{`Add to ${section.title}`}</button>
+          <button type="button" className="setup-add" onClick={() => openForm(undefined, {phase: group.phase, role: "server"})}><Plus size={14} />New job</button>
         </section>;
-      })}
+      })}</div>
       {(() => {
         // One running side work list, most important first; tonight uses the top N for N servers.
         const main = mainList(lists);
@@ -216,6 +212,6 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
           </div>
         </section>;
       })()}
-    </div>)}
+    </div>{panel}</div>)}
   </section>;
 }

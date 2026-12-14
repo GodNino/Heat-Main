@@ -1,0 +1,40 @@
+// Side work times (lib/sidework-times.ts): when each part of the shift is due, from the service's opening.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { clockOf, doorsOpenIn, isLate, phaseNow, phaseTime, realSteps } from "../lib/sidework-times.ts";
+
+const at = (h: number, m = 0) => { const d = new Date(2026, 11, 14); d.setHours(h, m, 0, 0); return d; };
+const five = 17 * 60;
+
+test("opening is due half an hour before the doors open, during runs from the opening", () => {
+  assert.equal(phaseTime("opening", five), "by 4:30");
+  assert.equal(phaseTime("during", five), "from 5:00");
+  assert.equal(phaseTime("closing", five), "");
+  assert.equal(phaseTime("opening", null), "");
+  assert.equal(clockOf(11 * 60 + 30), "11:30");
+  assert.equal(clockOf(12 * 60), "12:00");
+});
+
+test("an opening job is late only today, after its time, while not done", () => {
+  assert.equal(isLate("opening", false, five, at(16, 31), true), true);
+  assert.equal(isLate("opening", false, five, at(16, 30), true), false);
+  assert.equal(isLate("opening", true, five, at(18), true), false);
+  assert.equal(isLate("opening", false, five, at(18), false), false);
+  assert.equal(isLate("closing", false, five, at(23), true), false);
+  assert.equal(isLate("opening", false, null, at(23), true), false);
+});
+
+test("the part of the shift happening now, and the countdown to the doors", () => {
+  assert.equal(phaseNow(five, at(16), true), "opening");
+  assert.equal(phaseNow(five, at(17), true), "during");
+  assert.equal(phaseNow(five, at(16), false), null);
+  assert.equal(doorsOpenIn(five, at(16, 35)), "Doors open in 25 min");
+  assert.equal(doorsOpenIn(five, at(15, 55)), "Doors open in 1 h 5 min");
+  assert.equal(doorsOpenIn(five, at(15)), "Doors open in 2 h");
+  assert.equal(doorsOpenIn(five, at(17)), "");
+});
+
+test("a job whose only step is its own name has no steps to show", () => {
+  assert.deepEqual(realSteps("Fold napkins", ["Fold napkins"]), []);
+  assert.deepEqual(realSteps("Polish glassware", ["Wine glasses", "Sake cups"]), ["Wine glasses", "Sake cups"]);
+});

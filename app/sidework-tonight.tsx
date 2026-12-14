@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { defaultService, localDate, mainList, type SideworkList, type Working } from "./floor-plan";
 import { chipsFor, readServices, serviceAt } from "@/lib/services";
+import { opensAt, realSteps } from "@/lib/sidework-times";
 import { peopleIn, roleOf, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
 import { DayPill } from "./day-pill";
 import { FloorSections, type TonightJob, type TonightSidework } from "./floor-sections";
@@ -47,6 +48,8 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   // Side work or Sections: kept here so changing the day or service doesn't jump back to side work.
   const [view, setView] = useState<"sidework" | "sections">("sidework");
   const [error, setError] = useState("");
+  // Who had each job on the same service a week ago, for the suggestion in the picker.
+  const [lastWeek, setLastWeek] = useState<Record<string, string[]>>({});
   const drafted = useRef(0);
 
   const explain = (e: unknown) => {
@@ -95,6 +98,26 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     finally { setLoading(false); }
   }, [restaurantId, day, service]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!supabase) return;
+    let live = true;
+    const before = new Date(`${day}T12:00:00`);
+    before.setDate(before.getDate() - 7);
+    void (async () => {
+      const shift = await supabase!.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", localDate(before)).eq("label", service).maybeSingle();
+      const id = (shift.data as {id: string} | null)?.id;
+      const rows = id ? await supabase!.from("checklist_assignments").select("title, user_id, job_id").eq("shift_id", id).not("phase", "is", null) : {data: []};
+      if (!live) return;
+      const map: Record<string, string[]> = {};
+      for (const r of (rows.data ?? []) as {title: string; user_id: string | null; job_id: string | null}[]) {
+        if (!r.user_id) continue;
+        const key = r.job_id ?? `title-${r.title}`;
+        map[key] = [...(map[key] ?? []), r.user_id];
+      }
+      setLastWeek(map);
+    })();
+    return () => { live = false; };
+  }, [restaurantId, day, service]);
 
   const people = useMemo(() => peopleIn(service, working, roles), [working, service, roles]);
   const roleOfPerson = (id: string) => roleOf(working.find(p => p.user_id === id)?.shift_position ?? "", roles);
@@ -224,7 +247,18 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
 
   const asJob = (c: Card): TonightJob => ({key: c.key, title: c.title, phase: c.phase});
   const serverKeys = new Set(cardsOf("server").map(c => c.key)), saKeys = new Set(cardsOf("sa").map(c => c.key));
+  const order: Phase[] = ["opening", "during", "closing"];
+  const stepsOf = (c: Card) => { const job = jobs.find(j => j.id === c.jobId); return job ? realSteps(job.name, job.steps).length : 0; };
   const sidework: TonightSidework = {
+    cards: allCards.map(c => ({...asJob(c), steps: stepsOf(c), who: serverKeys.has(c.key) && saKeys.has(c.key) ? "both" as const : serverKeys.has(c.key) ? "server" as const : "sa" as const}))
+      .sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase)),
+    holders: key => lines.filter(l => keyOfLine(l) === key).map(l => {
+      const row = sent.find(r => r.id === l.key);
+      return {user_id: l.user_id, done: !!row?.done_at, stepsDone: row?.steps_done.length ?? 0};
+    }),
+    lastWeek: key => lastWeek[key] ?? [],
+    sent: isSent,
+    opens: opensAt(new Date(`${day}T12:00:00`), service, roles),
     jobsFor: userId => cardsOf(roleOfPerson(userId)).map(asJob),
     given: userId => cardsOf(roleOfPerson(userId)).filter(c => lines.some(l => keyOfLine(l) === c.key && l.user_id === userId)).map(asJob),
     toggle: async (job, userId) => {
