@@ -467,6 +467,29 @@ export class Pdf {
  * and a photocopy of a photocopy.
  */
 
+/** Cobalt, the app's main colour (Dec 2026): the one colour on a sheet besides the small lime allergen codes. */
+export const COBALT_INK: Ink = [47 / 255, 91 / 255, 234 / 255];
+
+/**
+ * The header every HEAT sheet shares (print review, Dec 2026): "HEAT" and the restaurant on the left, a cobalt
+ * label naming the sheet on the right, and a solid rule under both. Returns where the content can start.
+ */
+export function brandHeader(pdf: Pdf, left: number, right: number, top: number, restaurant: string, kind: string): number {
+  const label = kind.toUpperCase();
+  const size = 10, tagSize = 7.5, tracking = 1;
+  const tagW = measure(label, "bold", tagSize) + tracking * label.length + 14;
+  pdf.fill(right - tagW, top - 1, tagW, 16, COBALT_INK);
+  pdf.text(label, right - tagW + 7, top + 10.2, "bold", tagSize, 1, tracking);
+  pdf.text("HEAT", left, top + 11, "bold", size, 0, 0.6);
+  const brand = measure("HEAT", "bold", size) + 4 * 0.6 + 8;
+  const room = right - tagW - 16 - left - brand;
+  let name = restaurant;
+  while (name.length > 1 && measure(name, "regular", size) > room) name = name.slice(0, -2) + "…";
+  pdf.text(name, left + brand, top + 11, "regular", size, 0.35);
+  pdf.fill(left, top + 20, right - left, 1.5, 0);
+  return top + 21.5;
+}
+
 export type SheetHeader = {
   /** The restaurant, top left on every page. */
   restaurant: string;
@@ -553,23 +576,7 @@ export class Sheet {
 
   private drawHeader(): void {
     const { restaurant, kind } = this.header;
-    const left = this.margin;
-    this.y = this.margin;
-    this.pdf.text("HEAT", left, this.y + 8, "bold", SIZE.eyebrow, 0, 0.6);
-    const label = kind.toUpperCase();
-    this.pdf.text(
-      label,
-      this.right - measure(label, "regular", SIZE.eyebrow) - 1.6 * label.length,
-      this.y + 8,
-      "regular",
-      SIZE.eyebrow,
-      GRAY.soft,
-      1.6,
-    );
-    this.pdf.text(restaurant, left + 34, this.y + 8, "regular", SIZE.eyebrow, GRAY.soft, 0.6);
-    this.y += 14;
-    this.pdf.fill(left, this.y, this.right - left, 0.9, GRAY.mid);
-    this.y += 24;
+    this.y = brandHeader(this.pdf, this.margin, this.right, this.margin - 8, restaurant, kind) + 16;
   }
 
   private drawFooter(page: number, total: number): void {
@@ -580,8 +587,8 @@ export class Sheet {
       ? `Printed ${printed}  \u00b7  Content last updated ${updated}`
       : `Printed ${printed}`;
     this.pdf.text(dates, this.margin, y, "regular", SIZE.foot, GRAY.soft);
-    if (total > 1) {
-      const stamp = `${page} of ${total}`;
+    {
+      const stamp = `Page ${page} of ${total}`;
       this.pdf.text(
         stamp,
         this.right - measure(stamp, "regular", SIZE.foot),

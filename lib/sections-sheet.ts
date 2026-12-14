@@ -28,7 +28,6 @@ export type SectionsSheetInput = {
 
 const LIST_W = 190;
 const GAP = 18;
-const SHADE = 0.86;
 const LINE = 0.15;
 
 export function plainSectionsSheet(input: SectionsSheetInput, header: SheetHeader): Uint8Array {
@@ -47,9 +46,19 @@ export function plainSectionsSheet(input: SectionsSheetInput, header: SheetHeade
   const xs = input.tables.flatMap(t => [t.x - t.hw, t.x + t.hw]), ys = input.tables.flatMap(t => [t.y - t.hh - 8, t.y + t.hh]);
   const minX = xs.length ? Math.min(...xs) : 0, minY = ys.length ? Math.min(...ys) : 0;
   const spanX = xs.length ? Math.max(...xs) - minX : input.width, spanY = ys.length ? Math.max(...ys) - minY : input.height;
-  const scale = Math.min(boxW / spanX, boxH / spanY);
-  const X = (x: number) => left + (x - minX) * scale, Y = (y: number) => top + 4 + (y - minY) * scale;
+  // 12pt of room on every side so the section outlines are never cut off by the edge of the map.
+  const scale = Math.min((boxW - 24) / spanX, (boxH - 28) / spanY);
+  const X = (x: number) => left + 12 + (x - minX) * scale, Y = (y: number) => top + 16 + (y - minY) * scale;
 
+  // Each section is outlined around its tables (print review, Dec 2026), and the tables stay white: grey fills
+  // came out muddy on a black and white printer, and the outline is what shows where one section ends.
+  const groups = new Map<number, typeof input.tables>();
+  for (const t of input.tables) if (t.section && !t.fixture) groups.set(t.section, [...(groups.get(t.section) ?? []), t]);
+  for (const tables of groups.values()) {
+    const x0 = Math.min(...tables.map(t => X(t.x - t.hw))) - 10, x1 = Math.max(...tables.map(t => X(t.x + t.hw))) + 10;
+    const y0 = Math.min(...tables.map(t => Y(t.y - t.hh))) - 10, y1 = Math.max(...tables.map(t => Y(t.y + t.hh))) + 10;
+    pdf.stroke(x0, y0, x1 - x0, y1 - y0, 0, 1.4);
+  }
   for (const t of input.tables) {
     if (t.fixture) {
       pdf.fill(X(t.x - t.hw), Y(t.y - t.hh), 2 * t.hw * scale, 2 * t.hh * scale, 0.93);
@@ -58,7 +67,7 @@ export function plainSectionsSheet(input: SectionsSheetInput, header: SheetHeade
       if (t.hw >= t.hh || measure(name, "bold", size) < 2 * t.hw * scale) pdf.text(name, X(t.x) - measure(name, "bold", size) / 2, Y(t.y) + 2.5, "bold", size, 0.35, 0.6);
       continue;
     }
-    const shade = t.section ? SHADE : 1;
+    const shade = 1;
     if (t.round) pdf.circle(X(t.x), Y(t.y), t.hw * scale, shade, LINE, 1.2);
     else { pdf.fill(X(t.x - t.hw), Y(t.y - t.hh), 2 * t.hw * scale, 2 * t.hh * scale, shade); pdf.stroke(X(t.x - t.hw), Y(t.y - t.hh), 2 * t.hw * scale, 2 * t.hh * scale, LINE, 1.2); }
     if (t.label) {
