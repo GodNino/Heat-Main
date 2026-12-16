@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { allergenBadge } from "@/lib/menu-summary";
-import { leaveOutLine, readSources, sourceChoices, sourceOf, suggestSources, type AllergenSource, type AllergenSources, type LeaveOut } from "@/lib/allergen-sources";
+import { leaveOutLine, readSources, same, uniqueNames, sourceChoices, sourceOf, suggestSources, type AllergenSource, type AllergenSources, type LeaveOut } from "@/lib/allergen-sources";
 import { isCC } from "@/lib/allergies";
 import type { MenuItem } from "@/lib/menu";
 
@@ -66,12 +66,13 @@ export function AllergenSourcesEditor({notes, ingredients, description, initial,
     <p className="muted mb-4 text-xs">HEAT picks what it finds in the ingredients and sauces. Check it, then answer “Can it be left out?”. Only answered allergens are shown to the team.</p>
     {notes.map(note => {
       const badge = allergenBadge(note), draft = draftOf(note), suggested = suggestSources(note, ingredients, description);
-      const options = [...new Set([...choices, ...draft.from])];
+      const options = uniqueNames([...choices, ...draft.from]);
+      const picked = (option: string) => draft.from.some(f => same(f, option));
       return <div key={note} className="as-block">
         <p className="as-block-head"><strong className={`as-code${badge.cc ? " cc" : ""}`}>{badge.code}</strong><span>{badge.text}</span></p>
         {!isCC(note) && <p className="muted text-xs">{suggested.length ? <>HEAT found it in: <b data-no-translate>{suggested.join(", ")}</b></> : "HEAT didn't find it in the ingredients. Pick what it comes from."}</p>}
         {!isCC(note) && <div className="as-pills" role="group" aria-label={`What ${badge.text} comes from`}>
-          {options.map(option => <button key={option} type="button" className="as-pill" aria-pressed={draft.from.includes(option)} onClick={() => set(note, {from: draft.from.includes(option) ? draft.from.filter(f => f !== option) : [...draft.from, option]})}><span data-no-translate>{option}</span></button>)}
+          {options.map(option => <button key={option} type="button" className="as-pill" aria-pressed={picked(option)} onClick={() => set(note, {from: picked(option) ? draft.from.filter(f => !same(f, option)) : [...draft.from, option]})}><span data-no-translate>{option}</span></button>)}
         </div>}
         {(isCC(note) || draft.why) && <input className="as-why" value={draft.why} maxLength={200} placeholder={isCC(note) ? "Where it comes from, e.g. Fried in the same oil as the shrimp tempura" : "Anything else, e.g. In the marinade"} onChange={e => set(note, {why: e.target.value})} />}
         {!isCC(note) && !draft.why && <button type="button" className="as-add-why" onClick={() => set(note, {why: " "})}>+ Something not in the list</button>}

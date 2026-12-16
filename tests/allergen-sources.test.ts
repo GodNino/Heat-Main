@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSources, writeSources, suggestSources, sourceChoices, fromLine, leaveOutLine, madeWithout, SOURCES_KEY } from '../lib/allergen-sources.ts';
+import { readSources, writeSources, suggestSources, sourceChoices, fromLine, leaveOutLine, madeWithout, SOURCES_KEY, uniqueNames } from '../lib/allergen-sources.ts';
 import type { MenuItem } from '../lib/menu.ts';
 
 const recipes = 'A crab roll.\n\nSauce breakdown: Spicy mayo: kewpie, sriracha\nEel sauce: soy, mirin, bonito';
@@ -62,4 +62,12 @@ test('a dish can be made without an allergy only when the kitchen said it can be
   // A sauce can be left off.
   const sauced = withSources([{note: 'Egg', from: ['Spicy mayo'], out: 'yes', why: ''}], {ingredients: ['Snow crab', 'Avocado'], allergens: ['Egg'], description: 'A roll.\n\nSauces and component recipes:\nSpicy mayo: kewpie, sriracha'});
   assert.deepEqual(madeWithout(sauced, ['Egg']), ['Spicy mayo']);
+});
+
+test('choices: a name that differs only in capitals or a trailing full stop shows once', () => {
+  const ingredients = ['Hokkaido Scallops', 'white fish', 'wasabi leche de tigre', 'furikake.'];
+  const description = 'Scallops and white fish.\n\nSauces and component recipes:\nWasabi leche de tigre: lime, wasabi, sesame oil';
+  assert.deepEqual(sourceChoices(ingredients, description), ['Hokkaido Scallops', 'white fish', 'wasabi leche de tigre', 'furikake']);
+  assert.deepEqual(suggestSources('Sesame seeds/oil', ingredients, description), ['wasabi leche de tigre']);
+  assert.deepEqual(uniqueNames(['Wasabi leche de tigre', 'wasabi leche de tigre ', 'furikake.', 'Furikake']), ['Wasabi leche de tigre', 'furikake']);
 });
