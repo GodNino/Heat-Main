@@ -51,7 +51,7 @@ test("assign study to many people, readings, and the team overview", async () =>
 
     // The employee sees their readings; opening one marks it read.
     await asUser(3);
-    assert.deepEqual((await one<{title: string; read_at: string | null}>("select title, read_at from public.my_readings($1)", [rid])).map(r => [r.title, r.read_at]), [["Greeting", null], ["Our chef", null]]);
+    assert.deepEqual((await one<{title: string; read_at: string | null}>("select title, read_at from public.my_readings($1) order by title", [rid])).map(r => [r.title, r.read_at]), [["Greeting", null], ["Our chef", null]]);
     await db.query("select public.mark_reading_read($1,'standard',$2)", [rid, sop]);
     assert.equal((await one<{n: number}>("select count(*)::int as n from public.my_readings($1) where read_at is not null", [rid]))[0].n, 1);
     await asUser(4);
