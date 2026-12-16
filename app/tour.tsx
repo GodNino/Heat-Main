@@ -32,7 +32,7 @@ async function rememberTourSeen() {
 }
 
 export function tourSteps({manager, demo, restaurantName}: {manager: boolean; demo: boolean; restaurantName: string}): Step[] {
-  const replay: Step = {title: "Need a refresher?", body: "Replay this tour any time from Take the tour, here in the menu.", view: "home", target: '[data-tour="tour-button"]'};
+  const replay: Step = {title: "Need a refresher?", body: "Replay this tour any time from Settings › Take the tour, here in the menu.", view: "home", target: '[aria-controls="settings-options"]'};
   const finish: Step = demo
     ? {title: "Ready for your own menu?", body: "Start a free trial and set up your restaurant with your own dishes and team. 14 days, no card.", cta: {label: "Start free trial", href: "/trial"}}
     : {title: "You're all set", body: manager ? "Start with your menu: the rest of HEAT builds on it." : "Good luck at your next service."};
