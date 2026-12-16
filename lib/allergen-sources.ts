@@ -26,7 +26,16 @@ export type AllergenSources = { list: AllergenSource[]; by: string; on: string }
 
 export const SOURCES_KEY = 'allergen_sources';
 const EMPTY: AllergenSources = { list: [], by: '', on: '' };
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** A name as shown: trimmed, without the full stop that ends an ingredients sentence ("furikake."). */
+export const cleanName = (name: string) => name.trim().replace(/[.,;:]+$/, '').trim();
+/** Two names are the same thing when they differ only in capitals or a trailing full stop. */
+export const same = (a: string, b: string) => cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
+/** Keeps the first spelling of each name ("wasabi leche de tigre" and "Wasabi leche de tigre" are one). */
+export function uniqueNames(names: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const name of names.map(cleanName)) if (name && !out.some(kept => same(kept, name))) out.push(name);
+  return out;
+}
 
 /** What's saved on the dish, read safely: anything broken or unknown reads as nothing. */
 export function readSources(details: Record<string, string> | null | undefined, notes?: readonly string[]): AllergenSources {
@@ -74,14 +83,15 @@ export function suggestSources(note: string, ingredients: readonly string[], des
   if (!wanted.length) return [];
   const has = (text: string) => allergensNamedIn(text).some(name => wanted.includes(name));
   const fromIngredients = ingredients.filter(has);
-  const sauces = dishDescription(description || '').recipes.filter(r => has(`${r.name} ${r.details}`)).map(r => r.name);
-  return [...new Set([...fromIngredients, ...sauces.filter(name => !fromIngredients.some(i => same(i, name)))])];
+  // A sauce that is also listed as an ingredient keeps the ingredient's spelling, so it shows once.
+  const sauces = dishDescription(description || '').recipes.filter(r => has(`${r.name} ${r.details}`)).map(r => ingredients.find(i => same(i, r.name)) ?? r.name);
+  return uniqueNames([...fromIngredients, ...sauces]);
 }
 
 /** Everything a manager can pick from for a dish: its ingredients and sauce names. */
 export function sourceChoices(ingredients: readonly string[], description: string): string[] {
   const sauces = dishDescription(description || '').recipes.map(r => r.name).filter(Boolean);
-  return [...new Set([...ingredients.map(i => i.trim()).filter(Boolean), ...sauces])];
+  return uniqueNames([...ingredients, ...sauces]);
 }
 
 /** The short grey line on the card: "from Snow crab", "from Eel, Eel sauce". */
