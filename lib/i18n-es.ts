@@ -734,6 +734,13 @@ const PHRASES: Record<string, string> = {
   "Their shift has changed hands since. Deny it and ask again.": "Su turno cambió de persona desde entonces. Recházalo y que lo pidan de nuevo.",
   "Preparing the report": "Preparando el reporte", "Download this report to print": "Descargar este reporte para imprimir",
   "Delete this report for good? It can't be brought back.": "¿Borrar este reporte para siempre? No se puede recuperar.",
+  // Shift report attachments (084).
+  "Attachments": "Adjuntos", "Attach a photo or file": "Adjuntar foto o archivo", "Attach another": "Adjuntar otro",
+  "Optional. A photo of what happened or a file like a quote.": "Opcional. Una foto de lo que pasó o un archivo como un presupuesto.",
+  "Up to 5. Only managers who read reports see them.": "Hasta 5. Solo los gerentes que leen los reportes los ven.",
+  "Only photos and PDFs up to 10 MB can be attached.": "Solo se pueden adjuntar fotos y PDF de hasta 10 MB.",
+  "A report can have up to 5 attachments.": "Un reporte puede tener hasta 5 adjuntos.",
+  "Tap to open": "Toca para abrir",
   "Report deleted.": "Reporte borrado.", "Report updated. It now shows you as the last to change it.": "Reporte actualizado. Ahora apareces como la última persona que lo cambió.",
   "Editing reports needs database update 046.": "Editar reportes necesita la actualización 046 de la base de datos.",
   "Deleting reports needs database update 046.": "Borrar reportes necesita la actualización 046 de la base de datos.",
@@ -1043,6 +1050,10 @@ const TIME_RE = "(\\d{1,2}:\\d{2} [AP]M)";
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // Side work (Dec 14, 082): removed jobs and a job's own Due by time.
   [/^(.+) · by (\d{1,2}:\d{2})$/, m => { const head = translateCore(m[1]); return head === null ? null as unknown as string : `${head} · antes de las ${m[2]}`; }],
+  // Shift report attachments (084).
+  [/^Attachments · (\d+)$/, m => `Adjuntos · ${m[1]}`],
+  [/^(.+?) (1 attachment|\d+ attachments) didn't upload\. Add (?:it|them) again from Past reports\.$/, m => { const head = translateCore(m[1]); const n = m[2].startsWith("1 ") ? "1 adjunto no se subió" : `${m[2].split(" ")[0]} adjuntos no se subieron`; return head === null ? null as unknown as string : `${head} ${n}. Vuelve a agregarlos desde Reportes anteriores.`; }],
+  [/^Report updated, but (1 attachment|\d+ attachments) didn't upload\. Try again\.$/, m => `Reporte actualizado, pero ${m[1].startsWith("1 ") ? "1 adjunto no se subió" : `${m[1].split(" ")[0]} adjuntos no se subieron`}. Inténtalo de nuevo.`],
   // Chat groups (083).
   [/^People · (\d+)$/, m => `Personas · ${m[1]}`],
   [/^Saved “(.+)”\.$/, m => `Guardado “${m[1]}”.`],
