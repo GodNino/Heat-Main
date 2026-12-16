@@ -7,7 +7,7 @@
 //     messages; pinned ones stay past the 30 days after which messages go.
 // New messages arrive live (Realtime) and, as a fallback, every 20 seconds.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Camera, Check, Mic, Pencil, Pin, Plus, Search, Send, Square, Trash2, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, MessageSquare, Mic, Pencil, Pin, Plus, Search, Send, Square, Trash2, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { shrinkPhoto } from "./photos";
 import { notify } from "./notifications";
@@ -77,6 +77,17 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
   const [editing, setEditing] = useState<Editing | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saved, setSaved] = useState("");
+  // The "+ New" menu (managers): New message or New group. Closes on a tap outside or Escape.
+  const [newOpen, setNewOpen] = useState(false);
+  const newRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!newOpen) return;
+    const away = (e: Event) => { if (newRef.current && !newRef.current.contains(e.target as Node)) setNewOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setNewOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [newOpen]);
   // The photo open full screen, if any.
   const [viewing, setViewing] = useState<{url: string; caption: string} | null>(null);
   useEffect(() => {
@@ -251,6 +262,8 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
     if (res.error) setError(explain(res.error)); else { setActing(null); await loadChannel(m.channel); }
   }
 
+  function newMessage() { setEditing(null); setPicking(true); setOpen(null); setQuery(""); }
+
   // ── Groups (managers) ──
   async function editGroup(group: Group | null) {
     if (!supabase) return;
@@ -350,9 +363,14 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
   return <section className={`tc${open || picking || editing ? " opened" : ""}`} aria-label="Team chat">
     <aside className="tc-list" aria-label="Chats">
       <div className="tc-list-head"><h1>Chat</h1>
-        <span className="tc-head-btns">
-          {isManager && <button type="button" className="btn secondary" onClick={() => void editGroup(null)}><Plus size={14} aria-hidden="true" />New group</button>}
-          <button type="button" className="btn secondary" onClick={() => { setEditing(null); setPicking(true); setOpen(null); setQuery(""); }}><Plus size={14} aria-hidden="true" />New message</button>
+        {/* One "+ New": managers choose New message or New group; everyone else goes straight to a new message. */}
+        <span className="tc-new" ref={newRef}>
+          <button type="button" className="btn secondary" aria-haspopup={isManager ? "menu" : undefined} aria-expanded={isManager ? newOpen : undefined}
+            onClick={() => isManager ? setNewOpen(o => !o) : newMessage()}><Plus size={14} aria-hidden="true" />New</button>
+          {isManager && newOpen && <span className="tc-new-menu" role="menu" aria-label="New">
+            <button type="button" role="menuitem" onClick={() => { setNewOpen(false); newMessage(); }}><MessageSquare size={16} aria-hidden="true" />New message</button>
+            <button type="button" role="menuitem" onClick={() => { setNewOpen(false); void editGroup(null); }}><Users size={16} aria-hidden="true" />New group</button>
+          </span>}
         </span></div>
       {error && !open && <p className="notice tc-error" role="alert">{error}</p>}
       {groups.length > 0 && <p className="tc-sub">Groups</p>}
