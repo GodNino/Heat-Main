@@ -23,7 +23,6 @@ import {
   LayoutDashboard,
   BadgeCheck,
   ScrollText,
-  CircleHelp,
   FileText,
   GraduationCap,
   Sparkles,
@@ -2344,31 +2343,28 @@ function Workspace({
             {!isManager && restaurant && !user.is_anonymous && <button className={`nav-item ${view === "files" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "files" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("files")}><FolderOpen size={19} />Files</button>}
           </nav>
           {restaurant && <nav aria-label="Learning navigation" className="space-y-2"><button className={`nav-item ${view === "story" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "story" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("story")}><ScrollText size={19} />Our story</button><button className={`nav-item ${view === "tutor" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "tutor" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("tutor")}><GraduationCap size={19} />Tutor</button><button className={`nav-item ${view==='progress'||view==='review'?'active':''}`} onClick={()=>navigate('progress')}><BarChart3 size={19}/>My progress</button></nav>}
-          {/* Settings folds like Content library (closed unless you're on one of its pages); Preview as a server
-            and Take the tour sit right under it with the usual row spacing (menu polish, Dec 2026). */}
+          {/* Settings folds like Content library (closed unless you're on one of its pages or previewing) and holds
+            Library settings, Locations, Create restaurant, Preview as a server, Take the tour and notifications
+            (menu polish, Dec 2026). */}
           {(() => {
             const canCreate = !user.is_anonymous && !employeeView && restaurants.some((r) => r.owner_id === user.id);
             const here = (v: string) => view === v && !adding && !editing && !creating;
-            const settingsOpen = settingsExpanded || here("library-settings") || here("locations") || creating;
-            return <nav aria-label="Settings and help" className="mt-4 space-y-2">
-              {(can("library") || canCreate) && <>
-                <button type="button" className={`nav-item ${here("library-settings") || here("locations") || creating ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><span aria-hidden="true">{settingsOpen ? "⌃" : "⌄"}</span></button>
-                <div id="settings-options" hidden={!settingsOpen} className="ml-5 space-y-1 border-l border-line pl-3">
-                  {can("library") && <button type="button" className={`category-nav ${here("library-settings") ? "active" : ""}`} aria-current={here("library-settings") ? "page" : undefined} onClick={() => navigate("library-settings")}>Library settings</button>}
-                  {can("library") && <button type="button" className={`category-nav ${here("locations") ? "active" : ""}`} aria-current={here("locations") ? "page" : undefined} onClick={() => navigate("locations")}>Locations</button>}
-                  {/* Owners only, and never while previewing as a server: a server can't create a restaurant. */}
-                  {canCreate && <button type="button" className={`category-nav ${creating ? "active" : ""}`} onClick={() => { setCreating(true); setNavOpen(false); setAdding(false); setEditing(undefined); }}>Create restaurant</button>}
-                </div>
-              </>}
-              {manages && <button type="button" className={`nav-item ${employeeView ? "active" : ""}`} aria-pressed={employeeView} onClick={() => {setEmployeeView(!employeeView); setCreating(false); setNavOpen(false);}}>
-                <BookOpen size={19} />{employeeView ? "Back to your view" : "Preview as a server"}
-              </button>}
-              {restaurant && <button type="button" data-tour="tour-button" className="nav-item" onClick={() => {setNavOpen(false); setTouring(true);}}>
-                <CircleHelp size={19} />Take the tour
-              </button>}
+            const settingsOpen = settingsExpanded || here("library-settings") || here("locations") || creating || employeeView;
+            return <nav aria-label="Settings" className="mt-4 space-y-2">
+              <button type="button" className={`nav-item ${here("library-settings") || here("locations") || creating || employeeView ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><span aria-hidden="true">{settingsOpen ? "⌃" : "⌄"}</span></button>
+              <div id="settings-options" hidden={!settingsOpen} className="ml-5 space-y-1 border-l border-line pl-3">
+                {can("library") && <button type="button" className={`category-nav ${here("library-settings") ? "active" : ""}`} aria-current={here("library-settings") ? "page" : undefined} onClick={() => navigate("library-settings")}>Library settings</button>}
+                {can("library") && <button type="button" className={`category-nav ${here("locations") ? "active" : ""}`} aria-current={here("locations") ? "page" : undefined} onClick={() => navigate("locations")}>Locations</button>}
+                {/* Owners only, and never while previewing as a server: a server can't create a restaurant. */}
+                {canCreate && <button type="button" className={`category-nav ${creating ? "active" : ""}`} onClick={() => { setCreating(true); setNavOpen(false); setAdding(false); setEditing(undefined); }}>Create restaurant</button>}
+                {manages && <button type="button" className={`category-nav ${employeeView ? "active" : ""}`} aria-pressed={employeeView} onClick={() => {setEmployeeView(!employeeView); setCreating(false); setNavOpen(false);}}>
+                  {employeeView ? "Back to your view" : "Preview as a server"}
+                </button>}
+                {restaurant && <button type="button" data-tour="tour-button" className="category-nav" onClick={() => {setNavOpen(false); setTouring(true);}}>Take the tour</button>}
+                <NotificationSwitch variant="settings" />
+              </div>
             </nav>;
           })()}
-          <NotificationSwitch />
           <LanguageSwitch />
           <ThemeChoice />
         </aside>

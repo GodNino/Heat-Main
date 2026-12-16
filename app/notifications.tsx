@@ -35,7 +35,8 @@ async function currentSubscription() {
 // variant "card": a short card for the top of a team member's Home, shown only while notifications are off
 // on this device (or need the iPhone Home Screen first), with "Not now" to hide it on this device.
 const CARD_HIDDEN_KEY = "heat-notify-card-hidden";
-export function NotificationSwitch({variant = "menu"}: {variant?: "menu" | "card"} = {}) {
+// "settings": one row inside the side menu's Settings fold, with no title of its own (Dec 2026).
+export function NotificationSwitch({variant = "menu"}: {variant?: "menu" | "card" | "settings"} = {}) {
   const lang = useLang();
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
@@ -107,6 +108,14 @@ export function NotificationSwitch({variant = "menu"}: {variant?: "menu" | "card
       </div>
     </section>;
   }
+  if (variant === "settings") return <>
+    {state === "install" ? <p className="muted px-2 py-1 text-xs">On iPhone, tap Share, then Add to Home Screen. Open HEAT from there to turn on notifications.</p>
+      : state === "blocked" ? <p className="muted px-2 py-1 text-xs">Notifications are blocked for HEAT. Allow them in your browser or phone settings, then come back.</p>
+      : <button type="button" className={`category-nav ${state === "on" ? "active" : ""}`} aria-pressed={state === "on"} disabled={busy} onClick={() => void (state === "on" ? turnOff() : turnOn())}>
+        {state === "on" ? "Notifications on" : "Turn on notifications"}
+      </button>}
+    {error && <p role="alert" className="muted px-2 text-xs">{error}</p>}
+  </>;
   return <div className="mt-6">
     <p className="eyebrow muted mb-2">Notifications</p>
     {state === "install" ? <p className="muted text-xs">On iPhone, tap Share, then Add to Home Screen. Open HEAT from there to turn on notifications.</p>
