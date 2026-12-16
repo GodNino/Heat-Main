@@ -5339,3 +5339,11 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root.tc-phone-open .tc-msgs { overscroll-behavior:contain; }
   :root:root:root:root:root:root:root.tc-phone-open .tc-composer { padding-bottom:max(14px, env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ===== Chat photos (Gaby, Dec 16): in the chat a photo is a 200 x 200 square preview cropped to the middle, so tall
+   screenshots don't fill the screen; tapping it opens the whole photo, which has a Save photo button. To undo,
+   revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .tc-photo { width:200px; height:200px; max-width:100%; max-height:none; object-fit:cover; }
+:root:root:root:root:root:root:root .tc-viewer-save { background:var(--c-surface); color:var(--c-text); border-color:var(--c-surface); cursor:pointer; }
+/* With a chat filling the phone screen (it sits under the top bar), an open photo is lifted above the top bar. */
+@media (max-width: 760px) { :root:root:root:root:root:root:root.tc-phone-open .tc.opened:has(.tc-viewer) { z-index:61; } }
