@@ -5145,3 +5145,44 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .history-removed{color:var(--c-danger);margin-bottom:0}
 :root:root:root:root:root:root:root .job-due{display:flex;align-items:center;gap:14px}
 :root:root:root:root:root:root:root .job-due input[type=time]{width:auto;min-width:150px;height:44px;font-size:16px}
+
+/* ===== Where an allergen comes from (Dec 2026). On the dish card each allergen with a confirmed source is a
+   36px row: its code, the allergen, "from Snow crab" in grey, and a tap opens whether it can be left out. The
+   ingredients that carry one are underlined in lime. In the dish editor, one block per allergen to confirm the
+   source; on the Allergy check, a "Can be made without" group. Lime stays only on allergen things.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .as-list{margin-top:8px}
+:root:root:root:root:root:root:root .as-row{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 0;background:none;border:0;border-top:1px solid var(--c-line-5);color:var(--c-text);font-size:13px;text-align:left;cursor:pointer}
+:root:root:root:root:root:root:root .as-list>div:first-child>.as-row,:root:root:root:root:root:root:root .as-list>.as-row:first-child{border-top:0}
+:root:root:root:root:root:root:root .as-row.as-still{cursor:default}
+:root:root:root:root:root:root:root .as-code{display:inline-block;flex:none;font-family:var(--font-mono);font-size:11px;font-weight:600;line-height:1.3;padding:1px 6px;border-radius:6px;color:var(--c-text);border:1.5px solid var(--switch-fg)}
+:root:root:root:root:root:root:root .as-code.cc{border-style:dashed}
+:root:root:root:root:root:root:root .as-what{flex:none;font-weight:600}
+:root:root:root:root:root:root:root .as-from{flex:1;min-width:0;color:var(--c-muted);font-size:12px;text-align:right;overflow-wrap:anywhere}
+:root:root:root:root:root:root:root .as-chev{flex:none;color:var(--c-muted);transition:transform .15s}
+:root:root:root:root:root:root:root .as-row[aria-expanded=true] .as-chev{transform:rotate(90deg)}
+:root:root:root:root:root:root:root .as-detail{margin:0 0 8px;padding:10px 14px;border-radius:12px;background:var(--c-surface);border:1px solid var(--c-line-5);font-size:13px;line-height:1.45;color:var(--c-text)}
+:root:root:root:root:root:root:root .as-line{margin:0;padding:2px 0}
+:root:root:root:root:root:root:root .as-line b{font-weight:600}
+:root:root:root:root:root:root:root .as-verdict{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--c-line-5);font-weight:600}
+:root:root:root:root:root:root:root .as-verdict.yes{color:var(--c-pass)}
+:root:root:root:root:root:root:root .as-verdict.no{color:var(--c-fail)}
+:root:root:root:root:root:root:root .as-verdict.ask{color:var(--c-muted)}
+:root:root:root:root:root:root:root .as-by{margin:8px 0 0;font-size:12px;color:var(--c-muted)}
+:root:root:root:root:root:root:root mark.as-hit{background:none;color:inherit;border-bottom:2px solid #c7f23a;padding-bottom:1px}
+/* The editor */
+:root:root:root:root:root:root:root .as-block{border:1px solid var(--c-line-5);border-radius:14px;padding:16px;margin-top:14px;background:var(--c-surface)}
+:root:root:root:root:root:root:root .as-block-head{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-weight:600;font-size:13px}
+:root:root:root:root:root:root:root .as-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+:root:root:root:root:root:root:root .as-pill{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--c-line-5);background:var(--c-surface);color:var(--c-text);font-size:12px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root:root:root:root:root:root:root .as-pill[aria-pressed=true]{background:var(--c-invert-bg);color:var(--c-invert-text);border-color:var(--c-invert-bg)}
+:root:root:root:root:root:root:root .as-why{display:block;width:100%;height:44px;margin-top:8px;padding:0 16px;border-radius:999px;font-size:16px}
+:root:root:root:root:root:root:root .as-add-why{margin-top:8px;padding:0;background:none;border:0;color:var(--c-heat-text);font-size:12px;font-weight:600}
+:root:root:root:root:root:root:root .as-q{margin:14px 0 6px;font-size:12px;color:var(--c-muted)}
+:root:root:root:root:root:root:root .as-seg{flex-wrap:wrap}
+/* The Allergy check */
+:root:root:root:root:root:root:root .as-without-title{color:var(--c-pass)}
+:root:root:root:root:root:root:root .menu-list .allergy-row.is-without .as-leave{grid-column:2 / span 2;font-size:12px;color:var(--c-text);padding-top:2px}
+/* A cross-contact note ("Fried in the same oil as…") stays on one line on the row; the whole note is in the detail. */
+:root:root:root:root:root:root:root .as-from.as-from-why{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root:root:root:root:root:root:root .as-what{flex:0 1 auto;min-width:0}
