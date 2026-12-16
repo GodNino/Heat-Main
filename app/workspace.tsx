@@ -1680,6 +1680,9 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
   </section>;
 }
 
+// "Osaka - Miami" → "OM": the first letter of the first two words, for the restaurant picker.
+const initialsOf = (name: string) => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+
 function Workspace({
   user,
   invitation,
@@ -2276,33 +2279,38 @@ function Workspace({
               <label htmlFor="restaurant-select" className="sr-only">
                 Restaurant
               </label>
-              <select
-                id="restaurant-select"
-                value={selected}
-                onChange={(e) => {
-                  setDetailItem(null);setSelected(e.target.value);
-                  setCategory("All"); setQuery(""); setView("home"); setNavOpen(false);
-                  setAdding(false);
-                  setEditing(undefined);
-                  setEmployeeView(false);
-                  setInviteLink("");setGeneralInvite("");setInviteRole("");
-                  setError("");
-                  setMessage("");
-                }}
-              >
-                {/* Locations of a brand sit together under its name; restaurants on their own come first. */}
-                {restaurants.filter(r => !organizations.some(o => o.id === r.organization_id)).map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-                {organizations.map(o => {
-                  const inBrand = restaurants.filter(r => r.organization_id === o.id);
-                  return inBrand.length ? <optgroup key={o.id} label={o.name}>
-                    {inBrand.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-                  </optgroup> : null;
-                })}
-              </select>
+              {/* The restaurant picker, in the app's look: initials, name, a small arrow (menu polish, Dec 2026). */}
+              <div className="ws-pick">
+                <span className="ws-pick-badge" aria-hidden="true" data-no-translate>{initialsOf(restaurants.find(r => r.id === selected)?.name ?? "")}</span>
+                <select
+                  id="restaurant-select"
+                  value={selected}
+                  onChange={(e) => {
+                    setDetailItem(null);setSelected(e.target.value);
+                    setCategory("All"); setQuery(""); setView("home"); setNavOpen(false);
+                    setAdding(false);
+                    setEditing(undefined);
+                    setEmployeeView(false);
+                    setInviteLink("");setGeneralInvite("");setInviteRole("");
+                    setError("");
+                    setMessage("");
+                  }}
+                >
+                  {/* Locations of a brand sit together under its name; restaurants on their own come first. */}
+                  {restaurants.filter(r => !organizations.some(o => o.id === r.organization_id)).map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                  {organizations.map(o => {
+                    const inBrand = restaurants.filter(r => r.organization_id === o.id);
+                    return inBrand.length ? <optgroup key={o.id} label={o.name}>
+                      {inBrand.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                    </optgroup> : null;
+                  })}
+                </select>
+                <ChevronDown size={14} className="ws-pick-arrow" aria-hidden="true" />
+              </div>
             </>
           )}
           {/* The menu in three groups, in the order of a working day: what's on today, the team, then the menu and

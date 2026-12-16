@@ -5257,3 +5257,11 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .msw-check.swj-square{border-radius:6px}
 :root:root:root:root:root:root:root .msw-check.swj-square.on{background:var(--c-text);border-color:var(--c-text);color:var(--c-surface)}
 :root:root:root:root:root:root:root .tn-pill{display:inline-grid;place-items:center;height:22px;min-width:30px;padding:0 6px;border-radius:999px;border:1px solid var(--c-line-5);background:var(--c-surface-2);color:var(--c-text);font-size:11px;font-weight:700}
+
+/* ===== Side menu: the restaurant picker in the app's look (initials, app font, 36px, soft corners, small arrow)
+   instead of the system's own box. The real picker stays underneath, so tapping it opens the list as before.
+   To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .ws-pick{position:relative;margin-bottom:14px}
+:root:root:root:root:root:root:root .ws-pick select{-webkit-appearance:none;appearance:none;width:100%;height:36px;min-height:0;padding:0 30px 0 40px;border-radius:10px;border:1px solid var(--c-line);background:var(--c-surface-2);color:var(--c-text);font-family:var(--font-sans);font-size:13px;font-weight:600;line-height:36px;cursor:pointer;text-overflow:ellipsis}
+:root:root:root:root:root:root:root .ws-pick-badge{position:absolute;left:7px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:6px;background:var(--c-text);color:var(--c-surface);display:grid;place-items:center;font-size:10px;font-weight:700;pointer-events:none}
+:root:root:root:root:root:root:root .ws-pick-arrow{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--c-muted);pointer-events:none}
