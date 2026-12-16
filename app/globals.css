@@ -5304,3 +5304,7 @@ span.dash-name { text-decoration:none; }
 @media (min-width: 1024px) { :root:root:root:root:root:root:root .allergy-choices { grid-template-columns:repeat(4, 1fr); } }
 :root:root:root:root:root:root:root .allergy-confirm { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:12px; background:var(--c-surface); border:1px solid var(--c-line); color:var(--c-text); font-size:13px; font-weight:400; }
 :root:root:root:root:root:root:root .allergy-confirm-tag { flex:none; padding:3px 8px; border-radius:999px; background:var(--lime); color:var(--c-on-heat); font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+
+/* ===== Chat: the photo icon sat higher than the text, because every label gets an 8px bottom margin. The photo
+   button in the message box is a label, so it gets no margin. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .tc-box .tc-icon { margin:0; }
