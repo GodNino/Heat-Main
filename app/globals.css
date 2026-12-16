@@ -5328,3 +5328,14 @@ span.dash-name { text-decoration:none; }
 /* ===== Chat: the photo icon sat higher than the text, because every label gets an 8px bottom margin. The photo
    button in the message box is a label, so it gets no margin. To undo, revert the commit that added this block. ===== */
 :root:root:root:root:root:root:root .tc-box .tc-icon { margin:0; }
+
+/* ===== Chat on a phone: an open chat fills the space under the top bar, edge to edge, and the page behind it is
+   locked, so dragging no longer slides or bounces the whole page. team-chat.tsx sets --tc-top and --tc-height from
+   the visible screen, so the message box sits just above the keyboard. Computers are unchanged. To undo, revert the
+   commit that added this block. ===== */
+@media (max-width: 760px) {
+  html.tc-phone-open, html.tc-phone-open body { overflow:hidden; overscroll-behavior:none; }
+  :root:root:root:root:root:root:root.tc-phone-open .tc.opened { position:fixed; left:0; right:0; top:var(--tc-top, 64px); height:var(--tc-height, calc(100dvh - 64px)); min-height:0; z-index:20; border:0; border-radius:0; }
+  :root:root:root:root:root:root:root.tc-phone-open .tc-msgs { overscroll-behavior:contain; }
+  :root:root:root:root:root:root:root.tc-phone-open .tc-composer { padding-bottom:max(14px, env(safe-area-inset-bottom, 0px)); }
+}
