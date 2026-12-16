@@ -1074,6 +1074,25 @@ const NEXT_ES: Record<string, string> = {"Waiting for your manager to approve it
 // "Sat, Dec 19 · 5p–11p" → "sáb, 19 dic · 5p–11p", inside longer sentences (shift changes, Dec 16).
 const esDate = (text: string) => text.replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, d => DAYS_SHORT[d] ?? d).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g, (_, mo: string, d: string) => `${d} ${MONTHS[mo]}`);
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Assigned study for the team (087).
+  [/^(\d+) of (\d+) done · (\d+) overdue$/, m => `${m[1]} de ${m[2]} hechos · ${m[3]} ${m[3] === "1" ? "atrasado" : "atrasados"}`],
+  [/^(\d+) of (\d+) · (\d+) overdue$/, m => `${m[1]} de ${m[2]} · ${m[3]} ${m[3] === "1" ? "atrasado" : "atrasados"}`],
+  [/^(\d+) of (\d+) · due (.+)$/, m => `${m[1]} de ${m[2]} · para el ${esDate(m[3])}`],
+  [/^New on the menu · (\d+)$/, m => `Nuevos en el menú · ${m[1]}`],
+  [/^Who studies these (\d+) dishes\?$/, m => `¿Quién estudia estos ${m[1]} platos?`],
+  [/^Assign to (\d+) (?:people|person)$/, m => `Asignar a ${m[1]} ${m[1] === "1" ? "persona" : "personas"}`],
+  [/^Assigned to (\d+) (?:people|person)\.(?: (\d+) (?:people|person) had already passed them\.)?$/, m => `Asignado a ${m[1]} ${m[1] === "1" ? "persona" : "personas"}.${m[2] ? ` ${m[2]} ${m[2] === "1" ? "persona ya los había aprobado" : "personas ya los habían aprobado"}.` : ""}`],
+  [/^(Server|Server assistant|Bartender|Barback|Host|Runner|Busser|Kitchen|Sommelier|Bar Manager|Manager) · (\d+)$/, m => `${PHRASES[m[1]] ?? m[1]} · ${m[2]}`],
+  [/^(Behind first|By name|All done|Choose who next|Next: who\?|Who studies this dish\?|Everyone working as…|Pick one or more positions|Choose people|Tick names from the team|No position|Loading the team…|Order|Tick the dishes your team should study\.|That day has passed: it will show as overdue\.|Nobody has a position yet\. Set them in Team\.|Each person gets one notification\. Anyone who already passed a dish on its current quiz is skipped for it\.|The study overview needs database update 087\.|Assigning to many people needs database update 087\.)$/, m => ({
+    "Behind first": "Atrasados primero", "By name": "Por nombre", "All done": "Todo listo", "Choose who next": "Ahora elige a quién", "Next: who?": "Siguiente: ¿a quién?",
+    "Who studies this dish?": "¿Quién estudia este plato?", "Everyone working as…": "Todos los que trabajan como…", "Pick one or more positions": "Elige uno o más puestos",
+    "Choose people": "Elegir personas", "Tick names from the team": "Marca nombres del equipo", "No position": "Sin puesto", "Loading the team…": "Cargando el equipo…", "Order": "Orden",
+    "Tick the dishes your team should study.": "Marca los platos que tu equipo debe estudiar.", "That day has passed: it will show as overdue.": "Ese día ya pasó: saldrá como atrasado.",
+    "Nobody has a position yet. Set them in Team.": "Nadie tiene puesto todavía. Asígnalos en Equipo.",
+    "Each person gets one notification. Anyone who already passed a dish on its current quiz is skipped for it.": "Cada persona recibe una notificación. A quien ya aprobó un plato con su quiz actual no se le asigna ese plato.",
+    "The study overview needs database update 087.": "El resumen de estudio necesita la actualización 087 de la base de datos.",
+    "Assigning to many people needs database update 087.": "Asignar a varias personas necesita la actualización 087 de la base de datos.",
+  } as Record<string, string>)[m[1]]],
   // My progress, simplified (Dec 2026).
   [/^Reminder sent to (?!\d+ (?:people|person)\.)(.+)\.$/, m => `Recordatorio enviado a ${m[1]}.`],
   [/^(Remind|Reminded)$/, m => m[1] === "Remind" ? "Recordar" : "Recordado"],
