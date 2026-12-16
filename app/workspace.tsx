@@ -53,7 +53,7 @@ import {
   X,
 } from "lucide-react";
 import { allergenBadge, serviceSummary, dishDescription, composeDishDescription } from "@/lib/menu-summary";
-import { AllergenList, AllergenSourcesEditor, IngredientsLine } from "./allergen-sources";
+import { AllergenList, AllergenSourcesEditor } from "./allergen-sources";
 import { madeWithout, readSources, writeSources, SOURCES_KEY, type AllergenSource } from "@/lib/allergen-sources";
 import { BoardView, EmployeeHome, SHIFT_STATUS_LABELS, shiftAge, type ShiftBoardEntry, type ShiftBoardResponse } from "./employee-home";
 import { QuizPanel, QuizEditor, RetakeRequests, RecentCompletions, CompletionDot, CompletionLine, LearningProgress, type Completion, type ProgressRow } from "./quiz";
@@ -724,7 +724,7 @@ export function DishCard({ item, score, shift }: { item: MenuItem; score?: Progr
         <ShiftFlag entry={shift} /><p className="muted mt-2 text-xs uppercase tracking-wide">{categoryOf(item)}{summary && ` · ${summary}`}</p>
         <p className="muted mt-3 whitespace-pre-line leading-relaxed">{intro}</p>
         <dl className="dish-facts">
-          <div><dt>Ingredients</dt><dd><IngredientsLine item={item} /></dd></div>
+          <div><dt>Ingredients</dt><dd>{item.ingredients.join(", ")}{item.ingredients.length && !/[.!?]$/.test(item.ingredients.at(-1)!) ? "." : ""}</dd></div>
           {entries.filter(entry => entry.field.id !== "spec").map(entry => <div key={entry.field.id}><dt>{entry.field.label}</dt><dd>{entry.value}</dd></div>)}
           {item.table_setting && !off.has("table_setting") && <div><dt>Table setting</dt><dd>{item.table_setting}</dd></div>}
           {observations && <div><dt>Observations</dt><dd className="dish-observation">{observations}</dd></div>}
@@ -739,7 +739,8 @@ export function DishCard({ item, score, shift }: { item: MenuItem; score?: Progr
           <h3>Allergens</h3>
           {item.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note)) ? <p className="mt-2 text-sm">No allergens recorded. The kitchen or bar checked this item. Confirm preparation before offering.</p> : item.allergens.length ? <AllergenList item={item} /> : <p className="mt-2 text-sm">Allergen information not yet provided. Manager review required.</p>}
           {item.details?.reviewed_by && <p className="allergen-reviewed">Reviewed by {item.details.reviewed_by}{item.details.reviewed_on ? ` · ${new Date(`${item.details.reviewed_on}T12:00:00Z`).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"})}` : ""}</p>}
-          <p className="dish-allergen-help">{`Confirm all guest allergies and preparation with the ${contentTypeOf(item) === "food" ? "kitchen" : "bar"}. Notes marked with ! indicate cross-contamination (CC).`}</p>
+          {/* With confirmed sources, the allergen list carries its own short footer (and no "!" marks). */}
+          {!readSources(item.details, item.allergens).list.length && <p className="dish-allergen-help">{`Confirm all guest allergies and preparation with the ${contentTypeOf(item) === "food" ? "kitchen" : "bar"}. Notes marked with ! indicate cross-contamination (CC).`}</p>}
         </section>
         {recipes.length>0&&!off.has("sauce")&&<section className="sauce-breakdown"><h3>Sauce breakdown</h3>{recipes.map((recipe,i)=><div className="sauce-recipe" key={i}><h4>{recipe.name}</h4><p>{recipe.details}</p></div>)}</section>}
 

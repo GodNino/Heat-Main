@@ -1,15 +1,19 @@
 "use client";
 // Where an allergen comes from (Dec 2026): on the dish card, each allergen with a confirmed source shows
-// "from Snow crab" and opens to say whether it can be left out; in the dish editor, a manager confirms the
+// opens to say where it comes from and whether it can be left out; in the dish editor, a manager confirms the
 // sources HEAT suggests. The rules live in lib/allergen-sources.ts.
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { allergenBadge } from "@/lib/menu-summary";
-import { fromLine, leaveOutLine, readSources, sourceChoices, sourceOf, suggestSources, type AllergenSource, type AllergenSources, type LeaveOut } from "@/lib/allergen-sources";
+import { leaveOutLine, readSources, sourceChoices, sourceOf, suggestSources, type AllergenSource, type AllergenSources, type LeaveOut } from "@/lib/allergen-sources";
 import { isCC } from "@/lib/allergies";
 import type { MenuItem } from "@/lib/menu";
 
-/** The allergen list on the dish card. Without any confirmed source it is the list it always was. */
+/**
+ * The allergen list on the dish card. Without any confirmed source it is the list it always was. With sources,
+ * every row is just the code and the allergen; a tap opens where it comes from and whether it can be left out
+ * (or says it isn't confirmed yet).
+ */
 export function AllergenList({item}: {item: MenuItem}) {
   const sources = useMemo(() => readSources(item.details, item.allergens), [item.details, item.allergens]);
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -17,29 +21,18 @@ export function AllergenList({item}: {item: MenuItem}) {
   const flip = (i: number) => setOpen(now => { const next = new Set(now); if (next.has(i)) next.delete(i); else next.add(i); return next; });
   return <div className="as-list">
     {item.allergens.map((note, i) => {
-      const badge = allergenBadge(note), source = sourceOf(sources, note), from = fromLine(source);
-      const head = <><strong className={`as-code${badge.cc ? " cc" : ""}`}>{badge.code}</strong><span className="as-what">{badge.text}</span>{from && <span className={`as-from${source?.from.length ? "" : " as-from-why"}`}>{source?.from.length ? <><span>from </span><span data-no-translate>{source.from.join(", ")}</span></> : <span data-no-translate>{from}</span>}</span>}</>;
-      if (!source) return <div key={i} className="as-row as-still">{head}</div>;
-      const out = leaveOutLine(source);
+      const badge = allergenBadge(note), source = sourceOf(sources, note), out = source ? leaveOutLine(source) : "";
       return <div key={i}>
-        <button type="button" className="as-row" aria-expanded={open.has(i)} onClick={() => flip(i)}>{head}<ChevronRight size={14} className="as-chev" aria-hidden="true" /></button>
+        <button type="button" className="as-row" aria-expanded={open.has(i)} onClick={() => flip(i)}><strong className={`as-code${badge.cc ? " cc" : ""}`}>{badge.code}</strong><span className="as-what">{badge.text}</span><ChevronRight size={14} className="as-chev" aria-hidden="true" /></button>
         {open.has(i) && <div className="as-detail">
-          {source.from.map(f => <p key={f} className="as-line"><b data-no-translate>{f}</b></p>)}
-          {source.why && <p className="as-line">{source.why}</p>}
-          {out && <p className={`as-verdict ${source.out}`}>{out}</p>}
+          {source?.from.length ? <p className="as-line"><span>Comes from</span> <b data-no-translate>{source.from.join(", ")}</b></p> : null}
+          {source?.why.trim() ? <p className="as-line" data-no-translate>{source.why}</p> : null}
+          {source ? (out && <p className={`as-verdict ${source.out}`}>{out}</p>) : <p className="as-verdict ask">Where it comes from isn't confirmed yet. Ask the kitchen.</p>}
         </div>}
       </div>;
     })}
-    {sources.by && <p className="as-by">Sources confirmed by <span data-no-translate>{sources.by}</span>{sources.on ? ` · ${new Date(`${sources.on}T12:00:00`).toLocaleDateString(undefined, {month: "short", day: "numeric"})}` : ""}</p>}
+    <p className="as-by">{sources.by && <><span>Confirmed by</span> <span data-no-translate>{sources.by}</span>{sources.on ? ` · ${new Date(`${sources.on}T12:00:00`).toLocaleDateString(undefined, {month: "short", day: "numeric"})}` : ""}. </>}<span>Always confirm with the kitchen before answering a guest.</span></p>
   </div>;
-}
-
-/** The ingredients line with the ones that carry a confirmed allergen underlined in lime. */
-export function IngredientsLine({item}: {item: MenuItem}) {
-  const hits = useMemo(() => new Set(readSources(item.details, item.allergens).list.flatMap(s => s.from.map(f => f.toLowerCase()))), [item.details, item.allergens]);
-  const end = item.ingredients.length && !/[.!?]$/.test(item.ingredients.at(-1)!) ? "." : "";
-  if (!hits.size) return <>{item.ingredients.join(", ")}{end}</>;
-  return <>{item.ingredients.map((name, i) => <span key={i}>{i > 0 && ", "}{hits.has(name.trim().toLowerCase()) ? <mark className="as-hit">{name}</mark> : name}</span>)}{end}</>;
 }
 
 type Draft = {from: string[]; out: LeaveOut | ""; why: string};
