@@ -19,7 +19,7 @@ import { Notice } from "./ui";
 import { SideworkBoard } from "./sidework-board";
 import { isKitchen } from "@/lib/schedule";
 import { untilText } from "@/lib/sidework-times";
-import { closers, roleOf, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
+import { closers, isServer, roleOf, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
 import { byTableNumber, PHASES, sectionTone } from "@/lib/tonight-team";
 import { localDate, type FloorRow } from "./floor-plan";
 import { DownloadSheet } from "./sheet-download";
@@ -331,15 +331,18 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     return () => document.removeEventListener("keydown", esc);
   }, [menu]);
 
-  const servers = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "server").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
-  const sas = useMemo(() => people.filter(p => roleOf(p.shift_position, roles) === "sa").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
+  // Runners are their own group here, not S.A.s: the usual names used to count "runner" as an S.A. (Gaby, Dec 2026).
+  // A restaurant that saved its own S.A. positions in Schedule settings still decides for itself.
+  const roleHere = useCallback((position: string) => !roles.sa_positions && /runner/i.test(position) && !isServer(position) ? null : roleOf(position, roles), [roles]);
+  const servers = useMemo(() => people.filter(p => roleHere(p.shift_position) === "server").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roleHere]);
+  const sas = useMemo(() => people.filter(p => roleHere(p.shift_position) === "sa").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roleHere]);
   // Runners on tonight who aren't servers or S.A.s: they can be given side work too.
-  const runners = useMemo(() => people.filter(p => !roleOf(p.shift_position, roles) && /runner/i.test(p.shift_position)).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles]);
+  const runners = useMemo(() => people.filter(p => !roleHere(p.shift_position) && /runner/i.test(p.shift_position)).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roleHere]);
   // Everyone else on tonight who isn't kitchen (hosts, bartenders, bussers…). Those turned on in Team › Side work
   // (081) join the main list; the rest are behind "Someone else on tonight", for a job just tonight.
   const kitchenList = (roles as {kitchen_positions?: string[] | null}).kitchen_positions ?? null;
-  const notUsual = useMemo(() => people.filter(p => !roleOf(p.shift_position, roles) && !/runner/i.test(p.shift_position) && !isKitchen(p.shift_position, {kitchen_positions: kitchenList}))
-    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roles, kitchenList]);
+  const notUsual = useMemo(() => people.filter(p => !roleHere(p.shift_position) && !/runner/i.test(p.shift_position) && !isKitchen(p.shift_position, {kitchen_positions: kitchenList}))
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roleHere, kitchenList]);
   const extraIds = sidework?.extras ?? {};
   const extras = notUsual.filter(p => p.user_id in extraIds), others = notUsual.filter(p => !(p.user_id in extraIds));
   const closing = useMemo(() => new Set([...closers(servers), ...closers(sas)]), [servers, sas]);
@@ -401,7 +404,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const covers = (id: string) => sections.filter(s => s.sas.some(h => h.id === id));
   const freeServers = servers.filter(p => !sectionOfServer(p.user_id));
   const pickedServer = selected?.startsWith("srv-") ? servers.find(p => `srv-${p.user_id}` === selected) ?? null : null;
-  const pickedSA = selected?.startsWith("sa-") ? sas.find(p => `sa-${p.user_id}` === selected) ?? null : null;
+  const pickedSA = selected?.startsWith("sa-") ? [...sas, ...runners].find(p => `sa-${p.user_id}` === selected) ?? null : null;
   const nameOf = (p: {name: string}) => p.name || "Team member";
   const choose = (key: string) => { setDrawing(new Set()); setSaved(""); setConfirming(null); setChanging(false); setSelected(x => x === key ? null : key); };
 
@@ -555,13 +558,13 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const person = (id: string, name: string) => <div className="tn-card-who"><b data-no-translate>{name || "Team member"}</b>{closerTag(id)}</div>;
 
   const saChips = (s: Section) => <div className="fs-people">
-    <span className="fs-plabel">{isPost(s) ? "S.A." : "S.A. (one can cover two sections)"}</span>
+    <span className="fs-plabel">{isPost(s) ? "Who runs it" : "S.A. (one can cover two sections)"}</span>
     <div className="fs-chips">
-      {sas.map(p => { const theirs = covers(p.user_id).filter(x => x !== s);
+      {(isPost(s) ? [...runners, ...sas] : sas).map(p => { const theirs = covers(p.user_id).filter(x => x !== s);
         return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === p.user_id)} onClick={() => void toggleSA(s, {id: p.user_id, name: nameOf(p)})}>
           <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{theirs.length ? theirs.map(x => isPost(x) ? x.name : String(x.n)).join("/") : clock(p.starts_at)}</small></button>; })}
     </div>
-    {!sas.length && <p className="muted text-xs">No S.A.s on the published schedule for this service.</p>}
+    {!(isPost(s) ? runners.length + sas.length : sas.length) && <p className="muted text-xs">{isPost(s) ? "No runners or S.A.s on the published schedule for this service." : "No S.A.s on the published schedule for this service."}</p>}
   </div>;
   const serverChips = (s: Section | null) => <div className="fs-people">
     <span className="fs-plabel">Server</span>
@@ -634,6 +637,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
 
   // Under the map: who isn't on it yet, and the runners. Tap a server, then tables; tap an S.A. or a runner to place them.
   const unplacedSAs = sas.filter(p => !covers(p.user_id).length);
+  // Runners on tonight not placed yet: under Runners, beside the posts. Tap one, then Hot or Cold runner.
+  const unplacedRunners = runners.filter(p => !covers(p.user_id).length);
   const strip = <div className="tn-strip">
     <div>
       <p className="fs-plabel">No section yet</p>
@@ -651,6 +656,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
       <div className="fs-chips">
         {sections.filter(isPost).map(s => <button key={keyOf(s)} type="button" className="fs-chip" aria-pressed={selected === keyOf(s)} onClick={() => choose(keyOf(s))}>
           <span>{s.name}</span><small data-no-translate>{s.sas.map(h => h.name).join(", ")}</small>{!s.sas.length && <small>Nobody yet</small>}</button>)}
+        {unplacedRunners.map(p => <button key={p.user_id} type="button" className="fs-chip" aria-pressed={pickedSA?.user_id === p.user_id} onClick={() => choose(`sa-${p.user_id}`)}>
+          <span data-no-translate>{nameOf(p)}</span><small>Runner</small></button>)}
       </div>
     </div>
     {layout && <span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span>}
@@ -710,9 +717,9 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     setSaved(n ? `${n} ${n === 1 ? "job" : "jobs"} copied from last ${weekdayName}. Look them over, then send.` : `No side work from last ${weekdayName} to copy.`);
   }
   const roleLine = (p: OnShift) => {
-    if (roleOf(p.shift_position, roles) === "server") { const s = sectionOfServer(p.user_id); return s ? `Section ${s.n}` : "Server"; }
-    if (!roleOf(p.shift_position, roles)) {
-      if (/runner/i.test(p.shift_position)) return "Runner";
+    if (roleHere(p.shift_position) === "server") { const s = sectionOfServer(p.user_id); return s ? `Section ${s.n}` : "Server"; }
+    if (!roleHere(p.shift_position)) {
+      if (/runner/i.test(p.shift_position)) { const posts = covers(p.user_id).filter(isPost).map(s => s.name); return posts.length ? posts.join(" · ") : "Runner"; }
       const until = untilText(sidework?.extras[p.user_id]);
       return until ? `${p.shift_position} · ${until}` : p.shift_position;
     }
@@ -723,7 +730,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     return [where, ...posts].filter(Boolean).join(" · ");
   };
   const badgeOf = (p: OnShift) => {
-    if (roleOf(p.shift_position, roles) === "server") { const s = sectionOfServer(p.user_id); return s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null; }
+    if (roleHere(p.shift_position) === "server") { const s = sectionOfServer(p.user_id); return s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null; }
     // An S.A. gets one badge: their section's dot, or "1/2" when they help in two. Runner posts are in the line under the name.
     const c = covers(p.user_id).filter(s => !isPost(s)).map(s => s.n).sort((a, b) => a - b);
     return c.length > 1 ? <span className="tn-pill" data-no-translate>{c.join("/")}</span>
@@ -731,7 +738,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   };
   // Where someone sits in the side work lists: by section, servers and S.A.s alike (no section: last).
   const rankOf = (p: OnShift) => {
-    if (roleOf(p.shift_position, roles) === "server") return sectionOfServer(p.user_id)?.n ?? 99;
+    if (roleHere(p.shift_position) === "server") return sectionOfServer(p.user_id)?.n ?? 99;
     return Math.min(99, ...covers(p.user_id).filter(s => !isPost(s)).map(s => s.n));
   };
   const swGrid = sidework ? !people.length ? <section className="swb-card tn-sw" aria-label="Side work">
