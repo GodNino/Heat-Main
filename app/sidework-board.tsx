@@ -1,8 +1,8 @@
 "use client";
 // Tonight's side work, job by job: the same three parts of the shift the team sees (Before service, by the
 // time the jobs are due; During service; After close), each job once, with who has it or a blue "Give to…".
-// "Give to…" opens the servers, S.A.s and runners on tonight (and anyone turned on in Team › Side work), fewest
-// jobs first, with who had it a week ago; "Someone else on tonight" adds everyone else working (a host, a
+// "Give to…" opens the servers, S.A.s and runners on tonight (and anyone turned on in Team › Side work), grouped
+// and in section order, with who had it a week ago; "Someone else on tonight" adds everyone else working (a host, a
 // bartender) for that job tonight. "+ New job" gives a job typed by hand: just tonight, or every day (saved in Setup). On a computer everyone on tonight sits beside the jobs with how many they have; on a phone that's
 // the "By person" switch. Once sent, the same board shows how far each job is: green done, blue started,
 // red when an opening job is past its time.
@@ -14,9 +14,10 @@ import type { BoardJob, TonightSidework } from "./floor-sections";
 
 type Pick = {key: string} | {phase: Phase} | null;
 
-export function SideworkBoard({sidework, servers, sas, runners = [], extras = [], others = [], badge, where, closerTag, nameOf, today}: {
+export function SideworkBoard({sidework, servers, sas, runners = [], extras = [], others = [], badge, where, rank = () => 99, closerTag, nameOf, today}: {
   sidework: TonightSidework; servers: OnShift[]; sas: OnShift[]; runners?: OnShift[]; extras?: OnShift[]; others?: OnShift[];
-  badge: (p: OnShift) => ReactNode; where: (p: OnShift) => string; closerTag: (id: string) => ReactNode;
+  // rank: the person's section (99 when none), to list people down the floor.
+  badge: (p: OnShift) => ReactNode; where: (p: OnShift) => string; rank?: (p: OnShift) => number; closerTag: (id: string) => ReactNode;
   nameOf: (p: {name: string}) => string; today: boolean;
 }) {
   const [view, setView] = useState<"job" | "person">("job");
@@ -97,15 +98,21 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
   // A job saved every day is for servers or S.A.s; it starts on the picked person's (S.A.s for anyone else).
   const pickFor = (id: string) => { setNewFor(id); setNewRole(servers.some(p => p.user_id === id) ? "server" : "sa"); };
 
-  // One person in a list: their name and role, how many jobs, and a check.
+  // One person in a list: their badge (always the same column), name and role, how many jobs, and a check
+  // (a square box when a job can go to several people, a round one when only one is picked).
   const personRow = (p: OnShift, on: boolean, onPick: () => void, kind: "checkbox" | "radio", count: boolean) => {
     const n = jobsOf(p.user_id).length;
     return <button key={p.user_id} type="button" role={kind} aria-checked={on} className="swj-person" onClick={onPick}>
-      {badge(p)}<span className="min-w-0 flex-1"><b data-no-translate>{nameOf(p)}</b><small>{where(p)}</small></span>
-      {count && <span className={`swj-count${n ? "" : " zero"}`}>{`${n} ${n === 1 ? "job" : "jobs"}`}</span>}
-      <span className={`msw-check small${on ? " on" : ""}`} aria-hidden="true">{on && <Check size={12} strokeWidth={3} />}</span>
+      <span className="swj-badge">{badge(p)}</span><span className="min-w-0 flex-1"><b data-no-translate>{nameOf(p)}</b>{where(p) && <small>{where(p)}</small>}</span>
+      {count && <span className="swj-count">{n ? `${n} ${n === 1 ? "job" : "jobs"}` : "No jobs yet"}</span>}
+      <span className={`msw-check small${kind === "checkbox" ? " swj-square" : ""}${on ? " on" : ""}`} aria-hidden="true">{on && <Check size={12} strokeWidth={3} />}</span>
     </button>;
   };
+  // Servers, then S.A.s, then runners and anyone else turned on, each down the floor (section 1, 2, 3…).
+  // The order doesn't change as jobs are given, so a tap never moves the person under your finger.
+  const byFloor = (list: OnShift[]) => [...list].sort((a, b) => rank(a) - rank(b) || nameOf(a).localeCompare(nameOf(b)));
+  const grouped = (row: (p: OnShift) => ReactNode) => ([["Servers", servers], ["S.A.s", sas], ["Runners", runners], ["Also on side work", extras]] as [string, OnShift[]][])
+    .filter(([, list]) => list.length).map(([title, list]) => <div key={title}><p className="swj-role">{title}</p>{byFloor(list).map(row)}</div>);
   // Everyone else working tonight, behind a link: for a job just tonight. Open already when one of them is picked.
   const othersBlock = (isOn: (id: string) => boolean, onPick: (id: string) => void, kind: "checkbox" | "radio", count: boolean, note: string) => {
     if (!others.length) return null;
@@ -121,15 +128,13 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
   // The short list of people for one job: who can do it, fewest jobs first.
   const picker = (c: BoardJob) => {
     const holders = sidework.holders(c.key).map(h => h.user_id);
-    // Sorted by their other jobs, so a tap here doesn't move the person under your finger.
-    const others = (id: string) => jobsOf(id).filter(j => j.key !== c.key).length;
-    const people = [...everyone].sort((a, b) => others(a.user_id) - others(b.user_id) || nameOf(a).localeCompare(nameOf(b)));
+    const people = everyone;
     const before = sidework.lastWeek(c.key).filter(id => person(id)).map(short);
     return <div className="swj-pick" role="dialog" aria-label={`Give ${c.title} to`}>
       <div className="swj-pick-head"><b data-no-translate>{c.title}</b><span className="muted">{[PHASE_TITLES.find(([p]) => p === c.phase)![1], phaseTime(c.phase, opens)].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && " · "}<span>{part}</span></span>)}</span>
         <button type="button" className="swj-x" aria-label="Close" onClick={() => setPick(null)}><X size={16} aria-hidden="true" /></button></div>
       {before.length > 0 && <p className="swj-sug">{`Last week: ${before.join(", ")}`}</p>}
-      {people.length ? people.map(p => personRow(p, holders.includes(p.user_id), () => void give(c, p.user_id), "checkbox", true))
+      {people.length ? grouped(p => personRow(p, holders.includes(p.user_id), () => void give(c, p.user_id), "checkbox", true))
         : !others.length && <p className="muted text-sm">Nobody is on the schedule for tonight yet.</p>}
       {othersBlock(id => holders.includes(id), id => void give(c, id), "checkbox", true, "Just for this job, tonight.")}
       {confirm?.key === c.key && <div className="swj-confirm" role="alert">
@@ -159,7 +164,7 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
           <button type="button" aria-pressed={newRole === "sa"} onClick={() => setNewRole("sa")}>S.A.s</button>
         </div></>}
       <p className="swj-sub">Give it to</p>
-      {everyone.map(p => personRow(p, newFor === p.user_id, () => pickFor(p.user_id), "radio", false))}
+      {grouped(p => personRow(p, newFor === p.user_id, () => pickFor(p.user_id), "radio", false))}
       {othersBlock(id => newFor === id, pickFor, "radio", false, "")}
       {problem && <p className="tn-sw-err" role="alert">{problem}</p>}
       <button type="submit" className="btn swj-done" disabled={busy || !newName.trim() || !newFor}>{newFor ? `Add and give to ${short(newFor)}` : "Add the job"}</button>

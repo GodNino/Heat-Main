@@ -700,8 +700,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
       <div><button type="button" className="btn secondary" onClick={() => setEditing(true)}>Create the floor map</button></div></>}
     {strip}
   </section>;
-  const coverBadges = (id: string) => covers(id).map(s => isPost(s) ? <span key={s.name} className="tn-post-word">{s.name}</span>
-    : <span key={s.n} className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>);
 
   // Side work: job by job, in the order of the shift (app/sidework-board.tsx).
   const weekdayName = new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {weekday: "long"});
@@ -718,17 +716,28 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
       const until = untilText(sidework?.extras[p.user_id]);
       return until ? `${p.shift_position} · ${until}` : p.shift_position;
     }
-    const c = covers(p.user_id).filter(s => !isPost(s)).map(s => s.n);
-    return c.length ? `S.A. · ${c.join("/")}` : "S.A.";
+    // "Sections 1 and 2 · Hot runner": where they help, then any runner post (side work list, Dec 2026).
+    const c = covers(p.user_id).filter(s => !isPost(s)).map(s => s.n).sort((a, b) => a - b);
+    const posts = covers(p.user_id).filter(isPost).map(s => s.name);
+    const where = c.length > 1 ? `Sections ${c.slice(0, -1).join(", ")} and ${c.at(-1)}` : c.length ? `Section ${c[0]}` : posts.length ? "" : "S.A.";
+    return [where, ...posts].filter(Boolean).join(" · ");
   };
   const badgeOf = (p: OnShift) => {
     if (roleOf(p.shift_position, roles) === "server") { const s = sectionOfServer(p.user_id); return s ? <span className={`tn-dot tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span> : null; }
-    return covers(p.user_id).length ? <span className="tn-covers">{coverBadges(p.user_id)}</span> : null;
+    // An S.A. gets one badge: their section's dot, or "1/2" when they help in two. Runner posts are in the line under the name.
+    const c = covers(p.user_id).filter(s => !isPost(s)).map(s => s.n).sort((a, b) => a - b);
+    return c.length > 1 ? <span className="tn-pill" data-no-translate>{c.join("/")}</span>
+      : c.length ? <span className={`tn-dot tone-${sectionTone(c[0])}`} data-no-translate>{c[0]}</span> : null;
+  };
+  // Where someone sits in the side work lists: by section, servers and S.A.s alike (no section: last).
+  const rankOf = (p: OnShift) => {
+    if (roleOf(p.shift_position, roles) === "server") return sectionOfServer(p.user_id)?.n ?? 99;
+    return Math.min(99, ...covers(p.user_id).filter(s => !isPost(s)).map(s => s.n));
   };
   const swGrid = sidework ? !people.length ? <section className="swb-card tn-sw" aria-label="Side work">
     <p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
     {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}
-  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} extras={extras} others={others} badge={badgeOf} where={roleLine} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} /> : null;
+  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} extras={extras} others={others} badge={badgeOf} where={roleLine} rank={rankOf} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} /> : null;
 
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);
   const showSidework = view === "sidework" && !!sidework;

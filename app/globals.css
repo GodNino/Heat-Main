@@ -5246,3 +5246,14 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .rf-file-x{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:transparent;color:var(--c-muted);cursor:pointer}
 :root:root:root:root:root:root:root .rf-hint{margin:0;font-size:12px;color:var(--c-muted)}
 :root:root:root:root:root:root:root .rf-problem{margin:0;font-size:13px;color:var(--c-fail)}
+
+/* ===== Side work: giving a job, a cleaner list (Dec 2026). Servers then S.A.s in section order, one badge
+   column, "1/2" pill for an S.A. in two sections, plain grey job counts, square boxes for several people.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .swj-role{margin:14px 0 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--c-muted)}
+:root:root:root:root:root:root:root .swj-badge{display:grid;place-items:center;flex:none;width:34px;min-height:1px}
+:root:root:root:root:root:root:root .swj-person{gap:14px;min-height:44px;padding-top:4px;padding-bottom:4px}
+:root:root:root:root:root:root:root .swj-count,:root:root:root:root:root:root:root .swj-count.zero{font-family:inherit;font-size:12px;color:var(--c-muted)}
+:root:root:root:root:root:root:root .msw-check.swj-square{border-radius:6px}
+:root:root:root:root:root:root:root .msw-check.swj-square.on{background:var(--c-text);border-color:var(--c-text);color:var(--c-surface)}
+:root:root:root:root:root:root:root .tn-pill{display:inline-grid;place-items:center;height:22px;min-width:30px;padding:0 6px;border-radius:999px;border:1px solid var(--c-line-5);background:var(--c-surface-2);color:var(--c-text);font-size:11px;font-weight:700}
