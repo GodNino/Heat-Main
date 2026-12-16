@@ -5271,3 +5271,29 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .cf-hide{display:inline-flex;align-items:center;gap:5px;flex:none;background:none;border:0;padding:6px 2px;font-family:var(--font-sans);font-size:12px;font-weight:600;color:var(--c-muted);cursor:pointer}
 :root:root:root:root:root:root:root .cf-hide:hover{color:var(--c-text)}
 :root:root:root:root:root:root:root .field select{-webkit-appearance:none;appearance:none;height:44px;line-height:normal;padding:0 40px 0 16px;font-family:var(--font-sans);font-size:16px;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%238A94A6'%20stroke-width%3D'2.4'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'm6%209%206%206%206-6'%2F%3E%3C%2Fsvg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:14px}
+
+/* ===== Chat, option A (Gaby, 2026-12-16): your messages in cobalt, everyone else's in soft grey; the date is a small
+   grey pill with room around it; photo and voice are thin grey icons inside the message box; Send is a round cobalt
+   arrow; groups get a light cobalt circle. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .tc-day { margin:6px 0; font-family:inherit; letter-spacing:0; text-transform:none; }
+:root:root:root:root:root:root:root .tc-day span { display:inline-block; padding:4px 10px; border-radius:999px; background:var(--c-surface-hover); color:var(--c-muted); font:600 11px "IBM Plex Sans", system-ui, sans-serif; }
+:root:root:root:root:root:root:root .tc-msgs > div:has(> .tc-day) { display:grid; gap:14px; }
+:root:root:root:root:root:root:root .tc-msg { max-width:min(620px, 72%); }
+:root:root:root:root:root:root:root .tc-bubble { border:0; background:var(--c-surface-hover); border-bottom-left-radius:6px; }
+:root:root:root:root:root:root:root .tc-msg.me .tc-bubble { background:var(--c-heat); border-color:var(--c-heat); color:var(--c-on-accent); border-bottom-left-radius:16px; border-bottom-right-radius:6px; }
+:root:root:root:root:root:root:root .tc-msg.me .tc-time { color:var(--c-on-accent); opacity:.75; }
+:root:root:root:root:root:root:root .tc-msg.me .tc-actions .btn { color:var(--c-on-accent); border-color:var(--c-on-accent); }
+:root:root:root:root:root:root:root .tc-bubble.notice { border:2px solid var(--c-text); }
+:root:root:root:root:root:root:root .tc-msg.me .tc-bubble.notice { border-color:var(--c-text); }
+:root:root:root:root:root:root:root .tc-av { background:var(--c-bg); border:1px solid var(--c-line-5); font-size:11px; }
+:root:root:root:root:root:root:root .tc-ico { background:color-mix(in srgb, var(--c-heat) 14%, var(--c-surface)); color:var(--c-heat-text); }
+:root:root:root:root:root:root:root .tc-ico.dm { background:var(--c-surface-hover); color:var(--c-text); }
+:root:root:root:root:root:root:root .tc-unread { background:var(--c-heat); color:var(--c-on-accent); }
+:root:root:root:root:root:root:root .tc-composer { flex-wrap:nowrap; gap:10px; padding:14px 16px; }
+:root:root:root:root:root:root:root .tc-box { flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:2px; height:44px; padding:0 4px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-bg); }
+:root:root:root:root:root:root:root .tc-box:focus-within { border-color:var(--c-heat); }
+:root:root:root:root:root:root:root .tc-box .tc-input { flex:1 1 auto; height:42px; padding:0 6px; border:0; background:transparent; outline:none; }
+:root:root:root:root:root:root:root .tc-box .tc-icon { width:36px; height:36px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .tc-box .tc-icon:hover { color:var(--c-text); }
+:root:root:root:root:root:root:root .tc-send-round { display:grid; place-items:center; width:44px; height:44px; flex:none; border:0; border-radius:50%; background:var(--c-heat); color:var(--c-on-accent); cursor:pointer; }
+:root:root:root:root:root:root:root .tc-send-round:disabled { opacity:.45; cursor:default; }

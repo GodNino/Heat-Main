@@ -7,7 +7,7 @@
 //     messages; pinned ones stay past the 30 days after which messages go.
 // New messages arrive live (Realtime) and, as a fallback, every 20 seconds.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Camera, Check, MessageSquare, Mic, Pencil, Pin, Plus, Search, Send, Square, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Check, ImageIcon, MessageSquare, Mic, Pencil, Pin, Plus, Search, Square, Trash2, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { shrinkPhoto } from "./photos";
 import { notify } from "./notifications";
@@ -411,7 +411,7 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
           const day = dayOf(m.created_at), showDay = day !== lastDay; lastDay = day;
           const mine = m.user_id === userId, url = m.media_path ? links[m.media_path] : "";
           return <div key={m.id}>
-            {showDay && <p className="tc-day" data-no-translate>{day}</p>}
+            {showDay && <p className="tc-day" data-no-translate><span>{day}</span></p>}
             <div className={`tc-msg${mine ? " me" : ""}`}>
               {!mine && <span className="tc-av" aria-hidden="true" data-no-translate>{nameOf(m.user_id).trim()[0]?.toUpperCase()}</span>}
               <div className={`tc-bubble${m.is_notice ? " notice" : ""}${canAct(m) ? " can-act" : ""}`} title={canAct(m) ? "Tap for options" : undefined} onClick={() => canAct(m) ? setActing(a => a === m.id ? null : m.id) : undefined}>
@@ -437,11 +437,14 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
           <button type="button" className="btn secondary" onClick={() => void stopVoice(false)}><X size={14} aria-hidden="true" />Cancel</button>
           <button type="button" className="btn" onClick={() => void stopVoice(true)}><Square size={12} aria-hidden="true" />Send voice note</button>
         </> : <>
-          <label className="tc-icon" title="Send a photo" aria-label="Send a photo"><Camera size={20} aria-hidden="true" /><input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={e => { void sendPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
-          <button type="button" className="tc-icon" title="Record a voice note" aria-label="Record a voice note" disabled={busy} onClick={() => void startVoice()}><Mic size={20} aria-hidden="true" /></button>
-          <input id="tc-draft" className="tc-input" value={draft} maxLength={2000} onChange={e => setDraft(e.target.value)} placeholder="Write a message" autoComplete="off" />
+          {/* Photo and voice sit inside the message box, as thin grey icons. */}
+          <span className="tc-box">
+            <label className="tc-icon" title="Send a photo" aria-label="Send a photo"><ImageIcon size={19} strokeWidth={1.75} aria-hidden="true" /><input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={e => { void sendPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            <input id="tc-draft" className="tc-input" value={draft} maxLength={2000} onChange={e => setDraft(e.target.value)} placeholder="Write a message" autoComplete="off" />
+            <button type="button" className="tc-icon" title="Record a voice note" aria-label="Record a voice note" disabled={busy} onClick={() => void startVoice()}><Mic size={19} strokeWidth={1.75} aria-hidden="true" /></button>
+          </span>
           {isManager && !open.startsWith("dm:") && <button type="button" className="tc-notice-chip" aria-pressed={notice} onClick={() => setNotice(n => !n)} title="Notices reach everyone's phone">Notice</button>}
-          <button type="submit" className="btn tc-send" aria-label="Send" disabled={busy || !draft.trim()}><Send size={14} aria-hidden="true" /><span className="tc-send-label">Send</span></button>
+          <button type="submit" className="tc-send-round" aria-label="Send" title="Send" disabled={busy || !draft.trim()}><ArrowUp size={18} strokeWidth={2.25} aria-hidden="true" /></button>
         </>}
       </form>
     </section> : <section className="tc-chat tc-none" aria-label="No chat open"><p className="muted">Pick a chat, or start a direct message.</p></section>}
