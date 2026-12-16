@@ -1,30 +1,41 @@
 "use client";
 // Team chat: HEAT's own chats instead of WhatsApp groups (migration 064).
-//   * FOH, BOH, Servers, S.A. & runners, Bar and Managers, each for the people in that position (managers are in
-//     all of them), plus direct messages between two people. Nobody adds anyone: the database decides who is in
-//     which chat from their position.
+//   * Group chats that managers control (083): every restaurant starts with Managers, FOH and BOH (new hires join
+//     them by position), and a manager can make more, rename them, add or take out people, and delete them.
+//     Managers can open every group. Plus direct messages between two people.
 //   * Text, photos and voice notes. A manager can send a message as a notice (it reaches phones) and pin
 //     messages; pinned ones stay past the 30 days after which messages go.
 // New messages arrive live (Realtime) and, as a fallback, every 20 seconds.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Camera, Mic, Pin, Plus, Search, Send, Square, Trash2, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, Mic, Pencil, Pin, Plus, Search, Send, Square, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { shrinkPhoto } from "./photos";
 import { notify } from "./notifications";
+import { Notice } from "./ui";
 
 type Msg = {id: string; channel: string; user_id: string; kind: "text" | "photo" | "voice"; body: string; media_path: string | null; duration_s: number | null; is_notice: boolean; pinned: boolean; created_at: string};
 type Overview = {channel: string; last_at: string | null; last_user: string | null; last_kind: string | null; last_body: string | null; unread: number};
 type Person = {user_id: string; name: string; role: string};
+type Group = {id: string; channel: string; name: string; auto_side: string | null};
+type Teammate = {user_id: string; in_group: boolean; is_manager: boolean; kitchen: boolean};
+// The group editor: a new group (id null) or one being changed.
+type Editing = {id: string | null; channel: string | null; name: string; autoSide: string | null; team: Teammate[]; picked: Set<string>};
 
-const GROUPS: Record<string, {name: string; short: string; who: string}> = {
-  foh: {name: "FOH", short: "FOH", who: "Front of house and managers"},
-  servers: {name: "Servers", short: "SRV", who: "Servers and managers"},
-  sa: {name: "S.A. & runners", short: "S.A.", who: "S.A.s, runners and managers"},
-  bar: {name: "Bar", short: "BAR", who: "Bar and managers"},
-  boh: {name: "BOH", short: "BOH", who: "Kitchen and managers"},
-  managers: {name: "Managers", short: "MGR", who: "Managers only"},
+// The three groups every restaurant starts with (083) keep their short labels while their name is unchanged.
+const STARTING: Record<string, {name: string; short: string}> = {
+  managers: {name: "Managers", short: "MGR"}, foh: {name: "FOH", short: "FOH"}, boh: {name: "BOH", short: "BOH"},
 };
-const ORDER = ["foh", "servers", "sa", "bar", "boh", "managers"];
+const ORDER = ["managers", "foh", "boh"];
+const JOINS: Record<string, string> = {foh: "New front-of-house hires join on their own.", boh: "New kitchen hires join on their own.", managers: "New managers join on their own."};
+/** Up to three letters for a group's circle: "Opening crew" → "OC", "Sushi bar" → "SB", "Brunch" → "BRU". */
+export function groupShort(channel: string, name: string): string {
+  const start = STARTING[channel];
+  if (start && start.name === name.trim()) return start.short;
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "?";
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return words.slice(0, 3).map(w => w[0]).join("").toUpperCase();
+}
 const COLS = "id, channel, user_id, kind, body, media_path, duration_s, is_notice, pinned, created_at";
 export const dmKey = (a: string, b: string) => `dm:${[a, b].sort().join(":")}`;
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
@@ -62,6 +73,10 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
   const [query, setQuery] = useState("");
   const [acting, setActing] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [groupList, setGroupList] = useState<Group[]>([]);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saved, setSaved] = useState("");
   // The photo open full screen, if any.
   const [viewing, setViewing] = useState<{url: string; caption: string} | null>(null);
   useEffect(() => {
@@ -79,16 +94,23 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
 
   const explain = (e: unknown) => {
     const text = e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e);
+    if (/chat_group|team_side/.test(text) && /PGRST20|42P01|42883|does not exist|schema cache/.test(text)) return "Chat groups need database update 083.";
     return /chat_|PGRST20|42P01|42883/.test(text) ? "The chat needs database update 064." : text;
   };
   const nameOf = useCallback((id: string | null) => people.find(p => p.user_id === id)?.name ?? "Team member", [people]);
   const roleOf = (id: string) => people.find(p => p.user_id === id)?.role ?? "";
-  const title = (ch: string) => ch.startsWith("dm:") ? nameOf(ch.split(":").slice(1).find(id => id !== userId) ?? null) : GROUPS[ch]?.name ?? ch;
+  const groupOf = (ch: string) => groupList.find(g => g.channel === ch);
+  const title = (ch: string) => ch.startsWith("dm:") ? nameOf(ch.split(":").slice(1).find(id => id !== userId) ?? null) : groupOf(ch)?.name ?? STARTING[ch]?.name ?? "Group";
+  const shortOf = (ch: string) => groupShort(ch, title(ch));
 
   const loadOverview = useCallback(async () => {
     if (!supabase) return;
-    const res = await supabase.rpc("chat_overview", {rid: restaurantId});
+    const [res, groupRes] = await Promise.all([
+      supabase.rpc("chat_overview", {rid: restaurantId}),
+      supabase.from("chat_groups").select("id, channel, name, auto_side").eq("restaurant_id", restaurantId),
+    ]);
     if (res.error) { setError(explain(res.error)); return; }
+    if (groupRes.error) setError(explain(groupRes.error)); else setGroupList((groupRes.data ?? []) as Group[]);
     const rows = (res.data ?? []) as Overview[];
     setOverview(rows);
     onUnread?.(rows.reduce((n, c) => n + (c.channel === openRef.current ? 0 : c.unread || 0), 0));
@@ -229,32 +251,120 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
     if (res.error) setError(explain(res.error)); else { setActing(null); await loadChannel(m.channel); }
   }
 
-  const groups = ORDER.map(k => overview.find(o => o.channel === k)).filter((o): o is Overview => !!o);
+  // ── Groups (managers) ──
+  async function editGroup(group: Group | null) {
+    if (!supabase) return;
+    setError(""); setSaved(""); setConfirmDelete(false); setQuery("");
+    const res = await supabase.rpc("chat_group_people", {rid: restaurantId, gid: group?.id ?? null});
+    if (res.error) { setError(explain(res.error)); return; }
+    const team = (res.data ?? []) as Teammate[];
+    setPicking(false);
+    setEditing({id: group?.id ?? null, channel: group?.channel ?? null, name: group?.name ?? "", autoSide: group?.auto_side ?? null, team, picked: new Set(team.filter(t => t.in_group).map(t => t.user_id))});
+  }
+  function pick(ids: string[], on: boolean) {
+    setEditing(e => { if (!e) return e; const picked = new Set(e.picked); ids.forEach(id => on ? picked.add(id) : picked.delete(id)); return {...e, picked}; });
+  }
+  async function saveGroup(e: FormEvent) {
+    e.preventDefault();
+    if (!supabase || !editing || busy) return;
+    const name = editing.name.trim();
+    if (!name) { setError("Give the group a name."); return; }
+    setBusy(true); setError("");
+    const res = await supabase.rpc("chat_group_save", {rid: restaurantId, gid: editing.id, group_name: name, people: [...editing.picked]});
+    setBusy(false);
+    if (res.error) { setError(explain(res.error)); return; }
+    setEditing(null);
+    await loadOverview();
+    setOpen(res.data as string);
+    setSaved(`Saved “${name}”.`);
+  }
+  async function deleteGroup() {
+    if (!supabase || !editing?.id || busy) return;
+    setBusy(true); setError("");
+    const res = await supabase.rpc("chat_group_delete", {rid: restaurantId, gid: editing.id});
+    setBusy(false);
+    if (res.error) { setError(explain(res.error)); return; }
+    const name = editing.name;
+    setEditing(null); setConfirmDelete(false); setOpen(null);
+    await loadOverview();
+    setSaved(`Deleted “${name}”.`);
+  }
+  const groupEditor = (ed: Editing) => {
+    const named = ed.team.map(t => ({...t, name: nameOf(t.user_id), role: roleOf(t.user_id)}))
+      .sort((a, b) => Number(b.is_manager) - Number(a.is_manager) || a.name.localeCompare(b.name));
+    const shown = named.filter(t => !query.trim() || `${t.name} ${t.role}`.toLowerCase().includes(query.trim().toLowerCase()));
+    const sides: [string, string[]][] = [
+      ["FOH", named.filter(t => !t.kitchen && !t.is_manager).map(t => t.user_id)],
+      ["BOH", named.filter(t => t.kitchen && !t.is_manager).map(t => t.user_id)],
+      ["Managers", named.filter(t => t.is_manager).map(t => t.user_id)],
+      ["Everyone", named.map(t => t.user_id)],
+    ];
+    const back = () => { setEditing(null); setConfirmDelete(false); setError(""); };
+    return <section className="tc-chat" aria-label={ed.id ? "Edit group" : "New group"}>
+      <div className="tc-head"><button type="button" className="btn secondary tc-back" onClick={back}><ArrowLeft size={14} aria-hidden="true" />{ed.channel && open === ed.channel ? <span data-no-translate>{ed.name || title(ed.channel)}</span> : "Chats"}</button><b>{ed.id ? "Edit group" : "New group"}</b></div>
+      <form className="tc-edit" onSubmit={saveGroup}>
+        <div className="tc-edit-body">
+          <label className="tc-field"><span className="tc-label">Name</span>
+            <input id="tc-group-name" className="tc-input" value={ed.name} maxLength={40} placeholder="e.g. Opening crew" autoComplete="off" onChange={e => { const name = e.target.value; setEditing(x => x && {...x, name}); }} /></label>
+          <div className="tc-field"><span className="tc-label">Add a whole side</span>
+            <div className="tc-sides">{sides.filter(([, ids]) => ids.length).map(([label, ids]) => <button key={label} type="button" className="btn secondary" onClick={() => pick(ids, true)}><Plus size={13} aria-hidden="true" />{label}</button>)}</div></div>
+          <div className="tc-field"><span className="tc-label">People · {ed.picked.size}</span>
+            <label className="tc-search tc-search-in"><Search size={16} aria-hidden="true" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search the team" autoComplete="off" /></label>
+            <div className="tc-people">
+              {shown.map(t => { const on = ed.picked.has(t.user_id); return <button key={t.user_id} type="button" className="tc-person" aria-pressed={on} onClick={() => pick([t.user_id], !on)}>
+                <span className="tc-av" aria-hidden="true" data-no-translate>{t.name.trim()[0]?.toUpperCase()}</span>
+                <span className="tc-what"><b data-no-translate>{t.name}</b><small data-no-translate>{t.role}</small></span>
+                <span className="tc-tick" aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span>
+              </button>; })}
+              {!shown.length && <p className="tc-note">Nobody matches.</p>}
+            </div>
+            <p className="tc-hint">{ed.autoSide ? `${JOINS[ed.autoSide] ?? ""} ` : ""}Managers can open every group. Take someone out and they stop seeing the group and its messages.</p></div>
+          {ed.id && !confirmDelete && <div><button type="button" className="btn secondary card-admin-danger" onClick={() => setConfirmDelete(true)}><Trash2 size={13} aria-hidden="true" />Delete group</button></div>}
+          {ed.id && confirmDelete && <div className="tc-confirm tc-confirm-box" role="alert">
+            <span>Delete “<span data-no-translate>{ed.name || title(ed.channel ?? "")}</span>”? Its messages, photos and voice notes go for everyone. This can't be undone.</span>
+            <span className="tc-actions"><button type="button" className="btn secondary" onClick={() => setConfirmDelete(false)}>Keep</button>
+              <button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => void deleteGroup()}><Trash2 size={13} aria-hidden="true" />Delete group</button></span>
+          </div>}
+          {error && <p className="notice tc-error" role="alert">{error}</p>}
+        </div>
+        <div className="tc-edit-foot"><button type="button" className="btn secondary" onClick={back}>Cancel</button><button type="submit" className="btn" disabled={busy || !ed.name.trim()}>{ed.id ? "Save" : "Create group"}</button></div>
+      </form>
+    </section>;
+  };
+
+  const rank = (ch: string) => { const i = ORDER.indexOf(ch); return i < 0 ? ORDER.length : i; };
+  const groups = overview.filter(o => !o.channel.startsWith("dm:")).sort((a, b) => rank(a.channel) - rank(b.channel) || title(a.channel).localeCompare(title(b.channel)));
   const dms = overview.filter(o => o.channel.startsWith("dm:")).sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? ""));
   const preview = (o: Overview) => !o.last_at ? "No messages yet" : `${o.last_user === userId ? "You" : nameOf(o.last_user)}: ${o.last_kind === "photo" ? "Photo" : o.last_kind === "voice" ? "Voice note" : o.last_body ?? ""}`;
   const others = useMemo(() => people.filter(p => p.user_id !== userId && (!query.trim() || `${p.name} ${p.role}`.toLowerCase().includes(query.trim().toLowerCase()))), [people, userId, query]);
   // Your own messages; in a direct message, any message (it's between the two of you, 065); a manager, any in a group chat.
   const canAct = (m: Msg) => m.user_id === userId || m.channel.startsWith("dm:") || (isManager && !m.channel.startsWith("dm:"));
 
-  const row = (o: Overview) => <button key={o.channel} type="button" className="tc-ch" aria-current={open === o.channel} onClick={() => { setPicking(false); setOpen(o.channel); }}>
-    <span className={`tc-ico${o.channel.startsWith("dm:") ? " dm" : ""}`} data-no-translate>{o.channel.startsWith("dm:") ? title(o.channel).trim()[0]?.toUpperCase() : GROUPS[o.channel]?.short}</span>
-    <span className="tc-what"><b data-no-translate={o.channel.startsWith("dm:") || undefined}>{title(o.channel)}</b><small data-no-translate>{preview(o)}</small></span>
+  const row = (o: Overview) => <button key={o.channel} type="button" className="tc-ch" aria-current={open === o.channel} onClick={() => { setPicking(false); setEditing(null); setOpen(o.channel); }}>
+    <span className={`tc-ico${o.channel.startsWith("dm:") ? " dm" : ""}`} data-no-translate>{o.channel.startsWith("dm:") ? title(o.channel).trim()[0]?.toUpperCase() : shortOf(o.channel)}</span>
+    <span className="tc-what"><b data-no-translate={o.channel.startsWith("dm:") || groupOf(o.channel) ? true : undefined}>{title(o.channel)}</b><small data-no-translate>{preview(o)}</small></span>
     <span className="tc-meta">{o.last_at ? clock(o.last_at) : ""}{o.unread > 0 && open !== o.channel && <span className="tc-unread">{o.unread}</span>}</span>
   </button>;
 
   let lastDay = "";
-  return <section className={`tc${open || picking ? " opened" : ""}`} aria-label="Team chat">
+  return <section className={`tc${open || picking || editing ? " opened" : ""}`} aria-label="Team chat">
     <aside className="tc-list" aria-label="Chats">
       <div className="tc-list-head"><h1>Chat</h1>
-        <button type="button" className="btn secondary" onClick={() => { setPicking(true); setOpen(null); setQuery(""); }}><Plus size={14} aria-hidden="true" />New message</button></div>
+        <span className="tc-head-btns">
+          {isManager && <button type="button" className="btn secondary" onClick={() => void editGroup(null)}><Plus size={14} aria-hidden="true" />New group</button>}
+          <button type="button" className="btn secondary" onClick={() => { setEditing(null); setPicking(true); setOpen(null); setQuery(""); }}><Plus size={14} aria-hidden="true" />New message</button>
+        </span></div>
       {error && !open && <p className="notice tc-error" role="alert">{error}</p>}
+      {groups.length > 0 && <p className="tc-sub">Groups</p>}
       {groups.map(row)}
+      {!groups.length && isManager && <p className="tc-note">No groups yet. Make one with New group.</p>}
       {dms.length > 0 && <p className="tc-sub">Direct messages</p>}
       {dms.map(row)}
       <p className="tc-note">Messages go after 30 days. Pinned messages stay.</p>
     </aside>
 
-    {picking && !open ? <section className="tc-chat" aria-label="New message">
+    <Notice text={saved} />
+    {editing ? groupEditor(editing) : picking && !open ? <section className="tc-chat" aria-label="New message">
       <div className="tc-head"><button type="button" className="btn secondary tc-back" onClick={() => setPicking(false)}><ArrowLeft size={14} aria-hidden="true" />Chats</button><b>New message</b></div>
       <div className="tc-pick">
         <label className="tc-search"><Search size={16} aria-hidden="true" /><input id="tc-search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search the team" autoComplete="off" /></label>
@@ -266,8 +376,9 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
     </section> : open ? <section className="tc-chat" aria-label={title(open)}>
       <div className="tc-head">
         <button type="button" className="btn secondary tc-back" onClick={() => { setOpen(null); void loadOverview(); }}><ArrowLeft size={14} aria-hidden="true" />Chats</button>
-        <span className={`tc-ico${open.startsWith("dm:") ? " dm" : ""}`} data-no-translate>{open.startsWith("dm:") ? title(open).trim()[0]?.toUpperCase() : GROUPS[open]?.short}</span>
-        <span className="tc-what"><b data-no-translate={open.startsWith("dm:") || undefined}>{title(open)}</b><small>{open.startsWith("dm:") ? "Direct message" : GROUPS[open]?.who}</small></span>
+        <span className={`tc-ico${open.startsWith("dm:") ? " dm" : ""}`} data-no-translate>{open.startsWith("dm:") ? title(open).trim()[0]?.toUpperCase() : shortOf(open)}</span>
+        <span className="tc-what"><b data-no-translate={open.startsWith("dm:") || groupOf(open) ? true : undefined}>{title(open)}</b><small>{open.startsWith("dm:") ? "Direct message" : "Group"}</small></span>
+        {isManager && groupOf(open) && <button type="button" className="icon-chip tc-clear" aria-label="Edit group" title="Edit group" onClick={() => void editGroup(groupOf(open)!)}><Pencil size={14} /></button>}
         {open.startsWith("dm:") && msgs.length > 0 && !confirmClear && <button type="button" className="icon-chip tc-clear" aria-label="Delete conversation" title="Delete conversation" onClick={() => setConfirmClear(true)}><Trash2 size={14} /></button>}
       </div>
       {confirmClear && <div className="tc-confirm" role="alert">
