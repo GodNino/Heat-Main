@@ -98,10 +98,12 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
       const blob = await (await fetch(url)).blob();
       const name = `heat-photo-${new Date().toISOString().slice(0, 10)}.${blob.type.includes("png") ? "png" : "jpg"}`;
       const file = new File([blob], name, {type: blob.type || "image/jpeg"});
-      if (navigator.canShare?.({files: [file]})) { await navigator.share({files: [file]}).catch(() => undefined); return; }
+      // The green "Photo saved" pill, once the share sheet finishes (not if it is closed) or the download starts.
+      const done = () => { setSaved(""); window.setTimeout(() => setSaved("Photo saved"), 0); };
+      if (navigator.canShare?.({files: [file]})) { await navigator.share({files: [file]}).then(done, () => undefined); return; }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(file); link.download = name;
-      document.body.appendChild(link); link.click(); link.remove();
+      document.body.appendChild(link); link.click(); link.remove(); done();
       window.setTimeout(() => URL.revokeObjectURL(link.href), 4000);
     } catch { setError("Couldn't save the photo. Try again."); }
     finally { setSaving(false); }
