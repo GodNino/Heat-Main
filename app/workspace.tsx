@@ -65,7 +65,7 @@ import { termsFor, mergeTerms, type Term, type CustomTerm } from "@/lib/glossary
 import { CONTENT_TYPES, categoryOf, contentTypeOf, filterContent, type ContentType } from "@/lib/categories";
 import { TaxonomyContext, useTaxonomy, namesIn, wordsIn, type SectionWords, type MenuCategoryRow, type Taxonomy } from "./taxonomy";
 import { Notice, Field, InfoRow, PasswordInput, ScreenHeader, SectionInfo } from "./ui";
-import { AssignDishes } from "./assign-dishes";
+import { AssignDishes, type DishScore } from "./assign-dishes";
 import { TodayFigures } from "./today";
 import { photoLinks, shrinkPhoto, forgetPhotoLinks } from "./photos";
 import { WordsManager } from "./words";
@@ -1613,18 +1613,20 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
   // What happened with each assigned item. The scores above already know; the Assigned list just never asked.
   const assignmentStatus = (assignment: TeamAssignment) => {
     const score = attempts.find(row => row.menu_item_id === assignment.menu_item_id);
-    if (!score || !score.total) return {done: false, label: "Not completed", tone: "unknown"};
+    // Plain words and one small tag (Gaby, Dec 16): no codes, nothing that wraps.
+    if (!score || !score.total) return {done: false, label: "Not done yet", tag: "To do", tone: "new"};
     const passed = learningStatus(score) === "At target";
     // A pass from before the assignment does not finish it: the employee is being asked to study it again.
-    if (passed && new Date(score.created_at).getTime() < new Date(assignment.created_at).getTime()) return {done: false, label: `Passed ${score.correct}/${score.total} before this was assigned`, tone: "unknown"};
-    return {done: passed, label: `${score.needs_review ? "Previous: " : ""}${score.correct}/${score.total} · ${learningStatus(score)}`, tone: passed ? "ok" : "cc"};
+    if (passed && new Date(score.created_at).getTime() < new Date(assignment.created_at).getTime()) return {done: false, label: `Not done yet · passed ${score.correct}/${score.total} before`, tag: "To do", tone: "new"};
+    if (score.needs_review) return {done: false, label: `Quiz changed since their ${score.correct}/${score.total}`, tag: "Review", tone: "changed"};
+    return passed ? {done: true, label: `Done · ${score.correct}/${score.total}`, tag: "Done", tone: "passed"} : {done: false, label: `Needs practice · ${score.correct}/${score.total}`, tag: "Practice", tone: "practice"};
   };
   // Still to do first, finished at the bottom; due date order holds inside each group.
   const assignmentRows = assignments.map(assignment => ({assignment, status: assignmentStatus(assignment)})).sort((a, b) => Number(a.status.done) - Number(b.status.done));
   const assignmentsDone = assignmentRows.filter(row => row.status.done).length;
   // Dishes already handed over and not finished: the list shows "Assigned" instead of a button.
   const assignedIds = new Set(assignmentRows.filter(row => !row.status.done).map(row => row.assignment.menu_item_id));
-  const scores = new Map(attempts.filter(row => row.total > 0).map(row => [row.menu_item_id, `${row.needs_review ? "Quiz updated ·" : learningStatus(row) === "At target" ? "Passed" : "Needs practice"} ${row.correct}/${row.total}`] as const));
+  const scores = new Map(attempts.filter(row => row.total > 0).map(row => [row.menu_item_id, (row.needs_review ? {text: "Quiz changed", tone: "changed"} : {text: `${row.correct}/${row.total}`, tone: learningStatus(row) === "At target" ? "passed" : "practice"}) as DishScore] as const));
   return <section className="mt-7">
     <div className="mb-5 flex items-center justify-between gap-3"><button className="btn secondary" disabled={busy} onClick={onBack}><ArrowLeft size={16} />Team</button>{!loading && !error && <DownloadSheet variant="button" buttonLabel="Summary" label="Download employee training summary" build={async () => employeeSheet({name: member.name, role: member.role, owner: member.is_owner, access: ACCESS_AREAS.filter(area => access.includes(area.key)).map(area => area.label), items, results: attempts, assignments}, {restaurant: restaurantName})} />}</div>
     <div className="mb-5 flex items-start gap-3"><span className="employee-avatar" aria-hidden="true">{member.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span><div className="min-w-0"><h2 className="text-xl font-semibold break-words">{member.name}</h2><p className="muted mt-1 text-sm">{needsPosition ? "No position yet" : member.role}{member.is_owner ? " · Owner" : ""}</p><p className="muted mt-1 text-sm">{member.last_attempt_at ? `Last quiz ${teamLastActive(member.last_attempt_at).toLowerCase()}` : "No quizzes yet"}</p>{email && <p className="muted mt-1 text-sm">Signs in with <span className="break-all font-semibold" style={{color: "var(--c-text)"}}>{email}</span></p>}</div></div>
@@ -1651,7 +1653,14 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
           {typing && <><input id="team-member-role" className="mt-3" maxLength={40} value={role} placeholder="Captain, maître d’, expo…" onChange={e => setRole(e.target.value)} /><p className="muted mt-2 text-xs">Whatever this restaurant calls the job.</p></>}
         </fieldset>
         {needsPosition && !role.trim() && <p className="muted mt-3 text-xs">Choose a position to save. It's what the schedule uses for their shifts.</p>}
-        <button className="btn mt-4" type="submit" disabled={!role.trim()}>Save profile</button></fieldset></form></div>
+        <button className="btn mt-4" type="submit" disabled={!role.trim()}>Save profile</button></fieldset></form>
+    {/* Remove from team lives here, away from everyday buttons (Gaby, Dec 16). */}
+    {!member.is_owner && <section className="team-remove-wrap">{confirmRemove ? <div className="panel p-5"><p>Remove {member.name} from the team?</p><div className="mt-4 flex flex-wrap gap-3"><button className="btn secondary" disabled={busy} onClick={() => void action(async () => {
+      if (!supabase) throw new Error("Please reconnect to your workspace.");
+      const result = await supabase.rpc("remove_team_member", {rid: restaurantId, learner_id: member.user_id});
+      if (result.error) throw new Error(result.error.message);
+      await onRemoved();setMessage(`${member.name} removed from the team. Their study history is preserved.`);
+    })}>Yes, remove</button><button className="btn secondary" disabled={busy} onClick={() => setConfirmRemove(false)}>Cancel</button></div></div> : <button className="btn secondary team-remove" disabled={busy} onClick={() => setConfirmRemove(true)}>Remove from team</button>}</section>}</div>
     {offersSidework && <div hidden={openPanel !== "sidework"}><MemberSideworkPanel restaurantId={restaurantId} userId={member.user_id} name={member.name} position={member.role.trim()} value={sidework.value} missing={sidework.missing} busy={busy} action={action} setMessage={setMessage} onSaved={sidework.reload} /></div>}
     <div hidden={openPanel !== "access"}><AccessPanel restaurantId={restaurantId} member={member} current={access} myAccess={myAccess} meId={meId} busy={busy} action={action} setMessage={setMessage} onSaved={onReload} /></div>
     {loading ? <p role="status" className="muted py-8">Loading member details…</p> : error ? <div className="panel p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadDetail()}>Try again</button></div> : <>
@@ -1662,19 +1671,13 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
         notify("study_assigned", restaurantId, member.user_id);
         await loadDetail();setMessage(ids.length === 1 ? "Study item assigned." : "Study items assigned.");
       })} />
-      {!!assignments.length && <details className="panel team-fold" style={{margin: "12px 0"}}><summary>Assigned · {assignments.length}{assignmentsDone ? ` · ${assignmentsDone} done` : ""}</summary><div className="team-fold-body"><ul className="space-y-3">{assignmentRows.map(({assignment, status}) => <li key={assignment.id} className="flex items-start justify-between gap-3 border-t border-line pt-3"><div className="min-w-0"><p className="font-semibold">{assignment.item_name}</p><p className="mt-2"><span className={`menu-badge ${status.tone}`}>{status.label}</span></p>{assignment.note && <p className="muted mt-1 whitespace-pre-wrap">{assignment.note}</p>}{assignment.due_on && <p className="muted mt-1 text-xs">Due {new Date(`${assignment.due_on}T12:00:00`).toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}</p>}</div><button className="btn secondary shrink-0" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
+      {!!assignments.length && <details className="panel team-fold ad-assigned" style={{margin: "12px 0"}}><summary>{`Assigned · ${assignments.length}${assignmentsDone ? ` · ${assignmentsDone} done` : ""}`}</summary><div className="team-fold-body"><ul>{assignmentRows.map(({assignment, status}) => <li key={assignment.id}><div className="ad-assigned-text"><b>{assignment.item_name}</b><small>{status.label}{assignment.due_on ? ` · due ${new Date(`${assignment.due_on}T12:00:00`).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}` : ""}</small>{assignment.note && <small className="ad-note">{assignment.note}</small>}</div><span className={`ad-tag ${status.tone}`}>{status.tag}</span><button className="btn secondary" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
           if (!supabase) throw new Error("Please reconnect to your workspace.");
           const result = await supabase.rpc("remove_assignment", {assignment_id: assignment.id});
           if (result.error) throw new Error(result.error.message);
           await loadDetail();setMessage("Assignment removed.");
         })}>Remove</button></li>)}</ul></div></details>}
     </>}
-    {!member.is_owner && <section style={{marginTop: 12}}>{confirmRemove ? <div className="panel p-5"><p>Remove {member.name} from the team?</p><div className="mt-4 flex flex-wrap gap-3"><button className="btn secondary" disabled={busy} onClick={() => void action(async () => {
-      if (!supabase) throw new Error("Please reconnect to your workspace.");
-      const result = await supabase.rpc("remove_team_member", {rid: restaurantId, learner_id: member.user_id});
-      if (result.error) throw new Error(result.error.message);
-      await onRemoved();setMessage(`${member.name} removed from the team. Their study history is preserved.`);
-    })}>Yes, remove</button><button className="btn secondary" disabled={busy} onClick={() => setConfirmRemove(false)}>Cancel</button></div></div> : <button className="btn secondary team-remove" disabled={busy} onClick={() => setConfirmRemove(true)}>Remove from team</button>}</section>}
   </section>;
 }
 

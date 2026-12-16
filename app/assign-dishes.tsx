@@ -1,15 +1,17 @@
 "use client";
 
-// Training > one person > Assign study. A manager sees the dishes this person still needs to work on and
-// can hand any dish over with one tap. The list starts on "Needs practice", but every dish on the menu is
-// reachable (Not quizzed yet, All dishes, or the search), flagged or not.
+// Training > one person > Assign study (option A, Gaby, Dec 16). A manager ticks the dishes this person
+// should study and assigns them with one button at the bottom, where the due date and note also sit.
+// Each dish has one small tag (Quiz changed, a low score, New, Assigned) instead of a sentence and a button.
+// The list starts on "To review", but every dish on the menu is reachable (New, All, or the search).
 import { useState } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, Search } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
 
 export type DishGroup = {key: string; heading: string; items: MenuItem[]};
+export type DishScore = {text: string; tone: "changed" | "practice" | "passed"};
 type Show = "practice" | "new" | "all";
-// Past this many dishes at once, "Assign all" asks once more, so a stray tap cannot flood someone's phone.
+// Past this many dishes at once, Assign asks once more, so a stray "Select all" cannot flood someone's phone.
 const CONFIRM_FROM = 8;
 
 const dishKey = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -18,7 +20,7 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   items: MenuItem[];
   practiceIds: ReadonlySet<string>;
   quizzedIds: ReadonlySet<string>;
-  scores: ReadonlyMap<string, string>;
+  scores: ReadonlyMap<string, DishScore>;
   assignedIds: ReadonlySet<string>;
   busy: boolean;
   group: (list: MenuItem[]) => DishGroup[];
@@ -26,22 +28,40 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
 }) {
   const [show, setShow] = useState<Show>("practice");
   const [search, setSearch] = useState("");
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [extras, setExtras] = useState(false);
   const [note, setNote] = useState("");
   const [due, setDue] = useState("");
   const [sure, setSure] = useState(false);
-  const newIds = items.filter(item => !quizzedIds.has(item.id));
-  const practice = items.filter(item => practiceIds.has(item.id));
+  const newCount = items.filter(item => !quizzedIds.has(item.id)).length;
+  const practiceCount = items.filter(item => practiceIds.has(item.id)).length;
   const needle = dishKey(search);
   // Typing in the search looks at the whole menu, whichever chip is lit, so no dish can be hidden by a filter.
   const shown = items.filter(item => needle ? dishKey(item.name).includes(needle) : show === "all" ? true : show === "new" ? !quizzedIds.has(item.id) : practiceIds.has(item.id));
   const groups = group(shown);
-  const todo = (show === "new" ? newIds : practice).filter(item => !assignedIds.has(item.id));
-  const chips: [Show, string][] = [["practice", `Needs practice · ${practice.length}`], ["new", `Not quizzed yet · ${newIds.length}`], ["all", "All dishes"]];
-  async function give(ids: string[]) {
+  const open = shown.filter(item => !assignedIds.has(item.id));
+  const allPicked = open.length > 0 && open.every(item => picked.has(item.id));
+  const chips: [Show, string][] = [["practice", `To review · ${practiceCount}`], ["new", `New · ${newCount}`], ["all", "All"]];
+  const count = picked.size;
+  function toggle(id: string) {
     setSure(false);
-    await onAssign(ids, note, due);
-    setNote(""); setDue("");
+    setPicked(current => {const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next;});
   }
+  function pickAll() {
+    setSure(false);
+    setPicked(current => {const next = new Set(current); for (const item of open) if (allPicked) next.delete(item.id); else next.add(item.id); return next;});
+  }
+  async function give() {
+    setSure(false);
+    await onAssign([...picked], note, due);
+    setPicked(new Set()); setNote(""); setDue(""); setExtras(false);
+  }
+  const tag = (item: MenuItem) => {
+    if (assignedIds.has(item.id)) return <span className="ad-tag assigned">Assigned</span>;
+    const score = scores.get(item.id);
+    if (score) return <span className={`ad-tag ${score.tone}`}>{score.text}</span>;
+    return <span className="ad-tag new">New</span>;
+  };
   return <section className="panel assign-dishes" aria-label="Assign study">
     <h2 className="assign-dishes-title">Assign study</h2>
     <div className="dish-picker-field">
@@ -51,31 +71,37 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
     <div className="category-tabs" role="group" aria-label="Show">
       {chips.map(([key, text]) => <button key={key} type="button" aria-pressed={!needle && show === key} onClick={() => {setSearch(""); setSure(false); setShow(key);}}>{text}</button>)}
     </div>
-    {groups.length ? <div className="assign-dishes-list">{groups.map(section => <div key={section.key}>
-      <p className="eyebrow muted">{section.heading}</p>
+    {groups.length ? <div className="assign-dishes-list">{groups.map((section, index) => <div key={section.key}>
+      <div className="ad-head"><p className="eyebrow muted">{section.heading}</p>{index === 0 && open.length > 1 && <button type="button" className="ad-all" disabled={busy} onClick={pickAll}>{allPicked ? "Unselect all" : `Select all ${open.length}`}</button>}</div>
       <ul>{section.items.map(item => {
-        const score = scores.get(item.id);
         const given = assignedIds.has(item.id);
+        const on = picked.has(item.id);
         return <li key={item.id}>
-          <span className="assign-dishes-name"><b>{item.name}</b>{score && <small>{score}</small>}</span>
-          {given ? <span className="assign-dishes-done"><Check size={14} aria-hidden="true" />Assigned</span>
-            : <button type="button" className="btn secondary" disabled={busy} aria-label={`Assign ${item.name}`} onClick={() => void give([item.id])}>Assign</button>}
+          <label className={`ad-row${given ? " given" : ""}`}>
+            <input type="checkbox" className="ad-check" checked={on} disabled={busy || given} onChange={() => toggle(item.id)} aria-label={given ? `${item.name}, already assigned` : `Assign ${item.name}`} />
+            <span className="ad-box" aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span>
+            <b>{item.name}</b>
+            {tag(item)}
+          </label>
         </li>;
       })}</ul>
     </div>)}</div> : <p className="muted assign-dishes-empty">{needle ? `No dish called “${search.trim()}”.` : show === "new" ? "Every menu item has a completed quiz." : show === "practice" ? "Nothing needs practice." : "No dishes on this menu yet."}</p>}
-    {!needle && show !== "all" && todo.length > 1 && <div className="assign-dishes-foot">
-      {sure ? <>
-        <span className="muted">{`Assign ${todo.length} dishes to this person?`}</span>
-        <span className="assign-dishes-buttons">
+    <div className={`ad-bar${count ? " on" : ""}`}>
+      {count > 0 && extras && <div className="ad-extras">
+        <label>Due date (optional)<input type="date" value={due} onChange={event => setDue(event.target.value)} /></label>
+        <label>Note (optional)<input maxLength={200} value={note} onChange={event => setNote(event.target.value)} /></label>
+      </div>}
+      {!count ? <p className="muted ad-hint">Tick the dishes you want this person to study.</p>
+        : sure ? <div className="ad-line">
+          <span className="ad-count">{`Assign ${count} dishes to this person?`}</span>
           <button type="button" className="btn secondary" disabled={busy} onClick={() => setSure(false)}>Cancel</button>
-          <button type="button" className="btn" disabled={busy} onClick={() => void give(todo.map(item => item.id))}>Yes, assign</button>
-        </span>
-      </> : <button type="button" className="btn" disabled={busy} onClick={() => todo.length >= CONFIRM_FROM ? setSure(true) : void give(todo.map(item => item.id))}>{`Assign all ${todo.length}`}</button>}
-    </div>}
-    <details className="assign-dishes-more">
-      <summary>Add a note or due date<ChevronDown size={16} aria-hidden="true" /></summary>
-      <label>Note (optional)<input maxLength={200} value={note} onChange={event => setNote(event.target.value)} /></label>
-      <label>Due date (optional)<input type="date" value={due} onChange={event => setDue(event.target.value)} /></label>
-    </details>
+          <button type="button" className="btn" disabled={busy} onClick={() => void give()}>Yes, assign</button>
+        </div>
+        : <div className="ad-line">
+          <span className="ad-count"><b>{count === 1 ? "1 dish selected" : `${count} dishes selected`}</b>{(due || note) && <small>{[due && `Due ${new Date(`${due}T12:00:00`).toLocaleDateString(undefined, {month: "short", day: "numeric"})}`, note && "Note added"].filter(Boolean).join(" · ")}</small>}</span>
+          <button type="button" className="btn secondary" aria-expanded={extras} onClick={() => setExtras(!extras)}>Due date · note</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => count >= CONFIRM_FROM ? setSure(true) : void give()}>{`Assign ${count}`}</button>
+        </div>}
+    </div>
   </section>;
 }

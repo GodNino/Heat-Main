@@ -5353,3 +5353,53 @@ span.dash-name { text-decoration:none; }
    commit that added this block. ===== */
 :root:root:root:root:root:root:root .tc-viewer { padding-top:calc(max(16px, env(safe-area-inset-top, 0px)) + 58px); }
 :root:root:root:root:root:root:root .tc-viewer img { max-height:calc(100dvh - max(16px, env(safe-area-inset-top, 0px)) - 58px - max(20px, env(safe-area-inset-bottom, 0px)) - 64px); }
+
+/* Assign study, option A (Gaby, Dec 16): tick dishes, one Assign button at the bottom with the due date and
+   note beside it; one small tag per dish; two columns on a computer; the Assigned list in plain words with the
+   same tags; Remove from team sits in Name & role. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .assign-dishes .ad-top { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root .assign-dishes .ad-top .category-tabs { padding-bottom:0; flex-wrap:nowrap; }
+:root:root:root:root:root:root:root .assign-dishes .ad-all { flex:none; min-height:30px; padding:0; border:0; background:none; box-shadow:none; color:var(--c-heat-text); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
+:root:root:root:root:root:root:root .assign-dishes-list li { display:block; min-height:0; padding:0; }
+:root:root:root:root:root:root:root .assign-dishes .ad-row { position:relative; display:flex; align-items:center; gap:14px; min-height:36px; margin:0; padding:4px 0; font-size:13px; font-weight:400; cursor:pointer; }
+:root:root:root:root:root:root:root .assign-dishes .ad-row b { flex:1; min-width:0; font-size:13px; font-weight:600; line-height:1.3; color:var(--c-text); }
+:root:root:root:root:root:root:root .assign-dishes .ad-row.given { cursor:default; }
+:root:root:root:root:root:root:root .assign-dishes .ad-row.given .ad-box { opacity:.35; }
+:root:root:root:root:root:root:root .assign-dishes input.ad-check { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0; opacity:0; cursor:inherit; }
+:root:root:root:root:root:root:root .assign-dishes .ad-box { flex:none; display:grid; place-items:center; width:22px; height:22px; border:1.5px solid var(--c-line-5); border-radius:6px; background:var(--c-surface); color:var(--c-on-accent); }
+:root:root:root:root:root:root:root .assign-dishes .ad-check:checked + .ad-box { background:var(--c-heat); border-color:var(--c-heat); }
+:root:root:root:root:root:root:root .assign-dishes .ad-check:focus-visible + .ad-box { outline:2px solid var(--c-heat); outline-offset:2px; }
+:root:root:root:root:root:root:root .ad-tag { flex:none; display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:600; white-space:nowrap; background:var(--c-surface-hover); color:var(--c-muted); }
+:root:root:root:root:root:root:root .ad-tag.changed { background:var(--c-surface-hover); color:var(--c-text); }
+:root:root:root:root:root:root:root .ad-tag.practice { background:var(--c-fail-bg); color:var(--c-fail); }
+:root:root:root:root:root:root:root .ad-tag.passed { background:var(--c-pass-bg); color:var(--c-pass); }
+:root:root:root:root:root:root:root .ad-tag.assigned { background:color-mix(in srgb, var(--c-heat) 14%, var(--c-surface)); color:var(--c-heat-text); }
+:root:root:root:root:root:root:root .assign-dishes .ad-bar { position:sticky; bottom:0; z-index:2; display:grid; gap:14px; margin:0 -16px -16px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); border-top:1px solid var(--c-line-5); border-radius:0 0 24px 24px; background:var(--c-surface); }
+:root:root:root:root:root:root:root .assign-dishes .ad-bar.on { box-shadow:0 -6px 18px rgba(16,24,40,.08); }
+:root:root:root:root:root:root:root .assign-dishes .ad-hint { margin:0; font-size:12px; }
+:root:root:root:root:root:root:root .assign-dishes .ad-line { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root .assign-dishes .ad-line .btn { flex:none; }
+:root:root:root:root:root:root:root .assign-dishes .ad-count { flex:1; min-width:0; display:flex; flex-direction:column; font-size:13px; }
+:root:root:root:root:root:root:root .assign-dishes .ad-count small { color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root .assign-dishes .ad-extras { display:grid; gap:14px; }
+:root:root:root:root:root:root:root .assign-dishes .ad-extras label { display:grid; gap:4px; margin:0; font-size:12px; font-weight:600; }
+@media (min-width:1024px) {
+  :root:root:root:root:root:root:root .assign-dishes-list ul { display:grid; grid-template-columns:1fr 1fr; column-gap:20px; }
+  :root:root:root:root:root:root:root .assign-dishes-list li:nth-child(2) { border-top:0; }
+  :root:root:root:root:root:root:root .assign-dishes .ad-extras { grid-template-columns:1fr 2fr; }
+}
+@media (max-width:420px) {
+  :root:root:root:root:root:root:root .assign-dishes .ad-line { flex-wrap:wrap; }
+  :root:root:root:root:root:root:root .assign-dishes .ad-count { flex-basis:100%; }
+}
+:root:root:root:root:root:root:root .ad-assigned ul { margin:0; padding:0; list-style:none; }
+:root:root:root:root:root:root:root .ad-assigned li { display:flex; align-items:center; gap:14px; min-height:36px; padding:6px 0; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root .ad-assigned .ad-assigned-text { flex:1; min-width:0; display:flex; flex-direction:column; }
+:root:root:root:root:root:root:root .ad-assigned .ad-assigned-text b { font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root .ad-assigned .ad-assigned-text small { color:var(--c-muted); font-size:12px; line-height:1.3; }
+:root:root:root:root:root:root:root .ad-assigned .ad-note { white-space:pre-wrap; }
+:root:root:root:root:root:root:root .ad-assigned .btn { flex:none; }
+:root:root:root:root:root:root:root .team-remove-wrap { margin-top:14px; padding-top:14px; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root .assign-dishes .ad-head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root .assign-dishes .ad-head .eyebrow { margin:0; }
+@media (max-width:420px) { :root:root:root:root:root:root:root .assign-dishes .ad-line .btn.secondary { margin-left:auto; } }
