@@ -741,6 +741,7 @@ const PHRASES: Record<string, string> = {
   "Only photos and PDFs up to 10 MB can be attached.": "Solo se pueden adjuntar fotos y PDF de hasta 10 MB.",
   "A report can have up to 5 attachments.": "Un reporte puede tener hasta 5 adjuntos.",
   "Tap to open": "Toca para abrir",
+  "Also on side work": "También en side work",
   "Report deleted.": "Reporte borrado.", "Report updated. It now shows you as the last to change it.": "Reporte actualizado. Ahora apareces como la última persona que lo cambió.",
   "Editing reports needs database update 046.": "Editar reportes necesita la actualización 046 de la base de datos.",
   "Deleting reports needs database update 046.": "Borrar reportes necesita la actualización 046 de la base de datos.",
@@ -1253,6 +1254,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Floor plan · (Brunch|Lunch|Dinner)$/, m => `Plan de piso · ${MEAL_ES[m[1]]}`],
   [/^(Today|Tomorrow|Yesterday) · (.+)$/, m => `${{Today: "Hoy", Tomorrow: "Mañana", Yesterday: "Ayer"}[m[1] as "Today" | "Tomorrow" | "Yesterday"]} · ${m[2]}`],
   [/^Section (\w{1,8})$/, m => `Sección ${m[1]}`],
+  // Side work list (Dec 2026): "Sections 1 and 2 · Hot runner", "Section 3 · Cold runner".
+  [/^(Sections? [\d, ]+(?: and \d+)?)((?: · .+)*)$/, m => { const head = m[1].startsWith("Sections") ? `Secciones ${m[1].slice(9).replace(" and ", " y ")}` : `Sección ${m[1].slice(8)}`; const rest = m[2] ? m[2].split(" · ").slice(1).map(w => translateCore(w) ?? w).join(" · ") : ""; return rest ? `${head} · ${rest}` : head; }],
   [/^Create section (\d+)$/, m => `Crear sección ${m[1]}`],
   [/^Sent at (\d{1,2}:\d\d ?[AP]M)\. Changes go out as you make them\.$/, m => `Enviado a las ${m[1]}. Los cambios salen al momento.`],
   [/^(\d+) tables?$/, m => `${m[1]} ${m[1] === "1" ? "mesa" : "mesas"}`],
