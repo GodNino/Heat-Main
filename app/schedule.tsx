@@ -66,7 +66,7 @@ const presetLabel = (preset: ShiftPreset) => { const today = new Date(); return 
 
 export type ScheduleTab = Tab;
 const FULL_ACCESS: ScheduleAccess = {all: true, foh: true, kitchen: true};
-export function Schedule({restaurantId, restaurantName, userId, canManage, setMessage, initialTab, access = FULL_ACCESS}: {restaurantId: string; restaurantName: string; userId: string; canManage: boolean; setMessage: (text: string) => void; initialTab?: Tab | null; access?: ScheduleAccess}) {
+export function Schedule({restaurantId, restaurantName, userId, canManage, setMessage, initialTab, access = FULL_ACCESS, onOpenChat}: {restaurantId: string; restaurantName: string; userId: string; canManage: boolean; setMessage: (text: string) => void; onOpenChat?: () => void; initialTab?: Tab | null; access?: ScheduleAccess}) {
   const [tab, setTab] = useState<Tab>(initialTab ?? (canManage ? "week" : "mine"));
   const {settings, setSettings, missing} = useScheduleSettings(restaurantId);
   const {changes, reload: reloadChanges} = useShiftChanges(restaurantId);
@@ -90,7 +90,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     {!settings ? <p className="muted" role="status">Loading the schedule…</p> : <>
     {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
     {tab === "requests" && canManage && <ChangeRequests changes={changes} reload={reloadChanges} setMessage={setMessage} />}
-    {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} />}
+    {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} onOpenChat={onOpenChat} />}
     {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
     {tab === "timeoff" && (canManage ? <><div className="mb-8"><TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} manager /></div><TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} access={access} settings={settings} /></> : <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} />)}
     </>}
@@ -994,6 +994,23 @@ const STATUS_WORDS = {
   approved: "Approved", denied: "Not approved", declined: "They said no", cancelled: "Cancelled",
 } as const;
 
+// A request on one of your shifts, in plain words: short for the row, longer for the ••• sheet (Gaby, Dec 16).
+function changeShort(c: ShiftChange, me: string) {
+  const other = c.requested_by === me ? c.taker_name || "them" : c.requester_name || "Someone";
+  if (c.status === "pending") return "Waiting for your manager";
+  if (c.requested_by !== me) return c.kind === "swap" ? `${other} asked to swap` : `${other} asked you to cover`;
+  if (c.kind === "release") return "Released · waiting for someone to take it";
+  return c.kind === "swap" ? `Swap asked · waiting for ${other}` : `Asked ${other} to cover · waiting for an answer`;
+}
+function changeLong(c: ShiftChange, me: string) {
+  const next = c.status === "pending" ? "Waiting for your manager to approve it." : c.status === "open" ? "Once someone takes it, your manager approves." : "Waiting for an answer, then your manager.";
+  if (c.requested_by !== me) return `${c.requester_name || "Someone"} asked you about this shift. Answer it under Waiting for you.`;
+  if (c.kind === "release") return `You released this shift for anyone working as ${c.shift_position}. ${next}`;
+  if (c.kind === "offer") return `You asked ${c.taker_name || "them"} to cover this shift. ${next}`;
+  const theirs = c.swap_starts && c.swap_ends ? when(c.swap_starts, c.swap_ends) : "their shift";
+  return `Swap asked: you'd work ${c.taker_name || "their"}'s ${theirs}; ${c.taker_name || "they"} would work this one. ${next}`;
+}
+
 // One change, the same way everywhere: what, when, who, and where it stands.
 function ChangeCard({change, children}: {change: ShiftChange; children?: React.ReactNode}) {
   return <li className={`panel sched-change-card ${change.status}`}>
@@ -1014,7 +1031,7 @@ function ChangeCard({change, children}: {change: ShiftChange; children?: React.R
   </li>;
 }
 
-function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMessage}: {restaurantId: string; userId: string; settings: ScheduleSettings; changes: ShiftChange[]; reloadChanges: () => Promise<void>; setMessage: (text: string) => void}) {
+function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMessage, onOpenChat}: {restaurantId: string; userId: string; settings: ScheduleSettings; changes: ShiftChange[]; reloadChanges: () => Promise<void>; setMessage: (text: string) => void; onOpenChat?: () => void}) {
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [changingShift, setChangingShift] = useState<Shift | null>(null);
   const [busy, setBusy] = useState("");
@@ -1039,21 +1056,22 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
   const forMe = changes.filter(c => c.status === "asked" && c.taker_id === userId);
   const upForGrabs = changes.filter(c => c.status === "open" && c.requested_by !== userId);
   const mine = changes.filter(c => c.requested_by === userId || (c.taker_id === userId && c.status !== "asked"));
+  // Requests still going stay at the top; finished ones (cancelled, not approved…) fold away at the bottom (Gaby, Dec 16).
+  const liveMine = mine.filter(isLive);
+  const pastMine = mine.filter(c => !isLive(c));
   const liveOn = (shift: Shift) => changes.find(c => isLive(c) && (c.shift_id === shift.id || c.swap_shift_id === shift.id));
   if (!shifts) return <p className="muted" role="status">Loading your shifts…</p>;
-  const nowWeek = weekStart(new Date(), settings.week_start).getTime();
   const weeks: {key: number; label: string; shifts: Shift[]}[] = [];
   for (const shift of shifts) {
     const key = weekStart(new Date(shift.starts_at), settings.week_start).getTime();
     let week = weeks.find(w => w.key === key);
     if (!week) {
-      const days = Math.round((key - nowWeek) / 86_400_000);
-      week = {key, label: days <= 0 ? "This week" : days === 7 ? "Next week" : `Week of ${new Date(key).toLocaleDateString("en-US", {month: "short", day: "numeric"})}`, shifts: []};
+      // Named by their dates: Osaka's schedule week starts on Thursday, so "Next week" could mean tomorrow.
+      week = {key, label: `${dayHeading(new Date(key))} – ${dayHeading(addDays(new Date(key), 6))}`, shifts: []};
       weeks.push(week);
     }
     week.shifts.push(shift);
   }
-  const tooClose = shifts.some(shift => !liveOn(shift) && !changeWindowOpen(shift.starts_at, settings.change_cutoff_hours) && Date.parse(shift.starts_at) > Date.now());
 
   return <div>
     {error && <p role="alert" className="notice bad mb-4">{error}</p>}
@@ -1070,9 +1088,9 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
         <button type="button" className="btn" disabled={!!busy} onClick={() => void act(c.id, supabase!.rpc("take_released_shift", {change: c.id}), "It's yours once your manager approves.", "shift_change_pending")}>Take it</button>
       </ChangeCard>)}</ul>
     </section>}
-    {mine.length > 0 && <section className="mb-6">
+    {liveMine.length > 0 && <section className="mb-6">
       <p className="eyebrow muted mb-2">Your changes</p>
-      <ul className="space-y-2">{mine.map(c => <ChangeCard key={c.id} change={c}>
+      <ul className="space-y-2">{liveMine.map(c => <ChangeCard key={c.id} change={c}>
         {c.requested_by === userId && isLive(c) && <button type="button" className="btn secondary" disabled={!!busy} onClick={() => void act(c.id, supabase!.rpc("cancel_shift_change", {change: c.id}), "Request cancelled. The shift is still yours.")}>Cancel</button>}
       </ChangeCard>)}</ul>
     </section>}
@@ -1087,23 +1105,29 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
           const open = changeWindowOpen(shift.starts_at, settings.change_cutoff_hours);
           const start = new Date(shift.starts_at);
           const today = start.toDateString() === new Date().toDateString();
+          const ahead = Date.parse(shift.starts_at) > Date.now();
           return <li key={shift.id} className={`ms-row${today ? " ms-now" : ""}`}>
             <span className="ms-day" aria-label={dayHeading(start)}><small>{start.toLocaleDateString("en-US", {weekday: "short"})}</small><b>{start.getDate()}</b></span>
             <span className="ms-info">
               <b>{`${shiftLabel(shift)} · ${formatHours(shiftHours(shift))}`}</b>
-              <small>{shift.position}{kindOf(shift.shift_kind) ? ` · ${KIND_LABEL[kindOf(shift.shift_kind)!]}` : ""}</small>
+              <small>{shift.position}{kindOf(shift.shift_kind) ? ` · ${KIND_LABEL[kindOf(shift.shift_kind)!]}` : ""}{!live && !open && ahead ? " · Too soon to change here" : ""}</small>
               {shift.on_call && <OnCallNote shift={shift} />}
-              {live && <small className="sched-change"><ArrowLeftRight size={12} aria-hidden="true" />{STATUS_WORDS[live.status]}</small>}
+              {live && <small className="sched-change ms-status"><ArrowLeftRight size={12} aria-hidden="true" />{changeShort(live, userId)}</small>}
             </span>
             {today && <span className="ms-today">Today</span>}
-            {!live && open && <button type="button" className="ms-more" aria-label={`Change your shift on ${dayHeading(start)}`} onClick={() => setChangingShift(shift)}><Ellipsis size={16} aria-hidden="true" /></button>}
+            {ahead && <button type="button" className="ms-more" aria-label={`Change your shift on ${dayHeading(start)}`} onClick={() => setChangingShift(shift)}><Ellipsis size={16} aria-hidden="true" /></button>}
           </li>;
         })}</ul>
       </section>)}
-      {tooClose && <p className="muted ms-close">Shifts starting soon are too close to change here. Talk to your manager.</p>}
+      {pastMine.length > 0 && <details className="panel team-fold ms-past"><summary>{`Past changes · ${pastMine.length}`}</summary><div className="team-fold-body">
+        <ul className="space-y-2">{pastMine.map(c => <ChangeCard key={c.id} change={c} />)}</ul>
+      </div></details>}
     </>}
 
-    {changingShift && <ChangeSheet shift={changingShift} onClose={() => setChangingShift(null)} onDone={async (message, id, event) => {
+    {changingShift && <ChangeSheet shift={changingShift} live={liveOn(changingShift)} userId={userId} tooSoon={!changeWindowOpen(changingShift.starts_at, settings.change_cutoff_hours)}
+      onOpenChat={onOpenChat} busy={!!busy} onClose={() => setChangingShift(null)}
+      onCancel={async change => {setChangingShift(null); await act(change.id, supabase!.rpc("cancel_shift_change", {change: change.id}), "Request cancelled. The shift is still yours.");}}
+      onDone={async (message, id, event) => {
       setChangingShift(null); notify(event, id); setMessage(message); await Promise.all([reloadChanges(), loadShifts()]);
     }} />}
   </div>;
@@ -1116,7 +1140,7 @@ const weekNote = (hours?: number | string, overtime?: boolean) => hours === unde
 
 // "Can't make it?": release to the area, give it to someone, or swap. Same area first; the rest of
 // the team appears only when asked for, and the manager sees that it crosses areas.
-function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => void; onDone: (message: string, id: string, event: PushEvent) => Promise<void>}) {
+function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat, onCancel, onClose, onDone}: {shift: Shift; live?: ShiftChange; userId: string; tooSoon: boolean; busy: boolean; onOpenChat?: () => void; onCancel: (change: ShiftChange) => Promise<void>; onClose: () => void; onDone: (message: string, id: string, event: PushEvent) => Promise<void>}) {
   // Two steps (Gaby, Dec 16): first pick what you need, each choice saying what it means; then the details.
   const [kind, setKind] = useState<"offer" | "swap" | "release" | null>(null);
   const [people, setPeople] = useState<Person2[] | null>(null);
@@ -1127,6 +1151,7 @@ function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
+    if (live || tooSoon) return;
     void Promise.all([
       supabase!.rpc("shift_change_people", {shift: shift.id}),
       supabase!.rpc("shift_swap_choices", {shift: shift.id}),
@@ -1135,7 +1160,7 @@ function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => voi
       setPeople((who.data ?? []) as Person2[]);
       setChoices((swaps.data ?? []) as SwapChoice[]);
     });
-  }, [shift.id]);
+  }, [shift.id, live, tooSoon]);
   const visiblePeople = (people ?? []).filter(p => others || p.same_area);
   const visibleChoices = (choices ?? []).filter(c => others || c.same_area);
   const hiddenCount = kind === "offer" ? (people ?? []).filter(p => !p.same_area).length : kind === "swap" ? (choices ?? []).filter(c => !c.same_area).length : 0;
@@ -1152,6 +1177,7 @@ function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => voi
     await onDone(kind === "release" ? "Released. Someone in your area can take it; your manager approves." : "Sent. They answer, then your manager approves.",
       result.data as string, kind === "release" ? "shift_released" : "shift_offered");
   }
+  const pickedSwap = kind === "swap" ? (choices ?? []).find(c => c.shift_id === pick) : undefined;
   const pickedName = kind === "offer" ? (people ?? []).find(p => p.user_id === pick)?.name : kind === "swap" ? (choices ?? []).find(c => c.shift_id === pick)?.name : undefined;
   const titles = {offer: "Ask someone to cover", swap: "Swap with someone", release: "Release it"} as const;
   const sub = `${dayHeading(new Date(shift.starts_at))} · ${shiftLabel(shift)} · ${shift.position}`;
@@ -1165,7 +1191,20 @@ function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => voi
         </span>
         <button type="button" className="ms-x" aria-label="Close" onClick={onClose}><X size={18} /></button>
       </div>
-      {!kind ? <>
+      {live ? <>
+        <p className="ms-box">{changeLong(live, userId)}</p>
+        <div className="ms-buttons">
+          {live.requested_by === userId && <button type="button" className="btn secondary ms-danger" disabled={outerBusy} onClick={() => void onCancel(live)}>Cancel the request</button>}
+          <button type="button" className="btn secondary" onClick={onClose}>Close</button>
+        </div>
+        <p className="muted ms-hint">Until your manager approves, the shift is still yours.</p>
+      </> : tooSoon ? <>
+        <p className="ms-box">This shift starts too soon to change it in the app. Message your manager to sort it out.</p>
+        <div className="ms-buttons">
+          {onOpenChat && <button type="button" className="btn" onClick={() => {onClose(); onOpenChat();}}>Message a manager</button>}
+          <button type="button" className="btn secondary" onClick={onClose}>Close</button>
+        </div>
+      </> : !kind ? <>
         <ul className="ms-actions">
           {([["offer", UserRound, "They take the shift; you're off."], ["swap", ArrowLeftRight, "You trade shifts with a teammate."], ["release", Hand, `Anyone working as ${shift.position} can pick it up.`]] as const).map(([key, Icon, text]) => <li key={key}>
             <button type="button" onClick={() => {setKind(key);setPick("");setError("");}}>
@@ -1179,7 +1218,7 @@ function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => voi
       </> : <fieldset disabled={busy}>
         {kind === "release" && <p className="ms-text">{`Anyone working as ${shift.position} can take it. It stays yours until someone does and your manager approves.`}</p>}
         {kind !== "release" && (!people || !choices ? <p className="muted ms-text" role="status">Loading your team…</p> : <>
-          <p className="ms-label">{kind === "offer" ? "Who?" : "Which shift do you take instead?"}</p>
+          <p className="ms-label">{kind === "offer" ? "Who?" : "Which shift would you work instead?"}</p>
           {(kind === "offer" ? visiblePeople : visibleChoices).length === 0
             ? <p className="ms-empty">{kind === "offer" ? "Nobody else in your area yet." : "No shifts in your area to swap for in the next four weeks."}</p>
             : <ul className="sched-pick ms-pick" role="radiogroup" aria-label={kind === "offer" ? "Who covers it" : "Which shift you take instead"}>
@@ -1187,11 +1226,17 @@ function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => voi
               <label className={`${p.busy ? "muted" : ""} ${p.overtime ? "overtime" : ""}`}><input type="radio" name="pick" value={p.user_id} disabled={p.busy} checked={pick === p.user_id} onChange={() => setPick(p.user_id)} />
                 <span className="min-w-0 flex-1"><b className="block">{p.name}</b><small className="muted">{p.role}{p.busy ? " · Working then" : weekNote(p.hours, p.overtime)}{!p.same_area ? " · Other area" : ""}</small></span></label>
             </li>)}
-            {kind === "swap" && visibleChoices.map(c => <li key={c.shift_id}>
-              <label className={c.overtime ? "overtime" : ""}><input type="radio" name="pick" value={c.shift_id} checked={pick === c.shift_id} onChange={() => setPick(c.shift_id)} />
-                <span className="min-w-0 flex-1"><b className="block">{c.name}</b><small className="muted">{`${when(c.starts_at, c.ends_at)} · ${c.shift_position}`}{weekNote(c.hours, c.overtime)}{!c.same_area ? " · Other area" : ""}</small></span></label>
-            </li>)}
+            {kind === "swap" && [...visibleChoices].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)).map((c, index, list) => {
+              const day = dayHeading(new Date(c.starts_at));
+              const newDay = index === 0 || dayHeading(new Date(list[index - 1].starts_at)) !== day;
+              return <li key={c.shift_id}>
+                {newDay && <p className="ms-day-label">{day}</p>}
+                <label className={c.overtime ? "overtime" : ""}><input type="radio" name="pick" value={c.shift_id} checked={pick === c.shift_id} onChange={() => setPick(c.shift_id)} />
+                  <span className="min-w-0 flex-1"><b className="block">{`${c.name} · ${shiftLabel({starts_at: c.starts_at, ends_at: c.ends_at})}`}</b><small className="muted">{c.shift_position}{weekNote(c.hours, c.overtime)}{!c.same_area ? " · Other area" : ""}</small></span></label>
+              </li>;
+            })}
           </ul>}
+          {kind === "swap" && pickedSwap && <p className="ms-box">{`The swap: you work ${pickedSwap.name}'s ${when(pickedSwap.starts_at, pickedSwap.ends_at)} · ${pickedSwap.name} works your ${dayHeading(new Date(shift.starts_at))}.`}</p>}
           {!others && hiddenCount > 0 && <button type="button" className="ms-link" onClick={() => setOthers(true)}>{kind === "offer" ? "Show people from other areas" : "Show shifts from other areas"}</button>}
           {others && <p className="muted ms-hint">Someone from another area is marked for your manager, who decides.</p>}
           {(kind === "offer" ? visiblePeople : visibleChoices).some(p => p.overtime) && <p className="muted ms-hint">People who'd go into overtime with this shift are last. Your manager sees it before approving.</p>}

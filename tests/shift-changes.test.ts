@@ -114,6 +114,20 @@ test("shift changes go through the coworker and the manager, stay in the right a
     await db.query("select public.cancel_shift_change($1)", [mine]);
     assert.equal(await status(mine), "cancelled");
 
+    // Swap choices leave out clashes (086): you already work during theirs, or they already work during yours.
+    await db.exec("reset role");
+    const mineY = await shift(4, "Server", 9);
+    await shift(4, "Server", 8);
+    const theirX = await shift(3, "Server", 8, 1);
+    await shift(3, "Server", 9, 2);
+    const theirV = await shift(3, "Server", 10);
+    const freeT = await shift(5, "Bartender", 11);
+    await asUser(4);
+    const offered = (await db.query<{shift_id: string}>("select shift_id from public.shift_swap_choices($1)", [mineY])).rows.map(r => r.shift_id);
+    assert.ok(!offered.includes(theirX), "you already work then");
+    assert.ok(!offered.includes(theirV), "they already work during your shift");
+    assert.ok(offered.includes(freeT), "a shift you can both work is offered");
+
     // A cutoff of 0 lets a shift tomorrow change hands.
     await asUser(2);
     await db.query("insert into public.schedule_settings(restaurant_id, change_cutoff_hours) values($1, 0)", [rid]);
