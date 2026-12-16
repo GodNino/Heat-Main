@@ -17,12 +17,15 @@ const PHOTO_EXTENSIONS: Record<string, string> = {"image/jpeg": "jpg", "image/pn
 const storyParagraphs = (body: string) => body.split("\n").map(part => part.trim()).filter(Boolean);
 const storyExcerpt = (body: string) => { const first = storyParagraphs(body)[0] ?? ""; if (first.length <= 120) return first; const cut = first.slice(0, 117); const space = cut.lastIndexOf(" "); return (space > 60 ? cut.slice(0, space) : cut).trimEnd() + "…"; };
 
-export function Story({restaurantId, restaurantName = "HEAT", canEdit}: {restaurantId: string; restaurantName?: string; canEdit: boolean}) {
+export function Story({openId = "", restaurantId, restaurantName = "HEAT", canEdit}: {openId?: string; restaurantId: string; restaurantName?: string; canEdit: boolean}) {
   const [rows, setRows] = useState<StoryTopic[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<StoryDraft>(EMPTY_STORY);
   const [form, setForm] = useState<{row?: StoryTopic} | null>(null);
-  const [reading, setReading] = useState("");
+  // Opened from an assigned reading (087): straight to that page.
+  const [reading, setReading] = useState(openId);
+  // Opening a page that was assigned to you marks it read; nothing happens for one that wasn't.
+  useEffect(() => { if (reading && supabase) void supabase.rpc("mark_reading_read", {rid: restaurantId, page_kind: "story", page: reading}).then(() => {}); }, [reading, restaurantId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");

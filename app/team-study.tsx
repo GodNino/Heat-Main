@@ -8,7 +8,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, X } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
 import { supabase } from "@/lib/supabase";
-import { AssignDishes, type DishGroup } from "./assign-dishes";
+import { AssignDishes, type DishGroup, type PickedPages } from "./assign-dishes";
+import { useStudyPages } from "./study-pages";
 import { StudyBar, daysUntil, dueDate } from "./my-progress";
 import { notify } from "./notifications";
 
@@ -27,7 +28,8 @@ export function TeamStudy({restaurantId, items, group, onOpenMember, onMessage}:
   const [error, setError] = useState("");
   const [order, setOrder] = useState<"behind" | "name">("behind");
   const [assigning, setAssigning] = useState(false);
-  const [picked, setPicked] = useState<string[] | null>(null);
+  const [picked, setPicked] = useState<{ids: string[]; pages: PickedPages} | null>(null);
+  const study = useStudyPages(restaurantId);
   const [round, setRound] = useState(0);
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -44,8 +46,8 @@ export function TeamStudy({restaurantId, items, group, onOpenMember, onMessage}:
   if (assigning) return <div>
     <button type="button" className="btn secondary mb-4" onClick={() => {setAssigning(false); setPicked(null);}}><ArrowLeft size={16} aria-hidden="true" />Training</button>
     <AssignDishes key={round} items={items} practiceIds={new Set()} quizzedIds={oldIds} scores={new Map()} assignedIds={new Set()} busy={false} group={group}
-      newLabel="New on the menu" start={items.length > oldIds.size ? "new" : "all"} onAssign={async () => {}} onNext={ids => setPicked(ids)} />
-    {picked && <WhoSheet restaurantId={restaurantId} ids={picked} names={picked.map(id => items.find(i => i.id === id)?.name ?? "").filter(Boolean)} onClose={() => setPicked(null)}
+      newLabel="New on the menu" start={items.length > oldIds.size ? "new" : "all"} pages={study.pages} onAssign={async () => {}} onNext={(ids, pages) => setPicked({ids, pages})} />
+    {picked && <WhoSheet restaurantId={restaurantId} ids={picked.ids} pages={picked.pages} names={[...picked.ids.map(id => items.find(i => i.id === id)?.name ?? ""), ...picked.pages.sops.map(id => study.pages.standard.find(p => p.id === id)?.name ?? ""), ...picked.pages.stories.map(id => study.pages.story.find(p => p.id === id)?.name ?? "")].filter(Boolean)} onClose={() => setPicked(null)}
       onDone={text => {setPicked(null); setAssigning(false); setRound(n => n + 1); onMessage(text); void load();}} />}
   </div>;
 
@@ -72,7 +74,7 @@ export function TeamStudy({restaurantId, items, group, onOpenMember, onMessage}:
 }
 
 // Who studies these dishes: positions, people by name, or everyone. Then the due date and note, and one button.
-function WhoSheet({restaurantId, ids, names, onClose, onDone}: {restaurantId: string; ids: string[]; names: string[]; onClose: () => void; onDone: (text: string) => void}) {
+function WhoSheet({restaurantId, ids, pages, names, onClose, onDone}: {restaurantId: string; ids: string[]; pages: PickedPages; names: string[]; onClose: () => void; onDone: (text: string) => void}) {
   const [team, setTeam] = useState<Person[] | null>(null);
   const [who, setWho] = useState<Who>("positions");
   const [roles, setRoles] = useState<string[]>([]);
@@ -104,7 +106,7 @@ function WhoSheet({restaurantId, ids, names, onClose, onDone}: {restaurantId: st
   async function assign() {
     if (!supabase || !targets.length) return;
     setBusy(true); setError("");
-    const r = await supabase.rpc("assign_study_many", {rid: restaurantId, learner_ids: targets, mids: ids, sop_ids: [], story_ids: [], note: note.trim(), due: due || null});
+    const r = await supabase.rpc("assign_study_many", {rid: restaurantId, learner_ids: targets, mids: ids, sop_ids: pages.sops, story_ids: pages.stories, note: note.trim(), due: due || null});
     setBusy(false);
     if (r.error) { setError(/assign_study_many|PGRST202|42883/.test(r.error.message) ? "Assigning to many people needs database update 087." : r.error.message); return; }
     const got = ((r.data ?? []) as {user_id: string; added: number}[]).filter(x => x.added > 0);
@@ -119,7 +121,7 @@ function WhoSheet({restaurantId, ids, names, onClose, onDone}: {restaurantId: st
   return <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="ts-title">
     <div className="panel ms-sheet ts-sheet">
       <div className="ms-sheet-head">
-        <span className="min-w-0 flex-1"><h2 id="ts-title">{ids.length === 1 ? "Who studies this dish?" : `Who studies these ${ids.length} dishes?`}</h2><small data-no-translate>{shortList}</small></span>
+        <span className="min-w-0 flex-1"><h2 id="ts-title">{pages.sops.length + pages.stories.length ? `Who studies these ${names.length}?` : ids.length === 1 ? "Who studies this dish?" : `Who studies these ${ids.length} dishes?`}</h2><small data-no-translate>{shortList}</small></span>
         <button type="button" className="ms-x" aria-label="Close" onClick={onClose}><X size={18} /></button>
       </div>
       {!team ? <p className="muted" role="status">{error || "Loading the team…"}</p> : <>
@@ -144,7 +146,7 @@ function WhoSheet({restaurantId, ids, names, onClose, onDone}: {restaurantId: st
           <button type="button" className="btn" disabled={busy || !targets.length} onClick={() => void assign()}>{busy ? "Assigning…" : targets.length === 1 ? "Assign to 1 person" : `Assign to ${targets.length} people`}</button>
           <button type="button" className="btn secondary" disabled={busy} onClick={onClose}>Cancel</button>
         </div>
-        <p className="muted text-xs">Each person gets one notification. Anyone who already passed a dish on its current quiz is skipped for it.</p>
+        <p className="muted text-xs">{pages.sops.length + pages.stories.length ? "Each person gets one notification. Anyone who already passed a dish on its current quiz, or read a page since it changed, is skipped for it." : "Each person gets one notification. Anyone who already passed a dish on its current quiz is skipped for it."}</p>
       </>}
     </div>
   </div>;
