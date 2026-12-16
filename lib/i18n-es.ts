@@ -1074,6 +1074,20 @@ const NEXT_ES: Record<string, string> = {"Waiting for your manager to approve it
 // "Sat, Dec 19 · 5p–11p" → "sáb, 19 dic · 5p–11p", inside longer sentences (shift changes, Dec 16).
 const esDate = (text: string) => text.replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, d => DAYS_SHORT[d] ?? d).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g, (_, mo: string, d: string) => `${d} ${MONTHS[mo]}`);
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Standards and Our story in assigned study (087).
+  [/^(Menu|Standards|Our story) · (\d+)$/, m => `${({Menu: "Menú", Standards: "Estándares", "Our story": "Nuestra historia"} as Record<string, string>)[m[1]]} · ${m[2]}`],
+  [/^(\d+) selected$/, m => `${m[1]} ${m[1] === "1" ? "seleccionado" : "seleccionados"}`],
+  [/^Assign (\d+) to this person\?$/, m => `¿Asignar ${m[1]} a esta persona?`],
+  [/^Who studies these (\d+)\?$/, m => `¿Quién estudia estos ${m[1]}?`],
+  [/^(Standard|Our story)((?: · .+)?)$/, m => [m[1] === "Standard" ? "Estándar" : "Nuestra historia", ...m[2].split(" · ").slice(1).map(part => {
+    const read = part.match(/^Read (\w+)$/), due = part.match(/^([Dd])ue (.+)$/);
+    return part === "Not read yet" ? "Sin leer" : read ? `Leído el ${esDate(read[1])}` : due ? `${due[1] === "D" ? "Para" : "para"} el ${esDate(due[2])}` : part;
+  })].join(" · ")],
+  [/^(Read|Not read|Already read|Changed since|You finished everything your manager asked for\.|Everything else|What to study|Each person gets one notification\. Anyone who already passed a dish on its current quiz, or read a page since it changed, is skipped for it\.)$/, m => ({
+    "Read": "Leer", "Not read": "Sin leer", "Already read": "Ya leído", "Changed since": "Cambió desde entonces", "You finished everything your manager asked for.": "Terminaste todo lo que te pidió tu manager.",
+    "Everything else": "Todo lo demás", "What to study": "Qué estudiar",
+    "Each person gets one notification. Anyone who already passed a dish on its current quiz, or read a page since it changed, is skipped for it.": "Cada persona recibe una notificación. A quien ya aprobó un plato con su quiz actual, o leyó una página desde que cambió, no se le asigna.",
+  } as Record<string, string>)[m[1]]],
   // Assigned study for the team (087).
   [/^(\d+) of (\d+) done · (\d+) overdue$/, m => `${m[1]} de ${m[2]} hechos · ${m[3]} ${m[3] === "1" ? "atrasado" : "atrasados"}`],
   [/^(\d+) of (\d+) · (\d+) overdue$/, m => `${m[1]} de ${m[2]} · ${m[3]} ${m[3] === "1" ? "atrasado" : "atrasados"}`],

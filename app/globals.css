@@ -5545,3 +5545,6 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .ts-people .ad-check:checked + .ad-box { background:var(--c-heat); border-color:var(--c-heat); }
 :root:root:root:root:root:root:root .ts-people .ad-tag { flex:none; display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:600; white-space:nowrap; background:var(--c-surface-hover); color:var(--c-muted); }
 :root:root:root:root:root:root:root .assign-dishes .ad-line > .btn:only-of-type { margin-left:auto; }
+
+/* Assign study: Menu / Standards / Our story tabs (087). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .assign-dishes .ad-tabs { margin:0; }

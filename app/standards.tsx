@@ -30,12 +30,15 @@ function since(when: string) {
   return `Updated ${years} year${years === 1 ? "" : "s"} ago`;
 }
 
-export function Standards({restaurantId, canEdit, restaurantName}: {restaurantId: string; canEdit: boolean; restaurantName: string}) {
+export function Standards({openId = "", restaurantId, canEdit, restaurantName}: {openId?: string; restaurantId: string; canEdit: boolean; restaurantName: string}) {
   const [rows, setRows] = useState<Sop[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [form, setForm] = useState<{row?: Sop} | null>(null);
-  const [reading, setReading] = useState("");
+  // Opened from an assigned reading (087): straight to that page.
+  const [reading, setReading] = useState(openId);
+  // Opening a page that was assigned to you marks it read; nothing happens for one that wasn't.
+  useEffect(() => { if (reading && supabase) void supabase.rpc("mark_reading_read", {rid: restaurantId, page_kind: "standard", page: reading}).then(() => {}); }, [reading, restaurantId]);
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("");
   // The section box stays shut unless this standard is going somewhere new.

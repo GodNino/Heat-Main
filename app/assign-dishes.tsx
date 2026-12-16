@@ -11,6 +11,10 @@ import { categoryOf, contentTypeOf } from "@/lib/categories";
 
 export type DishGroup = {key: string; heading: string; items: MenuItem[]};
 export type DishScore = {text: string; tone: "changed" | "practice" | "passed"};
+// Standards and Our story topics can be assigned too (087): read once they're opened.
+export type StudyPage = {id: string; name: string; section: string; tag?: DishScore; given?: boolean};
+export type PickedPages = {sops: string[]; stories: string[]};
+type Tab = "menu" | "standard" | "story";
 // A section chip (Ceviches, Brasa…) shows only that section; its key is the library and the section name.
 type Show = "practice" | "new" | "all" | `section:${string}`;
 // Past this many dishes at once, Assign asks once more, so a stray "Select all" cannot flood someone's phone.
@@ -18,7 +22,7 @@ const CONFIRM_FROM = 8;
 
 const dishKey = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedIds, busy, group, onAssign, onNext, newLabel = "New", start = "practice"}: {
+export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedIds, busy, group, onAssign, onNext, newLabel = "New", start = "practice", pages}: {
   items: MenuItem[];
   practiceIds: ReadonlySet<string>;
   quizzedIds: ReadonlySet<string>;
@@ -26,10 +30,12 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   assignedIds: ReadonlySet<string>;
   busy: boolean;
   group: (list: MenuItem[]) => DishGroup[];
-  onAssign: (ids: string[], note: string, due: string) => Promise<void>;
+  onAssign: (ids: string[], note: string, due: string, pages: PickedPages) => Promise<void>;
   // For the whole team (Dashboard › Training): the bar's button goes on to choosing who, and the due date
   // and note are asked there instead.
-  onNext?: (ids: string[]) => void;
+  onNext?: (ids: string[], pages: PickedPages) => void;
+  // Standards and Our story, for their own tabs; left out, only the menu shows.
+  pages?: {standard: StudyPage[]; story: StudyPage[]};
   newLabel?: string;
   start?: Show;
 }) {
@@ -40,6 +46,8 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   const [note, setNote] = useState("");
   const [due, setDue] = useState("");
   const [sure, setSure] = useState(false);
+  const [tab, setTab] = useState<Tab>("menu");
+  const [pickedPages, setPickedPages] = useState<ReadonlySet<string>>(new Set());
   const newCount = items.filter(item => !quizzedIds.has(item.id)).length;
   const practiceCount = items.filter(item => practiceIds.has(item.id)).length;
   const needle = dishKey(search);
@@ -58,7 +66,14 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   const open = shown.filter(item => !assignedIds.has(item.id));
   const allPicked = open.length > 0 && open.every(item => picked.has(item.id));
   const chips: [Show, string][] = [...(onNext ? [] : [["practice", `To review · ${practiceCount}`]] as [Show, string][]), ["new", `${newLabel} · ${newCount}`], ["all", "All"]];
-  const count = picked.size;
+  const pagePicks = (): PickedPages => ({sops: [...pickedPages].filter(k => k.startsWith("standard:")).map(k => k.slice(9)), stories: [...pickedPages].filter(k => k.startsWith("story:")).map(k => k.slice(6))});
+  const count = picked.size + pickedPages.size;
+  // "3 dishes selected", or "4 selected" once standards or story topics are in.
+  const countText = pickedPages.size ? `${count} selected` : count === 1 ? "1 dish selected" : `${count} dishes selected`;
+  function togglePage(key: string) {
+    setSure(false);
+    setPickedPages(current => {const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next;});
+  }
   function toggle(id: string) {
     setSure(false);
     setPicked(current => {const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next;});
@@ -76,8 +91,8 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   }
   async function give() {
     setSure(false);
-    await onAssign([...picked], note, due);
-    setPicked(new Set()); setNote(""); setDue(""); setExtras(false);
+    await onAssign([...picked], note, due, pagePicks());
+    setPicked(new Set()); setPickedPages(new Set()); setNote(""); setDue(""); setExtras(false);
   }
   const tag = (item: MenuItem) => {
     if (assignedIds.has(item.id)) return <span className="ad-tag assigned">Assigned</span>;
@@ -87,6 +102,13 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   };
   return <section className="panel assign-dishes" aria-label="Assign study">
     <h2 className="assign-dishes-title">Assign study</h2>
+    {pages && (pages.standard.length > 0 || pages.story.length > 0) && <div className="category-tabs ad-tabs" role="group" aria-label="What to study">
+      {([["menu", "Menu"], ...(pages.standard.length ? [["standard", "Standards"]] : []), ...(pages.story.length ? [["story", "Our story"]] : [])] as [Tab, string][]).map(([key, text]) => {
+        const n = key === "menu" ? picked.size : [...pickedPages].filter(k => k.startsWith(`${key}:`)).length;
+        return <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{n ? `${text} · ${n}` : text}</button>;
+      })}
+    </div>}
+    {tab !== "menu" && pages ? <PageList list={pages[tab]} kind={tab} picked={pickedPages} busy={busy} onToggle={togglePage} /> : <>
     <div className="dish-picker-field">
       <Search size={18} aria-hidden="true" className="dish-picker-lens" />
       <input type="search" autoComplete="off" aria-label="Search menu items to assign" placeholder="Search dishes" value={search} style={{paddingLeft: 44}} onChange={event => setSearch(event.target.value)} onKeyDown={event => {if (event.key === "Enter") event.preventDefault();}} />
@@ -116,6 +138,7 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
         </li>;
       })}</ul>
     </div>)}</div> : <p className="muted assign-dishes-empty">{needle ? `No dish called “${search.trim()}”.` : show === "new" ? "Every menu item has a completed quiz." : show === "practice" ? "Nothing needs practice." : "No dishes on this menu yet."}</p>}
+    </>}
     <div className={`ad-bar${count ? " on" : ""}`}>
       {count > 0 && extras && <div className="ad-extras">
         <label>Due date (optional)<input type="date" value={due} onChange={event => setDue(event.target.value)} /></label>
@@ -123,20 +146,37 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
       </div>}
       {onNext ? !count ? <p className="muted ad-hint">Tick the dishes your team should study.</p>
         : <div className="ad-line">
-          <span className="ad-count"><b>{count === 1 ? "1 dish selected" : `${count} dishes selected`}</b><small>Choose who next</small></span>
-          <button type="button" className="btn" disabled={busy} onClick={() => onNext([...picked])}>Next: who?</button>
+          <span className="ad-count"><b>{countText}</b><small>Choose who next</small></span>
+          <button type="button" className="btn" disabled={busy} onClick={() => onNext([...picked], pagePicks())}>Next: who?</button>
         </div>
       : !count ? <p className="muted ad-hint">Tick the dishes you want this person to study.</p>
         : sure ? <div className="ad-line">
-          <span className="ad-count">{`Assign ${count} dishes to this person?`}</span>
+          <span className="ad-count">{pickedPages.size ? `Assign ${count} to this person?` : `Assign ${count} dishes to this person?`}</span>
           <button type="button" className="btn secondary" disabled={busy} onClick={() => setSure(false)}>Cancel</button>
           <button type="button" className="btn" disabled={busy} onClick={() => void give()}>Yes, assign</button>
         </div>
         : <div className="ad-line">
-          <span className="ad-count"><b>{count === 1 ? "1 dish selected" : `${count} dishes selected`}</b>{(due || note) && <small>{[due && `Due ${new Date(`${due}T12:00:00`).toLocaleDateString(undefined, {month: "short", day: "numeric"})}`, note && "Note added"].filter(Boolean).join(" · ")}</small>}</span>
+          <span className="ad-count"><b>{countText}</b>{(due || note) && <small>{[due && `Due ${new Date(`${due}T12:00:00`).toLocaleDateString(undefined, {month: "short", day: "numeric"})}`, note && "Note added"].filter(Boolean).join(" · ")}</small>}</span>
           <button type="button" className="btn secondary" aria-expanded={extras} onClick={() => setExtras(!extras)}>Due date · note</button>
           <button type="button" className="btn" disabled={busy} onClick={() => count >= CONFIRM_FROM ? setSure(true) : void give()}>{`Assign ${count}`}</button>
         </div>}
     </div>
   </section>;
+}
+
+// One tab of Standards or Our story: by section, a box each, and a tag (Read / Not read / Assigned).
+function PageList({list, kind, picked, busy, onToggle}: {list: StudyPage[]; kind: Tab; picked: ReadonlySet<string>; busy: boolean; onToggle: (key: string) => void}) {
+  const sections = [...new Set(list.map(p => p.section.trim()))];
+  return <div className="assign-dishes-list">{sections.map(name => <div key={name || "-"}>
+    <div className="ad-head"><p className="eyebrow muted">{name || (kind === "standard" ? "Everything else" : "Our story")}</p></div>
+    <ul>{list.filter(p => p.section.trim() === name).map(p => {
+      const key = `${kind}:${p.id}`, on = picked.has(key);
+      return <li key={p.id}><label className={`ad-row${p.given ? " given" : ""}`}>
+        <input type="checkbox" className="ad-check" checked={on} disabled={busy || p.given} onChange={() => onToggle(key)} aria-label={p.given ? `${p.name}, already assigned` : `Assign ${p.name}`} />
+        <span className="ad-box" aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span>
+        <b>{p.name}</b>
+        {p.given ? <span className="ad-tag assigned">Assigned</span> : p.tag ? <span className={`ad-tag ${p.tag.tone}`}>{p.tag.text}</span> : null}
+      </label></li>;
+    })}</ul>
+  </div>)}</div>;
 }
