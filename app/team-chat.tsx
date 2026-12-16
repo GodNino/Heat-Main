@@ -345,6 +345,28 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
     </section>;
   };
 
+  // On a phone, an open chat fills the space under the top bar and the page behind it can't move (Gaby, Dec 16:
+  // the whole page slid and bounced). It follows the visible screen, so the message box sits on the keyboard.
+  const opened = !!(open || picking || editing);
+  useEffect(() => {
+    const root = document.documentElement, vv = window.visualViewport;
+    if (!opened || !window.matchMedia("(max-width: 760px)").matches) return;
+    const fit = () => {
+      const offset = vv?.offsetTop ?? 0, visible = vv?.height ?? window.innerHeight;
+      const head = document.querySelector(".app-header")?.getBoundingClientRect().bottom ?? 0;
+      const top = Math.max(head, offset, 0);
+      root.style.setProperty("--tc-top", `${top}px`);
+      root.style.setProperty("--tc-height", `${Math.max(240, offset + visible - top)}px`);
+    };
+    fit();
+    root.classList.add("tc-phone-open");
+    vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit); window.addEventListener("resize", fit);
+    return () => {
+      vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); window.removeEventListener("resize", fit);
+      root.classList.remove("tc-phone-open"); root.style.removeProperty("--tc-top"); root.style.removeProperty("--tc-height");
+    };
+  }, [opened]);
+
   const rank = (ch: string) => { const i = ORDER.indexOf(ch); return i < 0 ? ORDER.length : i; };
   const groups = overview.filter(o => !o.channel.startsWith("dm:")).sort((a, b) => rank(a.channel) - rank(b.channel) || title(a.channel).localeCompare(title(b.channel)));
   const dms = overview.filter(o => o.channel.startsWith("dm:")).sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? ""));
