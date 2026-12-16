@@ -7,6 +7,7 @@
 // Vercel; until then it answers {configured: false} and nothing is sent.
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
+import { sendPush } from "@/lib/push-send";
 import { studyDueMessage } from "@/lib/push-messages";
 import { dayIn, isDone, type Assignment, type Attempt } from "@/lib/study-due";
 
@@ -60,13 +61,9 @@ export async function GET(request: Request) {
     const place = (places.data ?? []).find(p => p.id === list[0].restaurant_id)?.name ?? "HEAT";
     const dishes = list.map(r => itemOf(r.menu_item_id)?.name ?? "").filter(Boolean);
     return (devices.data ?? []).filter(d => d.user_id === list[0].user_id).map(async device => {
-      try {
-        await webpush.sendNotification({endpoint: device.endpoint, keys: {p256dh: device.p256dh, auth: device.auth}}, JSON.stringify(studyDueMessage(device.lang, place, dishes)), {TTL: 12 * 3600});
-        sent++;
-      } catch (error) {
-        const status = (error as {statusCode?: number}).statusCode;
-        if (status === 404 || status === 410) gone.push(device.id);
-      }
+      const result = await sendPush(device, studyDueMessage(device.lang, place, dishes), 12 * 3600);
+      if (result.ok) sent++;
+      else if (result.gone) gone.push(device.id);
     });
   }));
   if (gone.length) await db.from("push_subscriptions").delete().in("id", gone);
