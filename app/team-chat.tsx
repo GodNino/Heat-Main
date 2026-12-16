@@ -7,7 +7,7 @@
 //     messages; pinned ones stay past the 30 days after which messages go.
 // New messages arrive live (Realtime) and, as a fallback, every 20 seconds.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowUp, Check, ImageIcon, MessageSquare, Mic, Pencil, Pin, Plus, Search, Square, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Check, Download, ImageIcon, MessageSquare, Mic, Pencil, Pin, Plus, Search, Square, Trash2, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { shrinkPhoto } from "./photos";
 import { notify } from "./notifications";
@@ -90,6 +90,22 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
   }, [newOpen]);
   // The photo open full screen, if any.
   const [viewing, setViewing] = useState<{url: string; caption: string} | null>(null);
+  const [saving, setSaving] = useState(false);
+  // Save photo: on a phone, the share sheet (Save Image puts it in Photos); elsewhere, a download (Gaby, Dec 16).
+  async function savePhoto(url: string) {
+    setSaving(true);
+    try {
+      const blob = await (await fetch(url)).blob();
+      const name = `heat-photo-${new Date().toISOString().slice(0, 10)}.${blob.type.includes("png") ? "png" : "jpg"}`;
+      const file = new File([blob], name, {type: blob.type || "image/jpeg"});
+      if (navigator.canShare?.({files: [file]})) { await navigator.share({files: [file]}).catch(() => undefined); return; }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file); link.download = name;
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    } catch { setError("Couldn't save the photo. Try again."); }
+    finally { setSaving(false); }
+  }
   useEffect(() => {
     if (!viewing) return;
     const close = (e: KeyboardEvent) => { if (e.key === "Escape") setViewing(null); };
@@ -474,6 +490,7 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
       <button type="button" className="tc-viewer-close" aria-label="Close the photo" autoFocus onClick={() => setViewing(null)}><X size={20} /></button>
       <img src={viewing.url} alt={viewing.caption || "Photo"} onClick={e => e.stopPropagation()} />
       {viewing.caption && <p className="tc-viewer-caption" data-no-translate onClick={e => e.stopPropagation()}>{viewing.caption}</p>}
+      <button type="button" className="btn secondary tc-viewer-save" disabled={saving} onClick={e => { e.stopPropagation(); void savePhoto(viewing.url); }}><Download size={14} aria-hidden="true" />{saving ? "Saving…" : "Save photo"}</button>
     </div>}
   </section>;
 }
