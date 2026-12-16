@@ -5317,3 +5317,14 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .avail-list li.avail-confirm { flex-wrap:wrap; padding:14px; background:var(--c-surface-hover); }
 :root:root:root:root:root:root:root .avail-confirm p { flex:1 1 100%; margin:0; }
 :root:root:root:root:root:root:root .avail-actions { display:flex; gap:8px; }
+/* ===== Chat: one line around the message box while typing. The text field inside it drew its own dark ring on top of
+   the box's cobalt line (an input focus rule further up adds it; the #tc-draft line outranks it). The field now draws
+   none, and only the box shows the cobalt line. To undo, revert the
+   commit that added this block. ===== */
+:root:root:root:root:root:root:root .tc-box .tc-input,
+:root:root:root:root:root:root:root .tc-box .tc-input:focus,
+:root:root:root:root:root:root:root .tc-box .tc-input:focus-visible,
+:root:root:root:root:root:root:root .tc-box #tc-draft:focus-visible { outline:none; border:0; border-color:transparent; box-shadow:none; background:transparent; }
+/* ===== Chat: the photo icon sat higher than the text, because every label gets an 8px bottom margin. The photo
+   button in the message box is a label, so it gets no margin. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .tc-box .tc-icon { margin:0; }
