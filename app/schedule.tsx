@@ -91,7 +91,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
     {tab === "requests" && canManage && <ChangeRequests changes={changes} reload={reloadChanges} setMessage={setMessage} />}
     {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} />}
-    {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} />}
+    {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
     {tab === "timeoff" && (canManage ? <><div className="mb-8"><TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} manager /></div><TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} access={access} settings={settings} /></> : <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} />)}
     </>}
   </section>;
@@ -1309,10 +1309,12 @@ export function MyWeek({restaurantId, userId, onOpen}: {restaurantId: string; us
 }
 
 // ── Availability ─────────────────────────────────────────────────────────────────────────────
-function Availability({restaurantId, userId}: {restaurantId: string; userId: string}) {
+function Availability({restaurantId, userId, setMessage}: {restaurantId: string; userId: string; setMessage: (text: string) => void}) {
   const [blocks, setBlocks] = useState<Unavailability[] | null>(null);
   const [weekday, setWeekday] = useState(1);
-  const [allDay, setAllDay] = useState(true);
+  // Hours come first; All day is the option (Gaby, Dec 16).
+  const [allDay, setAllDay] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [from, setFrom] = useState("09:00");
   const [to, setTo] = useState("16:00");
   const [error, setError] = useState("");
@@ -1325,32 +1327,44 @@ function Availability({restaurantId, userId}: {restaurantId: string; userId: str
     event.preventDefault(); setError("");
     if (!allDay && to <= from) return setError("The end time must be after the start.");
     const {error} = await supabase!.from("schedule_unavailability").insert({restaurant_id: restaurantId, weekday, starts: allDay ? null : from, ends: allDay ? null : to});
-    if (error) setError(error.message); else await load();
+    if (error) setError(error.message); else { await load(); setMessage("Availability updated"); }
   }
   async function remove(id: string) {
     const {error} = await supabase!.from("schedule_unavailability").delete().eq("id", id);
-    if (error) setError(error.message); else await load();
+    setRemoving(null);
+    if (error) setError(error.message); else { await load(); setMessage("Availability updated"); }
   }
+  const when = (block: Unavailability) => block.starts && block.ends ? `${timeText(block.starts.slice(0, 5))} – ${timeText(block.ends.slice(0, 5))}` : "All day";
   const order = [1, 2, 3, 4, 5, 6, 0];
   return <div className="panel dash-panel max-w-2xl">
     <SectionInfo heading="When you can't work">Every week, the same. Your manager sees it while building the schedule. For a one-off day, ask for time off instead.</SectionInfo>
     {error && <p role="alert" className="notice bad mt-3">{error}</p>}
-    {blocks && (blocks.length ? <ul className="report-recipients">{[...blocks].sort((a, b) => order.indexOf(a.weekday) - order.indexOf(b.weekday)).map(block => <li key={block.id}>
-      <span className="min-w-0 flex-1">{WEEKDAYS[block.weekday]}{" · "}{block.starts && block.ends ? `${block.starts.slice(0, 5)}–${block.ends.slice(0, 5)}` : "All day"}</span>
-      <button type="button" className="muted" aria-label={`Remove ${WEEKDAYS[block.weekday]}`} onClick={() => void remove(block.id)}><X size={16} /></button>
-    </li>)}</ul> : <p className="muted mt-3 text-sm">You're available every day.</p>)}
+    {blocks && (blocks.length ? <ul className="avail-list">{[...blocks].sort((a, b) => order.indexOf(a.weekday) - order.indexOf(b.weekday)).map(block => removing === block.id
+      ? <li key={block.id} className="avail-confirm" role="alert">
+        <p>{`Remove ${WEEKDAYS[block.weekday]} · ${when(block)}? Your manager will see you as available again.`}</p>
+        <span className="avail-actions"><button type="button" className="btn secondary" onClick={() => setRemoving(null)}>Keep</button>
+          <button type="button" className="btn secondary card-admin-danger" onClick={() => void remove(block.id)}>Remove</button></span>
+      </li>
+      : <li key={block.id}>
+        <span className="avail-when"><b>{WEEKDAYS[block.weekday]}</b><small>{` · ${when(block)}`}</small></span>
+        <button type="button" className="btn secondary" aria-label={`Remove ${WEEKDAYS[block.weekday]}`} onClick={() => setRemoving(block.id)}>Remove</button>
+      </li>)}</ul> : <p className="muted mt-3 text-sm">You're available every day.</p>)}
     <form className="avail-form" onSubmit={add}>
       <div className="sched-pillfield" role="group" aria-labelledby="avail-day-label">
         <span id="avail-day-label" className="sched-label">Day</span>
         <div className="category-tabs">{order.map(d => <button key={d} type="button" aria-label={WEEKDAYS[d]} aria-pressed={weekday === d} onClick={() => setWeekday(d)}>{WEEKDAYS[d].slice(0, 3)}</button>)}</div>
       </div>
-      <div className="category-tabs" role="group" aria-label="Hours">
-        <button type="button" aria-pressed={allDay} onClick={() => setAllDay(value => !value)}>All day</button>
+      <div className="sched-pillfield" role="group" aria-labelledby="avail-hours-label">
+        <span id="avail-hours-label" className="sched-label">Hours you can't work</span>
+        <div className={`avail-times${allDay ? " avail-off" : ""}`} aria-disabled={allDay || undefined}>
+          <TimeStepper label="From" value={from} onChange={setFrom} />
+          <TimeStepper label="To" value={to} onChange={setTo} />
+        </div>
       </div>
-      {!allDay && <div className="avail-times">
-        <TimeStepper label="From" value={from} onChange={setFrom} />
-        <TimeStepper label="To" value={to} onChange={setTo} />
-      </div>}
+      <div className="sched-pillfield" role="group" aria-labelledby="avail-or-label">
+        <span id="avail-or-label" className="sched-label">Or</span>
+        <div className="category-tabs"><button type="button" aria-pressed={allDay} onClick={() => setAllDay(value => !value)}>All day</button></div>
+      </div>
       <div><button className="btn">Add</button></div>
     </form>
   </div>;

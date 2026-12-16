@@ -19,6 +19,7 @@ const PHRASES: Record<string, string> = {
   "Loading…": "Cargando…", "Saving…": "Guardando…", "Save": "Guardar", "Cancel": "Cancelar", "Delete": "Eliminar", "Edit": "Editar",
   "Remove": "Quitar", "Add": "Agregar", "Back": "Atrás", "Next": "Siguiente", "Finish": "Terminar", "Done": "Listo", "Open": "Abrir",
   "Close": "Cerrar", "Clear": "Borrar", "Refresh": "Actualizar", "Try again": "Intentar de nuevo", "Show": "Mostrar", "Hide": "Ocultar",
+  "Availability updated": "Disponibilidad actualizada", "Hours you can't work": "Horas en las que no puedes trabajar", "Or": "O",
   "Keep": "Conservar", "Undo": "Deshacer", "Dismiss": "Descartar", "Yes, delete": "Sí, eliminar", "Yes, remove": "Sí, quitar",
   "Please wait…": "Un momento…", "One moment…": "Un momento…", "Something went wrong. Please try again.": "Algo salió mal. Intenta de nuevo.",
   "That did not save. Please try again.": "No se guardó. Intenta de nuevo.", "What is this?": "¿Qué es esto?", "What is this screen for?": "¿Para qué es esta pantalla?",
@@ -1056,6 +1057,8 @@ const afterMeal = (meal: string) => ({lunch: "del almuerzo", brunch: "del brunch
 const TIME_RE = "(\\d{1,2}:\\d{2} [AP]M)";
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // My availability: the remove question (Dec 16).
+  [/^Remove (.+) · (.+)\? Your manager will see you as available again\.$/, m => { const day = translateCore(m[1]); const when = m[2] === "All day" ? "Todo el día" : m[2]; return day === null ? null as unknown as string : `¿Quitar ${day} · ${when}? Tu gerente te verá disponible otra vez.`; }],
   // Side work (Dec 14, 082): removed jobs and a job's own Due by time.
   [/^(.+) · by (\d{1,2}:\d{2})$/, m => { const head = translateCore(m[1]); return head === null ? null as unknown as string : `${head} · antes de las ${m[2]}`; }],
   // Shift report attachments (084).
