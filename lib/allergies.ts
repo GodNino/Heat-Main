@@ -129,3 +129,12 @@ export function assessAllergies(item: MenuItem, allergies: string[]): AllergyRes
   if (contact.length) return {status: 'cross-contact', reasons: contact.flatMap(check => check.reasons.map(reason => `${check.allergy}: ${reason}`))};
   return {status: 'no-match', reasons: [`No recorded match for any selected allergy (${allergies.join(', ')}). Confirm all selected allergies and preparation with the kitchen before offering.`]};
 }
+
+/**
+ * Which allergens in the one list above a note or an ingredient names ("Shellfish (CC)" → ["Shellfish"],
+ * "Snow crab" → ["Shellfish"]). Used to suggest where an allergen comes from (lib/allergen-sources.ts).
+ */
+export function allergensNamedIn(text: string): string[] {
+  const value = normalize(text);
+  return definitions.filter(([, pattern]) => pattern.test(value)).map(([name]) => name);
+}

@@ -53,6 +53,8 @@ import {
   X,
 } from "lucide-react";
 import { allergenBadge, serviceSummary, dishDescription, composeDishDescription } from "@/lib/menu-summary";
+import { AllergenList, AllergenSourcesEditor, IngredientsLine } from "./allergen-sources";
+import { madeWithout, readSources, writeSources, SOURCES_KEY, type AllergenSource } from "@/lib/allergen-sources";
 import { BoardView, EmployeeHome, SHIFT_STATUS_LABELS, shiftAge, type ShiftBoardEntry, type ShiftBoardResponse } from "./employee-home";
 import { QuizPanel, QuizEditor, RetakeRequests, RecentCompletions, CompletionDot, CompletionLine, LearningProgress, type Completion, type ProgressRow } from "./quiz";
 import { assessAllergies, assessAllergy, menuAllergies, type AllergyResult } from "@/lib/allergies";
@@ -143,6 +145,12 @@ function AllergyView({items, loading, refresh, shift, restaurantName, memory, on
     "unknown": {title: "Needs kitchen review", detail: "Information is incomplete. Do not recommend these items until the kitchen checks them.", color: "var(--c-warning)", mark: "?"},
   };
   const groups = (Object.keys(groupsByStatus) as AllergyResult["status"][]).map(status => ({status, ...groupsByStatus[status]}));
+  // "Can be made without" (allergen sources, Dec 2026): a dish the kitchen said can lose what carries the
+  // allergy, and that comes back clean from the same check once it's left off. It moves out of "Do not offer"
+  // into its own group, saying exactly what to leave off.
+  const withoutOf = new Map(results.filter(r => r.status === "avoid").map(r => [r.item.id, madeWithout(r.item, allergies)] as const).filter((pair): pair is readonly [string, string[]] => !!pair[1]));
+  const inGroup = (r: {item: MenuItem; status: AllergyResult["status"]}, status: AllergyResult["status"]) => r.status === status && !(status === "avoid" && withoutOf.has(r.item.id));
+  const withoutRows = results.filter(r => withoutOf.has(r.item.id));
   return <section>
     <ScreenHeader
       inlineAction
@@ -159,19 +167,27 @@ function AllergyView({items, loading, refresh, shift, restaurantName, memory, on
       {!allergies.length ? <p className="muted py-8">{`Choose one or more allergies above to see ${labelFor(contentType).item_many} results.`}</p> : <>
         <div className="my-7" aria-live="polite"><InfoRow info={`${results.filter(r => r.status === "avoid").length} do not offer · ${results.filter(r => r.status === "cross-contact").length} cross-contamination risk · ${results.filter(r => r.status === "unknown").length} need review · ${results.filter(r => r.status === "no-match").length} with no allergen found`}><h2 className="text-xl font-semibold">{`${allergies.join(" + ")} · ${results.length} ${labelFor(contentType).item_many} checked`}</h2></InfoRow></div>
         <label htmlFor="allergy-result-filter">Show results</label><select className="mb-7" id="allergy-result-filter" value={resultFilter} onChange={e => setResultFilter(e.target.value)}><option value="all">All results</option>{groups.map(g => <option key={g.status} value={g.status}>{g.title} ({results.filter(r=>r.status===g.status).length})</option>)}</select>
+        {!!withoutRows.length && (resultFilter === "all" || resultFilter === "avoid") && <section className="mb-9" aria-label="Can be made without">
+          <InfoRow info={`The ${checker} confirmed these can be made without what carries the allergy. Ask for it without, exactly as written, and confirm with the ${checker} when you order.`} className="mb-4"><h3 className="text-lg font-semibold as-without-title">{`Can be made without (${withoutRows.length})`}</h3></InfoRow>
+          <div className="menu-list grid items-start gap-2">{withoutRows.map(({item}) => <button type="button" key={item.id} className="panel compact-menu-row allergy-row is-without w-full text-left" onClick={() => onOpen(item)}>
+            {item.photo_url ? <img src={item.photo_url} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-lg object-cover"/> : <BookOpen size={24} className="muted shrink-0"/>}
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{item.name}</span><span className="muted mt-1 block text-xs uppercase tracking-wider">{categoryOf(item)}</span></span>
+            <span className="allergy-reason as-leave"><span>Leave off: </span><b data-no-translate>{withoutOf.get(item.id)!.join(", ")}</b></span>
+          </button>)}</div>
+        </section>}
         {groups.filter(g => resultFilter === "all" || resultFilter === g.status).map(group => <section className="mb-9" key={group.status} aria-label={group.title}>
-          <InfoRow info={group.detail} className="mb-4"><h3 className="text-lg font-semibold" style={{color:group.color}}>{group.title} ({results.filter(r=>r.status===group.status).length})</h3></InfoRow>
+          <InfoRow info={group.detail} className="mb-4"><h3 className="text-lg font-semibold" style={{color:group.color}}>{group.title} ({results.filter(r=>inGroup(r, group.status)).length})</h3></InfoRow>
           {/* Divided by the menu's own sections, in the menu's order, so a server finds the dish where it sits on the menu. */}
-          {[...new Set(results.filter(r=>r.status===group.status).map(r => categoryOf(r.item)))].map(section => <div key={section} className="allergy-section">
-          <p className="allergy-section-name"><span data-no-translate>{section}</span><span className="muted">{` · ${results.filter(r=>r.status===group.status && categoryOf(r.item)===section).length}`}</span></p>
-          <div className="menu-list grid items-start gap-2">{results.filter(r=>r.status===group.status && categoryOf(r.item)===section).map(({item,reasons}) => <button type="button" key={item.id} className={`panel compact-menu-row allergy-row is-${group.status} w-full text-left`} onClick={() => onOpen(item)}>
+          {[...new Set(results.filter(r=>inGroup(r, group.status)).map(r => categoryOf(r.item)))].map(section => <div key={section} className="allergy-section">
+          <p className="allergy-section-name"><span data-no-translate>{section}</span><span className="muted">{` · ${results.filter(r=>inGroup(r, group.status) && categoryOf(r.item)===section).length}`}</span></p>
+          <div className="menu-list grid items-start gap-2">{results.filter(r=>inGroup(r, group.status) && categoryOf(r.item)===section).map(({item,reasons}) => <button type="button" key={item.id} className={`panel compact-menu-row allergy-row is-${group.status} w-full text-left`} onClick={() => onOpen(item)}>
             {item.photo_url ? <img src={item.photo_url} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-lg object-cover"/> : <BookOpen size={24} className="muted shrink-0"/>}
             <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{item.name}</span><ShiftFlag entry={shift[item.id]} /><span className="muted mt-1 block text-xs uppercase tracking-wider">{categoryOf(item)}{summaryFor(item, cardRows) && ` · ${summaryFor(item, cardRows)}`}</span></span>
             <span className="menu-side"><span className="menu-badges" aria-label="Recorded allergen notes">{badgeCodes(item.allergens).slice(0,3).map((badge,index)=><span key={index} className={`menu-badge ${badge.cc?'cc':''}`} title={badge.text} aria-label={badge.text}>{badge.code}</span>)}{badgeCodes(item.allergens).length>3&&<span className="muted text-xs">+{badgeCodes(item.allergens).length-3}</span>}{!item.allergens.length&&<span className="menu-badge unknown" title="Allergen information not yet provided" aria-label="Allergen information not yet provided">?</span>}</span><span className={`allergy-mark is-${group.status}`} role="img" aria-label={group.title} title={group.title}>{group.mark}</span></span>
             {group.status !== "no-match" && !!reasons.length && <span className="allergy-reason">{reasons.map((reason,i) => <span key={i} className="block">{expandCrossContamination(reason)}</span>)}</span>}
           </button>)}</div>
           </div>)}
-          {!results.some(r=>r.status===group.status) && <p className="muted text-sm">No items in this group.</p>}
+          {!results.some(r=>inGroup(r, group.status)) && <p className="muted text-sm">No items in this group.</p>}
         </section>)}
       </>}
     </>}
@@ -708,7 +724,7 @@ export function DishCard({ item, score, shift }: { item: MenuItem; score?: Progr
         <ShiftFlag entry={shift} /><p className="muted mt-2 text-xs uppercase tracking-wide">{categoryOf(item)}{summary && ` · ${summary}`}</p>
         <p className="muted mt-3 whitespace-pre-line leading-relaxed">{intro}</p>
         <dl className="dish-facts">
-          <div><dt>Ingredients</dt><dd>{item.ingredients.join(", ")}{item.ingredients.length && !/[.!?]$/.test(item.ingredients.at(-1)!) ? "." : ""}</dd></div>
+          <div><dt>Ingredients</dt><dd><IngredientsLine item={item} /></dd></div>
           {entries.filter(entry => entry.field.id !== "spec").map(entry => <div key={entry.field.id}><dt>{entry.field.label}</dt><dd>{entry.value}</dd></div>)}
           {item.table_setting && !off.has("table_setting") && <div><dt>Table setting</dt><dd>{item.table_setting}</dd></div>}
           {observations && <div><dt>Observations</dt><dd className="dish-observation">{observations}</dd></div>}
@@ -721,7 +737,7 @@ export function DishCard({ item, score, shift }: { item: MenuItem; score?: Progr
         </details>}
         <section className="dish-allergens" aria-label="Allergen notes">
           <h3>Allergens</h3>
-          {item.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note)) ? <p className="mt-2 text-sm">No allergens recorded. The kitchen or bar checked this item. Confirm preparation before offering.</p> : item.allergens.length ? <ul>{item.allergens.map((note,i)=>{const badge=allergenBadge(note);return <li key={i} className={badge.cc?'cross-contact':''}><strong>{badge.code}</strong><span aria-hidden="true"> · </span>{badge.text}</li>;})}</ul> : <p className="mt-2 text-sm">Allergen information not yet provided. Manager review required.</p>}
+          {item.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note)) ? <p className="mt-2 text-sm">No allergens recorded. The kitchen or bar checked this item. Confirm preparation before offering.</p> : item.allergens.length ? <AllergenList item={item} /> : <p className="mt-2 text-sm">Allergen information not yet provided. Manager review required.</p>}
           {item.details?.reviewed_by && <p className="allergen-reviewed">Reviewed by {item.details.reviewed_by}{item.details.reviewed_on ? ` · ${new Date(`${item.details.reviewed_on}T12:00:00Z`).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"})}` : ""}</p>}
           <p className="dish-allergen-help">{`Confirm all guest allergies and preparation with the ${contentTypeOf(item) === "food" ? "kitchen" : "bar"}. Notes marked with ! indicate cross-contamination (CC).`}</p>
         </section>
@@ -770,6 +786,10 @@ function AddDish({
   // reads the form, not these -- so this can only ever show what is about to be saved, never change it.
   const [seeIngredients, setSeeIngredients] = useState(item?.ingredients.join(", ") ?? "");
   const [seeAllergens, setSeeAllergens] = useState(item?.allergens.map(expandCrossContamination).join(", ") ?? "");
+  // Where each allergen comes from (allergen-sources). Untouched, the dish keeps what it had; once a manager
+  // answers a block, every answered allergen is saved again with their name and today's date.
+  const storedSources = useMemo(() => readSources(item?.details), [item?.details]);
+  const [sourceList, setSourceList] = useState<AllergenSource[] | null>(null);
   const [seeNone, setSeeNone] = useState(item?.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note)) ?? false);
   // The dish as the Allergy check would see it, from what is in the boxes right now.
   const allergyPreview = useMemo(() => {
@@ -828,6 +848,18 @@ function AddDish({
         reviewed_on: new Date().toISOString().slice(0, 10),
       };
     }
+    // Only sources for allergens still on the dish are kept.
+    let sourcesToSave: Record<string, string> = {};
+    {
+      const keep = (list: AllergenSource[]) => list.filter(s => allergens.some(note => note.trim().toLowerCase() === s.note.trim().toLowerCase()));
+      let text = "";
+      if (sourceList) {
+        const who = await supabase.auth.getUser();
+        const by = String(who.data.user?.user_metadata?.display_name || who.data.user?.user_metadata?.full_name || who.data.user?.email || "Manager");
+        text = writeSources(keep(sourceList), by, new Date().toISOString().slice(0, 10));
+      } else text = writeSources(keep(storedSources.list), storedSources.by, storedSources.on);
+      if (text) sourcesToSave = {[SOURCES_KEY]: text};
+    }
     const name = String(form.get("name")).trim();
     const priceText = String(form.get("price") || "").trim();
     const fireText = String(form.get("fire-minutes") || "").trim();
@@ -885,7 +917,7 @@ function AddDish({
         content_type: formType,
         details: {...(cards.ready
           ? detailsToSave(formType, id => String(form.get(`detail-${id}`) || ""), item?.details, cards.rows)
-          : detailsFromForm(formType, id => String(form.get(`detail-${id}`) || ""))), ...review},
+          : detailsFromForm(formType, id => String(form.get(`detail-${id}`) || ""))), ...review, ...sourcesToSave},
       };
       if (item && !item.updated_at)
         throw new Error(
@@ -1015,6 +1047,7 @@ function AddDish({
             {!!notInNote.length && <p className="word-note mt-3">Your allergen note does not mention {notInNote.join(", ").toLowerCase()} — the ingredients do. HEAT warns about them either way, but the note is the line a server reads out loud.</p>}
             <p className="muted mt-3 text-xs">Nothing here is saved or changed for you. It is what the Allergy check will say about this item once you save it.</p>
           </section>}
+          {!seeNone && formType === "food" && <AllergenSourcesEditor notes={listFromText(seeAllergens)} ingredients={listFromText(seeIngredients)} description={item?.description ?? ""} initial={storedSources} onChange={setSourceList} />}
           <InfoRow className="mb-5" info="Your name and today’s date are recorded, and refresh every time you save with this ticked."><label className="check-row">
             <input type="checkbox" name="allergens-reviewed" defaultChecked={!!item?.details?.reviewed_by} />
             <span>Allergens reviewed by me as a chef or manager</span>
