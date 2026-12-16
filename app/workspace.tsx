@@ -54,7 +54,7 @@ import { allergenBadge, serviceSummary, dishDescription, composeDishDescription 
 import { AllergenList, AllergenSourcesEditor } from "./allergen-sources";
 import { madeWithout, readSources, writeSources, SOURCES_KEY, type AllergenSource } from "@/lib/allergen-sources";
 import { BoardView, EmployeeHome, SHIFT_STATUS_LABELS, shiftAge, type ShiftBoardEntry, type ShiftBoardResponse } from "./employee-home";
-import { QuizPanel, QuizEditor, RetakeRequests, RecentCompletions, CompletionDot, CompletionLine, LearningProgress, type Completion, type ProgressRow } from "./quiz";
+import { QuizPanel, QuizEditor, RetakeRequests, RecentCompletions, CompletionDot, CompletionLine, type Completion, type ProgressRow } from "./quiz";
 import { assessAllergies, assessAllergy, menuAllergies, type AllergyResult } from "@/lib/allergies";
 import { detailEntries, detailFields, detailsFromForm, timeLabel } from "@/lib/detail-fields";
 import { cardEntries, detailsToSave, hiddenCore, type CardFieldRow } from "@/lib/card-fields";
@@ -72,10 +72,11 @@ import { WordsManager } from "./words";
 import { Standards } from "./standards";
 import { Story } from "./story";
 import { Checklists } from "./checklists";
+import { MyProgressPage, ProgressSummary, daysUntil, dueDate } from "./my-progress";
 import { Tutor, TutorProgress } from "./tutor";
 import { Assistant } from "./assistant";
 import { Locations, setUpLibraries, type Organization } from "./locations";
-import { BrandDashboard, ManagerDashboard, MyActivity } from "./dashboards";
+import { BrandDashboard, ManagerDashboard } from "./dashboards";
 import { Tour, tourSeen, tourSteps } from "./tour";
 import { ShiftReports } from "./shift-report";
 import { LanguageSwitch, currentLang, setLang, useLang } from "./language";
@@ -1622,8 +1623,14 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
     return passed ? {done: true, label: `Done · ${score.correct}/${score.total}`, tag: "Done", tone: "passed"} : {done: false, label: `Needs practice · ${score.correct}/${score.total}`, tag: "Practice", tone: "practice"};
   };
   // Still to do first, finished at the bottom; due date order holds inside each group.
-  const assignmentRows = assignments.map(assignment => ({assignment, status: assignmentStatus(assignment)})).sort((a, b) => Number(a.status.done) - Number(b.status.done));
+  // Past its due day and not done: Overdue, in red (Dec 2026).
+  const withOverdue = (assignment: TeamAssignment) => {
+    const status = assignmentStatus(assignment);
+    return !status.done && assignment.due_on && daysUntil(assignment.due_on) < 0 ? {...status, tag: "Overdue", tone: "practice", overdue: true} : {...status, overdue: false};
+  };
+  const assignmentRows = assignments.map(assignment => ({assignment, status: withOverdue(assignment)})).sort((a, b) => Number(a.status.done) - Number(b.status.done) || Number(b.status.overdue) - Number(a.status.overdue));
   const assignmentsDone = assignmentRows.filter(row => row.status.done).length;
+  const assignmentsLate = assignmentRows.filter(row => row.status.overdue).length;
   // Dishes already handed over and not finished: the list shows "Assigned" instead of a button.
   const assignedIds = new Set(assignmentRows.filter(row => !row.status.done).map(row => row.assignment.menu_item_id));
   const scores = new Map(attempts.filter(row => row.total > 0).map(row => [row.menu_item_id, (row.needs_review ? {text: "Quiz changed", tone: "changed"} : {text: `${row.correct}/${row.total}`, tone: learningStatus(row) === "At target" ? "passed" : "practice"}) as DishScore] as const));
@@ -1671,7 +1678,7 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
         notify("study_assigned", restaurantId, member.user_id);
         await loadDetail();setMessage(ids.length === 1 ? "Study item assigned." : "Study items assigned.");
       })} />
-      {!!assignments.length && <details className="panel team-fold ad-assigned" style={{margin: "12px 0"}}><summary>{`Assigned · ${assignments.length}${assignmentsDone ? ` · ${assignmentsDone} done` : ""}`}</summary><div className="team-fold-body"><ul>{assignmentRows.map(({assignment, status}) => <li key={assignment.id}><div className="ad-assigned-text"><b>{assignment.item_name}</b><small>{status.label}{assignment.due_on ? ` · due ${new Date(`${assignment.due_on}T12:00:00`).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}` : ""}</small>{assignment.note && <small className="ad-note">{assignment.note}</small>}</div><span className={`ad-tag ${status.tone}`}>{status.tag}</span><button className="btn secondary" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
+      {!!assignments.length && <details className="panel team-fold ad-assigned" style={{margin: "12px 0"}}><summary>{`Assigned · ${assignments.length}${assignmentsDone ? ` · ${assignmentsDone} done` : ""}${assignmentsLate ? ` · ${assignmentsLate} overdue` : ""}`}</summary><div className="team-fold-body"><ul>{assignmentRows.map(({assignment, status}) => <li key={assignment.id}><div className="ad-assigned-text"><b>{assignment.item_name}</b><small>{status.label}{assignment.due_on ? ` · due ${dueDate(assignment.due_on)}` : ""}</small>{assignment.note && <small className="ad-note">{assignment.note}</small>}</div><span className={`ad-tag ${status.tone}`}>{status.tag}</span><button className="btn secondary" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
           if (!supabase) throw new Error("Please reconnect to your workspace.");
           const result = await supabase.rpc("remove_assignment", {assignment_id: assignment.id});
           if (result.error) throw new Error(result.error.message);
@@ -2506,7 +2513,7 @@ function Workspace({
               setMessage("Quiz saved. Your team sees the new questions, and their earlier results are marked for review.");
               window.scrollTo(0, 0);
             }} /> : <QuizPanel key={quizItem.id} item={quizItem} onClose={() => {setQuizItem(null);window.scrollTo(0,0);}} onMenu={() => {setQuizItem(null);setDetailItem(null);setView("library");setContentType(contentTypeOf(quizItem));window.scrollTo(0,0);}} onSaved={loadProgress} items={items} progress={quizProgress} restaurantId={restaurant?.id} onNext={next => {setQuizItem(null);setDetailItem(next);window.scrollTo(0,0);}}>
-              <LearningProgress items={items} progress={quizProgress} loading={progressLoading} error={progressError} onRetry={() => void loadProgress()} />
+              {!progressLoading && !progressError && <ProgressSummary items={items} progress={quizProgress} compact title="My progress" />}
             </QuizPanel>}</>
           ) : (adding || editing) && restaurant ? (
             <AddDish
@@ -2632,7 +2639,7 @@ function Workspace({
                       Copy link
                     </button>
                   </section>
-                )}</>}{(teamTab === "team" || viewingMember || teamOpenId) && <TeamWorkspace key={`${restaurant.id}-${teamReset}`} restaurantId={restaurant.id} restaurantName={restaurant.name} items={items} itemsLoading={itemsLoading} busy={busy} myAccess={isOwner ? ACCESS_AREAS.map(area => area.key) : access} meId={user.id} onViewing={setViewingMember} openMemberId={teamOpenId} onOpened={() => setTeamOpenId(null)} action={action} setMessage={setMessage} onOpenItem={item => {navigate("library", "All", contentTypeOf(item));openCard(item);}} />}</section> : <section><h1 className="text-2xl font-semibold">Team</h1><p className="muted mt-3">Employee invitations are managed by your restaurant manager.</p></section>) : view === "progress" || view === "review" ? <section><p className="eyebrow muted">Your learning</p><h1 className="mt-3 text-2xl font-semibold">My progress</h1>{!(itemsLoading||progressLoading)&&!progressError&&reviewItems.length>0&&<div className="mt-5"><SectionInfo heading={<>Needs review · {reviewItems.length}</>}>Quizzes below 80% or with updated questions. Your previous scores are saved. Study the details before your next attempt.</SectionInfo><div className="mt-3 space-y-2">{reviewItems.map(item=>{const score=quizProgress.find(p=>p.menu_item_id===item.id)!;return <button key={item.id} className="panel compact-menu-row w-full text-left" onClick={()=>{setView("review");setDetailItem(item);window.scrollTo(0,0);}}>{item.photo_url ? <img src={item.photo_url} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-lg object-cover"/> : <BookOpen size={24} className="muted shrink-0"/>}<span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{item.name}</span><span className="muted mt-1 block text-xs uppercase tracking-wider">{categoryOf(item)}{` · ${learningStatus(score)}`}</span></span><span className="quiz-chip review menu-badge cc shrink-0">{score.correct}/{score.total}</span></button>})}</div></div>}<LearningProgress items={items} progress={quizProgress} loading={itemsLoading||progressLoading} error={progressError} onRetry={()=>void loadProgress()}/>{restaurant&&!progressLoading&&!progressError&&<MyActivity key={restaurant.id} restaurantId={restaurant.id} items={items} progress={quizProgress}/>}{restaurant&&<TutorProgress key={`tutor-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} items={items} onOpen={item=>{setCameFrom({view: "progress", label: "My progress"});openCard(item);}} onTutor={()=>navigate("tutor")}/>}</section> : view === "tostudy" ? (() => {
+                )}</>}{(teamTab === "team" || viewingMember || teamOpenId) && <TeamWorkspace key={`${restaurant.id}-${teamReset}`} restaurantId={restaurant.id} restaurantName={restaurant.name} items={items} itemsLoading={itemsLoading} busy={busy} myAccess={isOwner ? ACCESS_AREAS.map(area => area.key) : access} meId={user.id} onViewing={setViewingMember} openMemberId={teamOpenId} onOpened={() => setTeamOpenId(null)} action={action} setMessage={setMessage} onOpenItem={item => {navigate("library", "All", contentTypeOf(item));openCard(item);}} />}</section> : <section><h1 className="text-2xl font-semibold">Team</h1><p className="muted mt-3">Employee invitations are managed by your restaurant manager.</p></section>) : view === "progress" || view === "review" ? <section><p className="eyebrow muted">Your learning</p><h1 className="mt-3 text-2xl font-semibold">My progress</h1><MyProgressPage restaurantId={restaurant?.id} items={items} progress={quizProgress} loading={itemsLoading||progressLoading} error={progressError} onRetry={()=>void loadProgress()} onOpen={item=>{setCameFrom({view: "progress", label: "My progress"});openCard(item);}} tutor={restaurant&&<TutorProgress key={`tutor-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} items={items} onOpen={item=>{setCameFrom({view: "progress", label: "My progress"});openCard(item);}} onTutor={()=>navigate("tutor")}/>}/></section> : view === "tostudy" ? (() => {
             const left = items.filter(item => !takenIds.has(item.id));
             const types = CONTENT_TYPES.filter(type => type !== "wine" || items.some(item => contentTypeOf(item) === "wine"));
             const typeNames: Record<ContentType, string> = { food: "Food", cocktails: "Cocktails", wine: "Wine & Sake" };

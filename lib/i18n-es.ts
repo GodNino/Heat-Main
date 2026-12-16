@@ -1074,6 +1074,16 @@ const NEXT_ES: Record<string, string> = {"Waiting for your manager to approve it
 // "Sat, Dec 19 · 5p–11p" → "sáb, 19 dic · 5p–11p", inside longer sentences (shift changes, Dec 16).
 const esDate = (text: string) => text.replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, d => DAYS_SHORT[d] ?? d).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g, (_, mo: string, d: string) => `${d} ${MONTHS[mo]}`);
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // My progress, simplified (Dec 2026).
+  [/^of (\d+) passed$/, m => `de ${m[1]} aprobados`],
+  [/^(To review|From your manager|Overdue|Tomorrow|By section|All passed|All done!|Quiz changed by your manager)$/, m => ({"To review": "Por repasar", "From your manager": "De tu manager", "Overdue": "Atrasado", "Tomorrow": "Mañana", "By section": "Por sección", "All passed": "Todo aprobado", "All done!": "¡Todo listo!", "Quiz changed by your manager": "Tu manager cambió el quiz"} as Record<string, string>)[m[1]]],
+  [/^(\d+) of (\d+) done · next due (.+)$/, m => `${m[1]} de ${m[2]} hechos · próximo para el ${esDate(m[3])}`],
+  [/^Due ((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), .+?)(?: · “(.+)”)?$/, m => `Para el ${esDate(m[1])}${m[2] ? ` · “${m[2]}”` : ""}`],
+  [/^All done · (\d+) of (\d+)$/, m => `Todo listo · ${m[1]} de ${m[2]}`],
+  [/^You finished the (?:(\d+) dishes|dish) your manager asked for\.$/, m => m[1] ? `Terminaste los ${m[1]} platos que te pidió tu manager.` : "Terminaste el plato que te pidió tu manager."],
+  [/^(\d+) to review · (\d+) not started$/, m => `${m[1]} por repasar · ${m[2]} sin empezar`],
+  [/^Assigned · (\d+)(?: · (\d+) done)? · (\d+) overdue$/, m => `Asignados · ${m[1]}${m[2] ? ` · ${m[2]} listos` : ""} · ${m[3]} ${m[3] === "1" ? "atrasado" : "atrasados"}`],
+  [/^· due (.+)$/, m => `· para el ${esDate(m[1])}`],
   // Shift change gaps (Dec 16).
   [/^(.+) · Too soon to change here$/, m => `${m[1]} · Muy pronto para cambiarlo aquí`],
   [/^(.+) asked to swap$/, m => `${m[1]} pidió un cambio`],

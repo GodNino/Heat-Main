@@ -1,0 +1,195 @@
+"use client";
+// My progress, in three words everywhere (Dec 2026): Passed (80% or more on the current quiz), To review
+// (below 80%, or the quiz changed since) and Not started. One page, top to bottom: the summary, what the
+// manager asked for (with due dates), what to review, and every section with a bar that opens to its dishes.
+// The Home card and the card after a quiz use the same summary.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { BookOpen, ChevronDown, ChevronRight } from "lucide-react";
+import type { MenuItem } from "@/lib/menu";
+import { contentTypeOf, CONTENT_TYPES, categoryOf, type ContentType } from "@/lib/categories";
+import { supabase } from "@/lib/supabase";
+import { useTaxonomy } from "./taxonomy";
+import type { ProgressRow } from "./quiz";
+
+export type StudyState = "passed" | "review" | "new";
+export function studyState(item: {id: string}, progress: readonly ProgressRow[]): StudyState {
+  const row = progress.find(p => p.menu_item_id === item.id);
+  if (!row || row.total <= 0) return "new";
+  return !row.needs_review && row.correct / row.total >= 0.8 ? "passed" : "review";
+}
+function countStates(items: readonly MenuItem[], progress: readonly ProgressRow[]) {
+  let passed = 0, review = 0;
+  for (const item of items) { const s = studyState(item, progress); if (s === "passed") passed++; else if (s === "review") review++; }
+  return {passed, review, fresh: items.length - passed - review, total: items.length};
+}
+const pct = (n: number, of: number) => of ? Math.min(100, Math.round(n / of * 100)) : 0;
+
+// A bar: cobalt for passed, light cobalt for to review.
+export function StudyBar({passed, review = 0, total, small}: {passed: number; review?: number; total: number; small?: boolean}) {
+  return <span className={`mp-bar${small ? " sm" : ""}`} aria-hidden="true"><i className="p" style={{width: `${pct(passed, total)}%`}} /><i className="r" style={{width: `${pct(review, total)}%`}} /></span>;
+}
+
+// "32 of 60 passed", one bar, and the three counts (or one line of them when compact).
+export function ProgressSummary({items, progress, compact, title, aside, footer}: {items: MenuItem[]; progress: ProgressRow[]; compact?: boolean; title?: ReactNode; aside?: ReactNode; footer?: ReactNode}) {
+  const c = countStates(items, progress);
+  return <section className="panel mp-card mp-summary" aria-label="My progress">
+    {title && <div className="mp-head"><h2>{title}</h2>{aside}</div>}
+    <p className="mp-big"><b>{c.passed}</b> <span>{`of ${c.total} passed`}</span></p>
+    <StudyBar passed={c.passed} review={c.review} total={c.total} />
+    {compact ? <p className="muted text-xs">{`${c.review} to review · ${c.fresh} not started`}</p>
+      : <div className="mp-counts">
+        <span><i className="p" />Passed<b>{c.passed}</b></span>
+        <span><i className="r" />To review<b>{c.review}</b></span>
+        <span><i />Not started<b>{c.fresh}</b></span>
+      </div>}
+    {footer}
+  </section>;
+}
+
+// ---- What the manager asked for ----
+export type MyAssignment = {id: string; menu_item_id: string; item_name: string; note: string; due_on: string | null; created_at: string};
+const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+export const dueDate = (due: string) => new Date(`${due}T12:00:00`).toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
+// Days from today to the due day: negative is overdue.
+export const daysUntil = (due: string) => Math.round((dayStart(new Date(`${due}T12:00:00`)) - dayStart(new Date())) / 86400000);
+// A pass only counts if it came after the dish was assigned, so a dish can be asked for again.
+export function assignmentDone(a: {menu_item_id: string; created_at: string}, progress: readonly ProgressRow[]) {
+  const row = progress.find(p => p.menu_item_id === a.menu_item_id);
+  return !!row && studyState({id: a.menu_item_id}, progress) === "passed" && new Date(row.created_at).getTime() >= new Date(a.created_at).getTime();
+}
+// Passed in the last week: still counted in "2 of 5 done", then it drops off.
+const doneLately = (a: MyAssignment, progress: readonly ProgressRow[]) => {
+  const row = progress.find(p => p.menu_item_id === a.menu_item_id);
+  return !!row && Date.now() - new Date(row.created_at).getTime() < 7 * 86400000;
+};
+export function DueTag({due, done}: {due: string | null; done?: boolean}) {
+  if (done) return <span className="mp-tag ok">Done</span>;
+  if (!due) return null;
+  const d = daysUntil(due);
+  return d < 0 ? <span className="mp-tag late">Overdue</span> : d === 0 ? <span className="mp-tag">Today</span> : d === 1 ? <span className="mp-tag">Tomorrow</span> : null;
+}
+
+function Photo({item}: {item?: MenuItem}) {
+  return item?.photo_url ? <img src={item.photo_url} alt="" loading="lazy" decoding="async" className="mp-photo" /> : <span className="mp-photo none"><BookOpen size={18} aria-hidden="true" /></span>;
+}
+
+// The employee's assigned dishes. On Home it's the card "Your manager asked you to study"; on My progress,
+// "From your manager". Passing the last one shows "All done!" once.
+export function AssignedStudy({restaurantId, items, progress, onOpen, page}: {restaurantId: string; items: MenuItem[]; progress: ProgressRow[]; onOpen: (item: MenuItem) => void; page?: boolean}) {
+  const [rows, setRows] = useState<MyAssignment[] | null>(null);
+  const [error, setError] = useState(false);
+  const [cheered, setCheered] = useState(true);
+  const seq = useRef(0);
+  const load = useCallback(async () => {
+    if (!supabase) return;
+    const n = ++seq.current;
+    const r = await supabase.rpc("my_assignments", {rid: restaurantId});
+    if (n !== seq.current) return;
+    if (r.error) { setError(true); return; }
+    setRows((r.data ?? []) as MyAssignment[]); setError(false);
+  }, [restaurantId]);
+  useEffect(() => {
+    void load();
+    const again = () => { if (document.visibilityState === "visible") void load(); };
+    const timer = window.setInterval(again, 60000);
+    document.addEventListener("visibilitychange", again);
+    return () => { seq.current++; window.clearInterval(timer); document.removeEventListener("visibilitychange", again); };
+  }, [load]);
+
+  const open = (rows ?? []).filter(a => !assignmentDone(a, progress));
+  const done = (rows ?? []).filter(a => assignmentDone(a, progress) && doneLately(a, progress));
+  const key = `heat-study-done-${restaurantId}-${done.map(a => a.id).sort().join(".")}`;
+  useEffect(() => { if (!done.length || open.length) return; try { setCheered(!!window.localStorage.getItem(key)); } catch { setCheered(true); } }, [key, open.length, done.length]);
+
+  if (error) return <section className="panel mp-card"><p role="alert">Your study assignments could not load.</p><button type="button" className="mt-3 underline" onClick={() => void load()}>Try again</button></section>;
+  if (!rows) return null;
+  const total = open.length + done.length;
+  if (!open.length) {
+    if (!done.length) return null;
+    // Everything asked for is passed: a short "All done!" once on Home; My progress just says so.
+    if (page) return <section className="panel mp-card"><div className="mp-head"><h2>From your manager</h2><span className="mp-tag ok">{`All done · ${total} of ${total}`}</span></div></section>;
+    if (cheered) return null;
+    return <section className="panel mp-card mp-done" aria-label="Study assignments">
+      <p className="mp-cheer" aria-hidden="true">🎉</p>
+      <h2>All done!</h2>
+      <p className="muted text-sm">{`You finished the ${total === 1 ? "dish" : `${total} dishes`} your manager asked for.`}</p>
+      <button type="button" className="btn secondary" onClick={() => { try { window.localStorage.setItem(key, "1"); } catch { /* private mode */ } setCheered(true); }}>Close</button>
+    </section>;
+  }
+  const next = open.map(a => a.due_on).filter((d): d is string => !!d).sort()[0];
+  // The one Study button goes on the first dish that isn't overdue (an overdue one shows its red tag).
+  const first = open.findIndex(a => !a.due_on || daysUntil(a.due_on) >= 0);
+  return <section className="panel mp-card" aria-label="Study assignments">
+    <div className="mp-head"><h2>{page ? "From your manager" : "Your manager asked you to study"}</h2></div>
+    <p className="muted text-xs">{[`${done.length} of ${total} done`, next ? `next due ${dueDate(next)}` : ""].filter(Boolean).join(" · ")}</p>
+    <StudyBar passed={done.length} total={total} small />
+    <ul className="mp-list">{open.map((a, i) => {
+      const item = items.find(x => x.id === a.menu_item_id);
+      const overdue = !!a.due_on && daysUntil(a.due_on) < 0;
+      return <li key={a.id}><button type="button" className="mp-row" disabled={!item} onClick={() => item && onOpen(item)}>
+        <Photo item={item} />
+        <span className="mp-text"><b>{a.item_name}</b>{(a.due_on || a.note) && <small>{[a.due_on ? `Due ${dueDate(a.due_on)}` : "", a.note ? `“${a.note}”` : ""].filter(Boolean).join(" · ")}</small>}</span>
+        {overdue ? <DueTag due={a.due_on} /> : i === first ? <span className={page ? "btn mp-go" : "btn secondary mp-go"}>Study</span> : <><DueTag due={a.due_on} /><ChevronRight size={16} className="muted" aria-hidden="true" /></>}
+      </button></li>;
+    })}</ul>
+  </section>;
+}
+
+// ---- The page ----
+export function MyProgressPage({restaurantId, items, progress, loading, error, onRetry, onOpen, tutor}: {restaurantId?: string; items: MenuItem[]; progress: ProgressRow[]; loading: boolean; error: string; onRetry: () => void; onOpen: (item: MenuItem) => void; tutor?: ReactNode}) {
+  const {namesFor, labelFor} = useTaxonomy();
+  const types = CONTENT_TYPES.filter(t => items.some(i => contentTypeOf(i) === t));
+  const [type, setType] = useState<ContentType>("food");
+  const [openSection, setOpenSection] = useState("");
+  const [allReview, setAllReview] = useState(false);
+  const shown = types.includes(type) ? type : types[0];
+  if (loading) return <p role="status" className="muted py-6">Loading progress…</p>;
+  if (error) return <p role="alert" className="panel mp-card">Progress could not load. <button type="button" className="underline" onClick={onRetry}>Try again</button></p>;
+
+  const review = items.filter(i => studyState(i, progress) === "review");
+  const scoreLine = (item: MenuItem) => {
+    const row = progress.find(p => p.menu_item_id === item.id);
+    return !row ? "Not started" : row.needs_review ? "Quiz changed by your manager" : `${row.correct} of ${row.total} right`;
+  };
+  const inType = items.filter(i => contentTypeOf(i) === shown);
+  const order = shown ? namesFor(shown) : [];
+  const sections = [...new Set(inType.map(i => categoryOf(i)))].sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999));
+
+  return <div className="mp mt-5">
+    <ProgressSummary items={items} progress={progress} />
+    {restaurantId && <AssignedStudy restaurantId={restaurantId} items={items} progress={progress} onOpen={onOpen} page />}
+    {review.length > 0 && <section className="panel mp-card" aria-label="To review">
+      <div className="mp-head"><h2>To review</h2><span className="muted text-xs">{review.length}</span></div>
+      <ul className="mp-list">{(allReview ? review : review.slice(0, 3)).map(item => <li key={item.id}><button type="button" className="mp-row" onClick={() => onOpen(item)}>
+        <Photo item={item} /><span className="mp-text"><b>{item.name}</b><small>{scoreLine(item)}</small></span><ChevronRight size={16} className="muted" aria-hidden="true" />
+      </button></li>)}</ul>
+      {review.length > 3 && <button type="button" className="mp-more" onClick={() => setAllReview(v => !v)}>{allReview ? "Show fewer" : `See all ${review.length}`}</button>}
+    </section>}
+    {shown && <section className="panel mp-card" aria-label="By section">
+      <div className="mp-head"><h2>By section</h2></div>
+      {types.length > 1 && <div className="category-tabs mp-types" role="group" aria-label="Library">
+        {types.map(t => <button key={t} type="button" aria-pressed={shown === t} onClick={() => {setType(t); setOpenSection("");}}>{labelFor(t).name}</button>)}
+      </div>}
+      <ul className="mp-list">{sections.map(name => {
+        const list = inType.filter(i => categoryOf(i) === name);
+        const c = countStates(list, progress);
+        const isOpen = openSection === name;
+        return <li key={name}>
+          <button type="button" className="mp-row mp-section" aria-expanded={isOpen} onClick={() => setOpenSection(isOpen ? "" : name)}>
+            <span className="mp-text"><b>{name}</b><StudyBar passed={c.passed} review={c.review} total={c.total} small /></span>
+            {c.passed === c.total ? <span className="mp-tag ok">All passed</span> : <small className="mp-of">{`${c.passed} of ${c.total}`}</small>}
+            {isOpen ? <ChevronDown size={16} className="muted" aria-hidden="true" /> : <ChevronRight size={16} className="muted" aria-hidden="true" />}
+          </button>
+          {isOpen && <ul className="mp-dishes">{list.map(item => {
+            const s = studyState(item, progress);
+            return <li key={item.id}><button type="button" className="mp-row" onClick={() => onOpen(item)}>
+              <Photo item={item} /><span className="mp-text"><b>{item.name}</b><small>{scoreLine(item)}</small></span>
+              {s === "passed" ? <span className="mp-tag ok">Passed</span> : s === "review" ? <span className="mp-tag">To review</span> : <ChevronRight size={16} className="muted" aria-hidden="true" />}
+            </button></li>;
+          })}</ul>}
+        </li>;
+      })}</ul>
+    </section>}
+    {tutor}
+  </div>;
+}

@@ -1,17 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { learningStatus, summarizeLearning } from '@/lib/learning';
 import type { MenuItem } from '@/lib/menu';
-import { contentTypeOf, CONTENT_TYPES, categoryOf } from '@/lib/categories';
 import { BookOpen, ChevronRight } from 'lucide-react';
-import { useTaxonomy } from './taxonomy';
 import { supabase } from '@/lib/supabase';
 import type { ProgressRow } from './quiz';
 import { DownloadSheet } from './sheet-download';
 import { preshiftSheet } from '@/lib/sheets';
-import { SectionInfo } from './ui';
 import { TodayCard } from './today-card';
+import { AssignedStudy, ProgressSummary } from './my-progress';
 
 export const SHIFT_STATUS_LABELS = {"86": "86'd", low: "Low count", change: "Changed", new: "New"} as const;
 export type ShiftBoardEntry = {menu_item_id: string; status: keyof typeof SHIFT_STATUS_LABELS; detail: string};
@@ -92,44 +89,20 @@ function EmployeeShiftBoard({restaurantId, items, onFocusQuiz, onBoardItem, canD
  </section>;
 }
 
-function EmployeeAssignments({restaurantId,items,progress,onStudy}:{restaurantId:string;items:MenuItem[];progress:ProgressRow[];onStudy:(item?:MenuItem,mode?:'list')=>void}){
- type Assignment={id:string;menu_item_id:string;item_name:string;note:string;due_on:string|null;created_at:string};
- const [assignments,setAssignments]=useState<Assignment[]>([]),[error,setError]=useState('');
- const sequence=useRef(0);
- const load=useCallback(async()=>{
-  const request=++sequence.current;
-  try{
-   if(!supabase)return;
-   const result=await supabase.rpc('my_assignments',{rid:restaurantId});
-   if(result.error)throw new Error(result.error.message);
-   if(request===sequence.current){setAssignments(result.data as Assignment[]);setError('');}
-  }catch(e){if(request===sequence.current){setAssignments([]);setError(e instanceof Error?e.message:'Could not load assignments.');}}
- },[restaurantId]);
- useEffect(()=>{void load();const refresh=()=>{if(document.visibilityState==='visible')void load();};const timer=setInterval(refresh,60000);document.addEventListener('visibilitychange',refresh);return()=>{sequence.current++;clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};},[load]);
- if(error)return <section className="panel mb-6 p-5"><p role="alert">Your study assignments could not load.</p><button className="mt-3 underline" onClick={()=>void load()}>Try again</button></section>;
- // An assignment leaves the employee's Home once they pass it (80% or better, current questions) after it was assigned.
-  // A pass from before the assignment does not count, so a manager can ask for a dish to be studied again.
-  const finished=(a:Assignment)=>{const score=progress.find(row=>row.menu_item_id===a.menu_item_id);return learningStatus(score)==='At target'&&!!score&&new Date(score.created_at).getTime()>=new Date(a.created_at).getTime();};
-  const open=assignments.filter(a=>!finished(a));
-  if(!open.length)return null;
- return <section className="panel study-card mb-7 p-5" aria-label="Study assignments"><h2 className="text-xl font-semibold">Your manager asked you to study</h2><ul className="mt-4 space-y-2">{open.map(assignment=>{const item=items.find(item=>item.id===assignment.menu_item_id),done=finished(assignment);return <li key={assignment.id}><button className="panel compact-menu-row w-full justify-between text-left" disabled={!item} onClick={()=>item&&onStudy(item)}><span className="min-w-0"><span className="block font-semibold">{assignment.item_name}</span>{assignment.note&&<span className="muted mt-1 block whitespace-pre-wrap">{assignment.note}</span>}{assignment.due_on&&<span className="muted mt-1 block text-xs">Due {new Date(`${assignment.due_on}T12:00:00`).toLocaleDateString(undefined,{weekday:'long'})}</span>}</span>{done&&<span className="quiz-chip done shrink-0 rounded bg-emerald-950 px-2 py-1 text-xs text-emerald-200" aria-label="Completed at 80% or better">✓</span>}</button></li>;})}</ul></section>;
-}
 
 export function EmployeeHome({user,items,progress,loading,error,onRetry,onStudy,onProgress,restaurantId,onFocusQuiz,onBoardItem,canDownloadBoard,restaurantName,onChecklists,onSchedule,onEvents,schedule,waiting}:{schedule?:React.ReactNode;waiting?:React.ReactNode;onChecklists?:()=>void;onSchedule?:()=>void;onEvents?:()=>void;restaurantId:string;onFocusQuiz:(item:MenuItem)=>void;onBoardItem:(item:MenuItem)=>void;user:User;items:MenuItem[];progress:ProgressRow[];loading:boolean;error:string;onRetry:()=>void;onStudy:(item?:MenuItem,mode?:'list')=>void;onProgress?:()=>void;canDownloadBoard:boolean;restaurantName:string}){
- const {labelFor}=useTaxonomy();
  const name=typeof user.user_metadata?.display_name==='string'?user.user_metadata.display_name.trim():typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.trim():'';
  const [editing,setEditing]=useState(false),[draft,setDraft]=useState(name),[saving,setSaving]=useState(false),[nameError,setNameError]=useState('');
  // When today's pre-shift is posted, reading it is the screen's one primary action; otherwise studying is.
  const [boardPosted,setBoardPosted]=useState(false);
  const scores=items.map(item=>({item,score:progress.find(p=>p.menu_item_id===item.id)}));
  const missing=scores.filter(r=>!r.score),review=scores.filter(r=>r.score&&(r.score.needs_review || r.score.correct/r.score.total<0.8));
- const summary=summarizeLearning(items,progress);
  const toBoard=()=>document.getElementById('preshift-board')?.scrollIntoView({behavior:'smooth',block:'start'});
  const studyClass=boardPosted?'btn secondary mt-3':'btn mt-3';
  async function save(e:React.FormEvent){e.preventDefault();if(!draft.trim()||saving)return;setSaving(true);setNameError('');const {error}=await supabase!.auth.updateUser({data:{display_name:draft.trim()}});setSaving(false);if(error)setNameError(error.message);else setEditing(false);}
  return <><div className="home-hi flex items-center justify-between gap-4"><div className="min-w-0"><h1 className="text-xl font-semibold">{name?`Hi ${name}`:'Welcome to HEAT'}</h1><p className="muted text-sm">{new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</p></div>{name&&!editing&&<button className="name-edit shrink-0" aria-label="Edit name" title="Edit name" onClick={()=>{setDraft(name);setEditing(true);}}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>}</div>
  {(!name||editing)&&<form onSubmit={save} className="panel mt-4 p-5"><label htmlFor="welcome-name">What name should we welcome you by?</label><div className="flex flex-wrap gap-3"><input id="welcome-name" className="flex-1" autoComplete="given-name" required maxLength={60} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="btn secondary" disabled={saving}>{saving?'Saving…':'Save name'}</button>{name&&<button className="btn secondary" type="button" onClick={()=>setEditing(false)}>Cancel</button>}</div>{nameError&&<p role="alert" className="mt-3 verdict-bad">{nameError}</p>}</form>}
- <div className="mt-4">{!user.is_anonymous&&<TodayCard key={`today-${restaurantId}`} restaurantId={restaurantId} userId={user.id} items={items} onBoard={toBoard} onSideWork={()=>onChecklists?.()} onEvents={()=>onEvents?.()} onSchedule={()=>onSchedule?.()} onBoardPosted={setBoardPosted}/>}<EmployeeShiftBoard key={`board-${restaurantId}`} restaurantId={restaurantId} items={items} onFocusQuiz={onFocusQuiz} onBoardItem={onBoardItem} canDownload={canDownloadBoard} restaurantName={restaurantName}/>{waiting}<EmployeeAssignments key={restaurantId} restaurantId={restaurantId} items={items} progress={progress} onStudy={onStudy}/>{schedule}</div>
+ <div className="mt-4">{!user.is_anonymous&&<TodayCard key={`today-${restaurantId}`} restaurantId={restaurantId} userId={user.id} items={items} onBoard={toBoard} onSideWork={()=>onChecklists?.()} onEvents={()=>onEvents?.()} onSchedule={()=>onSchedule?.()} onBoardPosted={setBoardPosted}/>}<EmployeeShiftBoard key={`board-${restaurantId}`} restaurantId={restaurantId} items={items} onFocusQuiz={onFocusQuiz} onBoardItem={onBoardItem} canDownload={canDownloadBoard} restaurantName={restaurantName}/>{waiting}<AssignedStudy key={restaurantId} restaurantId={restaurantId} items={items} progress={progress} onOpen={item=>onStudy(item)}/>{schedule}</div>
  {loading?<p role="status" className="muted py-8">Checking your study progress…</p>:error?<section className="panel mt-6 p-5"><p role="alert">Your study progress could not load.</p><button className="btn secondary mt-3" onClick={onRetry}>Try again</button></section>:!items.length?<p className="panel mt-6 p-5">Your manager is preparing the menu. Check back soon.</p>:<>
  <section className="panel home-study mb-4" aria-label="Study">
   <p className="eyebrow muted today-head"><span>Study</span>{!!review.length&&<span>{`${review.length} to review`}</span>}</p>
@@ -138,11 +111,6 @@ export function EmployeeHome({user,items,progress,loading,error,onRetry,onStudy,
   :missing.length?<><p className="muted text-sm">{`Pick up where you left off: ${missing.length} still to learn.`}</p><button type="button" className={studyClass} onClick={()=>onStudy(missing[0].item,'list')}>Continue studying</button></>
   :<><p className="muted text-sm">You’ve reached the review target on every item.</p><button type="button" className="btn secondary mt-3" onClick={()=>onStudy()}>Explore the menu</button></>}
  </section>
- <section className="panel home-progress mb-4" aria-label="My progress">
-  <div className="today-head"><SectionInfo heading="My progress">Completion counts finished quizzes. The goal is 80% or better on each one. Accuracy and anything to review are in My progress.</SectionInfo><span className="eyebrow muted">Goal 80%</span></div>
-  <div className="home-progress-body"><div className="home-progress-total"><b>{summary.completion}%</b><span className="muted text-xs">{`${summary.completed} of ${summary.total} done`}</span></div>
-   <div className="home-progress-bars">{CONTENT_TYPES.filter(type=>type!=='wine'||scores.some(r=>contentTypeOf(r.item)==='wine')).map(type=>{const group=scores.filter(r=>contentTypeOf(r.item)===type),percent=summarizeLearning(group.map(r=>r.item),progress).completion;return <div className="home-bar" key={type} role="img" aria-label={labelFor(type).name+': '+percent+'% completed'}><span>{labelFor(type).name}</span><i><b style={{width:`${Math.min(percent,100)}%`}}/></i><em>{percent}%</em></div>;})}</div></div>
-  {onProgress&&<button type="button" className="home-progress-link" onClick={onProgress}>See my progress<ChevronRight size={15} aria-hidden="true"/></button>}
- </section></>}
+ <ProgressSummary items={items} progress={progress} compact title="My progress" aside={<span className="eyebrow muted">Goal 80%</span>} footer={onProgress&&<button type="button" className="home-progress-link" onClick={onProgress}>See my progress<ChevronRight size={15} aria-hidden="true"/></button>}/></>}
  </>;
 }
