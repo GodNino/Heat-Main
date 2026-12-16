@@ -2,10 +2,11 @@
 // left with every table and its number, and the list on the right the way managers write it by hand --
 // the servers by section, then the S.A.s with the sections they cover ("1/2") and the runners.
 //
-// Paper has no colour: a table in a section is shaded and carries its section's number in a black
-// dot, and each section's server is written next to its tables. Everything arrives already worked out
-// (where each name goes is the same spot as on screen); this file only lays it out.
+// Paper has no colour: each section is one smooth, lightly shaded shape around its tables with its
+// number on the corner (lib/section-shapes.ts), and the servers' names are in the list beside the map.
+// Everything arrives already worked out; this file only lays it out.
 import { Pdf, Sheet, measure, wrap, type SheetHeader } from "./pdf.ts";
+import { sectionShapes } from "./section-shapes.ts";
 
 // fixture: the bar or the host stand, drawn for reference with its name.
 export type SectionsSheetTable = {label: string; x: number; y: number; round: boolean; hw: number; hh: number; section: number | null; fixture?: boolean};
@@ -19,7 +20,7 @@ export type SectionsSheetInput = {
   width: number;
   height: number;
   tables: SectionsSheetTable[];
-  /** Each section's name tag on the map, where the screen shows it. */
+  /** Each section's name tag on the map, where the screen shows it. Not printed: names are in the list. */
   tags: {n: number; name: string; x: number; y: number}[];
   sections: {n: number; server: string; sas: string[]; where: string}[];
   /** The S.A.s and what they cover: "1/2", "Hot runner". */
@@ -50,15 +51,11 @@ export function plainSectionsSheet(input: SectionsSheetInput, header: SheetHeade
   const scale = Math.min((boxW - 24) / spanX, (boxH - 28) / spanY);
   const X = (x: number) => left + 12 + (x - minX) * scale, Y = (y: number) => top + 16 + (y - minY) * scale;
 
-  // Each section is outlined around its tables (print review, Dec 2026), and the tables stay white: grey fills
-  // came out muddy on a black and white printer, and the outline is what shows where one section ends.
-  const groups = new Map<number, typeof input.tables>();
-  for (const t of input.tables) if (t.section && !t.fixture) groups.set(t.section, [...(groups.get(t.section) ?? []), t]);
-  for (const tables of groups.values()) {
-    const x0 = Math.min(...tables.map(t => X(t.x - t.hw))) - 10, x1 = Math.max(...tables.map(t => X(t.x + t.hw))) + 10;
-    const y0 = Math.min(...tables.map(t => Y(t.y - t.hh))) - 10, y1 = Math.max(...tables.map(t => Y(t.y + t.hh))) + 10;
-    pdf.stroke(x0, y0, x1 - x0, y1 - y0, 0, 1.4);
-  }
+  // Each section: one smooth, lightly shaded shape around its tables that never runs into another
+  // section (print review, Dec 2026, option A2). The tables stay white on top, with their numbers.
+  const shapes = sectionShapes(input.tables.filter(t => t.section && !t.fixture)
+    .map(t => ({n: t.section!, x: X(t.x), y: Y(t.y), round: t.round, hw: t.hw * scale, hh: t.hh * scale})));
+  for (const s of shapes) pdf.shape(s.loops, 0.94, 0.15, 0.9);
   for (const t of input.tables) {
     if (t.fixture) {
       pdf.fill(X(t.x - t.hw), Y(t.y - t.hh), 2 * t.hw * scale, 2 * t.hh * scale, 0.93);
@@ -67,26 +64,20 @@ export function plainSectionsSheet(input: SectionsSheetInput, header: SheetHeade
       if (t.hw >= t.hh || measure(name, "bold", size) < 2 * t.hw * scale) pdf.text(name, X(t.x) - measure(name, "bold", size) / 2, Y(t.y) + 2.5, "bold", size, 0.35, 0.6);
       continue;
     }
-    const shade = 1;
-    if (t.round) pdf.circle(X(t.x), Y(t.y), t.hw * scale, shade, LINE, 1.2);
-    else { pdf.fill(X(t.x - t.hw), Y(t.y - t.hh), 2 * t.hw * scale, 2 * t.hh * scale, shade); pdf.stroke(X(t.x - t.hw), Y(t.y - t.hh), 2 * t.hw * scale, 2 * t.hh * scale, LINE, 1.2); }
+    // Tables in no section are drawn lighter, so the sections stand out.
+    const line = t.section ? LINE : 0.65, ink = t.section ? 0 : 0.5;
+    if (t.round) pdf.circle(X(t.x), Y(t.y), t.hw * scale, 1, line, t.section ? 1.1 : 0.8);
+    else { pdf.fill(X(t.x - t.hw), Y(t.y - t.hh), 2 * t.hw * scale, 2 * t.hh * scale, 1); pdf.stroke(X(t.x - t.hw), Y(t.y - t.hh), 2 * t.hw * scale, 2 * t.hh * scale, line, t.section ? 1.1 : 0.8); }
     if (t.label) {
       const size = Math.min(9, Math.max(5.5, t.hw * scale * 0.55));
-      pdf.text(t.label, X(t.x) - measure(t.label, "bold", size) / 2, Y(t.y) + size * 0.35, "bold", size, 0);
-    }
-    if (t.section) {
-      const c = t.round ? 0.7 : 1, bx = X(t.x + t.hw * c), by = Y(t.y - t.hh * c), r = 6;
-      pdf.circle(bx, by, r, 0, 1, 1);
-      const n = String(t.section);
-      pdf.text(n, bx - measure(n, "bold", 7) / 2, by + 2.5, "bold", 7, 1);
+      pdf.text(t.label, X(t.x) - measure(t.label, "bold", size) / 2, Y(t.y) + size * 0.35, "bold", size, ink);
     }
   }
-  for (const tag of input.tags) {
-    const label = `${tag.n} · ${tag.name}`;
-    const w = measure(label, "bold", 9) + 12;
-    pdf.fill(X(tag.x) - w / 2, Y(tag.y) - 8, w, 16, 1);
-    pdf.stroke(X(tag.x) - w / 2, Y(tag.y) - 8, w, 16, 0, 0.8);
-    pdf.text(label, X(tag.x) - w / 2 + 6, Y(tag.y) + 3.2, "bold", 9, 0);
+  // The section's number on the top-left corner of its shape (each piece, if a table sits apart), matching the list.
+  for (const s of shapes) for (const [cx, cy] of s.corners) {
+    const n = String(s.n);
+    pdf.circle(cx + 2, cy + 2, 7, 0);
+    pdf.text(n, cx + 2 - measure(n, "bold", 8) / 2, cy + 4.8, "bold", 8, 1);
   }
 
   // The list, like the paper one: servers by section, then the S.A.s.

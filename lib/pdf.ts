@@ -302,6 +302,14 @@ export class Pdf {
       `${strokeInk(gray)} ${n2(lineWidth)} w ${n2(x)} ${n2(this.height - y - h)} ${n2(w)} ${n2(h)} re S 0 G\n`;
   }
 
+  /** Closed outlines (each a list of points), filled and/or outlined; holes stay empty (even-odd). */
+  shape(loops: [number, number][][], fill: Ink | null, line: Ink | null = null, lineWidth = 0.7): void {
+    if (!loops.length) return;
+    const path = loops.map(loop => loop.map(([x, y], i) => `${n2(x)} ${n2(this.height - y)} ${i ? "l" : "m"}`).join(" ") + " h").join(" ");
+    const paint = fill !== null && line !== null ? "B*" : fill !== null ? "f*" : "S";
+    this.current += `${fill !== null ? `${fillInk(fill)} ` : ""}${line !== null ? `${strokeInk(line)} ${n2(lineWidth)} w 1 j ` : ""}${path} ${paint} 0 g 0 G 0 j\n`;
+  }
+
   /** A circle, filled and/or outlined (four Bezier arcs). Pass null to skip the fill or the line. */
   circle(cx: number, cy: number, r: number, fill: Ink | null, line: Ink | null = null, lineWidth = 0.7): void {
     const k = 0.5523 * r, y = this.height - cy;
