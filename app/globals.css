@@ -5313,3 +5313,6 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .tc-box .tc-input:focus,
 :root:root:root:root:root:root:root .tc-box .tc-input:focus-visible,
 :root:root:root:root:root:root:root .tc-box #tc-draft:focus-visible { outline:none; border:0; border-color:transparent; box-shadow:none; background:transparent; }
+/* ===== Chat: the photo icon sat higher than the text, because every label gets an 8px bottom margin. The photo
+   button in the message box is a label, so it gets no margin. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root .tc-box .tc-icon { margin:0; }
