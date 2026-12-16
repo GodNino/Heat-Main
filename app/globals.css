@@ -5186,3 +5186,13 @@ span.dash-name { text-decoration:none; }
 /* A cross-contact note ("Fried in the same oil as…") stays on one line on the row; the whole note is in the detail. */
 :root:root:root:root:root:root:root .as-from.as-from-why{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :root:root:root:root:root:root:root .as-what{flex:0 1 auto;min-width:0}
+
+/* ===== Allergen box, cleaner (Dec 2026). Each allergen row is just its code and name; a tap opens plain text
+   under the name (where it comes from, and whether it can be left out), with no box inside the box. One short
+   footer. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .as-detail{margin:0;padding:0 0 14px 46px;border:0;border-radius:0;background:none}
+:root:root:root:root:root:root:root .as-line{color:var(--c-muted)}
+:root:root:root:root:root:root:root .as-line b{color:var(--c-text)}
+:root:root:root:root:root:root:root .as-verdict{margin:2px 0 0;padding-top:0;border-top:0}
+:root:root:root:root:root:root:root .as-by{margin:14px 0 0;padding-top:14px;border-top:1px solid var(--c-line-5);line-height:1.45}
+:root:root:root:root:root:root:root .as-row .as-what{flex:1 1 auto;min-width:0}
