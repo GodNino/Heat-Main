@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { PUSH_EVENTS, pushMessage, type BoardSummary, type PushEvent } from "@/lib/push-messages";
 import { claimRequest } from "@/lib/request-limit";
+import { sendPush } from "@/lib/push-send";
 
 export async function POST(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -61,20 +62,13 @@ export async function POST(request: Request) {
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:hello@heatplatform.io", publicKey, privateKey);
   const gone: string[] = [];
   let sent = 0;
+  let failed = 0;
   await Promise.all((devices.data ?? []).map(async device => {
-    try {
-      await webpush.sendNotification(
-        {endpoint: device.endpoint, keys: {p256dh: device.p256dh, auth: device.auth}},
-        JSON.stringify(pushMessage(event as PushEvent, device.lang, row.restaurant_name, board)),
-        {TTL: 6 * 3600},
-      );
-      sent++;
-    } catch (error) {
-      // The phone turned notifications off or the browser was reset: forget that device.
-      const status = (error as {statusCode?: number}).statusCode;
-      if (status === 404 || status === 410) gone.push(device.id);
-    }
+    const result = await sendPush(device, pushMessage(event as PushEvent, device.lang, row.restaurant_name, board), 6 * 3600);
+    if (result.ok) sent++;
+    else if (result.gone) gone.push(device.id); // The phone turned notifications off or the browser was reset.
+    else failed++;
   }));
   if (gone.length) await server.from("push_subscriptions").delete().in("id", gone);
-  return Response.json({sent, configured: true});
+  return Response.json({sent, failed, configured: true});
 }

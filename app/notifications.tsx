@@ -32,6 +32,30 @@ async function currentSubscription() {
   return registration ? registration.pushManager.getSubscription() : null;
 }
 
+// A device signed up with an older server key can't receive anything: the push service refuses every
+// message, silently. Compare the key it signed up with to today's (a browser that doesn't say counts as fine).
+function signedWithOldKey(sub: PushSubscription) {
+  const key = sub.options?.applicationServerKey;
+  if (!key) return false;
+  const a = new Uint8Array(key), b = keyBytes(PUBLIC_KEY);
+  return a.length !== b.length || a.some((byte, i) => byte !== b[i]);
+}
+
+// Signs this device up again with today's key and swaps the saved device for the new one.
+async function freshSubscription(registration: ServiceWorkerRegistration, lang: string) {
+  const old = await registration.pushManager.getSubscription();
+  if (old && !signedWithOldKey(old)) return old;
+  if (old) {
+    await supabase?.from("push_subscriptions").delete().eq("endpoint", old.endpoint);
+    await old.unsubscribe().catch(() => false);
+  }
+  const sub = await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: keyBytes(PUBLIC_KEY)});
+  const json = sub.toJSON();
+  const saved = await supabase!.rpc("save_push_subscription", {device_endpoint: json.endpoint, key_p256dh: json.keys!.p256dh, key_auth: json.keys!.auth, device_lang: lang});
+  if (saved.error) throw new Error(saved.error.message);
+  return sub;
+}
+
 // variant "card": a short card for the top of a team member's Home, shown only while notifications are off
 // on this device (or need the iPhone Home Screen first), with "Not now" to hide it on this device.
 const CARD_HIDDEN_KEY = "heat-notify-card-hidden";
@@ -50,10 +74,14 @@ export function NotificationSwitch({variant = "menu"}: {variant?: "menu" | "card
     if (Notification.permission === "denied") return setState("blocked");
     void currentSubscription().then(sub => setState(sub ? "on" : "off")).catch(() => setState("off"));
   }, []);
-  // A device that's on keeps speaking the person's language.
+  // A device that's on keeps speaking the person's language, and is signed up again if the server key changed.
   useEffect(() => {
     if (state !== "on") return;
-    void currentSubscription().then(sub => {
+    void currentSubscription().then(async sub => {
+      if (sub && signedWithOldKey(sub) && Notification.permission === "granted") {
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        if (registration) { await freshSubscription(registration, lang).catch(() => null); return; }
+      }
       const json = sub?.toJSON();
       if (json?.endpoint && json.keys) void supabase?.rpc("save_push_subscription", {device_endpoint: json.endpoint, key_p256dh: json.keys.p256dh, key_auth: json.keys.auth, device_lang: lang});
     });
@@ -66,7 +94,7 @@ export function NotificationSwitch({variant = "menu"}: {variant?: "menu" | "card
       if (permission !== "granted") { setState(permission === "denied" ? "blocked" : "off"); return; }
       const registration = await navigator.serviceWorker.register("/sw.js", {scope: "/"});
       await navigator.serviceWorker.ready;
-      const sub = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: keyBytes(PUBLIC_KEY)});
+      const sub = await freshSubscription(registration, lang);
       const json = sub.toJSON();
       const saved = await supabase!.rpc("save_push_subscription", {device_endpoint: json.endpoint, key_p256dh: json.keys!.p256dh, key_auth: json.keys!.auth, device_lang: lang});
       if (saved.error) throw new Error(saved.error.message);
