@@ -27,7 +27,8 @@ export async function POST(request: Request) {
     auth: {persistSession: false, autoRefreshToken: false},
     global: {headers: {Authorization: `Bearer ${token}`}},
   });
-  const who = await asCaller.rpc("push_audience", {event, ref, target: target ?? null});
+  // A study reminder goes to the same person a study assignment could: the database already knows that rule.
+  const who = await asCaller.rpc("push_audience", {event: event === "study_reminder" ? "study_assigned" : event, ref, target: target ?? null});
   // Our own refusals are 42501 with a plain sentence; anything else (a malformed id) is the request's fault.
   if (who.error) return who.error.code === "42501"
     ? Response.json({error: who.error.message}, {status: 403})
