@@ -161,6 +161,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   // What's open under the list: a section ("3"), a post ("post-Hot runner"), a server with no section
   // ("srv-<id>") or an S.A. ("sa-<id>").
   const [selected, setSelected] = useState<string | null>(null);
+  // A runner post's "+ Not a runner? Add someone else" opened.
+  const [postOthers, setPostOthers] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
@@ -406,7 +408,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const pickedServer = selected?.startsWith("srv-") ? servers.find(p => `srv-${p.user_id}` === selected) ?? null : null;
   const pickedSA = selected?.startsWith("sa-") ? [...sas, ...runners].find(p => `sa-${p.user_id}` === selected) ?? null : null;
   const nameOf = (p: {name: string}) => p.name || "Team member";
-  const choose = (key: string) => { setDrawing(new Set()); setSaved(""); setConfirming(null); setChanging(false); setSelected(x => x === key ? null : key); };
+  const choose = (key: string) => { setDrawing(new Set()); setSaved(""); setConfirming(null); setChanging(false); setPostOthers(false); setSelected(x => x === key ? null : key); };
 
   // A free table goes into the section being drawn. A table already in a section can't be picked again:
   // tapping it opens its section instead (delete that section to draw its tables again). The bar and the host
@@ -558,14 +560,35 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const person = (id: string, name: string) => <div className="tn-card-who"><b data-no-translate>{name || "Team member"}</b>{closerTag(id)}</div>;
 
   const saChips = (s: Section) => <div className="fs-people">
-    <span className="fs-plabel">{isPost(s) ? "Who runs it" : "S.A. (one can cover two sections)"}</span>
+    <span className="fs-plabel">S.A. (one can cover two sections)</span>
     <div className="fs-chips">
-      {(isPost(s) ? [...runners, ...sas] : sas).map(p => { const theirs = covers(p.user_id).filter(x => x !== s);
+      {sas.map(p => { const theirs = covers(p.user_id).filter(x => x !== s);
         return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === p.user_id)} onClick={() => void toggleSA(s, {id: p.user_id, name: nameOf(p)})}>
           <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{theirs.length ? theirs.map(x => isPost(x) ? x.name : String(x.n)).join("/") : clock(p.starts_at)}</small></button>; })}
     </div>
-    {!(isPost(s) ? runners.length + sas.length : sas.length) && <p className="muted text-xs">{isPost(s) ? "No runners or S.A.s on the published schedule for this service." : "No S.A.s on the published schedule for this service."}</p>}
+    {!sas.length && <p className="muted text-xs">No S.A.s on the published schedule for this service.</p>}
   </div>;
+  // A runner post (Hot or Cold runner): the people scheduled as Runner tonight, then, behind "+ Not a runner? Add
+  // someone else", everyone else on tonight who isn't kitchen (S.A.s first). Open at once when no runner is on.
+  const postChips = (s: Section) => {
+    // Beside each name: where they already are, else their start time (runners) or their role (everyone else).
+    const chip = (p: OnShift, runner: boolean) => { const theirs = covers(p.user_id).filter(x => x !== s);
+      const tag = theirs.length ? theirs.map(x => isPost(x) ? x.name : String(x.n)).join("/") : runner ? clock(p.starts_at) : roleHere(p.shift_position) === "sa" ? "S.A." : p.shift_position;
+      return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === p.user_id)} onClick={() => void toggleSA(s, {id: p.user_id, name: nameOf(p)})}>
+        <span data-no-translate>{nameOf(p)}</span><small>{tag}</small></button>; };
+    const rest = [...sas, ...notUsual];
+    const open = postOthers || !runners.length || rest.some(p => s.sas.some(h => h.id === p.user_id));
+    return <div className="fs-people">
+      {runners.length ? <><span className="fs-plabel">Runners on the schedule</span>
+        <div className="fs-chips">{runners.map(p => chip(p, true))}</div>
+        <p className="muted text-xs">Tap a name to put them here. Tap again to take them off.</p></>
+        : <><span className="fs-plabel">No runner on the schedule tonight</span><p className="muted text-xs">Nobody is scheduled as Runner for this service.</p></>}
+      {open ? rest.length > 0 && <><span className="fs-plabel">Add someone else</span>
+        <div className="fs-chips">{rest.map(p => chip(p, false))}</div>
+        <p className="muted text-xs">Just for tonight. Their schedule doesn't change.</p></>
+        : rest.length > 0 && <div><button type="button" className="swj-more" onClick={() => setPostOthers(true)}><Plus size={14} aria-hidden="true" /><span>Not a runner? Add someone else</span></button></div>}
+    </div>;
+  };
   const serverChips = (s: Section | null) => <div className="fs-people">
     <span className="fs-plabel">Server</span>
     <div className="fs-chips">
@@ -618,7 +641,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
       </>}
     </div>;
     if (current && isPost(current)) return <div className="tn-card" style={anchorOf([])} role="dialog" aria-label={current.name}>
-      {close}<h3 className="tn-card-title"><span>{current.name}</span></h3>{saChips(current)}
+      {close}<h3 className="tn-card-title"><span>{current.name}</span></h3>{postChips(current)}
     </div>;
     if (pickedSA) return <div className="tn-card" style={anchorOf([])} role="dialog" aria-label={nameOf(pickedSA)}>
       {close}<h3 className="tn-card-title"><span data-no-translate>{nameOf(pickedSA)}</span>{closerTag(pickedSA.user_id)}</h3>
@@ -637,8 +660,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
 
   // Under the map: who isn't on it yet, and the runners. Tap a server, then tables; tap an S.A. or a runner to place them.
   const unplacedSAs = sas.filter(p => !covers(p.user_id).length);
-  // Runners on tonight not placed yet: under Runners, beside the posts. Tap one, then Hot or Cold runner.
-  const unplacedRunners = runners.filter(p => !covers(p.user_id).length);
   const strip = <div className="tn-strip">
     <div>
       <p className="fs-plabel">No section yet</p>
@@ -656,8 +677,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
       <div className="fs-chips">
         {sections.filter(isPost).map(s => <button key={keyOf(s)} type="button" className="fs-chip" aria-pressed={selected === keyOf(s)} onClick={() => choose(keyOf(s))}>
           <span>{s.name}</span><small data-no-translate>{s.sas.map(h => h.name).join(", ")}</small>{!s.sas.length && <small>Nobody yet</small>}</button>)}
-        {unplacedRunners.map(p => <button key={p.user_id} type="button" className="fs-chip" aria-pressed={pickedSA?.user_id === p.user_id} onClick={() => choose(`sa-${p.user_id}`)}>
-          <span data-no-translate>{nameOf(p)}</span><small>Runner</small></button>)}
       </div>
     </div>
     {layout && <span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span>}
