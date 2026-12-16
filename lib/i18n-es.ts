@@ -390,6 +390,9 @@ const PHRASES: Record<string, string> = {
   "Chat": "Chat", "Team chat": "Chat del equipo", "New message": "Mensaje nuevo", "Direct messages": "Mensajes directos", "Direct message": "Mensaje directo", "Messages go after 30 days. Pinned messages stay.": "Los mensajes se borran a los 30 días. Los fijados se quedan.", "Chats": "Chats", "No messages yet": "Todavía no hay mensajes", "No messages yet. Say hello.": "Todavía no hay mensajes. Saluda.", "Photo": "Foto", "Voice note": "Nota de voz", "Notice": "Aviso", "Pinned": "Fijado", "Pin": "Fijar", "Unpin": "Quitar de fijados", "Recording…": "Grabando…", "Send voice note": "Enviar nota de voz", "Send a photo": "Enviar una foto", "Record a voice note": "Grabar una nota de voz", "Write a message": "Escribe un mensaje", "Notices reach everyone's phone": "Los avisos llegan al teléfono de todos", "Pick a chat, or start a direct message.": "Elige un chat o empieza un mensaje directo.", "The chat needs database update 064.": "El chat necesita la actualización 064 de la base de datos.", "The microphone isn't available. Allow it for HEAT in your browser or phone settings.": "El micrófono no está disponible. Permítelo para HEAT en la configuración del navegador o del teléfono.", "FOH": "FOH", "BOH": "BOH", "S.A. & runners": "S.A. y runners", "Managers": "Managers", "Front of house and managers": "Salón y managers", "Servers and managers": "Meseros y managers", "S.A.s, runners and managers": "S.A., runners y managers", "Bar and managers": "Barra y managers", "Kitchen and managers": "Cocina y managers", "Managers only": "Solo managers",
   "Delete conversation": "Borrar conversación", "New group": "Grupo nuevo", "Edit group": "Editar grupo", "Groups": "Grupos", "Group": "Grupo", "Create group": "Crear grupo", "Delete group": "Borrar grupo", "Add a whole side": "Añadir todo un lado", "Nobody matches.": "Nadie coincide.", "e.g. Opening crew": "p. ej. Equipo de apertura", "No groups yet. Make one with New group.": "Todavía no hay grupos. Crea uno con Grupo nuevo.", "Give the group a name.": "Ponle un nombre al grupo.", "Keep the name under 40 letters.": "Usa menos de 40 letras en el nombre.", "There is already a group with that name.": "Ya hay un grupo con ese nombre.", "Only a manager can change groups.": "Solo un manager puede cambiar los grupos.", "Only a manager can delete groups.": "Solo un manager puede borrar grupos.", "That group is gone.": "Ese grupo ya no existe.", "Chat groups need database update 083.": "Los grupos del chat necesitan la actualización 083 de la base de datos.", "New front-of-house hires join on their own.": "Las nuevas contrataciones de sala entran solas.", "New kitchen hires join on their own.": "Las nuevas contrataciones de cocina entran solas.", "New managers join on their own.": "Los nuevos managers entran solos.", "Managers can open every group. Take someone out and they stop seeing the group and its messages.": "Los managers pueden abrir todos los grupos. Si sacas a alguien, deja de ver el grupo y sus mensajes.", "Its messages, photos and voice notes go for everyone. This can't be undone.": "Sus mensajes, fotos y notas de voz se borran para todos. No se puede deshacer.", "Delete this whole conversation? It goes for both of you.": "¿Borrar toda la conversación? Se borra para los dos.", "Tap for options": "Toca para ver opciones",
   "Delete for me": "Eliminar para mí",
+  "Tick the dishes you want this person to study.": "Marca los platos que quieres que estudie esta persona.", "1 dish selected": "1 plato seleccionado",
+  "Due date · note": "Fecha · nota", "Quiz changed": "Quiz cambiado", "Not done yet": "Sin hacer todavía", "To do": "Pendiente", "Practice": "Practicar",
+  "Note added": "Con nota", "Unselect all": "Desmarcar todo",
   "Save photo": "Guardar foto", "Photo saved": "Foto guardada", "Couldn't save the photo. Try again.": "No se pudo guardar la foto. Inténtalo otra vez.",
   "See the photo full size": "Ver la foto en grande", "Close the photo": "Cerrar la foto",
   "You've reached today's limit for the tutor. Try again tomorrow.": "Llegaste al límite de hoy del tutor. Inténtalo de nuevo mañana.", "You've reached today's limit for the assistant. Try again tomorrow.": "Llegaste al límite de hoy del asistente. Inténtalo de nuevo mañana.",
@@ -1059,6 +1062,18 @@ const afterMeal = (meal: string) => ({lunch: "del almuerzo", brunch: "del brunch
 const TIME_RE = "(\\d{1,2}:\\d{2} [AP]M)";
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Assign study, option A (Dec 16).
+  [/^To review · (\d+)$/, m => `Por repasar · ${m[1]}`],
+  [/^New · (\d+)$/, m => `Nuevos · ${m[1]}`],
+  [/^Select all (\d+)$/, m => `Marcar los ${m[1]}`],
+  [/^(\d+) dishes selected$/, m => `${m[1]} platos seleccionados`],
+  [/^Not done yet · passed (\d+\/\d+) before$/, m => `Sin hacer todavía · aprobó ${m[1]} antes`],
+  [/^Quiz changed since their (\d+\/\d+)$/, m => `El quiz cambió desde su ${m[1]}`],
+  [/^Done · (\d+\/\d+)$/, m => `Listo · ${m[1]}`],
+  [/^Needs practice · (\d+\/\d+)$/, m => `Por practicar · ${m[1]}`],
+  [/^Assigned · (\d+) · (\d+) done$/, m => `Asignados · ${m[1]} · ${m[2]} listos`],
+  [/^Assigned · (\d+)$/, m => `Asignados · ${m[1]}`],
+  [/^(.+), already assigned$/, m => `${m[1]}, ya asignado`],
   // Chat: delete a direct message conversation just for you (085). The name stays as it is.
   [/^Delete this conversation for you\? (.+) still has it\.$/, m => `¿Eliminar esta conversación para ti? ${m[1]} la conserva.`],
   // My availability: the remove question (Dec 16).
