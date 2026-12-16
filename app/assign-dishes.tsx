@@ -7,10 +7,12 @@
 import { useState } from "react";
 import { Check, Search } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
+import { categoryOf, contentTypeOf } from "@/lib/categories";
 
 export type DishGroup = {key: string; heading: string; items: MenuItem[]};
 export type DishScore = {text: string; tone: "changed" | "practice" | "passed"};
-type Show = "practice" | "new" | "all";
+// A section chip (Ceviches, Brasa…) shows only that section; its key is the library and the section name.
+type Show = "practice" | "new" | "all" | `section:${string}`;
 // Past this many dishes at once, Assign asks once more, so a stray "Select all" cannot flood someone's phone.
 const CONFIRM_FROM = 8;
 
@@ -37,7 +39,16 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   const practiceCount = items.filter(item => practiceIds.has(item.id)).length;
   const needle = dishKey(search);
   // Typing in the search looks at the whole menu, whichever chip is lit, so no dish can be hidden by a filter.
-  const shown = items.filter(item => needle ? dishKey(item.name).includes(needle) : show === "all" ? true : show === "new" ? !quizzedIds.has(item.id) : practiceIds.has(item.id));
+  const sectionKey = (item: MenuItem) => `section:${contentTypeOf(item)}\u0000${categoryOf(item)}`;
+  // Every section on the menu, in menu order (the groups already are), with how many of its dishes can still be given.
+  const sections: {key: Show; name: string; ids: string[]}[] = [];
+  for (const g of group(items)) for (const item of g.items) {
+    const key = sectionKey(item) as Show;
+    let s = sections.find(x => x.key === key);
+    if (!s) { s = {key, name: categoryOf(item), ids: []}; sections.push(s); }
+    if (!assignedIds.has(item.id)) s.ids.push(item.id);
+  }
+  const shown = items.filter(item => needle ? dishKey(item.name).includes(needle) : show === "all" ? true : show === "new" ? !quizzedIds.has(item.id) : show === "practice" ? practiceIds.has(item.id) : sectionKey(item) === show);
   const groups = group(shown);
   const open = shown.filter(item => !assignedIds.has(item.id));
   const allPicked = open.length > 0 && open.every(item => picked.has(item.id));
@@ -50,6 +61,13 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   function pickAll() {
     setSure(false);
     setPicked(current => {const next = new Set(current); for (const item of open) if (allPicked) next.delete(item.id); else next.add(item.id); return next;});
+  }
+  // Tap a section: show it and tick every dish in it that isn't assigned yet. Tap it again with all ticked: untick them.
+  function pickSection(section: {key: Show; ids: string[]}) {
+    setSearch(""); setSure(false);
+    const all = section.ids.length > 0 && section.ids.every(id => picked.has(id));
+    setPicked(current => {const next = new Set(current); for (const id of section.ids) if (all && show === section.key) next.delete(id); else next.add(id); return next;});
+    setShow(section.key);
   }
   async function give() {
     setSure(false);
@@ -71,6 +89,13 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
     <div className="category-tabs" role="group" aria-label="Show">
       {chips.map(([key, text]) => <button key={key} type="button" aria-pressed={!needle && show === key} onClick={() => {setSearch(""); setSure(false); setShow(key);}}>{text}</button>)}
     </div>
+    {sections.length > 1 && <div className="ad-sections" role="group" aria-label="Pick a whole section">
+      <p className="muted">Pick a section to tick all of it:</p>
+      <div className="ad-sections-row">{sections.map(section => {
+        const all = section.ids.length > 0 && section.ids.every(id => picked.has(id));
+        return <button key={section.key} type="button" className="word-chip" aria-pressed={!needle && show === section.key} disabled={busy || !section.ids.length} onClick={() => pickSection(section)}>{all ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : null}{`${section.name} · ${section.ids.length}`}</button>;
+      })}</div>
+    </div>}
     {groups.length ? <div className="assign-dishes-list">{groups.map((section, index) => <div key={section.key}>
       <div className="ad-head"><p className="eyebrow muted">{section.heading}</p>{index === 0 && open.length > 1 && <button type="button" className="ad-all" disabled={busy} onClick={pickAll}>{allPicked ? "Unselect all" : `Select all ${open.length}`}</button>}</div>
       <ul>{section.items.map(item => {

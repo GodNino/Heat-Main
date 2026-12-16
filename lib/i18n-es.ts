@@ -1075,6 +1075,7 @@ const NEXT_ES: Record<string, string> = {"Waiting for your manager to approve it
 const esDate = (text: string) => text.replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, d => DAYS_SHORT[d] ?? d).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g, (_, mo: string, d: string) => `${d} ${MONTHS[mo]}`);
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // My progress, simplified (Dec 2026).
+  [/^Pick a section to tick all of it:$/, () => "Elige una sección para marcarla entera:"],
   [/^of (\d+) passed$/, m => `de ${m[1]} aprobados`],
   [/^(To review|From your manager|Overdue|Tomorrow|By section|All passed|All done!|Quiz changed by your manager)$/, m => ({"To review": "Por repasar", "From your manager": "De tu manager", "Overdue": "Atrasado", "Tomorrow": "Mañana", "By section": "Por sección", "All passed": "Todo aprobado", "All done!": "¡Todo listo!", "Quiz changed by your manager": "Tu manager cambió el quiz"} as Record<string, string>)[m[1]]],
   [/^(\d+) of (\d+) done · next due (.+)$/, m => `${m[1]} de ${m[2]} hechos · próximo para el ${esDate(m[3])}`],

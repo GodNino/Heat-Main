@@ -5512,3 +5512,12 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .mp-cheer { margin:0 0 6px; font-size:32px; line-height:1; }
 :root:root:root:root:root:root:root .mp-summary .home-progress-link { margin-top:14px; }
 :root:root:root:root:root:root:root .mp-text small { font-weight:400; }
+
+/* Assign study: section chips (Dec 2026). Tap a section (Ceviches, Brasa…) to show it and tick all of it.
+   One row that scrolls sideways when there are many sections. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .assign-dishes .ad-sections { margin:0; }
+:root:root:root:root:root:root:root .assign-dishes .ad-sections > p { margin:0 0 6px; font-size:12px; }
+:root:root:root:root:root:root:root .assign-dishes .ad-sections-row { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
+:root:root:root:root:root:root:root .assign-dishes .ad-sections-row::-webkit-scrollbar { display:none; }
+:root:root:root:root:root:root:root .assign-dishes .ad-sections-row .word-chip { flex:none; white-space:nowrap; }
+:root:root:root:root:root:root:root .assign-dishes > * { min-width:0; }
