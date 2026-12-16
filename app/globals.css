@@ -5305,6 +5305,18 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .allergy-confirm { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:12px; background:var(--c-surface); border:1px solid var(--c-line); color:var(--c-text); font-size:13px; font-weight:400; }
 :root:root:root:root:root:root:root .allergy-confirm-tag { flex:none; padding:3px 8px; border-radius:999px; background:var(--lime); color:var(--c-on-heat); font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
 
+/* ===== My availability (Gaby, Dec 16): hours come first and All day is the option (the hours grey out while it is
+   on); each time is a row with a Remove button, and Remove asks Keep or Remove in the row. To undo, revert the
+   commit that added this block. ===== */
+:root:root:root:root:root:root:root .avail-off { opacity:.4; pointer-events:none; }
+:root:root:root:root:root:root:root .avail-list { margin:14px 0 0; padding:0; list-style:none; border:1px solid var(--c-line-5); border-radius:12px; overflow:hidden; }
+:root:root:root:root:root:root:root .avail-list li { display:flex; align-items:center; gap:8px; min-height:44px; padding:6px 8px 6px 14px; border-top:1px solid var(--c-line-5); font-size:13px; }
+:root:root:root:root:root:root:root .avail-list li:first-child { border-top:0; }
+:root:root:root:root:root:root:root .avail-when { flex:1; min-width:0; }
+:root:root:root:root:root:root:root .avail-when small { color:var(--c-muted); font-size:13px; }
+:root:root:root:root:root:root:root .avail-list li.avail-confirm { flex-wrap:wrap; padding:14px; background:var(--c-surface-hover); }
+:root:root:root:root:root:root:root .avail-confirm p { flex:1 1 100%; margin:0; }
+:root:root:root:root:root:root:root .avail-actions { display:flex; gap:8px; }
 /* ===== Chat: one line around the message box while typing. The text field inside it drew its own dark ring on top of
    the box's cobalt line (an input focus rule further up adds it; the #tc-draft line outranks it). The field now draws
    none, and only the box shows the cobalt line. To undo, revert the
