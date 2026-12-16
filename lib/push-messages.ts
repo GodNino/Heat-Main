@@ -1,7 +1,7 @@
 // What each phone notification says, in the language the person chose (migration 039 keeps it per
 // device). Short enough for a lock screen: a title and one line.
 export const PUSH_EVENTS = ["preshift_posted", "study_assigned", "urgent_report", "retake_requested", "schedule_published", "time_off_requested", "time_off_decided",
-  "shift_released", "shift_offered", "shift_change_pending", "shift_change_declined", "shift_change_decided", "sections_posted", "sidework_posted", "chat_message", "schedule_side_changed"] as const;
+  "shift_released", "shift_offered", "shift_change_pending", "shift_change_declined", "shift_change_decided", "sections_posted", "sidework_posted", "chat_message", "schedule_side_changed", "study_reminder"] as const;
 export type PushEvent = typeof PUSH_EVENTS[number];
 
 const MESSAGES: Record<PushEvent, Record<"en" | "es", (place: string) => {title: string; body: string}>> = {
@@ -65,6 +65,11 @@ const MESSAGES: Record<PushEvent, Record<"en" | "es", (place: string) => {title:
     en: place => ({title: "New message", body: `You have a new message or notice from your team at ${place}. Open HEAT to read it.`}),
     es: place => ({title: "Mensaje nuevo", body: `Tienes un mensaje o aviso nuevo de tu equipo en ${place}. Abre HEAT para leerlo.`}),
   },
+  // The manager tapped Remind on an overdue dish (Dec 2026). Who may send it is the same as study_assigned.
+  study_reminder: {
+    en: place => ({title: "Reminder: dishes to study", body: `Your manager at ${place} is reminding you to study your assigned dishes.`}),
+    es: place => ({title: "Recordatorio: platos para estudiar", body: `Tu manager en ${place} te recuerda estudiar los platos asignados.`}),
+  },
   retake_requested: {
     en: place => ({title: "Quiz retake request", body: `Someone at ${place} asked for another quiz attempt. Approve it from Home.`}),
     es: place => ({title: "Piden otro intento de quiz", body: `Alguien en ${place} pidió otro intento de quiz. Apruébalo desde Inicio.`}),
@@ -91,4 +96,16 @@ export function pushMessage(event: PushEvent, lang: string, place: string, board
   // A pre-shift board says what's on it (what's out first), so the team knows before opening HEAT.
   const line = event === "preshift_posted" && board ? boardLine(board, lang) : "";
   return {...words, ...(line ? {body: `${line}. ${lang === "es" ? "Léelo antes del servicio." : "Read it before service."}`} : {}), url: "/app", tag: event};
+}
+
+/** The automatic reminder the day before assigned study is due (app/api/study-reminders): the dishes by name. */
+export function studyDueMessage(lang: string, place: string, dishes: string[]) {
+  const es = lang === "es";
+  const list = dishes.length > 3 ? `${dishes.slice(0, 3).join(", ")} ${es ? `y ${dishes.length - 3} más` : `and ${dishes.length - 3} more`}` : dishes.join(", ");
+  const n = dishes.length;
+  return {
+    title: es ? "Para mañana" : "Due tomorrow",
+    body: es ? `${n === 1 ? "1 plato" : `${n} platos`} para estudiar en ${place || "HEAT"} antes de mañana: ${list}.` : `${n === 1 ? "1 dish" : `${n} dishes`} to study at ${place || "HEAT"} by tomorrow: ${list}.`,
+    url: "/app", tag: "study_due",
+  };
 }

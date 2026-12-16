@@ -1,5 +1,12 @@
 {
   "crons": [
-    { "path": "/api/chat-cleanup", "schedule": "17 9 * * *" }
+    {
+      "path": "/api/chat-cleanup",
+      "schedule": "17 9 * * *"
+    },
+    {
+      "path": "/api/study-reminders",
+      "schedule": "0 15 * * *"
+    }
   ]
 }

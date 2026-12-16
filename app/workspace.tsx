@@ -1623,6 +1623,8 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
     return passed ? {done: true, label: `Done · ${score.correct}/${score.total}`, tag: "Done", tone: "passed"} : {done: false, label: `Needs practice · ${score.correct}/${score.total}`, tag: "Practice", tone: "practice"};
   };
   // Still to do first, finished at the bottom; due date order holds inside each group.
+  // Remind (on an overdue dish) sends one notification; the button then says Reminded until the page is opened again.
+  const [reminded, setReminded] = useState(false);
   // Past its due day and not done: Overdue, in red (Dec 2026).
   const withOverdue = (assignment: TeamAssignment) => {
     const status = assignmentStatus(assignment);
@@ -1678,7 +1680,7 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
         notify("study_assigned", restaurantId, member.user_id);
         await loadDetail();setMessage(ids.length === 1 ? "Study item assigned." : "Study items assigned.");
       })} />
-      {!!assignments.length && <details className="panel team-fold ad-assigned" style={{margin: "12px 0"}}><summary>{`Assigned · ${assignments.length}${assignmentsDone ? ` · ${assignmentsDone} done` : ""}${assignmentsLate ? ` · ${assignmentsLate} overdue` : ""}`}</summary><div className="team-fold-body"><ul>{assignmentRows.map(({assignment, status}) => <li key={assignment.id}><div className="ad-assigned-text"><b>{assignment.item_name}</b><small>{status.label}{assignment.due_on ? ` · due ${dueDate(assignment.due_on)}` : ""}</small>{assignment.note && <small className="ad-note">{assignment.note}</small>}</div><span className={`ad-tag ${status.tone}`}>{status.tag}</span><button className="btn secondary" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
+      {!!assignments.length && <details className="panel team-fold ad-assigned" style={{margin: "12px 0"}}><summary>{`Assigned · ${assignments.length}${assignmentsDone ? ` · ${assignmentsDone} done` : ""}${assignmentsLate ? ` · ${assignmentsLate} overdue` : ""}`}</summary><div className="team-fold-body"><ul>{assignmentRows.map(({assignment, status}) => <li key={assignment.id}><div className="ad-assigned-text"><b>{assignment.item_name}</b><small>{status.label}{assignment.due_on ? ` · due ${dueDate(assignment.due_on)}` : ""}</small>{assignment.note && <small className="ad-note">{assignment.note}</small>}</div><span className={`ad-tag ${status.tone}`}>{status.tag}</span>{status.overdue && <button type="button" className="btn secondary" disabled={busy || reminded} onClick={() => {notify("study_reminder", restaurantId, member.user_id); setReminded(true); setMessage(`Reminder sent to ${member.name}.`);}}>{reminded ? "Reminded" : "Remind"}</button>}<button className="btn secondary" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
           if (!supabase) throw new Error("Please reconnect to your workspace.");
           const result = await supabase.rpc("remove_assignment", {assignment_id: assignment.id});
           if (result.error) throw new Error(result.error.message);
