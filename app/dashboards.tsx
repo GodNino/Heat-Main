@@ -98,7 +98,7 @@ function WeeksChart({weeks, unit}: {weeks: Week[]; unit: "team" | "me"}) {
   </figure>;
 }
 
-export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, onOpenSchedule, onOpenReports, onAssignStudy, today, jump, onJumped}: {jump?: OpsView | null; onJumped?: () => void; onAssignStudy?: () => void; restaurantId: string; restaurantName: string; onOpenMember: (id: string) => void; onOpenSchedule?: () => void; onOpenReports?: () => void; today?: ReactNode}) {
+export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, onOpenSchedule, onOpenReports, onAssignStudy, today, jump, onJumped, training}: {training?: ReactNode; jump?: OpsView | null; onJumped?: () => void; onAssignStudy?: () => void; restaurantId: string; restaurantName: string; onOpenMember: (id: string) => void; onOpenSchedule?: () => void; onOpenReports?: () => void; today?: ReactNode}) {
   const {labelFor} = useTaxonomy();
   // The read-only previews supply sample training numbers only; operations need a real restaurant.
   const sample = useContext(DashboardSource);
@@ -143,7 +143,8 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
     ]} notes={loading ? [] : [slipping
       ? {tone: "fail", text: accuracy === null ? "Few people are studying." : `Few people are studying. When they do, accuracy is ${accuracy >= 80 ? "good" : "under the 80% goal"} (${accuracy}%).`}
       : accuracy === null ? {text: "Accuracy · goal 80%"} : accuracy >= 80 ? {tone: "pass", text: `Accuracy ${accuracy}% · goal 80%`} : {tone: "fail", text: `Accuracy ${accuracy}%, under the 80% goal`}]} />
-    {!sample && onAssignStudy && <button type="button" className="btn mb-4" onClick={onAssignStudy}>Assign study</button>}
+    {/* Assign study for the team and the overview of what's assigned (app/team-study.tsx, 087). */}
+    {!sample && (training ?? (onAssignStudy && <button type="button" className="btn mb-4" onClick={onAssignStudy}>Assign study</button>))}
 
     {!loading && toReview.length > 0 && <div className="panel dash-panel">
       <SectionInfo heading={`To review · ${toReview.length} ${toReview.length === 1 ? "person" : "people"}`}>Under 80% is a low latest score. Changed means the dish changed since the quiz, so it needs taking again. Tap a name to open them.</SectionInfo>

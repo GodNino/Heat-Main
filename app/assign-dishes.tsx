@@ -18,7 +18,7 @@ const CONFIRM_FROM = 8;
 
 const dishKey = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedIds, busy, group, onAssign}: {
+export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedIds, busy, group, onAssign, onNext, newLabel = "New", start = "practice"}: {
   items: MenuItem[];
   practiceIds: ReadonlySet<string>;
   quizzedIds: ReadonlySet<string>;
@@ -27,8 +27,13 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   busy: boolean;
   group: (list: MenuItem[]) => DishGroup[];
   onAssign: (ids: string[], note: string, due: string) => Promise<void>;
+  // For the whole team (Dashboard › Training): the bar's button goes on to choosing who, and the due date
+  // and note are asked there instead.
+  onNext?: (ids: string[]) => void;
+  newLabel?: string;
+  start?: Show;
 }) {
-  const [show, setShow] = useState<Show>("practice");
+  const [show, setShow] = useState<Show>(start);
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [extras, setExtras] = useState(false);
@@ -52,7 +57,7 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
   const groups = group(shown);
   const open = shown.filter(item => !assignedIds.has(item.id));
   const allPicked = open.length > 0 && open.every(item => picked.has(item.id));
-  const chips: [Show, string][] = [["practice", `To review · ${practiceCount}`], ["new", `New · ${newCount}`], ["all", "All"]];
+  const chips: [Show, string][] = [...(onNext ? [] : [["practice", `To review · ${practiceCount}`]] as [Show, string][]), ["new", `${newLabel} · ${newCount}`], ["all", "All"]];
   const count = picked.size;
   function toggle(id: string) {
     setSure(false);
@@ -116,7 +121,12 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
         <label>Due date (optional)<input type="date" value={due} onChange={event => setDue(event.target.value)} /></label>
         <label>Note (optional)<input maxLength={200} value={note} onChange={event => setNote(event.target.value)} /></label>
       </div>}
-      {!count ? <p className="muted ad-hint">Tick the dishes you want this person to study.</p>
+      {onNext ? !count ? <p className="muted ad-hint">Tick the dishes your team should study.</p>
+        : <div className="ad-line">
+          <span className="ad-count"><b>{count === 1 ? "1 dish selected" : `${count} dishes selected`}</b><small>Choose who next</small></span>
+          <button type="button" className="btn" disabled={busy} onClick={() => onNext([...picked])}>Next: who?</button>
+        </div>
+      : !count ? <p className="muted ad-hint">Tick the dishes you want this person to study.</p>
         : sure ? <div className="ad-line">
           <span className="ad-count">{`Assign ${count} dishes to this person?`}</span>
           <button type="button" className="btn secondary" disabled={busy} onClick={() => setSure(false)}>Cancel</button>
