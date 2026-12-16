@@ -3,7 +3,7 @@
 // person by person, see hours, overtime and conflicts as they go, and publish; the team sees their
 // shifts and their coworkers', and keeps their own availability and time off.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, Hand, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DayPill } from "@/app/day-pill";
 import { dayRange } from "@/lib/day-words";
@@ -80,7 +80,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   }, [canManage, restaurantId, tab, userId]);
   const tabs: [Tab, string][] = canManage
     ? [["week", "Build the week"], ["requests", awaitingManager ? `Requests · ${awaitingManager}` : "Requests"], ["timeoff", pending ? `Time off · ${pending}` : "Time off"], ["mine", askedOfMe ? `My shifts · ${askedOfMe}` : "My shifts"], ["availability", "My availability"]]
-    : [["mine", askedOfMe ? `My shifts · ${askedOfMe}` : "My shifts"], ...(settings?.team_sees_all === false ? [] : [["week", "Team schedule"] as [Tab, string]]), ["availability", "My availability"], ["timeoff", "Time off"]];
+    : [["mine", askedOfMe ? `My shifts · ${askedOfMe}` : "My shifts"], ...(settings?.team_sees_all === false ? [] : [["week", "Team"] as [Tab, string]]), ["availability", "Availability"], ["timeoff", "Time off"]];
   return <section className="mx-auto w-full">
     <p className="eyebrow muted">{canManage ? "Manager workspace" : "Your schedule"}</p>
     <h1 className="mt-3 mb-5 text-2xl font-semibold">Schedule</h1>
@@ -1041,7 +1041,19 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
   const mine = changes.filter(c => c.requested_by === userId || (c.taker_id === userId && c.status !== "asked"));
   const liveOn = (shift: Shift) => changes.find(c => isLive(c) && (c.shift_id === shift.id || c.swap_shift_id === shift.id));
   if (!shifts) return <p className="muted" role="status">Loading your shifts…</p>;
-  const thisWeek = shifts.filter(s => weekStart(new Date(s.starts_at), settings.week_start).getTime() === weekStart(new Date(), settings.week_start).getTime());
+  const nowWeek = weekStart(new Date(), settings.week_start).getTime();
+  const weeks: {key: number; label: string; shifts: Shift[]}[] = [];
+  for (const shift of shifts) {
+    const key = weekStart(new Date(shift.starts_at), settings.week_start).getTime();
+    let week = weeks.find(w => w.key === key);
+    if (!week) {
+      const days = Math.round((key - nowWeek) / 86_400_000);
+      week = {key, label: days <= 0 ? "This week" : days === 7 ? "Next week" : `Week of ${new Date(key).toLocaleDateString("en-US", {month: "short", day: "numeric"})}`, shifts: []};
+      weeks.push(week);
+    }
+    week.shifts.push(shift);
+  }
+  const tooClose = shifts.some(shift => !liveOn(shift) && !changeWindowOpen(shift.starts_at, settings.change_cutoff_hours) && Date.parse(shift.starts_at) > Date.now());
 
   return <div>
     {error && <p role="alert" className="notice bad mb-4">{error}</p>}
@@ -1066,26 +1078,29 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
     </section>}
 
     {!shifts.length ? <p className="panel p-5 muted">No shifts in the next four weeks yet. Your manager publishes the schedule here.</p> : <>
-      <p className="muted mb-3 text-sm">{`This week: ${formatHours(thisWeek.reduce((sum, s) => sum + countedHours(s), 0))}`}</p>
-      <ul className="space-y-2">{shifts.map(shift => {
-        const live = liveOn(shift);
-        const open = changeWindowOpen(shift.starts_at, settings.change_cutoff_hours);
-        return <li key={shift.id} className="panel sched-mine">
-          <span className="sched-date">{dayHeading(new Date(shift.starts_at))}</span>
-          <span className="min-w-0 flex-1">
-            <b className="block">{shiftLabel(shift)}</b>
-            <small className="muted">{shift.position}{kindOf(shift.shift_kind) ? ` · ${KIND_LABEL[kindOf(shift.shift_kind)!]}` : ""}</small>
-            {shift.on_call && <OnCallNote shift={shift} />}
-            {live && <small className="sched-change block"><ArrowLeftRight size={12} aria-hidden="true" />{STATUS_WORDS[live.status]}</small>}
-          </span>
-          <span className="flex flex-col items-end gap-1">
-            <span className="muted text-xs">{formatHours(shiftHours(shift))}</span>
-            {!live && (open
-              ? <button type="button" className="btn secondary sched-cant" onClick={() => setChangingShift(shift)}>Can't make it?</button>
-              : Date.parse(shift.starts_at) > Date.now() && <small className="muted text-xs">Too close to change here</small>)}
-          </span>
-        </li>;
-      })}</ul>
+      {/* One white list per week, like a calendar (Gaby, Dec 16): day, time and role, and a small ••• for
+          changes. Today is highlighted; shifts too close to change get one line under the list. */}
+      {weeks.map(week => <section key={week.key} className="ms-week">
+        <p className="ms-week-head"><b>{week.label}</b><span>{`${week.shifts.length === 1 ? "1 shift" : `${week.shifts.length} shifts`} · ${formatHours(week.shifts.reduce((sum, s) => sum + countedHours(s), 0))}`}</span></p>
+        <ul className="ms-list">{week.shifts.map(shift => {
+          const live = liveOn(shift);
+          const open = changeWindowOpen(shift.starts_at, settings.change_cutoff_hours);
+          const start = new Date(shift.starts_at);
+          const today = start.toDateString() === new Date().toDateString();
+          return <li key={shift.id} className={`ms-row${today ? " ms-now" : ""}`}>
+            <span className="ms-day" aria-label={dayHeading(start)}><small>{start.toLocaleDateString("en-US", {weekday: "short"})}</small><b>{start.getDate()}</b></span>
+            <span className="ms-info">
+              <b>{`${shiftLabel(shift)} · ${formatHours(shiftHours(shift))}`}</b>
+              <small>{shift.position}{kindOf(shift.shift_kind) ? ` · ${KIND_LABEL[kindOf(shift.shift_kind)!]}` : ""}</small>
+              {shift.on_call && <OnCallNote shift={shift} />}
+              {live && <small className="sched-change"><ArrowLeftRight size={12} aria-hidden="true" />{STATUS_WORDS[live.status]}</small>}
+            </span>
+            {today && <span className="ms-today">Today</span>}
+            {!live && open && <button type="button" className="ms-more" aria-label={`Change your shift on ${dayHeading(start)}`} onClick={() => setChangingShift(shift)}><Ellipsis size={16} aria-hidden="true" /></button>}
+          </li>;
+        })}</ul>
+      </section>)}
+      {tooClose && <p className="muted ms-close">Shifts starting soon are too close to change here. Talk to your manager.</p>}
     </>}
 
     {changingShift && <ChangeSheet shift={changingShift} onClose={() => setChangingShift(null)} onDone={async (message, id, event) => {
@@ -1102,7 +1117,8 @@ const weekNote = (hours?: number | string, overtime?: boolean) => hours === unde
 // "Can't make it?": release to the area, give it to someone, or swap. Same area first; the rest of
 // the team appears only when asked for, and the manager sees that it crosses areas.
 function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => void; onDone: (message: string, id: string, event: PushEvent) => Promise<void>}) {
-  const [kind, setKind] = useState<"offer" | "swap" | "release">("offer");
+  // Two steps (Gaby, Dec 16): first pick what you need, each choice saying what it means; then the details.
+  const [kind, setKind] = useState<"offer" | "swap" | "release" | null>(null);
   const [people, setPeople] = useState<Person2[] | null>(null);
   const [choices, setChoices] = useState<SwapChoice[] | null>(null);
   const [others, setOthers] = useState(false);
@@ -1125,6 +1141,7 @@ function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => voi
   const hiddenCount = kind === "offer" ? (people ?? []).filter(p => !p.same_area).length : kind === "swap" ? (choices ?? []).filter(c => !c.same_area).length : 0;
   async function send(event: FormEvent) {
     event.preventDefault();
+    if (!kind) return;
     if (kind !== "release" && !pick) return setError(kind === "offer" ? "Choose who covers it." : "Choose the shift to swap for.");
     setBusy(true); setError("");
     const result = kind === "release" ? await supabase!.rpc("release_shift", {shift: shift.id, note})
@@ -1135,21 +1152,37 @@ function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => voi
     await onDone(kind === "release" ? "Released. Someone in your area can take it; your manager approves." : "Sent. They answer, then your manager approves.",
       result.data as string, kind === "release" ? "shift_released" : "shift_offered");
   }
+  const pickedName = kind === "offer" ? (people ?? []).find(p => p.user_id === pick)?.name : kind === "swap" ? (choices ?? []).find(c => c.shift_id === pick)?.name : undefined;
+  const titles = {offer: "Ask someone to cover", swap: "Swap with someone", release: "Release it"} as const;
+  const sub = `${dayHeading(new Date(shift.starts_at))} · ${shiftLabel(shift)} · ${shift.position}`;
   return <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="change-title">
-    <form className="panel sched-form" onSubmit={send}>
-      <div className="mb-1 flex items-center">
-        <h2 id="change-title" className="text-lg font-semibold">Can't make it?</h2>
-        <button type="button" className="ml-auto muted" aria-label="Close" onClick={onClose}><X size={18} /></button>
+    <form className="panel sched-form ms-sheet" onSubmit={send}>
+      <div className="ms-sheet-head">
+        <span className="min-w-0 flex-1">
+          {kind && <button type="button" className="ms-back" onClick={() => {setKind(null);setPick("");setError("");setOthers(false);}}><ChevronLeft size={14} aria-hidden="true" />Back</button>}
+          <h2 id="change-title">{kind ? titles[kind] : `${dayHeading(new Date(shift.starts_at))} · ${shiftLabel(shift)}`}</h2>
+          <small>{kind ? sub : shift.position}</small>
+        </span>
+        <button type="button" className="ms-x" aria-label="Close" onClick={onClose}><X size={18} /></button>
       </div>
-      <p className="muted mb-4 text-sm">{`${dayHeading(new Date(shift.starts_at))} · ${shiftLabel(shift)} · ${shift.position}`}</p>
-      <fieldset disabled={busy}>
-        <div className="library-switch mb-4" role="group" aria-label="What to do">
-          {([["offer", "Someone covers"], ["swap", "Swap"], ["release", "Release"]] as const).map(([key, label]) =>
-            <button key={key} type="button" aria-pressed={kind === key} onClick={() => {setKind(key);setPick("");setError("");}}>{label}</button>)}
-        </div>
-        {kind === "release" && <p className="mb-4 text-sm">{`Anyone working as ${shift.position} can take it. It stays yours until someone does and your manager approves.`}</p>}
-        {kind !== "release" && (!people || !choices ? <p className="muted mb-4" role="status">Loading your team…</p> : <>
-          <ul className="sched-pick mb-2" role="radiogroup" aria-label={kind === "offer" ? "Who covers it" : "Which shift you take instead"}>
+      {!kind ? <>
+        <ul className="ms-actions">
+          {([["offer", UserRound, "They take the shift; you're off."], ["swap", ArrowLeftRight, "You trade shifts with a teammate."], ["release", Hand, `Anyone working as ${shift.position} can pick it up.`]] as const).map(([key, Icon, text]) => <li key={key}>
+            <button type="button" onClick={() => {setKind(key);setPick("");setError("");}}>
+              <span className="ms-ic" aria-hidden="true"><Icon size={16} /></span>
+              <span className="min-w-0 flex-1"><b>{titles[key]}</b><small>{text}</small></span>
+              <ChevronRight size={16} aria-hidden="true" className="ms-chev" />
+            </button>
+          </li>)}
+        </ul>
+        <p className="muted ms-hint">Until your manager approves, the shift is still yours.</p>
+      </> : <fieldset disabled={busy}>
+        {kind === "release" && <p className="ms-text">{`Anyone working as ${shift.position} can take it. It stays yours until someone does and your manager approves.`}</p>}
+        {kind !== "release" && (!people || !choices ? <p className="muted ms-text" role="status">Loading your team…</p> : <>
+          <p className="ms-label">{kind === "offer" ? "Who?" : "Which shift do you take instead?"}</p>
+          {(kind === "offer" ? visiblePeople : visibleChoices).length === 0
+            ? <p className="ms-empty">{kind === "offer" ? "Nobody else in your area yet." : "No shifts in your area to swap for in the next four weeks."}</p>
+            : <ul className="sched-pick ms-pick" role="radiogroup" aria-label={kind === "offer" ? "Who covers it" : "Which shift you take instead"}>
             {kind === "offer" && visiblePeople.map(p => <li key={p.user_id}>
               <label className={`${p.busy ? "muted" : ""} ${p.overtime ? "overtime" : ""}`}><input type="radio" name="pick" value={p.user_id} disabled={p.busy} checked={pick === p.user_id} onChange={() => setPick(p.user_id)} />
                 <span className="min-w-0 flex-1"><b className="block">{p.name}</b><small className="muted">{p.role}{p.busy ? " · Working then" : weekNote(p.hours, p.overtime)}{!p.same_area ? " · Other area" : ""}</small></span></label>
@@ -1158,20 +1191,19 @@ function ChangeSheet({shift, onClose, onDone}: {shift: Shift; onClose: () => voi
               <label className={c.overtime ? "overtime" : ""}><input type="radio" name="pick" value={c.shift_id} checked={pick === c.shift_id} onChange={() => setPick(c.shift_id)} />
                 <span className="min-w-0 flex-1"><b className="block">{c.name}</b><small className="muted">{`${when(c.starts_at, c.ends_at)} · ${c.shift_position}`}{weekNote(c.hours, c.overtime)}{!c.same_area ? " · Other area" : ""}</small></span></label>
             </li>)}
-            {(kind === "offer" ? visiblePeople : visibleChoices).length === 0 && <li className="muted text-sm">{kind === "offer" ? "Nobody else in your area yet." : "No shifts in your area to swap for in the next four weeks."}</li>}
-          </ul>
-          {!others && hiddenCount > 0 && <button type="button" className="mb-4 text-sm underline" onClick={() => setOthers(true)}>Someone from another area will cover?</button>}
-          {others && <p className="muted mb-4 text-xs">Someone from another area is marked for your manager, who decides.</p>}
-          {(kind === "offer" ? visiblePeople : visibleChoices).some(p => p.overtime) && <p className="muted mb-4 text-xs">People who'd go into overtime with this shift are last. Your manager sees it before approving.</p>}
+          </ul>}
+          {!others && hiddenCount > 0 && <button type="button" className="ms-link" onClick={() => setOthers(true)}>{kind === "offer" ? "Show people from other areas" : "Show shifts from other areas"}</button>}
+          {others && <p className="muted ms-hint">Someone from another area is marked for your manager, who decides.</p>}
+          {(kind === "offer" ? visiblePeople : visibleChoices).some(p => p.overtime) && <p className="muted ms-hint">People who'd go into overtime with this shift are last. Your manager sees it before approving.</p>}
         </>)}
         <Field label="Note (optional)"><input id="change-note" maxLength={300} value={note} placeholder="e.g. Family dinner" onChange={e => setNote(e.target.value)} /></Field>
-        {error && <p role="alert" className="verdict-bad mb-3 text-sm">{error}</p>}
-        <p className="muted mb-4 text-xs">Until your manager approves, the shift is still yours.</p>
-        <div className="flex flex-wrap gap-2">
-          <button className="btn">{kind === "release" ? "Release shift" : kind === "swap" ? "Ask to swap" : "Ask them"}</button>
+        {error && <p role="alert" className="verdict-bad ms-hint">{error}</p>}
+        <div className="ms-buttons">
+          <button className="btn">{kind === "release" ? "Release shift" : kind === "swap" ? (pickedName ? `Ask ${pickedName} to swap` : "Ask to swap") : (pickedName ? `Ask ${pickedName} to cover` : "Ask them")}</button>
           <button type="button" className="btn secondary" onClick={onClose}>Cancel</button>
         </div>
-      </fieldset>
+        <p className="muted ms-hint">Until your manager approves, the shift is still yours.</p>
+      </fieldset>}
     </form>
   </div>;
 }
