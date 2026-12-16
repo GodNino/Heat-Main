@@ -742,6 +742,8 @@ const PHRASES: Record<string, string> = {
   "A report can have up to 5 attachments.": "Un reporte puede tener hasta 5 adjuntos.",
   "Tap to open": "Toca para abrir",
   "Also on side work": "También en side work",
+  "Who runs it": "Quién lo hace",
+  "No runners or S.A.s on the published schedule for this service.": "No hay runners ni S.A.s en el horario publicado para este servicio.",
   "Report deleted.": "Reporte borrado.", "Report updated. It now shows you as the last to change it.": "Reporte actualizado. Ahora apareces como la última persona que lo cambió.",
   "Editing reports needs database update 046.": "Editar reportes necesita la actualización 046 de la base de datos.",
   "Deleting reports needs database update 046.": "Borrar reportes necesita la actualización 046 de la base de datos.",
