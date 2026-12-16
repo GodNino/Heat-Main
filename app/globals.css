@@ -5464,3 +5464,51 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .ms-sheet .ms-pick li + li:has(.ms-day-label) { border-top:0; }
 :root:root:root:root:root:root:root .ms-sheet .ms-pick { max-height:300px; }
 :root:root:root:root:root:root:root .ms-past { margin:0 0 14px; }
+
+/* My progress, simplified (Dec 2026): one summary (passed / to review / not started), the manager's
+   assigned dishes with due dates, To review, and sections that open to their dishes. Also the Home card.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .mp-card { margin:0 0 14px; padding:16px; }
+:root:root:root:root:root:root:root .mp-head { display:flex; align-items:baseline; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root .mp-head h2 { margin:0; font-size:16px; font-weight:700; line-height:1.3; }
+:root:root:root:root:root:root:root .mp-big { margin:14px 0 0; line-height:1; }
+:root:root:root:root:root:root:root .mp-head + .mp-big { margin-top:14px; }
+:root:root:root:root:root:root:root .mp-summary > .mp-big:first-child { margin-top:0; }
+:root:root:root:root:root:root:root .mp-big b { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; }
+:root:root:root:root:root:root:root .mp-big span { font-size:14px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .mp-bar { display:flex; height:8px; margin:14px 0; border-radius:999px; overflow:hidden; background:var(--c-surface-hover); }
+:root:root:root:root:root:root:root .mp-bar.sm { height:6px; margin:6px 0 0; }
+:root:root:root:root:root:root:root .mp-bar i { display:block; height:100%; }
+:root:root:root:root:root:root:root .mp-bar i.p { background:var(--c-heat); }
+:root:root:root:root:root:root:root .mp-bar i.r { background:color-mix(in srgb, var(--c-heat) 35%, var(--c-surface)); }
+:root:root:root:root:root:root:root .mp-counts { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+:root:root:root:root:root:root:root .mp-counts span { border:1px solid var(--c-line-5); border-radius:12px; padding:8px 10px; font-size:12px; color:var(--c-muted); min-width:0; }
+:root:root:root:root:root:root:root .mp-counts b { display:block; font-size:18px; color:var(--c-text); font-variant-numeric:tabular-nums; }
+:root:root:root:root:root:root:root .mp-counts i { display:inline-block; width:8px; height:8px; margin-right:5px; border-radius:50%; background:var(--c-surface-hover); border:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root .mp-counts i.p { background:var(--c-heat); border-color:var(--c-heat); }
+:root:root:root:root:root:root:root .mp-counts i.r { background:color-mix(in srgb, var(--c-heat) 35%, var(--c-surface)); border-color:transparent; }
+:root:root:root:root:root:root:root .mp-list, :root:root:root:root:root:root:root .mp-dishes { list-style:none; margin:0; padding:0; }
+:root:root:root:root:root:root:root .mp-list { margin-top:6px; }
+:root:root:root:root:root:root:root .mp-list > li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root .mp-dishes { margin:0 0 6px 6px; padding-left:14px; border-left:2px solid color-mix(in srgb, var(--c-heat) 20%, var(--c-surface)); }
+:root:root:root:root:root:root:root .mp-dishes li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root .mp-row { display:flex; align-items:center; gap:14px; width:100%; min-height:44px; padding:6px 0; background:none; text-align:left; font-size:13px; color:var(--c-text); }
+:root:root:root:root:root:root:root .mp-row:disabled { opacity:.6; }
+:root:root:root:root:root:root:root .mp-text { flex:1; min-width:0; }
+:root:root:root:root:root:root:root .mp-text b { display:block; font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root .mp-text small { display:block; color:var(--c-muted); font-size:12px; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root .mp-photo { width:38px; height:38px; flex:none; border-radius:10px; object-fit:cover; }
+:root:root:root:root:root:root:root .mp-photo.none { display:grid; place-items:center; background:var(--c-surface-hover); color:var(--c-muted); }
+:root:root:root:root:root:root:root .mp-tag { flex:none; display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:600; white-space:nowrap; background:var(--c-surface-hover); color:var(--c-muted); }
+:root:root:root:root:root:root:root .mp-tag.ok { background:var(--c-pass-bg); color:var(--c-pass); }
+:root:root:root:root:root:root:root .mp-tag.late { background:var(--c-fail-bg); color:var(--c-fail); }
+:root:root:root:root:root:root:root .mp-go { flex:none; pointer-events:none; }
+:root:root:root:root:root:root:root .mp-of { flex:none; color:var(--c-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+:root:root:root:root:root:root:root .mp-more { display:block; width:100%; margin-top:4px; padding:10px 0 0; border-top:1px solid var(--c-line-5); background:none; font-size:12px; font-weight:600; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root .mp-types { margin:14px 0 4px; }
+:root:root:root:root:root:root:root .mp-done { text-align:center; }
+:root:root:root:root:root:root:root .mp-done h2 { margin:0 0 4px; font-size:16px; font-weight:700; }
+:root:root:root:root:root:root:root .mp-done .btn { margin-top:14px; }
+:root:root:root:root:root:root:root .mp-cheer { margin:0 0 6px; font-size:32px; line-height:1; }
+:root:root:root:root:root:root:root .mp-summary .home-progress-link { margin-top:14px; }
+:root:root:root:root:root:root:root .mp-text small { font-weight:400; }
