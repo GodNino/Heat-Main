@@ -5454,3 +5454,13 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .ms-sheet .ms-pick label small { font-size:12px; font-weight:400; }
 :root:root:root:root:root:root:root .ms-sheet .ms-pick label.overtime { padding:4px 8px; border-radius:12px; }
 :root:root:root:root:root:root:root .ms-actions li + li, :root:root:root:root:root:root:root .ms-sheet .ms-pick li + li { border-top-width:1px; }
+
+/* Shift change gaps (Gaby, Dec 16): the request on a shift's row, the ••• sheet's explanation box, swap
+   choices grouped by day, and finished changes folded at the bottom. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .ms-info .ms-status { display:flex; align-items:center; gap:4px; color:var(--c-heat-text); font-weight:600; }
+:root:root:root:root:root:root:root .ms-sheet .ms-box { padding:10px 12px; border-radius:12px; background:var(--c-surface-hover); color:var(--c-text); font-size:13px; line-height:1.5; }
+:root:root:root:root:root:root:root .ms-sheet .ms-danger { color:var(--c-fail); border-color:var(--c-fail); }
+:root:root:root:root:root:root:root .ms-sheet .ms-day-label { margin:10px 0 0; color:var(--c-muted); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+:root:root:root:root:root:root:root .ms-sheet .ms-pick li + li:has(.ms-day-label) { border-top:0; }
+:root:root:root:root:root:root:root .ms-sheet .ms-pick { max-height:300px; }
+:root:root:root:root:root:root:root .ms-past { margin:0 0 14px; }
