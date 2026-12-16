@@ -12,6 +12,7 @@ import { shiftReportSheet } from "@/lib/sheets";
 import { Field, SectionInfo } from "./ui";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
+import { AttachFiles, ReportAttachments, listReportFiles, noFiles, removeReportFiles, saveReportFiles, type FileChanges, type StoredFile } from "./report-files";
 
 type Tab = "tonight" | "past" | "recipients";
 
@@ -94,8 +95,8 @@ function Compare({now, before, unit, extra}: {now: string; before: number | null
   </p>;
 }
 
-function ReportForm({initial, before, after, busy, error, submitText, footer, sendTo, onSubmit, onCancel, onChange, status, lastWeek, lowStock = [], people = []}: {
-  initial: ReportValues; before?: ReactNode; after?: ReactNode; busy: boolean; error: string; submitText: (label: string) => string; footer?: string;
+function ReportForm({initial, before, after, files, busy, error, submitText, footer, sendTo, onSubmit, onCancel, onChange, status, lastWeek, lowStock = [], people = []}: {
+  initial: ReportValues; before?: ReactNode; after?: ReactNode; files?: ReactNode; busy: boolean; error: string; submitText: (label: string) => string; footer?: string;
   // Who the report goes to, shown next to the button.
   sendTo?: ReactNode;
   onSubmit: (values: ReportValues) => void; onCancel?: () => void;
@@ -202,6 +203,8 @@ function ReportForm({initial, before, after, busy, error, submitText, footer, se
 
     {after}
 
+    {files}
+
     <div className="report-bar">
       {error && <p role="alert" className="notice bad">{error}</p>}
       {sendTo && <div className="report-sendto">{sendTo}</div>}
@@ -252,6 +255,10 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
   const [sentAt, setSentAt] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [sentLabel, setSentLabel] = useState("");
+  // Attachments (084): what tonight's sent report already has, and the changes in the form.
+  const [sentId, setSentId] = useState<string | null>(null);
+  const [sentFiles, setSentFiles] = useState<StoredFile[]>([]);
+  const [files, setFiles] = useState<FileChanges>(noFiles);
   const [formKey, setFormKey] = useState(0);
   const [extra, setExtra] = useState(0);
   const [showRecipients, setShowRecipients] = useState(false);
@@ -286,6 +293,8 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
         opened.current = JSON.stringify(start);
         setSentAt(sent ? (sent.updated_at ?? sent.submitted_at) : null);
         setSentLabel(sent?.label ?? "");
+        setSentId(sent?.id ?? null);
+        if (sent) void listReportFiles(restaurant.id, sent.id).then(found => { if (live) { setSentFiles(found); setFiles({kept: found, added: []}); } });
         setSavedAt(kept && kept.at > sentTime ? kept.at : null);
         setInitial(start);
       });
@@ -308,6 +317,12 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
     try {
       const saved = await supabase!.rpc("submit_shift_report", {rid: restaurant.id, report: {service_date: day, ...payload(v)}});
       if (saved.error) throw new Error(saved.error.message);
+      const reportId = saved.data as string;
+      // Attachments go up once the report exists. If one fails, the report is still saved.
+      const failed = await saveReportFiles(restaurant.id, reportId, reportId === sentId ? sentFiles : [], reportId === sentId ? files : {kept: [], added: files.added});
+      const nowFiles = await listReportFiles(restaurant.id, reportId);
+      setSentId(reportId); setSentFiles(nowFiles); setFiles({kept: nowFiles, added: []});
+      const missed = failed ? ` ${failed === 1 ? "1 attachment" : `${failed} attachments`} didn't upload. Add ${failed === 1 ? "it" : "them"} again from Past reports.` : "";
       clearTimeout(timer.current);
       try { localStorage.removeItem(draftKey); } catch {}
       // An allergy incident or an injury reaches managers' phones right away, not just their inbox.
@@ -319,11 +334,11 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
         headers: {"Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}`},
         body: JSON.stringify({reportId: saved.data}),
       }).then(r => r.json()).catch(() => null) as {sent?: number; configured?: boolean; error?: string} | null;
-      setMessage(sent?.sent
+      setMessage((sent?.sent
         ? `Report saved and emailed to ${sent.sent} ${sent.sent === 1 ? "person" : "people"}.`
         : sent?.configured === false
           ? "Report saved. Email isn't set up yet, so it's here in Past reports for now."
-          : `Report saved, but the email didn't go out${sent?.error ? `: ${sent.error}` : ""}. It's in Past reports.`);
+          : `Report saved, but the email didn't go out${sent?.error ? `: ${sent.error}` : ""}. It's in Past reports.`) + missed);
       onSent();
     } catch (e) {
       setError(e instanceof Error ? e.message : "The report could not be saved.");
@@ -338,7 +353,7 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
     try { localStorage.removeItem(draftKey); } catch {}
     const fresh = {...emptyReport(), label: SERVICES.find(s => s !== sentLabel && s !== "Brunch" && s !== "All day") ?? SERVICES.find(s => s !== sentLabel) ?? ""};
     opened.current = JSON.stringify(fresh);
-    setInitial(fresh); setSentAt(null); setSavedAt(null); setSentLabel(""); setFormKey(k => k + 1);
+    setInitial(fresh); setSentAt(null); setSavedAt(null); setSentLabel(""); setSentId(null); setSentFiles([]); setFiles(noFiles()); setFormKey(k => k + 1);
   };
   const known = draft ? heatLines(draft) : [];
   const line = sentAt && savedAt ? `${sentLabel} sent at ${clock(sentAt)} · changes saved on this device at ${clock(savedAt)}, not sent yet`
@@ -354,6 +369,7 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
   return <ReportForm key={formKey} initial={initial} busy={busy} error={error} onSubmit={v => void submit(v)} onChange={keep} status={status}
     submitText={() => sentAt ? "Send again" : "Submit report"}
     lastWeek={lastWeek} lowStock={[...new Set(lowStock)]} people={draft?.on_floor ?? []}
+    files={<AttachFiles value={files} onChange={setFiles} />}
     sendTo={<>
       <span>{extra ? `Goes to ${restaurant.name}'s managers and ${extra} more` : `Goes to ${restaurant.name}'s managers`}</span>
       {canManageRecipients && <button type="button" className="report-link" aria-expanded={showRecipients} onClick={() => setShowRecipients(open => !open)}>{showRecipients ? "Done" : "Change"}</button>}
@@ -545,6 +561,8 @@ function ReportBody({report, lastWeek, restaurantName, canEdit, canDelete, onEdi
   }, [report.id, report.updated_at]);
   async function remove() {
     setBusy(true); setError("");
+    // Its attachments go with it (kept only as long as the report).
+    await removeReportFiles(report.restaurant_id, report.id).catch(() => undefined);
     const {error} = await supabase!.rpc("delete_shift_report", {report_id: report.id});
     setBusy(false);
     if (error) return setError(error.message.includes("delete_shift_report") ? "Deleting reports needs database update 046." : error.message);
@@ -574,6 +592,7 @@ function ReportBody({report, lastWeek, restaurantName, canEdit, canDelete, onEdi
       <p className="eyebrow muted">{title}</p>
       <ul className="report-lines">{lines.map((line, i) => <li key={i}>{line}</li>)}</ul>
     </div>) : <p className="muted text-sm">Nothing else was added to this report.</p>}
+    <ReportAttachments restaurantId={report.restaurant_id} reportId={report.id} refresh={report.updated_at} />
     <div className="report-actions">
       <DownloadSheet variant="button" buttonLabel="Print" busyLabel="Preparing the report" label="Download this report to print" build={print} />
       {canEdit && <button type="button" className="btn secondary" onClick={onEdit}><Pencil size={15} />Edit</button>}
@@ -595,19 +614,28 @@ function EditReport({report, onCancel, onSaved}: {report: ShiftReport; onCancel:
   const lastWeek = useLastWeek(report.restaurant_id, report.service_date);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [before, setBefore] = useState<StoredFile[]>([]);
+  const [files, setFiles] = useState<FileChanges>(noFiles);
+  useEffect(() => {
+    let live = true;
+    void listReportFiles(report.restaurant_id, report.id).then(found => { if (live) { setBefore(found); setFiles({kept: found, added: []}); } });
+    return () => { live = false; };
+  }, [report.restaurant_id, report.id]);
   async function save(v: ReportValues) {
     if (!v.mood) return setError("Choose how the night went.");
     setBusy(true); setError("");
     const {data, error} = await supabase!.rpc("update_shift_report", {report_id: report.id, report: payload(v)});
+    if (error) { setBusy(false); return setError(error.message.includes("update_shift_report") ? "Editing reports needs database update 046." : error.message); }
+    const failed = await saveReportFiles(report.restaurant_id, report.id, before, files);
     setBusy(false);
-    if (error) return setError(error.message.includes("update_shift_report") ? "Editing reports needs database update 046." : error.message);
     // Newly urgent: managers' phones hear about it now, as they would have on the night.
     if (data && !report.urgent) notify("urgent_report", report.id);
-    onSaved("Report updated. It now shows you as the last to change it.");
+    onSaved(failed ? `Report updated, but ${failed === 1 ? "1 attachment" : `${failed} attachments`} didn't upload. Try again.` : "Report updated. It now shows you as the last to change it.");
   }
   return <div className="report-edit">
     <p className="eyebrow muted mb-2">{`Editing · ${serviceDay(report.service_date)} · ${report.label}`}</p>
     <ReportForm initial={valuesOf(report)} lastWeek={lastWeek} people={report.from_heat.on_floor ?? []} busy={busy} error={error} onSubmit={v => void save(v)} onCancel={onCancel} submitText={() => "Save changes"}
+      files={<AttachFiles value={files} onChange={setFiles} />}
       footer="What HEAT recorded that night (86 list, checklists, who was on the floor) stays as it was." />
   </div>;
 }
