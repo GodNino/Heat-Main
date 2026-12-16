@@ -5219,3 +5219,11 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .tc-confirm.tc-confirm-box{border:1px solid var(--c-fail);border-radius:14px}
 :root:root:root:root:root:root:root .tc-edit-foot{display:flex;justify-content:flex-end;gap:6px;padding:14px 16px;border-top:1px solid var(--c-line-5);background:var(--c-surface)}
 :root:root:root:root:root:root:root .tc-edit-foot .btn{display:inline-flex;align-items:center;gap:6px}
+
+/* ===== Chat: one "+ New" button (Dec 2026). Managers get a small menu (New message / New group) under it;
+   everyone else goes straight to a new message. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .tc-new{position:relative;display:inline-flex}
+:root:root:root:root:root:root:root .tc-new>.btn{display:inline-flex;align-items:center;gap:6px}
+:root:root:root:root:root:root:root .tc-new-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;width:200px;padding:6px;border:1.5px solid var(--c-text);border-radius:14px;background:var(--c-surface)}
+:root:root:root:root:root:root:root .tc-new-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--c-text);font-size:13px;font-weight:600;text-align:left;cursor:pointer}
+:root:root:root:root:root:root:root .tc-new-menu button:hover,:root:root:root:root:root:root:root .tc-new-menu button:focus-visible{background:var(--c-surface-hover)}
