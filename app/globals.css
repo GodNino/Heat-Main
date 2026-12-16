@@ -5347,3 +5347,9 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .tc-viewer-save { background:var(--c-surface); color:var(--c-text); border-color:var(--c-surface); cursor:pointer; }
 /* With a chat filling the phone screen (it sits under the top bar), an open photo is lifted above the top bar. */
 @media (max-width: 760px) { :root:root:root:root:root:root:root.tc-phone-open .tc.opened:has(.tc-viewer) { z-index:61; } }
+
+/* ===== Chat photo viewer: the photo starts below the close X, so they never overlap (Gaby, Dec 16). The X keeps its
+   place; the viewer leaves room for it at the top and the photo shrinks to fit what is left. To undo, revert the
+   commit that added this block. ===== */
+:root:root:root:root:root:root:root .tc-viewer { padding-top:calc(max(16px, env(safe-area-inset-top, 0px)) + 58px); }
+:root:root:root:root:root:root:root .tc-viewer img { max-height:calc(100dvh - max(16px, env(safe-area-inset-top, 0px)) - 58px - max(20px, env(safe-area-inset-bottom, 0px)) - 64px); }
