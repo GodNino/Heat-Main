@@ -157,8 +157,12 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
 
   const loadChannel = useCallback(async (channel: string) => {
     if (!supabase) return;
+    // A direct message you deleted for yourself shows only what came after (085).
+    const cleared = channel.startsWith("dm:") ? (await supabase.from("chat_reads").select("cleared_at").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("channel", channel).maybeSingle()).data?.cleared_at as string | null | undefined : null;
+    let recentQuery = supabase.from("chat_messages").select(COLS).eq("restaurant_id", restaurantId).eq("channel", channel);
+    if (cleared) recentQuery = recentQuery.gt("created_at", cleared);
     const [recent, pins] = await Promise.all([
-      supabase.from("chat_messages").select(COLS).eq("restaurant_id", restaurantId).eq("channel", channel).order("created_at", {ascending: false}).limit(150),
+      recentQuery.order("created_at", {ascending: false}).limit(150),
       supabase.from("chat_messages").select(COLS).eq("restaurant_id", restaurantId).eq("channel", channel).eq("pinned", true).order("created_at", {ascending: false}).limit(10),
     ]);
     if (recent.error) { setError(explain(recent.error)); return; }
@@ -167,7 +171,7 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
     setPinned((pins.data ?? []) as Msg[]);
     await markRead(channel);
     void loadOverview();
-  }, [restaurantId, markRead, loadOverview]);
+  }, [restaurantId, userId, markRead, loadOverview]);
 
   useEffect(() => { if (open) { setMsgs([]); setPinned([]); setActing(null); setNotice(false); setConfirmClear(false); void loadChannel(open); } }, [open, loadChannel]);
 
@@ -270,8 +274,10 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
     if (res.error) setError(explain(res.error)); else { setActing(null); await loadChannel(m.channel); }
   }
   // Deletes the whole direct message conversation, for both people.
+  // Delete for me (085): the conversation leaves your list; the other person keeps it.
   async function clearConversation(channel: string) {
-    const res = await supabase!.from("chat_messages").delete().eq("restaurant_id", restaurantId).eq("channel", channel);
+    const now = new Date().toISOString();
+    const res = await supabase!.from("chat_reads").upsert({restaurant_id: restaurantId, user_id: userId, channel, last_read_at: now, cleared_at: now}, {onConflict: "restaurant_id,user_id,channel"});
     if (res.error) { setError(explain(res.error)); return; }
     setConfirmClear(false); setOpen(null); await loadOverview();
   }
@@ -440,9 +446,9 @@ export function TeamChat({restaurantId, userId, isManager, onUnread}: {restauran
         {open.startsWith("dm:") && msgs.length > 0 && !confirmClear && <button type="button" className="icon-chip tc-clear" aria-label="Delete conversation" title="Delete conversation" onClick={() => setConfirmClear(true)}><Trash2 size={14} /></button>}
       </div>
       {confirmClear && <div className="tc-confirm" role="alert">
-        <span>Delete this whole conversation? It goes for both of you.</span>
+        <span>{`Delete this conversation for you? ${title(open)} still has it.`}</span>
         <span className="tc-actions"><button type="button" className="btn secondary" onClick={() => setConfirmClear(false)}>Keep</button>
-          <button type="button" className="btn secondary card-admin-danger" onClick={() => void clearConversation(open)}><Trash2 size={13} aria-hidden="true" />Delete conversation</button></span>
+          <button type="button" className="btn secondary card-admin-danger" onClick={() => void clearConversation(open)}><Trash2 size={13} aria-hidden="true" />Delete for me</button></span>
       </div>}
       {pinned.length > 0 && <div className="tc-pins">{pinned.slice(0, 3).map(p => <p key={p.id}><Pin size={13} aria-hidden="true" /><span data-no-translate>{p.kind === "text" ? p.body : p.kind === "photo" ? (p.body || "Photo") : "Voice note"}</span></p>)}</div>}
       <div className="tc-msgs" ref={list} aria-live="polite">

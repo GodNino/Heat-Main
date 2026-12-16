@@ -88,8 +88,20 @@ test("each person sees their groups, managers see all and control groups, and di
     assert.equal(await unread(), 1);
     await db.query("insert into public.chat_reads(restaurant_id,channel,last_read_at) values($1,$2,now())", [rid, dm]);
     assert.equal(await unread(), 0);
-    // The cook deletes the whole conversation, the server's message included.
-    assert.equal((await db.query("delete from public.chat_messages where channel = $1", [dm])).affectedRows, 2);
+    // Delete for me (085): the cook clears the conversation; it leaves the cook's list, the server keeps it.
+    await db.query("insert into public.chat_reads(restaurant_id,channel,last_read_at,cleared_at) values($1,$2,now(),now()) on conflict (restaurant_id,user_id,channel) do update set last_read_at = now(), cleared_at = now()", [rid, dm]);
+    assert.ok(!(await db.query<{channel: string}>("select channel from public.chat_overview($1)", [rid])).rows.some(r => r.channel === dm), "gone for the cook");
+    await asUser(3);
+    assert.ok((await db.query<{channel: string}>("select channel from public.chat_overview($1)", [rid])).rows.some(r => r.channel === dm), "the server still has it");
+    assert.equal((await db.query("select * from public.chat_messages where channel = $1", [dm])).rows.length, 2, "nothing was erased");
+    // The server writes again: it comes back for the cook with only the new message.
+    await db.exec("select pg_sleep(0.01)");
+    await db.query("insert into public.chat_messages(restaurant_id,channel,body) values($1,$2,'¿Y la 22?')", [rid, dm]);
+    await asUser(6);
+    const back = (await db.query<{last_body: string; unread: number}>("select last_body, unread from public.chat_overview($1) where channel = $2", [rid, dm])).rows[0];
+    assert.deepEqual([back.last_body, back.unread], ["¿Y la 22?", 1]);
+    // Deleting the messages themselves still works for either person (065).
+    assert.equal((await db.query("delete from public.chat_messages where channel = $1", [dm])).affectedRows, 3);
 
     // Groups managers control (083): only a manager makes one; only its people (and managers) read it.
     await asUser(3);
