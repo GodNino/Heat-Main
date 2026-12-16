@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 // Team chat (064): who is in which chat comes from their position; managers are in all of them;
 // direct messages are between two people; messages go after 30 days unless pinned.
-test("each person sees the chats of their position, managers see all, and direct messages stay private", async () => {
+test("each person sees their groups, managers see all and control groups, and direct messages stay private", async () => {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -33,10 +33,11 @@ test("each person sees the chats of their position, managers see all, and direct
     await db.query("insert into public.member_profiles(restaurant_id,user_id,display_name,role) values($1,$2,'Ana','Server'),($1,$3,'Jack','Server assistant'),($1,$4,'Sofia','Bartender'),($1,$5,'Toño','Line Cook')", [rid, uid(3), uid(4), uid(5), uid(6)]);
 
     const chats = async (id: number) => { await asUser(id); return (await db.query<{channel: string}>("select channel from public.chat_overview($1) where channel not like 'dm:%' order by channel", [rid])).rows.map(r => r.channel); };
-    assert.deepEqual(await chats(2), ["bar", "boh", "foh", "managers", "sa", "servers"], "a manager is in every chat");
-    assert.deepEqual(await chats(3), ["foh", "servers"]);
-    assert.deepEqual(await chats(4), ["foh", "sa"]);
-    assert.deepEqual(await chats(5), ["bar", "foh"]);
+    // A new restaurant starts with Managers, FOH and BOH (083); new hires join by position.
+    assert.deepEqual(await chats(2), ["boh", "foh", "managers"], "a manager is in every group");
+    assert.deepEqual(await chats(3), ["foh"]);
+    assert.deepEqual(await chats(4), ["foh"]);
+    assert.deepEqual(await chats(5), ["foh"]);
     assert.deepEqual(await chats(6), ["boh"]);
     await asUser(7);
     await assert.rejects(db.query("select * from public.chat_overview($1)", [rid]), /access/);
@@ -89,6 +90,33 @@ test("each person sees the chats of their position, managers see all, and direct
     assert.equal(await unread(), 0);
     // The cook deletes the whole conversation, the server's message included.
     assert.equal((await db.query("delete from public.chat_messages where channel = $1", [dm])).affectedRows, 2);
+
+    // Groups managers control (083): only a manager makes one; only its people (and managers) read it.
+    await asUser(3);
+    await assert.rejects(db.query("select public.chat_group_save($1,null,'Mine',$2)", [rid, [uid(3)]]), /Only a manager/);
+    await asUser(2);
+    const crew = (await db.query<{ch: string}>("select public.chat_group_save($1,null,'Opening crew',$2) as ch", [rid, [uid(3), uid(6)]])).rows[0].ch;
+    assert.match(crew, /^g:/);
+    assert.deepEqual(await chats(3), ["foh", crew].sort());
+    assert.deepEqual(await chats(5), ["foh"], "the bartender wasn't picked");
+    await asUser(6);
+    await db.query("insert into public.chat_messages(restaurant_id,channel,body) values($1,$2,'Puertas 4:30')", [rid, crew]);
+    await asUser(5);
+    await assert.rejects(db.query("insert into public.chat_messages(restaurant_id,channel,body) values($1,$2,'x')", [rid, crew]), /row-level security/);
+    // FOH can be edited: the server is taken out, the cook put in; files shared with FOH still go by position.
+    await asUser(2);
+    const foh = (await db.query<{id: string}>("select id from public.chat_groups where restaurant_id = $1 and channel = 'foh'", [rid])).rows[0].id;
+    await db.query("select public.chat_group_save($1,$2,'Floor',$3)", [rid, foh, [uid(1), uid(2), uid(4), uid(5), uid(6)]]);
+    assert.deepEqual(await chats(3), [crew]);
+    assert.deepEqual(await chats(6), ["boh", crew, "foh"].sort());
+    await asUser(3);
+    assert.equal((await db.query<{v: boolean}>("select public.files_reach($1, '{foh}') as v", [rid])).rows[0].v, true, "files don't follow chat groups");
+    // Deleting a group takes its messages with it.
+    await asUser(2);
+    const crewId = (await db.query<{id: string}>("select id from public.chat_groups where channel = $1", [crew])).rows[0].id;
+    await db.query("select public.chat_group_delete($1,$2)", [rid, crewId]);
+    await db.exec("reset role");
+    assert.equal((await db.query<{n: number}>("select count(*)::int as n from public.chat_messages where channel = $1", [crew])).rows[0].n, 0);
   } finally {
     await db.close();
   }
