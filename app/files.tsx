@@ -4,7 +4,7 @@
 // only managers see them; a folder can be shared with Bar, Kitchen, Front of house or everyone, and a
 // single file can be shared on its own. The team sees only what is shared with them, read only.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, Download, FolderPlus, Search, Star, Upload, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Download, FolderPlus, Search, Star, Upload, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { checkFile, FILE_TYPES, snippetParts } from "@/lib/file-types";
 import { Field, Notice, ScreenHeader } from "./ui";
@@ -187,7 +187,7 @@ export function Files({restaurantId, userId, isManager}: {restaurantId: string; 
   if (file) {
     const isPdf = file.mime === "application/pdf", isImage = file.mime.startsWith("image/");
     return <section className="mx-auto max-w-3xl files">
-      <button type="button" className="btn secondary files-start" onClick={() => setOpenFile(null)}>Back</button>
+      <button type="button" className="btn secondary files-start" onClick={() => setOpenFile(null)}><ArrowLeft size={16} aria-hidden="true" />Back</button>
       <ScreenHeader eyebrow={folderName(file.folder_id)} title={file.name} />
       <Notice text={error} error /><Notice text={message} />
       <div className="panel files-preview">
@@ -228,7 +228,7 @@ export function Files({restaurantId, userId, isManager}: {restaurantId: string; 
   if (folder) {
     const inside = files.filter(f => f.folder_id === folder.id);
     return <section className="mx-auto max-w-3xl files">
-      <button type="button" className="btn secondary files-start" onClick={() => setOpenFolder(null)}>Back</button>
+      <button type="button" className="btn secondary files-start" onClick={() => setOpenFolder(null)}><ArrowLeft size={16} aria-hidden="true" />Back</button>
       <ScreenHeader eyebrow="Files" title={folder.name} action={isManager ? <div className="files-actions"><button type="button" className="btn secondary" onClick={() => setSharing({kind: "folder", id: folder.id, picked: folder.share, inherit: false})}>Share</button><button type="button" className="btn" onClick={() => setUploading(true)}><Upload size={14} />Upload</button></div> : undefined} />
       <Notice text={error} error /><Notice text={message} />
       {isManager && <p className="muted text-sm">{folder.share.length ? `Shared with ${shareLabel(folder.share)}. Managers always see it.` : "Only managers see this folder."}</p>}
@@ -283,7 +283,7 @@ function UploadFile({restaurantId, folders, start, readText, onDone, onCancel}: 
   }
   const folder = folders.find(f => f.id === folderId);
   return <section className="mx-auto max-w-3xl files">
-    <button type="button" className="btn secondary files-start" onClick={onCancel}>Back</button>
+    <button type="button" className="btn secondary files-start" onClick={onCancel}><ArrowLeft size={16} aria-hidden="true" />Back</button>
     <ScreenHeader eyebrow="Files" title="Upload a file" />
     <Notice text={error} error />
     <div className="panel files-upload">
