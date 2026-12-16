@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { EyeOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { ContentType } from "@/lib/categories";
 import type { MenuItem } from "@/lib/menu";
@@ -41,7 +42,6 @@ export type CardScope = {
   many: string;
 };
 
-const smallChip = {minHeight: 28, padding: "3px 11px", flexShrink: 0} as const;
 
 // One field of the form with a small Hide beside its name. Hide asks first, in a line with an (i),
 // and keeps the box in the page while it asks, so nothing already typed in it is lost on Cancel.
@@ -80,7 +80,8 @@ function Hideable({scope, id, name, label, htmlFor, badge, info, children}: {sco
           <label htmlFor={htmlFor} style={{margin: 0, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0}}>{label}{badge}</label>
           {info ? <InfoButton open={help} onClick={() => setHelp(open => !open)} /> : null}
         </div>
-        <button type="button" className="word-chip" style={smallChip} aria-label={`Hide ${name} for all ${many}`} onClick={() => setAsking(true)}>Hide</button>
+        {/* A small grey "Hide" with an eye, so it doesn't compete with the boxes (menu polish, Dec 2026). */}
+        <button type="button" className="cf-hide" aria-label={`Hide ${name} for all ${many}`} onClick={() => setAsking(true)}><EyeOff size={13} aria-hidden="true" />Hide</button>
       </div>
       {info && help ? <p className="count-info-text" style={{marginTop: 0, marginBottom: 10}}>{info}</p> : null}
       {children}
