@@ -106,7 +106,7 @@ export function leaveOutLine(source: AllergenSource): string {
   const what = source.from.length ? source.from.join(' and ').toLowerCase() : 'it';
   if (source.out === 'yes') return `Can be removed. Ask for it without ${what}.`;
   if (source.out === 'no') return "Can't be removed.";
-  if (source.out === 'ask') return 'Ask the kitchen whether it can be left out.';
+  if (source.out === 'ask') return 'Ask the kitchen whether it can be removed.';
   return '';
 }
 
