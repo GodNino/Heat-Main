@@ -5565,3 +5565,15 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .tm-name small { min-width:0; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; flex-shrink:3; }
 :root:root:root:root:root:root:root .tm-name b { flex:none; max-width:100%; }
 :root:root:root:root:root:root:root .tm-name small { flex:1 1 0; }
+
+/* Person page (Dec 2026, mockups/person-page.html): Assigned study open first with one primary button,
+   Menu knowledge, then Settings as short rows that open the same forms. To undo, revert the commit that
+   added this block. */
+:root:root:root:root:root:root:root .pp-av { width:40px; height:40px; font-size:13px; }
+:root:root:root:root:root:root:root .pp-assigned .mp-head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root .pp-assigned ul { list-style:none; margin:6px 0 0; padding:0; }
+:root:root:root:root:root:root:root .pp-foot { display:flex; justify-content:flex-end; border-top:1px solid var(--c-line-5); margin-top:14px; padding-top:14px; }
+:root:root:root:root:root:root:root .pp-foot .btn { gap:6px; }
+:root:root:root:root:root:root:root .pp-settings .mp-row { min-height:36px; }
+:root:root:root:root:root:root:root .pp-settings .mp-row[aria-expanded="true"] .pp-chev { transform:rotate(90deg); }
+:root:root:root:root:root:root:root .pp-settings .tm-meta { max-width:55%; overflow:hidden; text-overflow:ellipsis; }

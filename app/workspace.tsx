@@ -1593,6 +1593,8 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
   const [attempts, setAttempts] = useState<TeamAttempt[]>([]);
   const [assignments, setAssignments] = useState<TeamAssignment[]>([]);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // The Assign study picker, on its own screen.
+  const [assigning, setAssigning] = useState(false);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1652,14 +1654,62 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
   // Dishes already handed over and not finished: the list shows "Assigned" instead of a button.
   const assignedIds = new Set(assignmentRows.filter(row => !row.status.done).map(row => row.assignment.menu_item_id));
   const scores = new Map(attempts.filter(row => row.total > 0).map(row => [row.menu_item_id, (row.needs_review ? {text: "Quiz changed", tone: "changed"} : {text: `${row.correct}/${row.total}`, tone: learningStatus(row) === "At target" ? "passed" : "practice"}) as DishScore] as const));
+  // Assign study is its own screen (Dec 2026, mockups/person-page.html): the person page stays short.
+  if (assigning) return <section className="mt-7">
+    <div className="mb-5"><button type="button" className="btn secondary" disabled={busy} onClick={() => setAssigning(false)}><ArrowLeft size={16} /><span data-no-translate>{member.name}</span></button></div>
+      <AssignDishes title={<>Assign study to <span data-no-translate>{member.name}</span></>} items={items} pages={study.pages} practiceIds={new Set(review.map(row => row.menu_item_id))} quizzedIds={new Set(attempts.filter(row => row.total > 0).map(row => row.menu_item_id))} scores={scores} assignedIds={assignedIds} busy={busy} group={list => CONTENT_TYPES.map(type => ({key: type, heading: labelFor(type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesFor(type))})).filter(section => section.items.length)} onAssign={(ids, note, due, pages) => action(async () => {
+        if (!supabase) throw new Error("Please reconnect to your workspace.");
+        if (ids.length) {
+          const result = await supabase.rpc("assign_menu_items", {rid: restaurantId, learner_id: member.user_id, mids: ids, note, due: due || null});
+          if (result.error) throw new Error(result.error.message);
+        }
+        // Standards and story topics go through 087's assign_study_many, for this one person.
+        if (pages.sops.length || pages.stories.length) {
+          const result = await supabase.rpc("assign_study_many", {rid: restaurantId, learner_ids: [member.user_id], mids: [], sop_ids: pages.sops, story_ids: pages.stories, note, due: due || null});
+          if (result.error) throw new Error(result.error.message);
+        }
+        notify("study_assigned", restaurantId, member.user_id);
+        await loadDetail();await study.reload();
+        const n = ids.length + pages.sops.length + pages.stories.length;
+        setMessage(n === 1 ? "Study item assigned." : "Study items assigned.");
+        setAssigning(false);window.scrollTo(0, 0);
+      })} />
+  </section>;
+  // The person page (Dec 2026, mockups/person-page.html): what they have to do, how they're doing, then settings.
   return <section className="mt-7">
     <div className="mb-5 flex items-center justify-between gap-3"><button className="btn secondary" disabled={busy} onClick={onBack}><ArrowLeft size={16} />Team</button>{!loading && !error && <DownloadSheet variant="button" buttonLabel="Summary" label="Download employee training summary" build={async () => employeeSheet({name: member.name, role: member.role, owner: member.is_owner, access: ACCESS_AREAS.filter(area => access.includes(area.key)).map(area => area.label), items, results: attempts, assignments}, {restaurant: restaurantName})} />}</div>
-    <div className="mb-5 flex items-start gap-3"><span className="employee-avatar" aria-hidden="true">{member.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span><div className="min-w-0"><h2 className="text-xl font-semibold break-words">{member.name}</h2><p className="muted mt-1 text-sm">{needsPosition ? "No position yet" : member.role}{member.is_owner ? " · Owner" : ""}</p><p className="muted mt-1 text-sm">{member.last_attempt_at ? `Last quiz ${teamLastActive(member.last_attempt_at).toLowerCase()}` : "No quizzes yet"}</p>{email && <p className="muted mt-1 text-sm">Signs in with <span className="break-all font-semibold" style={{color: "var(--c-text)"}}>{email}</span></p>}</div></div>
-    <div className="team-chips" role="group" aria-label="Edit this person" style={{gap: 12, margin: "0 0 12px"}}>
-      <button type="button" className="team-chip" aria-expanded={openPanel === "profile"} onClick={() => setOpenPanel(openPanel === "profile" ? "" : "profile")}>Name &amp; role<small>{needsPosition ? "Choose position" : member.role}</small></button>
-      <button type="button" className="team-chip" aria-expanded={openPanel === "access"} onClick={() => setOpenPanel(openPanel === "access" ? "" : "access")}>Can change<small>{accessSummary(member.is_owner ? ACCESS_AREAS.map(area => area.key) : access)}</small></button>
-      {offersSidework && <button type="button" className="team-chip" aria-expanded={openPanel === "sidework"} onClick={() => setOpenPanel(openPanel === "sidework" ? "" : "sidework")}>Side work<small>{sidework.summary}</small></button>}
-    </div>
+    <div className="mb-5 flex items-start gap-3"><span className="ts-av pp-av" aria-hidden="true" data-no-translate>{member.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span><div className="min-w-0"><h2 className="text-xl font-semibold break-words">{member.name}</h2><p className="muted mt-1 text-sm">{[needsPosition ? "No position yet" : member.role, member.is_owner ? "Owner" : "", member.last_attempt_at ? `Last quiz ${teamLastActive(member.last_attempt_at).toLowerCase()}` : "No quizzes yet"].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && <span aria-hidden="true"> · </span>}<span>{part}</span></span>)}</p>{email && <p className="muted mt-1 text-sm">Signs in with <span className="break-all font-semibold" style={{color: "var(--c-text)"}}>{email}</span></p>}</div></div>
+    {loading ? <p role="status" className="muted py-8">Loading member details…</p> : error ? <div className="panel p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadDetail()}>Try again</button></div> : <>
+      <section className="panel mp-card ad-assigned pp-assigned" aria-label="Assigned study">
+        <div className="mp-head"><h2>Assigned study</h2>{assignmentsLate + readingsLate > 0 && <span className="mp-tag late">{`${assignmentsLate + readingsLate} overdue`}</span>}</div>
+        {assignments.length + study.readings.length ? <p className="muted text-xs">{`${assignmentsDone + readingsDone} of ${assignments.length + study.readings.length} done`}</p> : <p className="muted text-xs">Nothing assigned yet.</p>}
+        {!!(assignments.length + study.readings.length) && <ul>{assignmentRows.map(({assignment, status}) => <li key={assignment.id}><div className="ad-assigned-text"><b>{assignment.item_name}</b><small>{status.label}{assignment.due_on ? ` · due ${dueDate(assignment.due_on)}` : ""}</small>{assignment.note && <small className="ad-note">{assignment.note}</small>}</div><span className={`ad-tag ${status.tone}`}>{status.tag}</span>{status.overdue && <button type="button" className="btn secondary" disabled={busy || reminded} onClick={() => {notify("study_reminder", restaurantId, member.user_id); setReminded(true); setMessage(`Reminder sent to ${member.name}.`);}}>{reminded ? "Reminded" : "Remind"}</button>}<button type="button" className="icon-chip" title="Remove" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
+          if (!supabase) throw new Error("Please reconnect to your workspace.");
+          const result = await supabase.rpc("remove_assignment", {assignment_id: assignment.id});
+          if (result.error) throw new Error(result.error.message);
+          await loadDetail();setMessage("Assignment removed.");
+        })}><X size={14} aria-hidden="true" /></button></li>)}{study.readings.map(r => {
+          const late = !r.read_at && !!r.due_on && daysUntil(r.due_on) < 0;
+          const label = [r.kind === "standard" ? "Standard" : "Our story", r.read_at ? `Read ${new Date(r.read_at).toLocaleDateString("en-US", {weekday: "short"})}` : "Not read yet", r.due_on ? `due ${dueDate(r.due_on)}` : ""].filter(Boolean).join(" · ");
+          return <li key={r.id}><div className="ad-assigned-text"><b>{r.title}</b><small>{label}</small>{r.note && <small className="ad-note">{r.note}</small>}</div>
+            <span className={`ad-tag ${r.read_at ? "passed" : late ? "practice" : "new"}`}>{r.read_at ? "Done" : late ? "Overdue" : "To do"}</span>
+            {late && <button type="button" className="btn secondary" disabled={busy || reminded} onClick={() => {notify("study_reminder", restaurantId, member.user_id); setReminded(true); setMessage(`Reminder sent to ${member.name}.`);}}>{reminded ? "Reminded" : "Remind"}</button>}
+            <button type="button" className="icon-chip" title="Remove" disabled={busy} aria-label={`Remove assignment for ${r.title}`} onClick={() => void action(async () => {
+              if (!supabase) throw new Error("Please reconnect to your workspace.");
+              const result = await supabase.rpc("remove_reading", {reading_id: r.id});
+              if (result.error) throw new Error(result.error.message);
+              await study.reload();setMessage("Assignment removed.");
+            })}><X size={14} aria-hidden="true" /></button></li>;
+        })}</ul>}
+        <div className="pp-foot"><button type="button" className="btn" disabled={busy} onClick={() => {setAssigning(true);window.scrollTo(0, 0);}}><Plus size={14} aria-hidden="true" />Assign study</button></div>
+      </section>
+      <ProgressSummary items={items} progress={attempts} title="Menu knowledge" />
+    </>}
+    <section className="panel mp-card pp-settings" aria-label="Settings"><div className="mp-head"><h2>Settings</h2></div><ul className="mp-list">
+      <li><button type="button" className="mp-row" aria-expanded={openPanel === "profile"} onClick={() => setOpenPanel(openPanel === "profile" ? "" : "profile")}><span className="mp-text"><b>Name &amp; role</b></span><span className="tm-meta">{needsPosition ? "Choose position" : member.role}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>
+      <li><button type="button" className="mp-row" aria-expanded={openPanel === "access"} onClick={() => setOpenPanel(openPanel === "access" ? "" : "access")}><span className="mp-text"><b>Can change</b></span><span className="tm-meta">{accessSummary(member.is_owner ? ACCESS_AREAS.map(area => area.key) : access)}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>
+      {offersSidework && <li><button type="button" className="mp-row" aria-expanded={openPanel === "sidework"} onClick={() => setOpenPanel(openPanel === "sidework" ? "" : "sidework")}><span className="mp-text"><b>Side work</b></span><span className="tm-meta">{sidework.summary}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>}
+    </ul></section>
     <div hidden={openPanel !== "profile"}>
     <form className="panel my-5 p-5" onSubmit={event => {event.preventDefault();void action(async () => {
       if (!supabase) throw new Error("Please reconnect to your workspace.");
@@ -1688,42 +1738,6 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
     })}>Yes, remove</button><button className="btn secondary" disabled={busy} onClick={() => setConfirmRemove(false)}>Cancel</button></div></div> : <button className="btn secondary team-remove" disabled={busy} onClick={() => setConfirmRemove(true)}>Remove from team</button>}</section>}</div>
     {offersSidework && <div hidden={openPanel !== "sidework"}><MemberSideworkPanel restaurantId={restaurantId} userId={member.user_id} name={member.name} position={member.role.trim()} value={sidework.value} missing={sidework.missing} busy={busy} action={action} setMessage={setMessage} onSaved={sidework.reload} /></div>}
     <div hidden={openPanel !== "access"}><AccessPanel restaurantId={restaurantId} member={member} current={access} myAccess={myAccess} meId={meId} busy={busy} action={action} setMessage={setMessage} onSaved={onReload} /></div>
-    {loading ? <p role="status" className="muted py-8">Loading member details…</p> : error ? <div className="panel p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadDetail()}>Try again</button></div> : <>
-      <AssignDishes items={items} pages={study.pages} practiceIds={new Set(review.map(row => row.menu_item_id))} quizzedIds={new Set(attempts.filter(row => row.total > 0).map(row => row.menu_item_id))} scores={scores} assignedIds={assignedIds} busy={busy} group={list => CONTENT_TYPES.map(type => ({key: type, heading: labelFor(type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesFor(type))})).filter(section => section.items.length)} onAssign={(ids, note, due, pages) => action(async () => {
-        if (!supabase) throw new Error("Please reconnect to your workspace.");
-        if (ids.length) {
-          const result = await supabase.rpc("assign_menu_items", {rid: restaurantId, learner_id: member.user_id, mids: ids, note, due: due || null});
-          if (result.error) throw new Error(result.error.message);
-        }
-        // Standards and story topics go through 087's assign_study_many, for this one person.
-        if (pages.sops.length || pages.stories.length) {
-          const result = await supabase.rpc("assign_study_many", {rid: restaurantId, learner_ids: [member.user_id], mids: [], sop_ids: pages.sops, story_ids: pages.stories, note, due: due || null});
-          if (result.error) throw new Error(result.error.message);
-        }
-        notify("study_assigned", restaurantId, member.user_id);
-        await loadDetail();await study.reload();
-        const n = ids.length + pages.sops.length + pages.stories.length;
-        setMessage(n === 1 ? "Study item assigned." : "Study items assigned.");
-      })} />
-      {!!(assignments.length + study.readings.length) && <details className="panel team-fold ad-assigned" style={{margin: "12px 0"}}><summary>{`Assigned · ${assignments.length + study.readings.length}${assignmentsDone + readingsDone ? ` · ${assignmentsDone + readingsDone} done` : ""}${assignmentsLate + readingsLate ? ` · ${assignmentsLate + readingsLate} overdue` : ""}`}</summary><div className="team-fold-body"><ul>{assignmentRows.map(({assignment, status}) => <li key={assignment.id}><div className="ad-assigned-text"><b>{assignment.item_name}</b><small>{status.label}{assignment.due_on ? ` · due ${dueDate(assignment.due_on)}` : ""}</small>{assignment.note && <small className="ad-note">{assignment.note}</small>}</div><span className={`ad-tag ${status.tone}`}>{status.tag}</span>{status.overdue && <button type="button" className="btn secondary" disabled={busy || reminded} onClick={() => {notify("study_reminder", restaurantId, member.user_id); setReminded(true); setMessage(`Reminder sent to ${member.name}.`);}}>{reminded ? "Reminded" : "Remind"}</button>}<button className="btn secondary" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
-          if (!supabase) throw new Error("Please reconnect to your workspace.");
-          const result = await supabase.rpc("remove_assignment", {assignment_id: assignment.id});
-          if (result.error) throw new Error(result.error.message);
-          await loadDetail();setMessage("Assignment removed.");
-        })}>Remove</button></li>)}{study.readings.map(r => {
-          const late = !r.read_at && !!r.due_on && daysUntil(r.due_on) < 0;
-          const label = [r.kind === "standard" ? "Standard" : "Our story", r.read_at ? `Read ${new Date(r.read_at).toLocaleDateString("en-US", {weekday: "short"})}` : "Not read yet", r.due_on ? `due ${dueDate(r.due_on)}` : ""].filter(Boolean).join(" · ");
-          return <li key={r.id}><div className="ad-assigned-text"><b>{r.title}</b><small>{label}</small>{r.note && <small className="ad-note">{r.note}</small>}</div>
-            <span className={`ad-tag ${r.read_at ? "passed" : late ? "practice" : "new"}`}>{r.read_at ? "Done" : late ? "Overdue" : "To do"}</span>
-            {late && <button type="button" className="btn secondary" disabled={busy || reminded} onClick={() => {notify("study_reminder", restaurantId, member.user_id); setReminded(true); setMessage(`Reminder sent to ${member.name}.`);}}>{reminded ? "Reminded" : "Remind"}</button>}
-            <button className="btn secondary" disabled={busy} aria-label={`Remove assignment for ${r.title}`} onClick={() => void action(async () => {
-              if (!supabase) throw new Error("Please reconnect to your workspace.");
-              const result = await supabase.rpc("remove_reading", {reading_id: r.id});
-              if (result.error) throw new Error(result.error.message);
-              await study.reload();setMessage("Assignment removed.");
-            })}>Remove</button></li>;
-        })}</ul></div></details>}
-    </>}
   </section>;
 }
 

@@ -4,7 +4,7 @@
 // should study and assigns them with one button at the bottom, where the due date and note also sit.
 // Each dish has one small tag (Quiz changed, a low score, New, Assigned) instead of a sentence and a button.
 // The list starts on "To review", but every dish on the menu is reachable (New, All, or the search).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, Search } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
 import { categoryOf, contentTypeOf } from "@/lib/categories";
@@ -22,7 +22,7 @@ const CONFIRM_FROM = 8;
 
 const dishKey = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedIds, busy, group, onAssign, onNext, newLabel = "New", start = "practice", pages}: {
+export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedIds, busy, group, onAssign, onNext, newLabel = "New", start = "practice", pages, title = "Assign study"}: {title?: ReactNode; 
   items: MenuItem[];
   practiceIds: ReadonlySet<string>;
   quizzedIds: ReadonlySet<string>;
@@ -101,7 +101,7 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
     return <span className="ad-tag new">New</span>;
   };
   return <section className="panel assign-dishes" aria-label="Assign study">
-    <h2 className="assign-dishes-title">Assign study</h2>
+    <h2 className="assign-dishes-title">{title}</h2>
     {pages && (pages.standard.length > 0 || pages.story.length > 0) && <div className="category-tabs ad-tabs" role="group" aria-label="What to study">
       {([["menu", "Menu"], ...(pages.standard.length ? [["standard", "Standards"]] : []), ...(pages.story.length ? [["story", "Our story"]] : [])] as [Tab, string][]).map(([key, text]) => {
         const n = key === "menu" ? picked.size : [...pickedPages].filter(k => k.startsWith(`${key}:`)).length;
