@@ -102,6 +102,7 @@ import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, ty
 // Every screen the workspace can show. Named once: it used to be spelled out in two places.
 type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files";
 import { supabase } from "@/lib/supabase";
+import { useNotificationLinks, type NotificationLink } from "./notification-link";
 import {
   expandCrossContamination,
   listFromText,
@@ -1866,10 +1867,12 @@ function Workspace({
     if (next !== "allergy" || view !== "allergy") setAllergyPick(ALLERGY_START);
     setDetailItem(null);setView(next); setContentType(nextType); setCategory(nextCategory); setQuery(""); setCameFrom(null);
     setQuizItem(null); setAdding(false); setEditing(undefined); setCreating(false); setNavOpen(false); setViewingMember(null);
-    setError(""); setMessage(""); setScheduleTab(null); setReportsTab(null); setPreshiftEdit(false); setTutorCard(null); setOpenPage(null);
+    setError(""); setMessage(""); setScheduleTab(null); setReportsTab(null); setPreshiftEdit(false); setTutorCard(null); setOpenPage(null); setChatStart("");
   }
   // A standard or story topic straight open, from an assigned reading (087).
   const [openPage, setOpenPage] = useState<{kind: PageKind; id: string} | null>(null);
+  // The conversation a chat notification is about, opened straight.
+  const [chatStart, setChatStart] = useState("");
   function openReading(kind: PageKind, id: string) { navigate(kind === "standard" ? "standards" : "story"); setOpenPage({kind, id}); }
   // Schedule straight on one of its tabs, from a chip on Home.
   const [scheduleTab, setScheduleTab] = useState<ScheduleTab | null>(null);
@@ -1955,6 +1958,46 @@ function Workspace({
   const [teamReset, setTeamReset] = useState(0);
   const fetchSequence = useRef(0);
   const restaurant = restaurants.find((r) => r.id === selected);
+  // A tapped notification opens what it's about (notification-link.ts). It waits until the restaurant is
+  // loaded, switching to the notification's restaurant first when it's another of yours.
+  const [pendingLink, setPendingLink] = useState<NotificationLink | null>(null);
+  useNotificationLinks(setPendingLink);
+  useEffect(() => {
+    const link = pendingLink;
+    if (!link || !restaurant) return;
+    if (link.restaurant && link.restaurant !== restaurant.id && restaurants.some(r => r.id === link.restaurant)) { setSelected(link.restaurant); return; }
+    setPendingLink(null);
+    const rid = restaurant.id;
+    switch (link.open) {
+      case "chat_message": navigate("chat"); if (link.chat) setChatStart(link.chat); break;
+      case "study_assigned": void openNewStudy(rid); break;
+      case "study_reminder": navigate("progress"); break;
+      case "schedule_published": case "schedule_side_changed": case "shift_released": case "shift_offered":
+      case "shift_change_declined": case "shift_change_decided": openSchedule("mine"); break;
+      case "shift_change_pending": openSchedule("requests"); break;
+      case "time_off_requested": case "time_off_decided": openSchedule("timeoff"); break;
+      case "preshift_posted": navigate("preshift"); break;
+      case "urgent_report": openPastReports(); break;
+      case "sidework_posted": navigate("checklists"); break;
+      default: navigate("home");
+    }
+  // navigate and the openers are plain functions remade each render; the link is what matters here.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingLink, restaurant, restaurants]);
+  // "Your manager assigned you study": one new dish or page opens straight; several open the list.
+  async function openNewStudy(rid: string) {
+    const [dishes, pages] = await Promise.all([supabase!.rpc("my_assignments", {rid}), supabase!.rpc("my_readings", {rid})]);
+    const all = [
+      ...((dishes.data ?? []) as {menu_item_id: string; created_at: string}[]).map(row => ({dish: row.menu_item_id, page: null as null | {kind: PageKind; id: string}, at: Date.parse(row.created_at)})),
+      ...((pages.data ?? []) as {kind: PageKind; ref_id: string; created_at: string; read_at: string | null}[]).filter(row => !row.read_at).map(row => ({dish: "", page: {kind: row.kind, id: row.ref_id}, at: Date.parse(row.created_at)})),
+    ];
+    const newest = Math.max(0, ...all.map(row => row.at));
+    const batch = all.filter(row => newest - row.at < 120000);
+    const dish = batch.length === 1 && batch[0].dish ? items.find(item => item.id === batch[0].dish) : undefined;
+    if (dish) { navigate("progress"); setCameFrom({view: "progress", label: "My progress"}); openCard(dish); }
+    else if (batch.length === 1 && batch[0].page) openReading(batch[0].page.kind, batch[0].page.id);
+    else navigate("progress");
+  }
   // The brand's owner runs every one of its locations, as the database already allows.
   const brand = organizations.find(o => o.id === restaurant?.organization_id);
   const ownsBrand = !!brand && brand.owner_id === user.id;
@@ -2604,7 +2647,7 @@ function Workspace({
               {dashboardScope === "brand" && ownsBrand && brand
                 ? <BrandDashboard key={brand.id} organization={brand} currentId={restaurant.id} onOpen={id => {setSelected(id);setDashboardScope("location");window.scrollTo(0, 0);}} />
                 : can("team") ? <ManagerDashboard key={restaurant.id} jump={dashJump} onJumped={() => setDashJump(null)} today={renderToday()} restaurantId={restaurant.id} restaurantName={restaurant.name} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} onOpenSchedule={() => openSchedule("week")} onOpenReports={openPastReports} onAssignStudy={() => navigate("team")} training={<TeamStudy key={`study-${restaurant.id}`} restaurantId={restaurant.id} items={items} group={list => CONTENT_TYPES.map(type => ({key: type, heading: wordsIn(taxonomy, type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesIn(taxonomy, type))})).filter(section => section.items.length)} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} onMessage={setMessage} />} /> : renderToday()}
-            </section> : null) : view === "schedule" ? <Schedule key={`${restaurant.id}-${scheduleTab ?? ""}`} initialTab={scheduleTab} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={(can("team") || can("schedule_foh") || can("schedule_boh")) && !employeeView} access={{all: can("team"), foh: can("schedule_foh"), kitchen: can("schedule_boh")}} setMessage={setMessage} onOpenChat={() => navigate("chat")} /> : view === "reports" ? (can("preshift") || can("team") ? <ShiftReports key={`${restaurant.id}-${reportsTab ?? ""}`} initialTab={reportsTab ?? undefined} restaurant={restaurant} restaurants={restaurants} brand={brand} ownsBrand={ownsBrand} canWrite={can("preshift")} canManageRecipients={can("team")} setMessage={setMessage} /> : null) : view === "locations" ? (can("library") ? <Locations key={restaurant.id} userId={user.id} restaurant={restaurant} restaurants={restaurants} organizations={organizations} items={items} canImport={can("library")} busy={busy} action={action} setMessage={setMessage} onChanged={loadRestaurants} onItemsChanged={loadItems} onOpen={id => {setDetailItem(null);setSelected(id);setCategory("All");setQuery("");setNavOpen(false);setEmployeeView(false);setInviteLink("");window.scrollTo(0, 0);}} /> : null) : view === "words" ? <WordsManager key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} custom={customTerms} onChanged={loadGlossary} canEdit={can("words")} /> : view === "story" ? <Story key={`${restaurant.id}-${openPage?.id ?? ""}`} openId={openPage?.kind === "story" ? openPage.id : ""} restaurantId={restaurant.id} restaurantName={restaurant.name} canEdit={can("words")} /> : view === "assistant" ? ((isOwner || access.length > 0) && !employeeView ? <Assistant key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} /> : null) : view === "tutor" ? <Tutor key={`${restaurant.id}-${tutorCard?.id ?? ""}`} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} card={tutorCard ? {name: tutorCard.name, onBack: () => openCard(tutorCard)} : undefined} items={items} /> : view === "standards" ? <Standards key={`${restaurant.id}-${openPage?.id ?? ""}`} openId={openPage?.kind === "standard" ? openPage.id : ""} restaurantId={restaurant.id} canEdit={can("standards")} restaurantName={restaurant.name} /> : view === "chat" ? <TeamChat key={restaurant.id} restaurantId={restaurant.id} userId={user.id} isManager={isOwner || access.length > 0} onUnread={setLiveUnread} /> : view === "files" ? <Files key={restaurant.id} restaurantId={restaurant.id} userId={user.id} isManager={(isOwner || access.length > 0) && !employeeView} /> : view === "events" ? <Events key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={can("preshift") && !employeeView} items={items} /> : view === "checklists" ? <Checklists key={restaurant.id} restaurantId={restaurant.id} canManage={can("preshift")} onOpenSchedule={can("team") ? () => navigate("schedule") : undefined} /> : view === "team" ? (can("team") ? <section className="mx-auto max-w-3xl"><p className="eyebrow muted">Manager workspace · {restaurant.name}</p>{!viewingMember && <h1 className="mt-3 text-2xl font-semibold">Team</h1>}{!viewingMember && <div className="category-tabs team-tabs mt-5" role="group" aria-label="Team view"><button type="button" aria-pressed={teamTab === "team"} onClick={() => setTeamTab("team")}>Your team</button><button type="button" data-tour="invite" aria-pressed={teamTab === "invite"} onClick={() => setTeamTab("invite")}>Invite</button></div>}{!viewingMember && teamTab === "invite" && <><EmailInvites key={`invites-${restaurant.id}`} restaurantId={restaurant.id} restaurantName={restaurant.name} /><section className="panel mt-5 mb-5 p-5"><InfoRow info={<>Create an invitation link and share it through WhatsApp, text, or email. Employees can create an account or sign in to join {restaurant.name}.<br /><br />Links expire after 7 days. Creating a replacement disables the previous link.</>}><h2 className="text-xl font-semibold">Or share a link (WhatsApp, text)</h2></InfoRow>                    {can("team") && (
+            </section> : null) : view === "schedule" ? <Schedule key={`${restaurant.id}-${scheduleTab ?? ""}`} initialTab={scheduleTab} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={(can("team") || can("schedule_foh") || can("schedule_boh")) && !employeeView} access={{all: can("team"), foh: can("schedule_foh"), kitchen: can("schedule_boh")}} setMessage={setMessage} onOpenChat={() => navigate("chat")} /> : view === "reports" ? (can("preshift") || can("team") ? <ShiftReports key={`${restaurant.id}-${reportsTab ?? ""}`} initialTab={reportsTab ?? undefined} restaurant={restaurant} restaurants={restaurants} brand={brand} ownsBrand={ownsBrand} canWrite={can("preshift")} canManageRecipients={can("team")} setMessage={setMessage} /> : null) : view === "locations" ? (can("library") ? <Locations key={restaurant.id} userId={user.id} restaurant={restaurant} restaurants={restaurants} organizations={organizations} items={items} canImport={can("library")} busy={busy} action={action} setMessage={setMessage} onChanged={loadRestaurants} onItemsChanged={loadItems} onOpen={id => {setDetailItem(null);setSelected(id);setCategory("All");setQuery("");setNavOpen(false);setEmployeeView(false);setInviteLink("");window.scrollTo(0, 0);}} /> : null) : view === "words" ? <WordsManager key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} custom={customTerms} onChanged={loadGlossary} canEdit={can("words")} /> : view === "story" ? <Story key={`${restaurant.id}-${openPage?.id ?? ""}`} openId={openPage?.kind === "story" ? openPage.id : ""} restaurantId={restaurant.id} restaurantName={restaurant.name} canEdit={can("words")} /> : view === "assistant" ? ((isOwner || access.length > 0) && !employeeView ? <Assistant key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} /> : null) : view === "tutor" ? <Tutor key={`${restaurant.id}-${tutorCard?.id ?? ""}`} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} card={tutorCard ? {name: tutorCard.name, onBack: () => openCard(tutorCard)} : undefined} items={items} /> : view === "standards" ? <Standards key={`${restaurant.id}-${openPage?.id ?? ""}`} openId={openPage?.kind === "standard" ? openPage.id : ""} restaurantId={restaurant.id} canEdit={can("standards")} restaurantName={restaurant.name} /> : view === "chat" ? <TeamChat key={`${restaurant.id}-${chatStart}`} start={chatStart} restaurantId={restaurant.id} userId={user.id} isManager={isOwner || access.length > 0} onUnread={setLiveUnread} /> : view === "files" ? <Files key={restaurant.id} restaurantId={restaurant.id} userId={user.id} isManager={(isOwner || access.length > 0) && !employeeView} /> : view === "events" ? <Events key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={can("preshift") && !employeeView} items={items} /> : view === "checklists" ? <Checklists key={restaurant.id} restaurantId={restaurant.id} canManage={can("preshift")} onOpenSchedule={can("team") ? () => navigate("schedule") : undefined} /> : view === "team" ? (can("team") ? <section className="mx-auto max-w-3xl"><p className="eyebrow muted">Manager workspace · {restaurant.name}</p>{!viewingMember && <h1 className="mt-3 text-2xl font-semibold">Team</h1>}{!viewingMember && <div className="category-tabs team-tabs mt-5" role="group" aria-label="Team view"><button type="button" aria-pressed={teamTab === "team"} onClick={() => setTeamTab("team")}>Your team</button><button type="button" data-tour="invite" aria-pressed={teamTab === "invite"} onClick={() => setTeamTab("invite")}>Invite</button></div>}{!viewingMember && teamTab === "invite" && <><EmailInvites key={`invites-${restaurant.id}`} restaurantId={restaurant.id} restaurantName={restaurant.name} /><section className="panel mt-5 mb-5 p-5"><InfoRow info={<>Create an invitation link and share it through WhatsApp, text, or email. Employees can create an account or sign in to join {restaurant.name}.<br /><br />Links expire after 7 days. Creating a replacement disables the previous link.</>}><h2 className="text-xl font-semibold">Or share a link (WhatsApp, text)</h2></InfoRow>                    {can("team") && (
                       <button
                         disabled={busy}
                         className="btn mt-6"

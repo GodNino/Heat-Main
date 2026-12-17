@@ -16,8 +16,9 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || "/app";
   event.waitUntil(self.clients.matchAll({type: "window", includeUncontrolled: true}).then(windows => {
+    // HEAT already open: tell it where to go (it switches screens without reloading), then bring it forward.
     const open = windows.find(w => new URL(w.url).pathname.startsWith("/app"));
-    if (open) return open.focus();
+    if (open) { open.postMessage({type: "heat-open", url}); return open.focus(); }
     return self.clients.openWindow(url);
   }));
 });

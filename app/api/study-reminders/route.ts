@@ -61,7 +61,7 @@ export async function GET(request: Request) {
     const place = (places.data ?? []).find(p => p.id === list[0].restaurant_id)?.name ?? "HEAT";
     const dishes = list.map(r => itemOf(r.menu_item_id)?.name ?? "").filter(Boolean);
     return (devices.data ?? []).filter(d => d.user_id === list[0].user_id).map(async device => {
-      const result = await sendPush(device, studyDueMessage(device.lang, place, dishes), 12 * 3600);
+      const result = await sendPush(device, {...studyDueMessage(device.lang, place, dishes), url: `/app?open=study_reminder&r=${list[0].restaurant_id}`}, 12 * 3600);
       if (result.ok) sent++;
       else if (result.gone) gone.push(device.id);
     });

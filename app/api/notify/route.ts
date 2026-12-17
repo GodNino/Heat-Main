@@ -59,12 +59,22 @@ export async function POST(request: Request) {
     }
   }
 
+  // Tapping the notification opens what it's about (app/notification-link.ts reads this): the event and its
+  // id, plus the restaurant and, for chat, the conversation, so HEAT can go straight there.
+  const link = new URLSearchParams({open: event as string, ref});
+  if (target) link.set("t", target);
+  if (event === "chat_message") {
+    const msg = await server.from("chat_messages").select("channel, restaurant_id").eq("id", ref).maybeSingle();
+    if (msg.data) { link.set("c", msg.data.channel); link.set("r", msg.data.restaurant_id); }
+  } else if (event === "study_assigned" || event === "study_reminder") link.set("r", ref);
+  const openUrl = `/app?${link}`;
+
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:hello@heatplatform.io", publicKey, privateKey);
   const gone: string[] = [];
   let sent = 0;
   let failed = 0;
   await Promise.all((devices.data ?? []).map(async device => {
-    const result = await sendPush(device, pushMessage(event as PushEvent, device.lang, row.restaurant_name, board), 6 * 3600);
+    const result = await sendPush(device, {...pushMessage(event as PushEvent, device.lang, row.restaurant_name, board), url: openUrl}, 6 * 3600);
     if (result.ok) sent++;
     else if (result.gone) gone.push(device.id); // The phone turned notifications off or the browser was reset.
     else failed++;
