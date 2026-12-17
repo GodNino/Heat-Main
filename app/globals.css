@@ -5548,3 +5548,20 @@ span.dash-name { text-decoration:none; }
 
 /* Assign study: Menu / Standards / Our story tabs (087). To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root .assign-dishes .ad-tabs { margin:0; }
+
+/* Team list as one card of short rows (Dec 2026, mockups/team-tab.html): 36px rows, name and position on
+   one line, the Training card's initials circle, overdue study as a red tag, "to review" as quiet text.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .tm-card { padding:6px 16px; }
+:root:root:root:root:root:root:root .tm-card .mp-list { margin-top:0; }
+:root:root:root:root:root:root:root .tm-card .mp-row { min-height:36px; padding:4px 0; }
+:root:root:root:root:root:root:root .tm-card .ts-av { width:26px; height:26px; font-size:10px; }
+:root:root:root:root:root:root:root .tm-name { display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; }
+:root:root:root:root:root:root:root .tm-name b { display:inline; }
+:root:root:root:root:root:root:root .tm-name small { display:inline; }
+:root:root:root:root:root:root:root .tm-meta { flex:none; color:var(--c-muted); font-size:12px; white-space:nowrap; }
+:root:root:root:root:root:root:root .tm-name { flex-wrap:nowrap; white-space:nowrap; overflow:hidden; }
+:root:root:root:root:root:root:root .tm-name b { min-width:0; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; flex-shrink:1; }
+:root:root:root:root:root:root:root .tm-name small { min-width:0; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; flex-shrink:3; }
+:root:root:root:root:root:root:root .tm-name b { flex:none; max-width:100%; }
+:root:root:root:root:root:root:root .tm-name small { flex:1 1 0; }

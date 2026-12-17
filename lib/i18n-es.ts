@@ -1074,6 +1074,9 @@ const NEXT_ES: Record<string, string> = {"Waiting for your manager to approve it
 // "Sat, Dec 19 · 5p–11p" → "sáb, 19 dic · 5p–11p", inside longer sentences (shift changes, Dec 16).
 const esDate = (text: string) => text.replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, d => DAYS_SHORT[d] ?? d).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g, (_, mo: string, d: string) => `${d} ${MONTHS[mo]}`);
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Team list, short rows (Dec 2026).
+  [/^Your team · (\d+)$/, m => `Tu equipo · ${m[1]}`],
+  [/^(\d+) overdue$/, m => `${m[1]} ${m[1] === "1" ? "atrasado" : "atrasados"}`],
   // Standards and Our story in assigned study (087).
   [/^(Menu|Standards|Our story) · (\d+)$/, m => `${({Menu: "Menú", Standards: "Estándares", "Our story": "Nuestra historia"} as Record<string, string>)[m[1]]} · ${m[2]}`],
   [/^(\d+) selected$/, m => `${m[1]} ${m[1] === "1" ? "seleccionado" : "seleccionados"}`],
