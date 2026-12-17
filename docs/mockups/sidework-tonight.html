@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side work, calmer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby (version 2): Side work › Tonight on ONE screen, with less noise. Not the app. Tokens and sizes from DESIGN_RULES.md. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C;
+  --sec-1-fill:#EEEAFB; --sec-1-ink:#5B45C4; --sec-2-fill:#E2F5F2; --sec-2-ink:#14786B; --sec-3-fill:#FDECE7; --sec-3-ink:#B4492C; --sec-4-fill:#E6EEFD; --sec-4-ink:#2B5BB8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52;
+  --sec-1-fill:#2A2350; --sec-1-ink:#C3B6FF; --sec-2-fill:#12332F; --sec-2-ink:#7FDCCB; --sec-3-fill:#3D2119; --sec-3-ink:#FFB49E; --sec-4-fill:#1A2A4A; --sec-4-ink:#9DBBFF; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52;
+  --sec-1-fill:#2A2350; --sec-1-ink:#C3B6FF; --sec-2-fill:#12332F; --sec-2-ink:#7FDCCB; --sec-3-fill:#3D2119; --sec-3-ink:#FFB49E; --sec-4-fill:#1A2A4A; --sec-4-ink:#9DBBFF; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button { font:inherit; color:inherit; }
+.wrap { max-width:1180px; margin:0 auto; padding:20px 16px 60px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; margin-bottom:20px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ul { margin:0; padding-left:18px; } .note li { margin:0 0 4px; }
+.eyebrow { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 4px; }
+h1 { font-size:24px; font-weight:700; margin:0 0 14px; display:flex; align-items:center; gap:8px; }
+.info { width:22px; height:22px; border-radius:50%; border:1px solid var(--line); font-size:12px; display:inline-flex; align-items:center; justify-content:center; color:var(--muted); font-style:italic; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.row.between { justify-content:space-between; }
+.chip, .btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; position:relative; }
+.chip::after, .btn::after { content:""; position:absolute; inset:-7px -2px; }
+.chip[aria-pressed="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.block { margin-top:14px; }
+.hidden { display:none; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; }
+.status { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; }
+.status b { font-size:20px; display:block; line-height:1.2; }
+.status span { font-size:13px; color:var(--muted); }
+.status span em { font-style:normal; color:var(--fail); font-weight:600; }
+.bar { height:6px; border-radius:999px; background:var(--line); margin-top:14px; overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--main); width:0; transition:width .4s; }
+.label { font-size:13px; font-weight:700; margin:0 0 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.label small { font-weight:400; color:var(--muted); font-size:12px; }
+.num { width:22px; height:22px; border-radius:50%; font-size:11px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; background:var(--bg); border:1px solid var(--line); color:var(--muted); flex:none; }
+.num.s1 { background:var(--sec-1-fill); color:var(--sec-1-ink); border-color:transparent; }
+.num.s2 { background:var(--sec-2-fill); color:var(--sec-2-ink); border-color:transparent; }
+.num.s3 { background:var(--sec-3-fill); color:var(--sec-3-ink); border-color:transparent; }
+.num.s4 { background:var(--sec-4-fill); color:var(--sec-4-ink); border-color:transparent; }
+
+/* Team strip: everyone in one or two lines */
+.team { display:flex; flex-direction:column; gap:14px; }
+.grp { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.grp-label { font-size:12px; font-weight:700; width:210px; flex:none; }
+.grp-label span { font-weight:400; color:var(--muted); }
+@media (max-width:600px) { .grp-label { width:100%; } }
+.mate { height:30px; padding:0 10px 0 4px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; position:relative; }
+.mate::after { content:""; position:absolute; inset:-7px -2px; }
+.mate .n { font-family:"IBM Plex Mono", monospace; font-size:11px; color:var(--muted); }
+.mate.zero { border-color:var(--fail); }
+.mate.zero .n { color:var(--fail); }
+.mate[aria-pressed="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
+.mate[aria-pressed="true"] .n { color:var(--bg); }
+.legend { font-size:12px; color:var(--muted); margin:14px 0 0; }
+.legend b { color:var(--fail); font-weight:600; }
+
+/* Jobs: the three parts of the night side by side; each one opens and closes */
+.cols { display:grid; gap:14px; align-items:start; }
+.col { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; min-width:0; }
+.col-head { width:100%; background:none; border:0; padding:0; cursor:pointer; min-height:36px; display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left; }
+.col.closed .rows { display:none; }
+@media (max-width:899px) { .cols { grid-template-columns:1fr !important; } }
+@media (min-width:900px) {
+  .col.closed { padding:16px 0; }
+  .col.closed .col-head { flex-direction:column; justify-content:flex-start; gap:14px; min-height:260px; }
+  .col.closed .t { writing-mode:vertical-rl; transform:rotate(180deg); }
+  .col.closed .t small { display:none; }
+  .col.closed .c { flex-direction:column; }
+}
+.col-head .t { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.col-head .t small { text-transform:none; letter-spacing:0; font-weight:400; color:var(--muted); font-size:12px; margin-left:6px; }
+.col-head .c { font-family:"IBM Plex Mono", monospace; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+.col-head .c.full { color:var(--pass); }
+.col-head .arrow { transition:transform .2s; font-size:11px; }
+.col:not(.closed) .col-head .arrow { transform:rotate(90deg); }
+.job { min-height:36px; display:flex; align-items:center; gap:10px; font-size:13px; padding:3px 0; border-top:1px solid var(--line); }
+.job .dot { width:8px; height:8px; border-radius:50%; flex:none; background:var(--line); }
+.job.open .dot { background:var(--fail); }
+.job .name { flex:1; min-width:0; }
+.job.open .name { font-weight:600; }
+.job.given .name { color:var(--muted); }
+.job .name small { color:var(--muted); font-size:12px; margin-left:6px; font-weight:400; }
+.job .who { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap; }
+.job.open { cursor:pointer; }
+.job .add { width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; justify-content:center; font-size:16px; color:var(--muted); cursor:pointer; flex:none; }
+.job.dim { opacity:.35; }
+.job.mine .name { color:var(--text); font-weight:600; }
+.picker { display:flex; flex-wrap:wrap; gap:8px; padding:4px 0 14px 18px; }
+.picker p { width:100%; margin:0; font-size:12px; color:var(--muted); }
+
+.newjob { margin-top:14px; font-size:13px; font-weight:600; color:var(--main); background:none; border:0; cursor:pointer; padding:0; }
+.pill { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); background:var(--pass); color:#fff; padding:10px 18px; border-radius:999px; font-size:14px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .3s; white-space:nowrap; }
+.pill.show { opacity:1; }
+.theme { position:fixed; right:12px; bottom:12px; }
+@media (max-width:420px) { .job .name small { display:block; margin:0; } .pill { white-space:normal; width:80%; text-align:center; } }
+</style></head>
+<body>
+<div class="wrap">
+
+  <div class="note">
+    <h2>Mockup final · Side work › Tonight</h2>
+    <ul>
+      <li><b>Todo sigue a la vista</b>: el equipo y las tareas de toda la noche, sin cambiar de pestaña.</li>
+      <li><b>El equipo separado por cargo:</b> una línea de Servers y otra de Server assistants. Cada persona con cuántas tareas tiene. Quien tiene <b>0</b> sale con borde rojo.</li>
+      <li><b>Toca a una persona</b> y se resaltan sus tareas en la lista. Tócala otra vez para quitarlo.</li>
+      <li><b>Sin texto repetido.</b> Lo que no tiene dueño lleva un punto rojo y va primero. Tócalo y eliges a quién.</li>
+      <li><b>Antes / Durante / Después lado a lado.</b> Toca el título de una columna para cerrarla: queda como una barra fina y las otras se hacen más anchas. Tócala otra vez para abrirla. En el teléfono van una debajo de otra.</li>
+      <li><b>Lo entregado queda en gris</b>, en una línea, con su contador arriba de cada columna.</li>
+      <li><b>Hand out</b> (el único botón cobalto) reparte todo lo que falta. Después aparece <b>Undo hand out</b> para deshacerlo: quita solo lo que repartió Hand out; lo que asignaste a mano se queda. Modo oscuro: botón abajo a la derecha.</li>
+    </ul>
+  </div>
+
+  <p class="eyebrow">Manager workspace</p>
+  <h1>Side work <span class="info">i</span></h1>
+  <div class="row">
+    <button class="chip" aria-pressed="true">Tonight</button><button class="chip">Setup</button><button class="chip">History</button>
+  </div>
+
+  <div class="row between block">
+    <div class="row"><button class="chip">Today · Mon, Dec 14 ▾</button><button class="chip">Lunch</button><button class="chip" aria-pressed="true">Dinner</button></div>
+    <div class="row"><button class="btn">Sections</button><button class="btn">··· More</button></div>
+  </div>
+
+  <div class="card block">
+    <div class="status">
+      <div><b>Doors open in 2 h 35 min</b><span id="st-sub"></span></div>
+      <div class="row"><button class="btn hidden" id="undo">↶ Undo hand out</button><button class="btn primary" id="handout"></button></div>
+    </div>
+    <div class="bar"><i id="st-bar"></i></div>
+  </div>
+
+  <div class="card block">
+    <p class="label"><span>On tonight · <span id="t-count"></span></span><small>Tap someone to see their jobs</small></p>
+    <div class="team" id="team"></div>
+    <p class="legend" id="legend"></p>
+  </div>
+
+  <div class="cols block" id="jobs"></div>
+  <button class="newjob">+ New job</button>
+</div>
+<div class="pill" id="pill"></div>
+<button class="btn theme" id="theme">Light / Dark</button>
+
+<script>
+const people = [
+  {id:"mh", name:"Mateo Herrera", role:"Server", sec:1},
+  {id:"sc", name:"Sofía Castro", role:"Server", sec:2},
+  {id:"vr", name:"Valentina Ruiz", role:"Server", sec:3},
+  {id:"lm", name:"Lucas Moreno", role:"Server", sec:4},
+  {id:"dg", name:"Diego Gil", role:"Server", closes:true},
+  {id:"av", name:"Andrés Vega", role:"S.A."},
+  {id:"ct", name:"Camila Torres", role:"S.A."},
+  {id:"fr", name:"Francisco Ríos", role:"S.A.", closes:true},
+  {id:"ts", name:"Tomás Silva", role:"S.A.", closes:true},
+];
+const P = Object.fromEntries(people.map(p => [p.id, p]));
+const J = (name, phase, role, who = null, extra = {}) => ({name, phase, role, who, ...extra});
+const jobs = [
+  J("Stations and menus", "before", "sa", "av"), J("Oshiboris and wood", "before", "sa", "ct"), J("Ice buckets and fridges", "before", "sa"),
+  J("Tables and chairs", "before", "server", "mh"), J("Kitchen setup", "before", "sa", "fr"), J("Gari, wasabi and soy", "before", "sa", "av"),
+  J("Plates, candles and water", "before", "server", "sc"), J("Floor setup", "before", "server", "mh"), J("Sugar, tea and torches", "before", "sa"),
+  J("Linen delivery", "before", "sa", null, {note:"Mon, Wed, Fri"}),
+  J("Trays/BTG", "during", "sa", "ct"), J("Marking trays", "during", "sa"), J("Coffee station", "during", "server", "sc"), J("Side station", "during", "server"), J("Wine glasses", "during", "sa", "fr"),
+  J("To-go station", "after", "server", "dg"), J("Coffee and bar", "after", "server"), J("Floor setups and roll-ups", "after", "sa", "fr"), J("Trays and pitchers", "after", "sa"),
+  J("Chairs, silverware and glassware", "after", "sa", "av"), J("Wooden plates and torches", "after", "sa"), J("Hot kitchen", "after", "sa", "ct"), J("Polish glasses and cutlery", "after", "server", "mh"), J("Closer", "after", "server", "dg", {closer:true}),
+];
+const PHASES = [["before","Before service","by 5:30"],["during","During service","from 6:00"],["after","After close","after the last table"]];
+const openPhase = {before:true, during:true, after:true};
+let focus = null, picking = null, lastHandOut = null;
+
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const first = p => p.name.split(" ")[0];
+const badge = p => p.sec ? `<span class="num s${p.sec}">${p.sec}</span>` : `<span class="num">${p.name[0]}</span>`;
+const count = id => jobs.filter(j => j.who === id).length;
+const eligible = j => people.filter(p => (j.role === "sa") === (p.role === "S.A.") && (!j.closer || p.closes)).sort((a, b) => count(a.id) - count(b.id));
+
+function render() {
+  const given = jobs.filter(j => j.who).length, open = jobs.length - given;
+  const zero = people.filter(p => !count(p.id));
+  document.getElementById("st-sub").innerHTML = `${given} of ${jobs.length} handed out` + (zero.length ? ` · <em>${zero.length} ${zero.length === 1 ? "person has" : "people have"} nothing</em>` : " · everyone has a job");
+  document.getElementById("st-bar").style.width = (given / jobs.length * 100) + "%";
+  const ho = document.getElementById("handout");
+  ho.textContent = open ? `Hand out ${open} jobs` : "All handed out";
+  ho.disabled = !open; ho.style.opacity = open ? 1 : .5;
+  const un = document.getElementById("undo");
+  const undoable = lastHandOut ? lastHandOut.filter(([i, id]) => jobs[i].who === id).length : 0;
+  un.classList.toggle("hidden", !undoable);
+  un.textContent = `↶ Undo hand out (${undoable})`;
+
+  document.getElementById("t-count").textContent = people.length;
+  const mateBtn = p => {
+    const n = count(p.id);
+    return `<button class="mate${n ? "" : " zero"}" data-p="${p.id}" aria-pressed="${focus === p.id}" title="${esc(p.name)} · ${p.role}${p.closes ? " · Closes" : ""}">${badge(p)}${esc(first(p))}<span class="n">${n}</span></button>`;
+  };
+  document.getElementById("team").innerHTML = [["Server", "Servers"], ["S.A.", "Server assistants"]].map(([role, label]) => {
+    const group = people.filter(p => p.role === role);
+    const none = group.filter(p => !count(p.id)).length;
+    return `<div class="grp"><span class="grp-label">${label} <span>· ${group.length}${none ? ` · <b style="color:var(--fail);font-weight:600">${none} with 0</b>` : ""}</span></span>${group.map(mateBtn).join("")}</div>`;
+  }).join("");
+  document.getElementById("legend").innerHTML = focus
+    ? `Showing <b style="color:var(--text)">${esc(P[focus].name)}</b> · ${P[focus].role}${P[focus].closes ? " · Closes" : ""}. Tap again to see everyone.`
+    : (zero.length ? `<b>Red</b> = no jobs yet tonight. The number is how many jobs each person has.` : `The number is how many jobs each person has.`);
+
+  document.getElementById("jobs").innerHTML = PHASES.map(([key, title, due]) => {
+    const list = jobs.filter(j => j.phase === key);
+    const g = list.filter(j => j.who).length;
+    const sorted = [...list.filter(j => !j.who), ...list.filter(j => j.who)];
+    const rows = sorted.map(j => {
+      const i = jobs.indexOf(j);
+      const cls = j.who ? "given" : "open";
+      const dim = focus && j.who && j.who !== focus ? " dim" : "";
+      const mine = focus && j.who === focus ? " mine" : "";
+      const right = j.who ? `<span class="who">${badge(P[j.who])}${esc(first(P[j.who]))}</span>` : `<button class="add" aria-label="Give ${esc(j.name)} to someone">+</button>`;
+      let html = `<div class="job ${cls}${dim}${mine}" data-j="${i}"><span class="dot"></span><span class="name">${esc(j.name)}${j.note ? `<small>${esc(j.note)}</small>` : ""}</span>${right}</div>`;
+      if (picking === i) html += `<div class="picker"><p>Give to (${j.role === "sa" ? "S.A.s" : "servers"}, fewest jobs first):</p>${eligible(j).sort((a, b) => (b.id === focus) - (a.id === focus)).map(p => `<button class="mate" data-give="${p.id}" data-j="${i}">${badge(p)}${esc(first(p))}<span class="n">${count(p.id)}</span></button>`).join("")}</div>`;
+      return html;
+    }).join("");
+    return `<section class="col${openPhase[key] ? "" : " closed"}"><button class="col-head" data-ph="${key}" aria-expanded="${openPhase[key]}" title="${openPhase[key] ? "Close" : "Open"} ${title}"><span class="t">${title}<small>${due}</small></span><span class="c${g === list.length ? " full" : ""}">${g === list.length ? "✓ " : ""}${g}/${list.length}<span class="arrow">▸</span></span></button><div class="rows">${rows}</div></section>`;
+  }).join("");
+  document.getElementById("jobs").style.gridTemplateColumns = PHASES.map(([k]) => openPhase[k] ? "minmax(0,1fr)" : "56px").join(" ");
+}
+
+function toast(msg) { const pill = document.getElementById("pill"); pill.textContent = msg; pill.classList.add("show"); setTimeout(() => pill.classList.remove("show"), 3000); }
+
+// Hand out: the rules from Setup. Server jobs go round the servers, S.A. jobs round the S.A.s (fewest jobs first), the closer job to whoever closes.
+function handOut() {
+  lastHandOut = [];
+  for (const j of jobs.filter(j => !j.who)) { j.who = eligible(j)[0].id; lastHandOut.push([jobs.indexOf(j), j.who]); }
+  picking = null; render(); toast("✓ Handed out. Everyone got it on their phone.");
+}
+
+// Undo: takes back only what Hand out gave. Jobs you assigned by hand, or changed after, stay as they are.
+function undoHandOut() {
+  let n = 0;
+  for (const [i, id] of lastHandOut || []) if (jobs[i].who === id) { jobs[i].who = null; n++; }
+  lastHandOut = null; render(); toast(`✓ Undone. ${n} jobs are open again.`);
+}
+
+document.addEventListener("click", e => {
+  const give = e.target.closest("[data-give]");
+  if (give) { const j = jobs[+give.dataset.j]; j.who = give.dataset.give; picking = null; render(); toast(`✓ ${j.name} → ${first(P[j.who])}`); return; }
+  const mate = e.target.closest("[data-p]");
+  if (mate) { focus = focus === mate.dataset.p ? null : mate.dataset.p; render(); return; }
+  const job = e.target.closest(".job.open");
+  if (job) { const i = +job.dataset.j; picking = picking === i ? null : i; render(); return; }
+});
+document.addEventListener("click", e => { const h = e.target.closest(".col-head"); if (h) { openPhase[h.dataset.ph] = !openPhase[h.dataset.ph]; render(); } });
+document.getElementById("handout").onclick = handOut;
+document.getElementById("undo").onclick = undoHandOut;
+document.getElementById("theme").onclick = () => { const r = document.documentElement; const dark = r.dataset.theme === "dark" || (!r.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches); r.dataset.theme = dark ? "light" : "dark"; };
+render();
+</script>
+</body></html>
