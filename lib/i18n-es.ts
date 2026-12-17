@@ -247,7 +247,7 @@ const PHRASES: Record<string, string> = {
   "Save profile": "Guardar perfil", "Team member profile saved.": "Perfil guardado.", "Menu items": "Platos", "Clear due date": "Quitar fecha límite",
   "Remove from team": "Quitar del equipo", "Download employee training summary": "Descargar resumen de entrenamiento", "Edit this person": "Editar a esta persona",
   "Captain, maître d’, expo…": "Capitán, maître, expo…", "Search menu items to assign": "Buscar platos para asignar", "Search dishes": "Buscar platos",
-  "Assign study": "Asignar estudio", "Tick the items you want this person to study.": "Marca los platos que quieres que estudie esta persona.",
+  "Assign study": "Asignar estudio", "Assign study to": "Asignar estudio a", "Nothing assigned yet.": "Nada asignado todavía.", "Tick the items you want this person to study.": "Marca los platos que quieres que estudie esta persona.",
   "Study items assigned.": "Platos asignados.", "Assignment removed.": "Asignación quitada.", "Finished assigned study": "Terminaron lo asignado", "Items need review": "Platos para repasar",
   "Assigned study": "Estudio asignado", "Nothing is assigned right now.": "No hay nada asignado ahora.", "Not finished first": "Primero los que no terminaron", "✓ All done": "✓ Todo listo",
   "See all in Team →": "Ver todos en Equipo →", "Dishes to cover": "Platos para reforzar", "No quiz results yet.": "Todavía no hay resultados.",
@@ -1075,6 +1075,7 @@ const NEXT_ES: Record<string, string> = {"Waiting for your manager to approve it
 const esDate = (text: string) => text.replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, d => DAYS_SHORT[d] ?? d).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g, (_, mo: string, d: string) => `${d} ${MONTHS[mo]}`);
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // Team list, short rows (Dec 2026).
+  [/^Last quiz (today|yesterday|(\d+) (days?|weeks?) ago)$/, m => `Último quiz ${m[1] === "today" ? "hoy" : m[1] === "yesterday" ? "ayer" : `hace ${m[2]} ${m[3].startsWith("day") ? (m[2] === "1" ? "día" : "días") : (m[2] === "1" ? "semana" : "semanas")}`}`],
   [/^Your team · (\d+)$/, m => `Tu equipo · ${m[1]}`],
   [/^(\d+) overdue$/, m => `${m[1]} ${m[1] === "1" ? "atrasado" : "atrasados"}`],
   // Standards and Our story in assigned study (087).
