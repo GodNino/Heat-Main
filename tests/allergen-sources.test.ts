@@ -37,7 +37,7 @@ test('the card lines say where it comes from and whether it can be left out', ()
   assert.equal(fromLine({ note: 'Shellfish (CC)', from: [], out: 'ask', why: 'Shared fryer' }), 'Shared fryer');
   assert.equal(fromLine(null), '');
   assert.equal(leaveOutLine({ note: 'Sesame', from: ['Sesame seeds'], out: 'yes', why: '' }), 'Can be left out. Ask for it without sesame seeds.');
-  assert.equal(leaveOutLine({ note: 'Shellfish', from: ['Snow crab'], out: 'no', why: '' }), "Can't be left out.");
+  assert.equal(leaveOutLine({ note: 'Shellfish', from: ['Snow crab'], out: 'no', why: '' }), "Can't be removed.");
 });
 
 const dish = (over: Partial<MenuItem> = {}): MenuItem => ({id: 'd', restaurant_id: 'r', name: 'Dragon Roll', description: 'A crab roll with avocado.', ingredients: ['Snow crab', 'Avocado', 'Spicy mayo', 'Sesame seeds', 'Sushi rice'], allergens: ['Shellfish', 'Egg', 'Sesame'], content_type: 'food', photo_path: null, ...over});
