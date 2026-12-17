@@ -36,7 +36,7 @@ test('the card lines say where it comes from and whether it can be left out', ()
   assert.equal(fromLine({ note: 'Fish', from: ['Eel', 'Eel sauce'], out: 'no', why: '' }), 'from Eel, Eel sauce');
   assert.equal(fromLine({ note: 'Shellfish (CC)', from: [], out: 'ask', why: 'Shared fryer' }), 'Shared fryer');
   assert.equal(fromLine(null), '');
-  assert.equal(leaveOutLine({ note: 'Sesame', from: ['Sesame seeds'], out: 'yes', why: '' }), 'Can be left out. Ask for it without sesame seeds.');
+  assert.equal(leaveOutLine({ note: 'Sesame', from: ['Sesame seeds'], out: 'yes', why: '' }), 'Can be removed. Ask for it without sesame seeds.');
   assert.equal(leaveOutLine({ note: 'Shellfish', from: ['Snow crab'], out: 'no', why: '' }), "Can't be removed.");
 });
 

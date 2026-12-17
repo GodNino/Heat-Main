@@ -1173,7 +1173,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^”\? Its messages, photos and voice notes go for everyone\. This can't be undone\.$/, () => `”? Sus mensajes, fotos y notas de voz se borran para todos. No se puede deshacer.`],
   [/^Removed by (.+) at (\d{1,2}:\d{2}(?: ?[AP]M)?)$/i, m => `Quitada por ${m[1]} a las ${m[2]}`],
   // Where an allergen comes from (Dec 2026).
-  [/^Can be left out\. Ask for it without (.+)\.$/, m => `Se puede quitar. Pídelo sin ${m[1]}.`],
+  [/^Can be removed\. Ask for it without (.+)\.$/, m => `Se puede quitar. Pídelo sin ${m[1]}.`],
   [/^Can be made without \((\d+)\)$/, m => `Se puede hacer sin (${m[1]})`],
   [/^The (kitchen|bar) confirmed these can be made without what carries the allergy\. Ask for it without, exactly as written, and confirm with the (?:kitchen|bar) when you order\.$/, m => `${m[1] === "bar" ? "El bar" : "La cocina"} confirmó que estos se pueden hacer sin lo que lleva la alergia. Pídelo sin eso, tal como está escrito, y confírmalo con ${m[1] === "bar" ? "el bar" : "la cocina"} al pedir.`],
   [/^Before service ends at (\d{1,2}:\d{2}) for this job\. On a service that opens earlier, it's half an hour before the doors\.$/, m => `Para esta tarea, antes del servicio termina a las ${m[1]}. En un servicio que abre antes, es media hora antes de abrir.`],
