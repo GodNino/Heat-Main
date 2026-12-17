@@ -5587,3 +5587,14 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .dish-chip { min-height:30px; padding-top:0; padding-bottom:0; font-size:12px; line-height:1.2; }
 :root:root:root:root:root:root:root .attention-chip { min-height:36px; padding-top:0; padding-bottom:0; font-size:13px; }
 :root:root:root:root:root:root:root .attention-chip b { font-size:13px; }
+
+/* Team list, roomier with a little colour (Dec 2026, mockups/team-list-colour.html): 56 px rows with the
+   name over the position, soft cobalt initials, a green "All passed" tag. To undo, revert the commit that
+   added this block. */
+:root:root:root:root:root:root:root .tm-card { padding:4px 16px; }
+:root:root:root:root:root:root:root .tm-card .mp-row { min-height:56px; padding:8px 0; gap:12px; }
+:root:root:root:root:root:root:root .tm-card .ts-av { width:36px; height:36px; font-size:12px; font-weight:700; background:color-mix(in srgb, var(--lime) 14%, var(--c-surface)); color:var(--lime); border:0; }
+:root:root:root:root:root:root:root .tm-card .tm-name { flex-direction:column; align-items:flex-start; gap:2px; }
+:root:root:root:root:root:root:root .tm-card .tm-name b { font-size:15px; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root .tm-card .tm-name small { flex:none; max-width:100%; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .tm-pass { flex:none; display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px; background:var(--c-pass-bg); color:var(--c-pass); font-size:11px; font-weight:700; white-space:nowrap; }
