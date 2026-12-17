@@ -1520,6 +1520,8 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   // Members whose position nobody has chosen yet (042): asked for here instead of assumed to be Server.
   const [unplaced, setUnplaced] = useState<Set<string>>(new Set());
   const [overdue, setOverdue] = useState<Map<string, number>>(new Map());
+  // Assigned study not done yet, per person: "All passed" only shows when there is none.
+  const [openStudy, setOpenStudy] = useState<Map<string, number>>(new Map());
   // Opening somebody is a screen of its own: the page hides the invite panel while it is up.
   const openMember = (id: string | null) => {
     setLearnerId(id); onViewing(id);
@@ -1545,7 +1547,11 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
       if (!open.error && request === sequence.current) setUnplaced(new Set((open.data ?? []) as string[]));
       // Assigned study that's late, per person (087): shown as a red tag in the list.
       const study = await supabase.rpc("team_study_overview", {rid: restaurantId});
-      if (request === sequence.current) setOverdue(new Map(study.error ? [] : ((study.data ?? []) as {user_id: string; overdue: number}[]).map(r => [r.user_id, r.overdue] as const)));
+      if (request === sequence.current) {
+        const rows = study.error ? [] : (study.data ?? []) as {user_id: string; total: number; done: number; overdue: number}[];
+        setOverdue(new Map(rows.map(r => [r.user_id, r.overdue] as const)));
+        setOpenStudy(new Map(rows.map(r => [r.user_id, Math.max(0, (r.total ?? 0) - (r.done ?? 0))] as const)));
+      }
       const done = await supabase.rpc("team_completions", {rid: restaurantId});
       if (!done.error && request === sequence.current) setCompletions((done.data ?? []) as Completion[]);
       if (request === sequence.current) {
@@ -1567,12 +1573,13 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   if (member) return <TeamMemberDetail key={member.user_id} restaurantId={restaurantId} restaurantName={restaurantName} member={member} needsPosition={unplaced.has(member.user_id)} items={items} busy={busy} action={action} setMessage={setMessage} onBack={() => openMember(null)} onReload={loadRoster} onRemoved={async () => {openMember(null);await loadRoster();}} onOpenItem={onOpenItem} access={member.is_owner ? ACCESS_AREAS.map(area => area.key) : (accessRows[member.user_id] || [])} myAccess={myAccess} meId={meId} />;
   const needle = teamQuery.trim().toLowerCase();
   const shown = needle ? members.filter(row => row.name.toLowerCase().includes(needle) || row.role.toLowerCase().includes(needle)) : members;
-  // One card of short rows (Dec 2026, mockups/team-tab.html): owner first, then A to Z, as before.
+  // One card of rows (Dec 2026, mockups/team-list-colour.html): owner first, then A to Z; name over position,
+  // cobalt initials, red overdue, grey to review, green All passed.
   return <section className="mt-5 tm-roster" aria-label="Team roster">{!!members.length && <div className="team-search"><Search size={18} aria-hidden="true" /><input type="text" aria-label="Search your team" placeholder="Search your team" autoComplete="off" value={teamQuery} onChange={e => setTeamQuery(e.target.value)} />{teamQuery && <button type="button" className="team-search-clear" aria-label="Clear the search" onClick={() => setTeamQuery("")}><X size={16} aria-hidden="true" /></button>}</div>}{unplaced.size > 0 && <p className="notice mb-3">{unplaced.size === 1 ? "1 new person needs a position. Until you choose one, they show as Server on the schedule." : `${unplaced.size} new people need a position. Until you choose one, they show as Server on the schedule.`}</p>}
     {!!shown.length && <div className="panel mp-card tm-card"><ul className="mp-list">{shown.map(row => { const late = overdue.get(row.user_id) ?? 0; return <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
       <span className="ts-av" aria-hidden="true" data-no-translate>{row.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span>
       <span className="mp-text tm-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
-      {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : null}
+      {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : row.items_taken > 0 && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : null}
       <ChevronRight size={16} className="muted" aria-hidden="true" />
     </button></li>; })}</ul></div>}
     {!!members.length && !shown.length && <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}</section>;
