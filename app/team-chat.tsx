@@ -58,10 +58,11 @@ export function useChatUnread(restaurantId: string | undefined, active: boolean)
   return count;
 }
 
-export function TeamChat({restaurantId, userId, isManager, onUnread}: {restaurantId: string; userId: string; isManager: boolean; onUnread?: (n: number) => void}) {
+// start: a conversation to open straight away, from a tapped chat notification (Dec 2026).
+export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {restaurantId: string; userId: string; isManager: boolean; onUnread?: (n: number) => void; start?: string}) {
   const [people, setPeople] = useState<Person[]>([]);
   const [overview, setOverview] = useState<Overview[]>([]);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(start || null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [pinned, setPinned] = useState<Msg[]>([]);
   const [links, setLinks] = useState<Record<string, string>>({});
