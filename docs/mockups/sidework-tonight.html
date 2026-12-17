@@ -27,6 +27,7 @@ h1 { font-size:24px; font-weight:700; margin:0 0 14px; display:flex; align-items
 .chip[aria-pressed="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
 .btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
 .block { margin-top:14px; }
+.hidden { display:none; }
 .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; }
 .status { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; }
 .status b { font-size:20px; display:block; line-height:1.2; }
@@ -110,7 +111,7 @@ h1 { font-size:24px; font-weight:700; margin:0 0 14px; display:flex; align-items
       <li><b>Sin texto repetido.</b> Lo que no tiene dueño lleva un punto rojo y va primero. Tócalo y eliges a quién.</li>
       <li><b>Antes / Durante / Después lado a lado.</b> Toca el título de una columna para cerrarla: queda como una barra fina y las otras se hacen más anchas. Tócala otra vez para abrirla. En el teléfono van una debajo de otra.</li>
       <li><b>Lo entregado queda en gris</b>, en una línea, con su contador arriba de cada columna.</li>
-      <li><b>Hand out</b> (el único botón cobalto) reparte todo lo que falta. Modo oscuro: botón abajo a la derecha.</li>
+      <li><b>Hand out</b> (el único botón cobalto) reparte todo lo que falta. Después aparece <b>Undo hand out</b> para deshacerlo: quita solo lo que repartió Hand out; lo que asignaste a mano se queda. Modo oscuro: botón abajo a la derecha.</li>
     </ul>
   </div>
 
@@ -128,7 +129,7 @@ h1 { font-size:24px; font-weight:700; margin:0 0 14px; display:flex; align-items
   <div class="card block">
     <div class="status">
       <div><b>Doors open in 2 h 35 min</b><span id="st-sub"></span></div>
-      <button class="btn primary" id="handout"></button>
+      <div class="row"><button class="btn hidden" id="undo">↶ Undo hand out</button><button class="btn primary" id="handout"></button></div>
     </div>
     <div class="bar"><i id="st-bar"></i></div>
   </div>
@@ -170,7 +171,7 @@ const jobs = [
 ];
 const PHASES = [["before","Before service","by 5:30"],["during","During service","from 6:00"],["after","After close","after the last table"]];
 const openPhase = {before:true, during:true, after:true};
-let focus = null, picking = null;
+let focus = null, picking = null, lastHandOut = null;
 
 const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const first = p => p.name.split(" ")[0];
@@ -186,6 +187,10 @@ function render() {
   const ho = document.getElementById("handout");
   ho.textContent = open ? `Hand out ${open} jobs` : "All handed out";
   ho.disabled = !open; ho.style.opacity = open ? 1 : .5;
+  const un = document.getElementById("undo");
+  const undoable = lastHandOut ? lastHandOut.filter(([i, id]) => jobs[i].who === id).length : 0;
+  un.classList.toggle("hidden", !undoable);
+  un.textContent = `↶ Undo hand out (${undoable})`;
 
   document.getElementById("t-count").textContent = people.length;
   const mateBtn = p => {
@@ -224,8 +229,16 @@ function toast(msg) { const pill = document.getElementById("pill"); pill.textCon
 
 // Hand out: the rules from Setup. Server jobs go round the servers, S.A. jobs round the S.A.s (fewest jobs first), the closer job to whoever closes.
 function handOut() {
-  for (const j of jobs.filter(j => !j.who)) j.who = eligible(j)[0].id;
+  lastHandOut = [];
+  for (const j of jobs.filter(j => !j.who)) { j.who = eligible(j)[0].id; lastHandOut.push([jobs.indexOf(j), j.who]); }
   picking = null; render(); toast("✓ Handed out. Everyone got it on their phone.");
+}
+
+// Undo: takes back only what Hand out gave. Jobs you assigned by hand, or changed after, stay as they are.
+function undoHandOut() {
+  let n = 0;
+  for (const [i, id] of lastHandOut || []) if (jobs[i].who === id) { jobs[i].who = null; n++; }
+  lastHandOut = null; render(); toast(`✓ Undone. ${n} jobs are open again.`);
 }
 
 document.addEventListener("click", e => {
@@ -238,6 +251,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("click", e => { const h = e.target.closest(".col-head"); if (h) { openPhase[h.dataset.ph] = !openPhase[h.dataset.ph]; render(); } });
 document.getElementById("handout").onclick = handOut;
+document.getElementById("undo").onclick = undoHandOut;
 document.getElementById("theme").onclick = () => { const r = document.documentElement; const dark = r.dataset.theme === "dark" || (!r.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches); r.dataset.theme = dark ? "light" : "dark"; };
 render();
 </script>
