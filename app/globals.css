@@ -5577,3 +5577,13 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .pp-settings .mp-row { min-height:36px; }
 :root:root:root:root:root:root:root .pp-settings .mp-row[aria-expanded="true"] .pp-chev { transform:rotate(90deg); }
 :root:root:root:root:root:root:root .pp-settings .tm-meta { max-width:55%; overflow:hidden; text-overflow:ellipsis; }
+
+/* Chips at the agreed size everywhere (Dec 2026): word chips (Can change, positions, sections, jobs, shift
+   presets…) and the dish chips in pre-shift were 37 px / 14 px and 33 px / 13 px; the "Waiting for you" rows
+   on Home were 45 px. Chips are 30 px / 12 px, rows 36 px / 13 px. To undo, revert the commit that added
+   this block. */
+:root:root:root:root:root:root:root .word-chip { min-height:30px; padding-top:0; padding-bottom:0; padding-left:12px; padding-right:12px; font-size:12px; font-weight:600; line-height:1.2; }
+:root:root:root:root:root:root:root .word-chip svg { width:12px; height:12px; }
+:root:root:root:root:root:root:root .dish-chip { min-height:30px; padding-top:0; padding-bottom:0; font-size:12px; line-height:1.2; }
+:root:root:root:root:root:root:root .attention-chip { min-height:36px; padding-top:0; padding-bottom:0; font-size:13px; }
+:root:root:root:root:root:root:root .attention-chip b { font-size:13px; }
