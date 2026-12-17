@@ -139,6 +139,9 @@ export type TonightSidework = {
   // Give tonight's free jobs to whoever had them on the same service a week ago, if they work tonight.
   // Says how many were given.
   copyLastWeek: () => Promise<number>;
+  // Give every free job to someone on tonight who can do it, following Setup (fewest jobs first). Says who
+  // got what, so the board can undo it.
+  handOut: () => Promise<{key: string; user_id: string}[]>;
   // Make a new job for this part of the shift and give it to them: just tonight (not saved anywhere), or every
   // day (saved in Setup for "role"). Says what went wrong, or "" when it worked.
   addJob: (title: string, phase: Phase, userId: string, keep?: {role: Role}) => Promise<string>;
@@ -763,7 +766,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const swGrid = sidework ? !people.length ? <section className="swb-card tn-sw" aria-label="Side work">
     <p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
     {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}
-  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} extras={extras} others={others} badge={badgeOf} where={roleLine} rank={rankOf} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} /> : null;
+  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} extras={extras} others={others} badge={badgeOf} where={roleLine} rank={rankOf} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} sendShowing={(sectionsWaiting || sideworkWaiting) && !drawing.size} /> : null;
 
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);
   const showSidework = view === "sidework" && !!sidework;

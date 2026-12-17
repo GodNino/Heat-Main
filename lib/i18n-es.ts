@@ -1005,6 +1005,9 @@ const PHRASES: Record<string, string> = {
   "Add a note for my manager": "Agregar una nota para mi manager", "Edit my note for the manager": "Editar mi nota para el manager",
   "Save note": "Guardar nota", "Nobody is on the schedule for tonight yet.": "Todavía no hay nadie en el horario de hoy.", "Side work isn’t ready yet.": "El side work todavía no está listo.",
   // ── Side work for anyone on tonight (Dec 14) ──
+  "Tap someone to see their jobs": "Toca a alguien para ver sus tareas", "The number is how many jobs each person has. Red means no jobs yet.": "El número es cuántas tareas tiene cada persona. Rojo es que todavía no tiene ninguna.",
+  ". Tap again to see everyone.": ". Toca otra vez para ver a todos.", "Showing": "Viendo", "Working…": "Un momento…",
+  "Nobody on tonight can take the jobs that are left. Give them by hand.": "Nadie de hoy puede hacer las tareas que quedan. Dalas a mano.",
   "Someone else on tonight": "Alguien más de hoy", "Also on tonight": "También hoy", "Just for this job, tonight.": "Solo para esta tarea, hoy.", "Just tonight": "Solo hoy", "Tonight only. It isn’t saved in Setup.": "Solo hoy. No se guarda en Configurar.", "Always": "Siempre", "Until a date": "Hasta una fecha", "Side work saved.": "Side work guardado.", "Pick today or a later day.": "Elige hoy o un día después.", "Side work for a person needs database update 081.": "El side work para una persona necesita la actualización 081 de la base de datos.",
 };
 
@@ -1203,6 +1206,14 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Add and give to (.+)$/, m => `Agregar y dársela a ${m[1]}`],
   [/^On tonight · (\d+)$/, m => `Hoy · ${m[1]}`],
   [/^(\d+) not given$/, m => `${m[1]} sin repartir`],
+  [/^(\d+) of (\d+) given$/, m => `${m[1]} de ${m[2]} repartidas`],
+  [/^(\d+) (?:person has|people have) no jobs$/, m => m[1] === "1" ? "1 persona sin tareas" : `${m[1]} personas sin tareas`],
+  [/^(\d+) with no jobs$/, m => `${m[1]} sin tareas`],
+  [/^Hand out (\d+) jobs?$/, m => `Repartir ${m[1]} ${m[1] === "1" ? "tarea" : "tareas"}`],
+  [/^Undo hand out \((\d+)\)$/, m => `Deshacer reparto (${m[1]})`],
+  [/^(\d+) jobs? handed out\. Look them over, then send\.$/, m => `${m[1]} ${m[1] === "1" ? "tarea repartida" : "tareas repartidas"}. Revísalas y luego envía.`],
+  [/^(\d+) jobs? handed out\. Everyone sees theirs on their phone\.$/, m => `${m[1]} ${m[1] === "1" ? "tarea repartida" : "tareas repartidas"}. Cada uno ve las suyas en el teléfono.`],
+  [/^Undone\. (\d+) jobs? (?:is|are) free again\.$/, m => `Deshecho. ${m[1]} ${m[1] === "1" ? "tarea quedó libre" : "tareas quedaron libres"} otra vez.`],
   [/^(\d+) of (\d+) given · not sent yet$/, m => `${m[1]} de ${m[2]} repartidas · sin enviar`],
   [/^Opening: (\d+) of (\d+) done(?: · (\d+) late)?$/, m => `Apertura: ${m[1]} de ${m[2]} listas${m[3] ? ` · ${m[3]} tarde` : ""}`],
   [/^(\d+) late$/, m => `${m[1]} tarde`],

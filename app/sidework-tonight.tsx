@@ -14,7 +14,7 @@ import { Notice } from "./ui";
 import { defaultService, localDate, mainList, type SideworkList, type Working } from "./floor-plan";
 import { chipsFor, readServices, serviceAt } from "@/lib/services";
 import { extraOn, opensAt, realSteps } from "@/lib/sidework-times";
-import { peopleIn, roleOf, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
+import { closers, peopleIn, roleOf, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
 import { DayPill } from "./day-pill";
 import { FloorSections, type TonightJob, type TonightSidework } from "./floor-sections";
 import { notify } from "./notifications";
@@ -274,6 +274,32 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     return "";
   }
 
+  // Hand out: every job nobody has yet goes to someone on tonight who can do it, the way Setup says. A job
+  // for everyone goes to everybody in its role, a closer job to whoever closes, and any other job to whoever
+  // has the fewest jobs so far (not last week's person when someone else fits). It's given like any tap, so
+  // before sending nothing goes out, and the board can take it back (Undo). Says who got what.
+  async function handOut() {
+    setError("");
+    const inRole = (role: Role) => people.filter(p => roleOfPerson(p.user_id) === role);
+    const servers = inRole("server"), sas = inRole("sa");
+    const load = new Map(people.map(p => [p.user_id, lines.filter(l => l.user_id === p.user_id).length]));
+    const given: {key: string; user_id: string}[] = [];
+    const give = async (card: Card, id: string) => { await giveTo(card, id); given.push({key: card.key, user_id: id}); load.set(id, (load.get(id) ?? 0) + 1); };
+    for (const card of allCards) {
+      if (card.oneOff || lines.some(l => keyOfLine(l) === card.key)) continue;
+      const both = serverKeys.has(card.key) && saKeys.has(card.key);
+      const pool = both ? [...servers, ...sas] : serverKeys.has(card.key) ? servers : saKeys.has(card.key) ? sas : [];
+      if (!pool.length) continue;
+      const job = jobs.find(j => j.id === card.jobId);
+      if (job?.who === "all") { for (const p of pool) await give(card, p.user_id); continue; }
+      if (job?.who === "closer") { for (const id of closers(pool)) await give(card, id); continue; }
+      const before = new Set(lastWeek[card.key] ?? []);
+      const pick = [...pool].sort((a, b) => (load.get(a.user_id) ?? 0) - (load.get(b.user_id) ?? 0) || Number(before.has(a.user_id)) - Number(before.has(b.user_id)) || a.name.localeCompare(b.name))[0];
+      await give(card, pick.user_id);
+    }
+    return given;
+  }
+
   const asJob = (c: Card): TonightJob => ({key: c.key, title: c.title, phase: c.phase, dueBy: c.dueBy ?? null});
   const serverKeys = new Set(cardsOf("server").map(c => c.key)), saKeys = new Set(cardsOf("sa").map(c => c.key));
   const order: Phase[] = ["opening", "during", "closing"];
@@ -303,6 +329,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     status: isSent && sentAt ? `Side work sent at ${clock(sentAt)}. Changes go out as you make them.`
       : allCards.length ? `${named} of ${allCards.length} side work jobs named, not sent yet.` : "",
     copyLastWeek,
+    handOut,
     addJob,
     send,
   };
