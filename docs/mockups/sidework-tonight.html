@@ -13,7 +13,7 @@
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
 button { font:inherit; color:inherit; }
-.wrap { max-width:760px; margin:0 auto; padding:20px 16px 60px; }
+.wrap { max-width:1180px; margin:0 auto; padding:20px 16px 60px; }
 .note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; margin-bottom:20px; font-size:14px; }
 .note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
 .note ul { margin:0; padding-left:18px; } .note li { margin:0 0 4px; }
@@ -54,16 +54,25 @@ h1 { font-size:24px; font-weight:700; margin:0 0 14px; display:flex; align-items
 .legend { font-size:12px; color:var(--muted); margin:14px 0 0; }
 .legend b { color:var(--fail); font-weight:600; }
 
-/* Jobs: one list, grouped by part of the night */
-.phase + .phase { border-top:1px solid var(--line); }
-.phase summary { list-style:none; cursor:pointer; min-height:36px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; }
-.phase summary::-webkit-details-marker { display:none; }
-.phase summary .t { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
-.phase summary .t small { text-transform:none; letter-spacing:0; font-weight:400; color:var(--muted); font-size:12px; margin-left:6px; }
-.phase summary .c { font-family:"IBM Plex Mono", monospace; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
-.phase summary .c.full { color:var(--pass); }
-.phase summary .arrow { transition:transform .2s; font-size:11px; }
-.phase[open] summary .arrow { transform:rotate(90deg); }
+/* Jobs: the three parts of the night side by side; each one opens and closes */
+.cols { display:grid; gap:14px; align-items:start; }
+.col { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; min-width:0; }
+.col-head { width:100%; background:none; border:0; padding:0; cursor:pointer; min-height:36px; display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left; }
+.col.closed .rows { display:none; }
+@media (max-width:899px) { .cols { grid-template-columns:1fr !important; } }
+@media (min-width:900px) {
+  .col.closed { padding:16px 0; }
+  .col.closed .col-head { flex-direction:column; justify-content:flex-start; gap:14px; min-height:260px; }
+  .col.closed .t { writing-mode:vertical-rl; transform:rotate(180deg); }
+  .col.closed .t small { display:none; }
+  .col.closed .c { flex-direction:column; }
+}
+.col-head .t { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.col-head .t small { text-transform:none; letter-spacing:0; font-weight:400; color:var(--muted); font-size:12px; margin-left:6px; }
+.col-head .c { font-family:"IBM Plex Mono", monospace; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+.col-head .c.full { color:var(--pass); }
+.col-head .arrow { transition:transform .2s; font-size:11px; }
+.col:not(.closed) .col-head .arrow { transform:rotate(90deg); }
 .job { min-height:36px; display:flex; align-items:center; gap:10px; font-size:13px; padding:3px 0; border-top:1px solid var(--line); }
 .job .dot { width:8px; height:8px; border-radius:50%; flex:none; background:var(--line); }
 .job.open .dot { background:var(--fail); }
@@ -89,13 +98,14 @@ h1 { font-size:24px; font-weight:700; margin:0 0 14px; display:flex; align-items
 <div class="wrap">
 
   <div class="note">
-    <h2>Mockup v2 · una sola pantalla</h2>
+    <h2>Mockup v3 · lado a lado</h2>
     <ul>
       <li><b>Todo sigue a la vista</b>: el equipo y las tareas de toda la noche, sin cambiar de pestaña.</li>
       <li><b>Arriba, el equipo en una franja.</b> Cada persona con cuántas tareas tiene. Quien tiene <b>0</b> sale con borde rojo.</li>
       <li><b>Toca a una persona</b> y se resaltan sus tareas en la lista. Tócala otra vez para quitarlo.</li>
       <li><b>Sin texto repetido.</b> Lo que no tiene dueño lleva un punto rojo y va primero. Tócalo y eliges a quién.</li>
-      <li><b>Lo entregado queda en gris</b>, en una línea. Cada parte de la noche tiene su contador y se puede cerrar.</li>
+      <li><b>Antes / Durante / Después lado a lado.</b> Toca el título de una columna para cerrarla: queda como una barra fina y las otras se hacen más anchas. Tócala otra vez para abrirla. En el teléfono van una debajo de otra.</li>
+      <li><b>Lo entregado queda en gris</b>, en una línea, con su contador arriba de cada columna.</li>
       <li><b>Hand out</b> (el único botón cobalto) reparte todo lo que falta. Modo oscuro: botón abajo a la derecha.</li>
     </ul>
   </div>
@@ -125,10 +135,8 @@ h1 { font-size:24px; font-weight:700; margin:0 0 14px; display:flex; align-items
     <p class="legend" id="legend"></p>
   </div>
 
-  <div class="card block">
-    <div id="jobs"></div>
-    <button class="newjob">+ New job</button>
-  </div>
+  <div class="cols block" id="jobs"></div>
+  <button class="newjob">+ New job</button>
 </div>
 <div class="pill" id="pill"></div>
 <button class="btn theme" id="theme">Light / Dark</button>
@@ -198,8 +206,9 @@ function render() {
       if (picking === i) html += `<div class="picker"><p>Give to (${j.role === "sa" ? "S.A.s" : "servers"}, fewest jobs first):</p>${eligible(j).sort((a, b) => (b.id === focus) - (a.id === focus)).map(p => `<button class="mate" data-give="${p.id}" data-j="${i}">${badge(p)}${esc(first(p))}<span class="n">${count(p.id)}</span></button>`).join("")}</div>`;
       return html;
     }).join("");
-    return `<details class="phase" data-ph="${key}" ${openPhase[key] ? "open" : ""}><summary><span class="t">${title}<small>${due}</small></span><span class="c${g === list.length ? " full" : ""}">${g === list.length ? "✓ " : ""}${g}/${list.length}<span class="arrow">▸</span></span></summary>${rows}</details>`;
+    return `<section class="col${openPhase[key] ? "" : " closed"}"><button class="col-head" data-ph="${key}" aria-expanded="${openPhase[key]}" title="${openPhase[key] ? "Close" : "Open"} ${title}"><span class="t">${title}<small>${due}</small></span><span class="c${g === list.length ? " full" : ""}">${g === list.length ? "✓ " : ""}${g}/${list.length}<span class="arrow">▸</span></span></button><div class="rows">${rows}</div></section>`;
   }).join("");
+  document.getElementById("jobs").style.gridTemplateColumns = PHASES.map(([k]) => openPhase[k] ? "minmax(0,1fr)" : "56px").join(" ");
 }
 
 function toast(msg) { const pill = document.getElementById("pill"); pill.textContent = msg; pill.classList.add("show"); setTimeout(() => pill.classList.remove("show"), 3000); }
@@ -218,7 +227,7 @@ document.addEventListener("click", e => {
   const job = e.target.closest(".job.open");
   if (job) { const i = +job.dataset.j; picking = picking === i ? null : i; render(); return; }
 });
-document.addEventListener("toggle", e => { if (e.target.matches?.(".phase")) openPhase[e.target.dataset.ph] = e.target.open; }, true);
+document.addEventListener("click", e => { const h = e.target.closest(".col-head"); if (h) { openPhase[h.dataset.ph] = !openPhase[h.dataset.ph]; render(); } });
 document.getElementById("handout").onclick = handOut;
 document.getElementById("theme").onclick = () => { const r = document.documentElement; const dark = r.dataset.theme === "dark" || (!r.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches); r.dataset.theme = dark ? "light" : "dark"; };
 render();
