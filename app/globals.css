@@ -5598,3 +5598,65 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .tm-card .tm-name b { font-size:15px; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 :root:root:root:root:root:root:root .tm-card .tm-name small { flex:none; max-width:100%; font-size:12px; color:var(--c-muted); }
 :root:root:root:root:root:root:root .tm-pass { flex:none; display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px; background:var(--c-pass-bg); color:var(--c-pass); font-size:11px; font-weight:700; white-space:nowrap; }
+
+/* Side work › Tonight on one screen (Dec 2026, docs/mockups/sidework-tonight.html): a status card with Hand out
+   and Undo, everyone on tonight by role with their job count (none in red), and Before / During / After side by
+   side on a computer, each one opening and closing. Jobs nobody has get a red dot and a round +; given jobs are
+   a quiet line. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .swk { display:flex; flex-direction:column; gap:14px; }
+:root:root:root:root:root:root:root .swk .swb-card { gap:14px; }
+:root:root:root:root:root:root:root .swk-status-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root .swk-status-row b { display:block; font-size:20px; font-weight:700; line-height:1.2; }
+:root:root:root:root:root:root:root .swk-status-row p { margin:0; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .swk-bad { color:var(--c-fail); font-weight:600; }
+:root:root:root:root:root:root:root .swk-actions { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root .swk-actions .btn { gap:6px; }
+:root:root:root:root:root:root:root .swk-status .msw-bar { margin:0; }
+:root:root:root:root:root:root:root .swk-team-head { display:flex; justify-content:space-between; align-items:center; gap:14px; margin:0; font-size:13px; }
+:root:root:root:root:root:root:root .swk-team-head span { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .swk-group { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root .swk-role { margin:0; width:100%; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .swk-role b { color:var(--c-text); font-weight:700; }
+:root:root:root:root:root:root:root .swk-mates { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root .swk-mate { position:relative; display:inline-flex; align-items:center; gap:6px; height:30px; min-height:30px; padding:0 10px 0 4px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-size:12px; font-weight:600; white-space:nowrap; box-shadow:none; cursor:pointer; }
+:root:root:root:root:root:root:root .swk-mate::after { content:""; position:absolute; inset:-7px -2px; }
+:root:root:root:root:root:root:root .swk-mate .swk-n { font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:11px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .swk-mate.zero { border-color:var(--c-fail); }
+:root:root:root:root:root:root:root .swk-mate.zero .swk-n { color:var(--c-fail); }
+:root:root:root:root:root:root:root .swk-mate[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root .swk-mate[aria-pressed="true"] .swk-n { color:var(--c-bg); }
+:root:root:root:root:root:root:root .swk-init { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:999px; border:1px solid var(--c-line-5); background:var(--c-bg); color:var(--c-muted); font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root .swk-legend { margin:0; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .swk-legend b { color:var(--c-text); }
+:root:root:root:root:root:root:root .swk-cols { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
+:root:root:root:root:root:root:root .swk-col { min-width:0; }
+:root:root:root:root:root:root:root .swk-head { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:36px; height:auto; padding:6px 0; border:0; border-radius:0; background:none; box-shadow:none; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root .swk-title { display:flex; align-items:baseline; gap:6px; min-width:0; }
+:root:root:root:root:root:root:root .swk-title b { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
+:root:root:root:root:root:root:root .swk-title small { font-size:12px; color:var(--c-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root .swk-col.now .swk-title b { color:var(--c-heat-text); }
+:root:root:root:root:root:root:root .swk-count { display:inline-flex; align-items:center; gap:4px; flex:none; font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .swk-count.full { color:var(--c-pass); }
+:root:root:root:root:root:root:root .swk-chev { transition:transform .2s; }
+:root:root:root:root:root:root:root .swk-col:not(.closed) .swk-chev { transform:rotate(90deg); }
+:root:root:root:root:root:root:root .swk-col.closed { padding-bottom:6px; }
+:root:root:root:root:root:root:root .swk-job .swj-open { min-height:36px; }
+:root:root:root:root:root:root:root .swk-dot { width:8px; height:8px; flex:none; border-radius:999px; background:var(--c-fail); }
+:root:root:root:root:root:root:root .swk-dot.given { background:var(--c-line-5); }
+:root:root:root:root:root:root:root .swk-job:not(.free) .swj-open b { font-weight:400; color:var(--c-muted); }
+:root:root:root:root:root:root:root .swk-job.mine .swj-open b { font-weight:600; color:var(--c-text); }
+:root:root:root:root:root:root:root .swk-job.dim { opacity:.35; }
+:root:root:root:root:root:root:root .swk-job .swj-who { background:none; border-color:transparent; padding:0 0 0 6px; color:var(--c-muted); }
+:root:root:root:root:root:root:root .swk-plus { display:inline-grid; place-items:center; width:30px; height:30px; flex:none; border:1px solid var(--c-line-5); border-radius:999px; color:var(--c-muted); }
+@media (min-width:900px) {
+  :root:root:root:root:root:root:root .swk-cols { grid-template-columns:var(--swk-cols, repeat(3, minmax(0,1fr))); }
+  :root:root:root:root:root:root:root .swk-col.closed { padding:6px 0; }
+  :root:root:root:root:root:root:root .swk-col.closed .swk-head { flex-direction:column; justify-content:flex-start; gap:14px; min-height:260px; }
+  :root:root:root:root:root:root:root .swk-col.closed .swk-title { writing-mode:vertical-rl; transform:rotate(180deg); }
+  :root:root:root:root:root:root:root .swk-col.closed .swk-title small { display:none; }
+  :root:root:root:root:root:root:root .swk-col.closed .swk-count { flex-direction:column; }
+}
+@media (min-width:601px) {
+  :root:root:root:root:root:root:root .swk-role { width:180px; flex:none; }
+}
+@media (prefers-reduced-motion: reduce) { :root:root:root:root:root:root:root .swk-chev { transition:none; } }
