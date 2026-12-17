@@ -43,7 +43,11 @@ h1 { font-size:24px; font-weight:700; margin:0 0 14px; display:flex; align-items
 .num.s4 { background:var(--sec-4-fill); color:var(--sec-4-ink); border-color:transparent; }
 
 /* Team strip: everyone in one or two lines */
-.team { display:flex; flex-wrap:wrap; gap:8px; }
+.team { display:flex; flex-direction:column; gap:14px; }
+.grp { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.grp-label { font-size:12px; font-weight:700; width:210px; flex:none; }
+.grp-label span { font-weight:400; color:var(--muted); }
+@media (max-width:600px) { .grp-label { width:100%; } }
 .mate { height:30px; padding:0 10px 0 4px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; position:relative; }
 .mate::after { content:""; position:absolute; inset:-7px -2px; }
 .mate .n { font-family:"IBM Plex Mono", monospace; font-size:11px; color:var(--muted); }
@@ -101,7 +105,7 @@ h1 { font-size:24px; font-weight:700; margin:0 0 14px; display:flex; align-items
     <h2>Mockup v3 · lado a lado</h2>
     <ul>
       <li><b>Todo sigue a la vista</b>: el equipo y las tareas de toda la noche, sin cambiar de pestaña.</li>
-      <li><b>Arriba, el equipo en una franja.</b> Cada persona con cuántas tareas tiene. Quien tiene <b>0</b> sale con borde rojo.</li>
+      <li><b>El equipo separado por cargo:</b> una línea de Servers y otra de Server assistants. Cada persona con cuántas tareas tiene. Quien tiene <b>0</b> sale con borde rojo.</li>
       <li><b>Toca a una persona</b> y se resaltan sus tareas en la lista. Tócala otra vez para quitarlo.</li>
       <li><b>Sin texto repetido.</b> Lo que no tiene dueño lleva un punto rojo y va primero. Tócalo y eliges a quién.</li>
       <li><b>Antes / Durante / Después lado a lado.</b> Toca el título de una columna para cerrarla: queda como una barra fina y las otras se hacen más anchas. Tócala otra vez para abrirla. En el teléfono van una debajo de otra.</li>
@@ -184,9 +188,14 @@ function render() {
   ho.disabled = !open; ho.style.opacity = open ? 1 : .5;
 
   document.getElementById("t-count").textContent = people.length;
-  document.getElementById("team").innerHTML = people.map(p => {
+  const mateBtn = p => {
     const n = count(p.id);
     return `<button class="mate${n ? "" : " zero"}" data-p="${p.id}" aria-pressed="${focus === p.id}" title="${esc(p.name)} · ${p.role}${p.closes ? " · Closes" : ""}">${badge(p)}${esc(first(p))}<span class="n">${n}</span></button>`;
+  };
+  document.getElementById("team").innerHTML = [["Server", "Servers"], ["S.A.", "Server assistants"]].map(([role, label]) => {
+    const group = people.filter(p => p.role === role);
+    const none = group.filter(p => !count(p.id)).length;
+    return `<div class="grp"><span class="grp-label">${label} <span>· ${group.length}${none ? ` · <b style="color:var(--fail);font-weight:600">${none} with 0</b>` : ""}</span></span>${group.map(mateBtn).join("")}</div>`;
   }).join("");
   document.getElementById("legend").innerHTML = focus
     ? `Showing <b style="color:var(--text)">${esc(P[focus].name)}</b> · ${P[focus].role}${P[focus].closes ? " · Closes" : ""}. Tap again to see everyone.`
