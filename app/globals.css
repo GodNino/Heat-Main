@@ -6264,3 +6264,8 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .nm-meta small { font-size:11px; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root .nm-dot { display:grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:var(--c-heat); color:var(--c-on-heat); font-size:11px; font-weight:700; }
 :root:root:root:root:root:root:root:root:root .nm-list .nm-more { justify-content:center; min-height:36px; font-size:12px; font-weight:600; color:var(--c-heat-text); }
+
+/* Team roster grouped by position: a section chip with the count over each group's card.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .tm-group + .tm-group { margin-top:20px; }
+:root:root:root:root:root:root:root:root:root .tm-group-chip { margin:0 0 8px; }

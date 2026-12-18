@@ -1526,6 +1526,22 @@ function AccessPanel({restaurantId, member, current, myAccess, meId, busy, actio
     })}>Save access</button>}
   </section>;
 }
+// The roster in groups by position. Positions match whatever case people typed ("server" joins "Server").
+function teamGroups<T extends {user_id: string; name: string; role: string; is_owner?: boolean}>(rows: T[], unplaced: Set<string>) {
+  const order = [...FOH_POSITIONS, ...KITCHEN_POSITIONS].map(p => p.toLowerCase());
+  const groups = new Map<string, {key: string; label: string; rank: number; rows: T[]}>();
+  for (const row of rows) {
+    const role = row.role.trim();
+    const [key, label, rank] = row.is_owner ? ["owner", "Owner", -1]
+      : unplaced.has(row.user_id) || !role ? ["none", "No position yet", 10000]
+      : [role.toLowerCase(), role, order.includes(role.toLowerCase()) ? order.indexOf(role.toLowerCase()) : 1000];
+    const group = groups.get(key) ?? {key, label, rank, rows: []};
+    group.rows.push(row);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label))
+    .map(group => ({...group, rows: group.rows.sort((a, b) => a.name.localeCompare(b.name))}));
+}
 function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy, action, setMessage, onOpenItem, myAccess, meId, onViewing, openMemberId, onOpened, onCount}: {restaurantId: string; restaurantName: string; items: MenuItem[]; itemsLoading: boolean; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onOpenItem: (item: MenuItem) => void; myAccess: string[]; meId: string; onViewing: (id: string | null) => void; openMemberId?: string | null; onOpened?: () => void; onCount?: (n: number) => void}) {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [accessRows, setAccessRows] = useState<Record<string, string[]>>({});
@@ -1593,13 +1609,17 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   // One card of rows (Dec 2026, mockups/team-list-colour.html): owner first, then A to Z; name over position,
   // cobalt initials, red overdue, grey to review, green All passed.
   return <section className="mt-5 tm-roster" aria-label="Team roster">{!!members.length && <div className="team-search"><Search size={18} aria-hidden="true" /><input type="text" aria-label="Search your team" placeholder="Search your team" autoComplete="off" value={teamQuery} onChange={e => setTeamQuery(e.target.value)} />{teamQuery && <button type="button" className="team-search-clear" aria-label="Clear the search" onClick={() => setTeamQuery("")}><X size={16} aria-hidden="true" /></button>}</div>}{unplaced.size > 0 && <p className="notice mb-3">{unplaced.size === 1 ? "1 new person needs a position. Until you choose one, they show as Server on the schedule." : `${unplaced.size} new people need a position. Until you choose one, they show as Server on the schedule.`}</p>}
-    {!!shown.length && <div className="panel mp-card tm-card"><ul className="mp-list">{shown.map(row => { const late = overdue.get(row.user_id) ?? 0; return <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
+    {/* Grouped by position (Diego, Dec 18): owners first, then the floor and the kitchen in the usual order, then
+        anything else A to Z, and people without a position last. A to Z inside each group. */}
+    {teamGroups(shown, unplaced).map(group => <div key={group.key} className="tm-group">
+    <p className="section-chip tm-group-chip"><span>{group.label}</span><span>{` · ${group.rows.length}`}</span></p>
+    <div className="panel mp-card tm-card"><ul className="mp-list">{group.rows.map(row => { const late = overdue.get(row.user_id) ?? 0; return <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
       <span className="ts-av" aria-hidden="true" data-no-translate>{row.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span>
       <span className="mp-text tm-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
       <TrainingTag t={training.get(row.user_id)} />
       {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : row.items_taken > 0 && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : null}
       <ChevronRight size={16} className="muted" aria-hidden="true" />
-    </button></li>; })}</ul></div>}
+    </button></li>; })}</ul></div></div>)}
     {!!members.length && !shown.length && <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}</section>;
 }
 function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantName, member, needsPosition = false, items, busy, action, setMessage, onBack, onReload, onRemoved, onOpenItem, access, myAccess, meId}: {training: Training | undefined; reloadTraining: () => Promise<void>; restaurantId: string; restaurantName: string; member: TeamMember; needsPosition?: boolean; items: MenuItem[]; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onBack: () => void; onReload: () => Promise<void>; onRemoved: () => Promise<void>; onOpenItem: (item: MenuItem) => void; access: string[]; myAccess: string[]; meId: string}) {
