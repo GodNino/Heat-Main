@@ -4,10 +4,10 @@ import { learningStatus, summarizeLearning } from '@/lib/learning';
 import type { MenuItem } from '@/lib/menu';
 import { expandCrossContamination } from '@/lib/menu';
 import { contentTypeOf, CONTENT_TYPES } from '@/lib/categories';
-import { ArrowLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Lock, RotateCcw } from 'lucide-react';
 import { useTaxonomy } from './taxonomy';
 import { supabase } from '@/lib/supabase';
-import { ProgressRing, SectionInfo } from './ui';
+import { Notice, ProgressRing, SectionInfo } from './ui';
 import { notify } from './notifications';
 export type ProgressRow = {menu_item_id:string; correct:number; total:number; needs_review?:boolean; created_at:string};
 type Question = {prompt:string; options:string[]; topic:string; correct?:number; explanation?:string};
@@ -23,14 +23,46 @@ export function LearningProgress({items,progress,loading,error,onRetry,compact=f
 }
 type Session = Result & {completed:boolean;blocked?:boolean;requested?:boolean;used?:number};
 const messageOf=(e:unknown)=>e instanceof Error?e.message:typeof e==='object'&&e&&'message' in e?String(e.message):'Please try again.';
-export function QuizPanel({item,onClose,onMenu,onSaved,children,items=[],progress=[],restaurantId,onNext}:{item:MenuItem;onClose:()=>void;onMenu:()=>void;onSaved:()=>Promise<void>;children:React.ReactNode;items?:MenuItem[];progress?:ProgressRow[];restaurantId?:string;onNext?:(next:MenuItem)=>void}) {
+// The quiz a team member takes (mockup docs/mockups/quiz-nuevo.html): full screen, only an X to leave, the
+// progress bar and "3 of 6". Before starting: the dish, how many questions, about how long, which try and
+// what it covers. Answers turn green or red, the result is a ring, and only the missed questions stay to review.
+type QuizInfo = {pick?: number; used?: number; allowed?: number; open?: boolean; questions?: {topic?: string}[]};
+const ALLERGEN_TOPIC = 'Allergen notes';
+const isAllergen = (q?: {topic?: string}) => q?.topic === ALLERGEN_TOPIC;
+const XIcon = ({size = 16}: {size?: number}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>;
+const CheckIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>;
+function AlgLine() { return <p className="qz-alg"><span>ALG</span>Always confirm with the kitchen.</p>; }
+function Missed({question, mine, label}: {question: Question; mine: number; label: string}) {
+  const [open, setOpen] = useState(false);
+  return <li className="qz-miss-item">
+    <button type="button" className="qz-mrow" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      <span className="qz-x"><XIcon /></span><span className="qz-grow qz-trunc">{label}</span><ChevronDown size={16} aria-hidden="true" className={open ? 'qz-flip' : ''} />
+    </button>
+    {open && <div className="qz-mopen">
+      <p>{question.prompt}</p>
+      <p className="qz-yours">{`Your answer: ${expandCrossContamination(question.options[mine] ?? '')}`}</p>
+      <p className="qz-right">{`Right answer: ${expandCrossContamination(question.options[question.correct!] ?? '')}`}</p>
+      {question.explanation && <p className="qz-why">{expandCrossContamination(question.explanation)}</p>}
+      {isAllergen(question) && <AlgLine />}
+    </div>}
+  </li>;
+}
+export function QuizPanel({item,onClose,onMenu,onSaved,items=[],progress=[],restaurantId,onNext}:{item:MenuItem;onClose:()=>void;onMenu:()=>void;onSaved:()=>Promise<void>;children?:React.ReactNode;items?:MenuItem[];progress?:ProgressRow[];restaurantId?:string;onNext?:(next:MenuItem)=>void}) {
  const [session,setSession]=useState<Session|null>(null),[leaving,setLeaving]=useState(false),[step,setStep]=useState(0),[selected,setSelected]=useState(-1),[error,setError]=useState(''),[busy,setBusy]=useState(false),[showResult,setShowResult]=useState(false);
  const [assigned,setAssigned]=useState<{menu_item_id:string}[]>([]);
+ const [info,setInfo]=useState<QuizInfo|null>(null);
+ const loadInfo=async()=>{try{const {data,error}=await supabase!.rpc('get_menu_quiz',{mid:item.id});if(!error)setInfo(data as QuizInfo);}catch{}};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ useEffect(()=>{if(supabase)void loadInfo();},[item.id]);
+ // The quiz covers the whole screen; the page behind it does not scroll.
+ useEffect(()=>{document.documentElement.classList.add('qz-open');return()=>document.documentElement.classList.remove('qz-open');},[]);
  // Once the result is on screen, look up what is assigned so "next dish" can start with that.
  useEffect(()=>{if(!showResult||!restaurantId||!supabase)return;let live=true;void (async()=>{try{const r=await supabase!.rpc('my_assignments',{rid:restaurantId});if(live&&!r.error)setAssigned((r.data??[]) as {menu_item_id:string}[]);}catch{}})();return()=>{live=false;};},[showResult,restaurantId]);
- async function start(){setBusy(true);setError('');try{const {data,error}=await supabase!.rpc('start_menu_quiz',{mid:item.id});if(error)throw error;const s=data as Session;setSession(s);setShowResult(false);setStep(s.blocked?0:Math.max(0,s.answers.findIndex(a=>a<0)));setSelected(-1);}catch(e){setError(messageOf(e));}finally{setBusy(false);}}
+ const top=useRef<HTMLDivElement>(null);
+ const toTop=()=>top.current?.scrollTo(0,0);
+ async function start(){setBusy(true);setError('');try{const {data,error}=await supabase!.rpc('start_menu_quiz',{mid:item.id});if(error)throw error;const s=data as Session;setSession(s);setShowResult(false);setStep(s.blocked?0:Math.max(0,s.answers.findIndex(a=>a<0)));setSelected(-1);toTop();}catch(e){setError(messageOf(e));}finally{setBusy(false);}}
  const answerInFlight=useRef(false);
- async function check(choice:number){if(!session||choice<0||busy||answerInFlight.current)return;answerInFlight.current=true;setSelected(choice);setBusy(true);setError('');try{const {data,error}=await supabase!.rpc('answer_menu_quiz',{sid:session.id,question_index:step,selected_answer:choice});if(error)throw error;setSession(data as Session);if(data.completed)await onSaved();}catch(e){setError(messageOf(e));}finally{answerInFlight.current=false;setBusy(false);}}
+ async function check(choice:number){if(!session||choice<0||busy||answerInFlight.current)return;answerInFlight.current=true;setSelected(choice);setBusy(true);setError('');try{const {data,error}=await supabase!.rpc('answer_menu_quiz',{sid:session.id,question_index:step,selected_answer:choice});if(error)throw error;setSession(data as Session);if(data.completed){await onSaved();await loadInfo();}}catch(e){setError(messageOf(e));}finally{answerInFlight.current=false;setBusy(false);}}
  async function request(){setBusy(true);setError('');try{const {error}=await supabase!.rpc('request_quiz_retake',{mid:item.id});if(error)throw error;notify('retake_requested',item.id);setSession(s=>s?{...s,requested:true}:s);}catch(e){setError(messageOf(e));}finally{setBusy(false);}}
  const q=session?.questions?.[step],answer=session?.answers?.[step]??-1,checked=answer>=0;
  // Mid-quiz there is no one-tap route back to the answers: leaving asks first, so a peek is a decision.
@@ -38,15 +70,69 @@ export function QuizPanel({item,onClose,onMenu,onSaved,children,items=[],progres
  // Next dish: first assigned item not yet at target, otherwise the next one in the same section that is not at target.
  const passedIds=new Set(progress.filter(r=>learningStatus(r)==='At target').map(r=>r.menu_item_id));
  const nextItem=(():MenuItem|undefined=>{const open=(x:MenuItem)=>x.id!==item.id&&!passedIds.has(x.id);for(const a of assigned){const hit=items.find(x=>x.id===a.menu_item_id);if(hit&&open(hit))return hit;}const type=contentTypeOf(item);const same=items.filter(x=>contentTypeOf(x)===type);const at=same.findIndex(x=>x.id===item.id);return [...same.slice(at+1),...same.slice(0,Math.max(at,0))].find(open);})();
- const belowTarget=!!session&&!!session.questions?.length&&session.correct/session.questions.length<0.8;
- return <section className="quiz-shell mx-auto max-w-2xl"><button className="btn secondary mb-5" onClick={()=>inProgress?setLeaving(true):onClose()} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />{inProgress?'Leave quiz':'Back to item'}</button>{leaving&&<div className="panel mb-5 p-4" role="alertdialog"><p>Leave this quiz? Your attempt stays open, and the questions you have not answered yet stay unanswered.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" className="btn secondary" onClick={onClose}>Leave quiz</button><button type="button" className="btn secondary" onClick={()=>setLeaving(false)}>Keep going</button></div></div>}<div className={session && !session.blocked && !showResult ? "sr-only" : ""}><p className="eyebrow muted">Menu knowledge quiz</p><h1 className="mt-2 text-2xl font-semibold">{item.name}</h1></div>
- {error&&<p role="alert" className="panel my-4 p-4">{error}</p>}
- {!session?<section className="panel mt-6 p-6"><p>Tap an answer to check it. Answers are final.</p><p className="muted mt-2 text-sm">Starting counts as an attempt: one try plus two retakes, and more need manager approval. You can leave and resume.</p><button className="btn mt-5" disabled={busy} onClick={()=>void start()}>{busy?'Loading…':'Start or resume quiz'}</button></section>
- :session.blocked?<section className="panel mt-6 p-6"><SectionInfo heading="Manager approval needed" headingClassName="text-xl font-semibold">You have used {session.used} attempts on this item. Ask your manager to approve one more.</SectionInfo>{session.requested&&<p role="status" className="mt-4">Request sent. Your manager can approve it from Home.</p>}<div className="mt-4 flex flex-wrap gap-2">{!session.requested&&<button className="btn" disabled={busy} onClick={()=>void request()}>Request another attempt</button>}<button className="btn secondary" disabled={busy} onClick={()=>void start()}>Check approval</button></div></section>
- :showResult?<><section className="panel mt-6 p-6"><p className="eyebrow muted">Result saved to your account</p><h2 className="mt-3 text-2xl font-semibold">{session.correct}/{session.questions.length} · {Math.round(session.correct/session.questions.length*100)}%</h2><span className={"quiz-verdict "+(belowTarget?"warn":"pass")}>{belowTarget?"Needs practice":"✓ At target"}</span></section><h2 className="mt-7 text-xl font-semibold">What to study again</h2>{session.correct===session.questions.length?<p className="muted mt-3">All answers correct. No missed topics in this attempt.</p>:session.questions.map((question,i)=>question.correct!==session.answers[i]&&<section key={i} className="panel mt-4 p-5"><p className="font-semibold text-heat">{question.topic}</p><h3 className="mt-2">{question.prompt}</h3><p className="mt-3 verdict-bad">Your answer: {expandCrossContamination(question.options[session.answers[i]])}</p><p className="mt-3 verdict-good">Correct answer: {expandCrossContamination(question.options[question.correct!])}</p>{question.explanation&&<p className="muted mt-3 text-sm">{expandCrossContamination(question.explanation)}</p>}</section>)}<div className="my-6 flex flex-wrap gap-2">{belowTarget ? <><button className="btn" disabled={busy} onClick={()=>void start()}>Retake quiz</button><button className="btn secondary" onClick={onClose}>Study this item</button>{nextItem&&onNext&&<button type="button" className="btn secondary" onClick={()=>onNext(nextItem)}>Next dish →</button>}</> : nextItem&&onNext ? <><button className="btn quiz-next" onClick={()=>onNext(nextItem)}><span className="min-w-0 truncate">Next dish: {nextItem.name}</span><span aria-hidden="true">→</span></button></> : <button className="btn" onClick={onMenu}>Back to menu</button>}</div></>
- :q&&<section className="quiz-question"><div className="quiz-steps" aria-label={`Question ${step+1} of ${session.questions.length}`}>{session.questions.map((_,i)=><span key={i} className={session.answers[i]>=0?(session.answers[i]===session.questions[i].correct?'correct':'incorrect'):i===step?'current':''}/>)}</div><div className="mt-4 flex justify-between gap-4"><p className="muted text-xs uppercase tracking-widest">{item.name}</p><p className="muted shrink-0 text-xs tracking-widest">{step+1} / {session.questions.length}</p></div><h2 className="mt-4 text-xl font-semibold leading-snug">{q.prompt}</h2><div className="mt-5 space-y-2" role="group" aria-label="Answer choices">{q.options.map((option,i)=><button key={i} disabled={busy||checked} className={`quiz-option ${checked&&i===q.correct?'correct':checked&&i===answer?'incorrect':busy&&selected===i?'checking':''}`} onClick={()=>void check(i)}><span className="answer-letter" aria-hidden="true">{String.fromCharCode(65+i)}</span><span>{expandCrossContamination(option)}</span>{checked&&i===answer&&<span className="sr-only">{answer===q.correct?'Correct answer':'Incorrect answer'}</span>}</button>)}</div>{busy&&!checked&&<p role="status" className="muted mt-4 text-sm">Checking your answer…</p>}{checked&&<div role="status" className="quiz-explanation mt-3"><strong className={answer===q.correct?'verdict-good':'verdict-bad'}>{answer===q.correct?'Correct.':'Not quite.'}</strong>{' '}{q.explanation?expandCrossContamination(q.explanation):`The correct answer is ${expandCrossContamination(q.options[q.correct!])}.`}</div>}{checked&&<button className="btn mt-5 w-full" disabled={busy} onClick={()=>{if(step===session.questions.length-1)setShowResult(true);else{setStep(s=>s+1);setSelected(-1);}window.scrollTo(0,0);}}>{step===session.questions.length-1?'See results':'Next question'}</button>}</section>}
+ const total=session?.questions?.length??0;
+ const belowTarget=!!session&&!!total&&session.correct/total<0.8;
+ const allowed=info?.allowed??3, used=info?.used??0, left=Math.max(0,allowed-used);
+ const count=Math.min(info?.pick??6, info?.questions?.length??6);
+ const topics=[...new Set((info?.questions??[]).map(x=>x.topic).filter((t):t is string=>!!t))];
+ const lastRow=progress.find(r=>r.menu_item_id===item.id);
+ const close=()=>inProgress?setLeaving(true):onClose();
+ const segs=session&&!session.blocked&&total?<span className="qz-segs" aria-hidden="true">{session.questions.map((x,i)=><i key={i} className={session.answers[i]>=0?(session.answers[i]===x.correct?'ok':'no'):(!showResult&&i===step)?'cur':''}/>)}</span>:null;
+ const pct=total?Math.round((session?.correct??0)/total*100):0;
+ const missed=session&&showResult?session.questions.map((x,i)=>({x,i})).filter(({x,i})=>x.correct!==session.answers[i]):[];
+ return <div className="qz" role="dialog" aria-modal="true" aria-label={`Quiz: ${item.name}`} ref={top}>
+  <div className="qz-col">
+   <div className="qz-top">
+    <button type="button" className="qz-close" onClick={close} disabled={busy&&!inProgress} aria-label={inProgress?'Leave quiz':'Close quiz'}><XIcon /></button>
+    {segs}
+    {inProgress&&<span className="qz-n">{`${step+1} of ${total}`}</span>}
+   </div>
+   <Notice text={error} error />
+   {leaving&&<div className="qz-card" role="alertdialog" aria-label="Leave this quiz?"><p className="qz-text">Leave this quiz? Your try stays open and you can pick it up later.</p><div className="qz-two"><button type="button" className="btn secondary" onClick={onClose}>Leave quiz</button><button type="button" className="btn secondary" onClick={()=>setLeaving(false)}>Keep going</button></div></div>}
 
- </section>;
+   {!session ? <>
+    <div className="qz-hero">{item.photo_url&&<img src={item.photo_url} alt="" />}{item.category&&<span>{item.category}</span>}</div>
+    <div className="qz-head"><p className="qz-eyebrow">Dish quiz</p><h1 className="qz-big">{item.name}</h1></div>
+    <div className="qz-facts">
+     <div className="qz-fact"><small>Questions</small><b>{count}</b></div>
+     <div className="qz-fact"><small>Duration</small><b>{`~${Math.max(1,Math.round(count*20/60))} min`}</b></div>
+     {!info?.open&&used>=allowed?<div className="qz-fact"><small>Tries used</small><b>{`${used} of ${allowed}`}</b></div>:<div className="qz-fact"><small>Try</small><b>{`${info?.open?Math.max(used,1):used+1} of ${allowed}`}</b></div>}
+    </div>
+    {topics.length>0&&<><p className="qz-hint">It asks about:</p><div className="qz-chips">{topics.map(t=><span key={t} className="qz-chip">{t}</span>)}</div></>}
+    <p className="qz-hint">Each answer is final. The goal is 80%. You can leave and pick it up later.</p>
+    <div className="qz-stick"><button type="button" className="btn qz-wide" disabled={busy} onClick={()=>void start()}>{busy?'Loading…':info?.open?'Continue quiz':'Start quiz'}</button></div>
+   </>
+
+   : session.blocked ? <>
+    <div className="qz-lock"><Lock size={26} aria-hidden="true" /></div>
+    <h1 className="qz-big">{`You've used your ${session.used ?? allowed} tries`}</h1>
+    <p className="qz-hint">Ask your manager for one more. Meanwhile, study the dish.</p>
+    {lastRow&&lastRow.total>0&&<div className="qz-card"><b className="qz-label">Your last result</b><p className="qz-text">{`${lastRow.correct} of ${lastRow.total} · ${Math.round(lastRow.correct/lastRow.total*100)}%`}</p></div>}
+    {session.requested&&<p className="qz-hint" role="status">Request sent. Your manager can approve it from Home.</p>}
+    <div className="qz-stick qz-acts">{session.requested?<button type="button" className="btn qz-wide" disabled={busy} onClick={()=>void start()}>Check again</button>:<button type="button" className="btn qz-wide" disabled={busy} onClick={()=>void request()}>Ask for another try</button>}<button type="button" className="btn secondary qz-wide" onClick={onClose}>Study the dish</button></div>
+   </>
+
+   : showResult ? <>
+    <div className={`qz-ring ${belowTarget?'':'pass'}`} style={{'--p':`${pct}%`} as React.CSSProperties}><div><b>{`${pct}%`}</b><small>{`${session.correct} of ${total}`}</small></div></div>
+    <div className="qz-verdict">{belowTarget?<><h2>Almost there</h2><p>{left>0?`The goal is 80%. You have ${left} ${left===1?'try':'tries'} left.`:'The goal is 80%. Ask your manager for another try.'}</p></>:<><h2>You did it!</h2><p>{`${item.name} is passed. It's saved to your progress.`}</p></>}</div>
+    {!belowTarget&&<span className="qz-pill"><CheckIcon /> Passed</span>}
+    {missed.length>0&&<><span className="section-chip">{missed.length===1?'Review this · 1':`Review these · ${missed.length}`}</span><ul className="qz-miss">{missed.map(({x,i})=><Missed key={i} question={x} mine={session.answers[i]} label={x.topic&&missed.filter(m=>m.x.topic===x.topic).length===1?x.topic:x.prompt} />)}</ul></>}
+    <div className="qz-stick qz-acts">{belowTarget?<><button type="button" className="btn qz-wide" disabled={busy} onClick={()=>void start()}>Retake quiz</button><div className="qz-two"><button type="button" className="btn secondary" onClick={onClose}>Study the dish</button>{nextItem&&onNext?<button type="button" className="btn secondary" onClick={()=>onNext(nextItem)}>Next dish<ArrowRight size={14} aria-hidden="true" /></button>:<button type="button" className="btn secondary" onClick={onMenu}>Back to menu</button>}</div></>
+     :nextItem&&onNext?<><button type="button" className="btn qz-wide" onClick={()=>onNext(nextItem)}><span className="qz-trunc">{`Next dish: ${nextItem.name}`}</span><ArrowRight size={14} aria-hidden="true" /></button><button type="button" className="btn secondary qz-wide" onClick={onMenu}>Back to menu</button></>
+     :<button type="button" className="btn qz-wide" onClick={onMenu}>Back to menu</button>}</div>
+   </>
+
+   : q ? <>
+    {q.topic&&<span className="section-chip">{q.topic}</span>}
+    <h1 className="qz-q">{q.prompt}</h1>
+    <div className="qz-opts" role="group" aria-label="Answer choices">{q.options.map((option,i)=>{const state=checked?(i===q.correct?'ok':i===answer?'no':'dim'):busy&&selected===i?'checking':'';return <button key={i} type="button" disabled={busy||checked} className={`qz-opt ${state}`} onClick={()=>void check(i)}><span className="qz-l" aria-hidden="true">{String.fromCharCode(65+i)}</span><span className="qz-grow">{expandCrossContamination(option)}</span>{state==='ok'&&<span className="qz-end"><CheckIcon /><span className="sr-only">Right answer</span></span>}{state==='no'&&<span className="qz-end"><XIcon /><span className="sr-only">Your answer, not right</span></span>}</button>;})}</div>
+    {busy&&!checked&&<p role="status" className="qz-hint">Checking your answer…</p>}
+    {checked&&<div role="status" className={`qz-card qz-fb ${answer===q.correct?'ok':'no'}`}><b>{answer===q.correct?'Right!':'Almost.'}</b><p className="qz-text">{q.explanation?expandCrossContamination(q.explanation):`The right answer is ${expandCrossContamination(q.options[q.correct!])}.`}</p></div>}
+    {isAllergen(q)&&<AlgLine />}
+    {checked&&<div className="qz-stick"><button type="button" className="btn qz-wide" disabled={busy} onClick={()=>{if(step===total-1)setShowResult(true);else{setStep(s=>s+1);setSelected(-1);}toTop();}}>{step===total-1?'See result':'Next question'}</button></div>}
+   </> : null}
+  </div>
+ </div>;
 }
 export function RetakeRequests({restaurantId}:{restaurantId:string}){
  type Request={user_id:string;menu_item_id:string;learner:string;item_name:string};
