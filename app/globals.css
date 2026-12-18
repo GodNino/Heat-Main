@@ -5825,3 +5825,48 @@ span.dash-name { text-decoration:none; }
 @media (max-width: 640px) {
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs { margin-right:-16px; padding-right:24px; -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 }
+
+/* Schedule on a phone, Build the week (mockup docs/mockups/horario-mejoras.html): the week, its publish state and
+   totals in one card; the day's shifts as compact rows (time first, the position colour as a bar), grouped by
+   front of house and kitchen; one Add shift button instead of a chip per person. Desktop keeps the table and
+   toolbar. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .sched-weekcard, :root:root:root:root:root:root:root:root:root .sched-phone-only { display:none; }
+@media (max-width: 760px) {
+  :root:root:root:root:root:root:root:root:root .sched-phone-only { display:contents; }
+  :root:root:root:root:root:root:root:root:root .sched-bar .sched-nav, :root:root:root:root:root:root:root:root:root .sched-actions > .btn:not(.sched-more-btn), :root:root:root:root:root:root:root:root:root .sched-actions .sched-more-btn { display:none !important; }
+  :root:root:root:root:root:root:root:root:root .sched-bar:not(:has(.sched-more-items.open)) { display:none; }
+  :root:root:root:root:root:root:root:root:root .sched-actions { width:100%; }
+  :root:root:root:root:root:root:root:root:root .sched-weekcard { display:grid; gap:12px; padding:16px; margin-bottom:14px; border-radius:16px; }
+  :root:root:root:root:root:root:root:root:root .sched-weeknav { display:flex; align-items:center; gap:8px; }
+  :root:root:root:root:root:root:root:root:root .sched-weeknav b { flex:1; text-align:center; font-size:15px; }
+  :root:root:root:root:root:root:root:root:root .sched-weektoday { justify-self:center; }
+  :root:root:root:root:root:root:root:root:root .sched-weekstate { display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:13px; min-height:30px; }
+  :root:root:root:root:root:root:root:root:root .sched-weekbtns { display:flex; gap:8px; flex:none; }
+  :root:root:root:root:root:root:root:root:root .sched-weekstats { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); padding-top:12px; border-top:1px solid var(--c-line-5); }
+  :root:root:root:root:root:root:root:root:root .sched-weekstats div { display:grid; gap:2px; min-width:0; }
+  :root:root:root:root:root:root:root:root:root .sched-weekstats b { font-size:18px; }
+  :root:root:root:root:root:root:root:root:root .sched-weekstats span { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--c-muted); }
+  :root:root:root:root:root:root:root:root:root .sched-dot { display:inline-block; width:8px; height:8px; margin-right:6px; border-radius:999px; background:var(--c-heat); vertical-align:middle; }
+  :root:root:root:root:root:root:root:root:root .sched-daypick .sched-dot { width:5px; height:5px; margin:1px 0 0; }
+  :root:root:root:root:root:root:root:root:root .sched-daypick button[aria-pressed="true"] .sched-dot { background:var(--c-bg); }
+  :root:root:root:root:root:root:root:root:root .sched-show > .eyebrow, :root:root:root:root:root:root:root:root:root .sched-legend { display:none; }
+  :root:root:root:root:root:root:root:root:root .sd-list { overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+  :root:root:root:root:root:root:root:root:root .sd-group { display:flex; justify-content:space-between; gap:14px; margin:0; padding:8px 16px; border-top:1px solid var(--c-line-5); background:var(--c-bg); font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--c-muted); }
+  :root:root:root:root:root:root:root:root:root .sd-list > .sd-group:first-child { border-top:0; }
+  :root:root:root:root:root:root:root:root:root .sd-row { display:grid; grid-template-columns:6px 96px minmax(0, 1fr) auto; align-items:center; gap:12px; width:100%; min-height:52px; padding:0 16px 0 0; border:0; border-top:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-text); text-align:left; font-size:13px; }
+  :root:root:root:root:root:root:root:root:root .sd-list > .sd-row:first-child, :root:root:root:root:root:root:root:root:root .sd-group + .sd-row { border-top:0; }
+  :root:root:root:root:root:root:root:root:root .sd-row:disabled { opacity:1; cursor:default; }
+  :root:root:root:root:root:root:root:root:root .sd-bar { align-self:stretch; background:var(--pos, var(--c-line-5)); }
+  :root:root:root:root:root:root:root:root:root .sd-row.draft .sd-bar { background:transparent; box-shadow:inset 0 0 0 2px var(--pos, var(--c-line-5)); }
+  :root:root:root:root:root:root:root:root:root .sd-time { font-weight:700; white-space:nowrap; }
+  :root:root:root:root:root:root:root:root:root .sd-time small { display:block; font-size:11px; font-weight:600; color:var(--c-muted); }
+  :root:root:root:root:root:root:root:root:root .sd-who { min-width:0; }
+  :root:root:root:root:root:root:root:root:root .sd-who b { display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  :root:root:root:root:root:root:root:root:root .sd-who small { display:block; font-size:12px; color:var(--c-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  :root:root:root:root:root:root:root:root:root .sd-tags { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+  :root:root:root:root:root:root:root:root:root .sd-tag { display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 8px; border:1px solid var(--c-text); border-radius:999px; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
+  :root:root:root:root:root:root:root:root:root .sd-tag.muted { border-color:var(--c-muted); color:var(--c-muted); }
+  :root:root:root:root:root:root:root:root:root .sd-warn { color:var(--c-fail); display:inline-flex; }
+  :root:root:root:root:root:root:root:root:root .sd-empty { margin:0; padding:16px; font-size:13px; }
+  :root:root:root:root:root:root:root:root:root .sd-add { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; border:0; border-top:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-heat); font-size:13px; font-weight:600; }
+}

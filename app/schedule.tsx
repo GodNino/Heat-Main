@@ -546,6 +546,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           Show conflicts
           {conflicts > 0 && <em>{conflicts}</em>}
         </label>
+        {shifts && shifts.length > 0 && <span className="sched-phone-only"><DownloadSheet variant="button" buttonLabel="Download" busyLabel="Preparing the schedule" label="Download this week's schedule" question="Which file?" build={downloadWeek}
+          choices={[{key: "xlsx", title: "Excel", hint: "Opens in Excel or Google Sheets, to edit or print."}, {key: "pdf", title: "PDF", hint: "Ready to print and post on the wall."}]} /></span>}
         <button type="button" className="btn secondary" disabled={busy} onClick={openCopy}><Copy size={15} />Copy week</button>
         <button type="button" className="btn secondary" disabled={busy} onClick={() => setTrainingDraft(newTrainingDraft(days.find(d => dayKey(d) >= today) ?? days[0]))}><GraduationCap size={15} />Team training</button>
         {access.all && <button type="button" className="btn secondary sched-gear" aria-label="Schedule settings" title="Schedule settings" onClick={() => setEditingSettings(true)}><Settings size={17} /></button>}
@@ -553,6 +555,27 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
         <button type="button" className={drafts ? "btn" : "btn secondary"} disabled={busy || !drafts} onClick={publish}>{drafts ? publishLabel(drafts, publishLabelSide(access, side)) : "Published"}</button>
         <button type="button" className="btn secondary sched-more-btn" aria-expanded={moreOpen} aria-label="More options" onClick={() => setMoreOpen(open => !open)}><span aria-hidden="true">···</span></button>
       </div>}
+    </div>
+    {/* Phones (mockup docs/mockups/horario-mejoras.html): the week, whether it's published and its totals in one card. */}
+    <div className="panel sched-weekcard">
+      <div className="sched-weeknav">
+        <button type="button" className="sched-icon" aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}><ChevronLeft size={17} /></button>
+        <b>{weekHeading(start)}</b>
+        <button type="button" className="sched-icon" aria-label="Next week" onClick={() => setStart(addDays(start, 7))}><ChevronRight size={17} /></button>
+      </div>
+      {dayKey(start) !== dayKey(weekStart(new Date(), settings.week_start)) && <button type="button" className="btn secondary sched-weektoday" onClick={() => setStart(weekStart(new Date(), settings.week_start))}>Back to this week</button>}
+      {canManage && <div className="sched-weekstate">
+        <span>{drafts ? <><i className="sched-dot" aria-hidden="true" />{`${drafts} ${drafts === 1 ? "change" : "changes"} not published`}</> : shifts && shifts.length ? "Published" : "Nothing scheduled yet"}</span>
+        <span className="sched-weekbtns">
+          {drafts > 0 && <button type="button" className="btn" disabled={busy} onClick={publish}>Publish</button>}
+          <button type="button" className="btn secondary" aria-expanded={moreOpen} aria-label="More options" onClick={() => setMoreOpen(open => !open)}><span aria-hidden="true">···</span></button>
+        </span>
+      </div>}
+      <div className="sched-weekstats">
+        <div><b>{working}</b><span>People</span></div>
+        <div><b>{formatHours(total)}</b><span>Hours</span></div>
+        <div><b>{[...hours.values()].filter(h => h > settings.overtime_weekly).length}</b><span>Overtime</span></div>
+      </div>
     </div>
     {error && <p role="alert" className="notice bad mb-4">{error}</p>}
     {canManage && !access.all && access.kitchen !== access.foh && <p className="sched-side muted mb-3 text-sm">{access.kitchen ? "You publish the kitchen. You can change front-of-house shifts too: they stay drafts until front of house publishes them." : "You publish front of house. You can change kitchen shifts too: they stay drafts until the kitchen publishes them."}</p>}
@@ -680,28 +703,42 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           const pick = phoneDay >= 0 ? phoneDay : Math.max(0, days.findIndex(d => dayKey(d) === today));
           const dayList = rows.flatMap(person => (shifts ?? []).filter(s => s.user_id === person.user_id && dayKey(new Date(s.starts_at)) === dayKey(days[pick])).map(shift => ({person, shift})));
           return <>
-            <div className="sched-daypick" role="group" aria-label="Day">{days.map((day, i) => <button key={day.toISOString()} type="button" aria-pressed={i === pick} className={dayKey(day) === today ? "today" : ""} onClick={() => setPhoneDay(i)}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span><b>{day.getDate()}</b></button>)}</div>
+            <div className="sched-daypick" role="group" aria-label="Day">{days.map((day, i) => <button key={day.toISOString()} type="button" aria-pressed={i === pick} className={dayKey(day) === today ? "today" : ""} onClick={() => setPhoneDay(i)}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span><b>{day.getDate()}</b>{canManage && (shifts ?? []).some(s => !s.published && dayKey(new Date(s.starts_at)) === dayKey(day)) && <i className="sched-dot" aria-label="Changes not published" />}</button>)}</div>
             {trainings.filter(t => dayKey(new Date(t.starts_at)) === dayKey(days[pick])).map(t =>
               <button key={t.id} type="button" className={`sched-trn-band ${t.published ? "" : "draft"}`} disabled={!canManage} onClick={() => setTrainingDraft(trainingDraftOf(t))}>
                 <b>{t.title}</b><small>{`${shiftLabel(t)} · ${audienceText(t)}${t.place ? ` · ${t.place}` : ""}`}</small>{!t.published && <small className="sched-trn-draft">Draft</small>}
               </button>)}
             <p className="sched-dayhead"><b>{dayHeading(days[pick])}</b>{dayList.length > 0 && <span className="muted">{formatHours(dayList.reduce((sum, {shift}) => sum + shiftHours(shift), 0))}</span>}</p>
-            {dayList.length ? dayList.map(({person, shift}) => {
+            <div className="sd-list">
+            {dayList.length ? dayList.map(({person, shift}, i) => {
               const warnings = showConflicts ? warningsOf.get(shift.id) ?? [] : [];
-              return <button key={shift.id} type="button" disabled={!mayEdit(shift.position)} onClick={() => { if (!shift.id.startsWith("copy-")) openShift(shift); }} className={`sched-dayrow ${paint(shift.position, settings)} ${shift.published ? "" : "draft"}`}>
-                <span className="sched-avatar" aria-hidden="true">{initials(person.name)}</span>
-                <span className="sched-dayname">{person.name}</span>
-                <span className="sched-daycard">{card(shift, warnings)}</span>
-              </button>;
-            }) : <p className="muted text-sm">No shifts this day.</p>}
+              const kitchen = isKitchen(person.role, settings);
+              const group = splitSides && (i === 0 || isKitchen(dayList[i - 1].person.role, settings) !== kitchen);
+              const groupList = dayList.filter(d => isKitchen(d.person.role, settings) === kitchen);
+              const t = training.get(person.user_id);
+              const live = changing(shift);
+              return <Fragment key={shift.id}>
+                {group && <p className="sd-group"><span>{kitchen ? "Kitchen" : "Front of house"}</span><span>{`${groupList.length} · ${formatHours(groupList.reduce((sum, d) => sum + shiftHours(d.shift), 0))}`}</span></p>}
+                <button type="button" disabled={!mayEdit(shift.position)} onClick={() => { if (!shift.id.startsWith("copy-")) openShift(shift); }} className={`sd-row ${paint(shift.position, settings)} ${shift.published ? "" : "draft"}`}>
+                  <span className="sd-bar" aria-hidden="true" />
+                  <span className="sd-time"><Hours shift={shift} />{kindOf(shift.shift_kind) && <small>{KIND_LABEL[kindOf(shift.shift_kind)!]}</small>}</span>
+                  <span className="sd-who"><b>{person.name}</b><small>{shift.position}{shift.on_call ? ` · ${onCallText(shift)}` : ""}</small></span>
+                  <span className="sd-tags">
+                    {!shift.published && <span className="sd-tag muted">Draft</span>}
+                    {inTraining(t, dayKey(days[pick])) && <span className="sd-tag">Training</span>}
+                    {(hours.get(person.user_id) ?? 0) > settings.overtime_weekly && <span className="sd-tag">Overtime</span>}
+                    {live && <span className="sd-tag"><ArrowLeftRight size={11} aria-hidden="true" />{live.status === "pending" ? "To approve" : "Change"}</span>}
+                    {warnings.length > 0 && <span className="sd-warn" role="img" aria-label={WARNING_TEXT[warnings[0]]} title={WARNING_TEXT[warnings[0]]}><AlertTriangle size={14} aria-hidden="true" /></span>}
+                  </span>
+                </button>
+              </Fragment>;
+            }) : <p className="sd-empty muted">No shifts this day.</p>}
+            {canManage && <button type="button" className="sd-add" onClick={() => { const first = rows[0]; if (first) openNew(first, days[pick]); }} disabled={!rows.length}><Plus size={14} aria-hidden="true" />Add shift</button>}
+            </div>
             {canManage && (() => {
               const away = rows.flatMap(person => dayBlocks(person.user_id, days[pick], unavailable, timeOff).map(block => ({person, block})));
               return away.length > 0 && <div className="sched-dayaway"><p className="eyebrow muted">Away</p>{away.map(({person, block}, i) => <p key={i} className="text-sm"><b>{person.name}</b><span className="muted">{` · ${BLOCK_TEXT[block.kind]}`}</span></p>)}</div>;
             })()}
-            {canManage && <div className="sched-dayadd">
-              <p className="eyebrow muted">Add a shift for</p>
-              <div className="category-tabs">{rows.map(person => <button key={person.user_id} type="button" onClick={() => openNew(person, days[pick])}>{person.name}</button>)}</div>
-            </div>}
           </>;
         })()}
       </div>
