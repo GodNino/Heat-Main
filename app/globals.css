@@ -6276,3 +6276,8 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .avail-wait { display:block; margin-top:2px; font-size:12px; font-weight:600; color:var(--c-heat-text); }
 :root:root:root:root:root:root:root:root:root .avail-decide { margin-bottom:20px; }
 :root:root:root:root:root:root:root:root:root .avail-decide .section-chip { margin:0; }
+
+/* Availability to accept (Time off, managers): these cards have no date tile, so the text takes the full width
+   and the Accept / Not accepted buttons never break onto two lines. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .avail-decide .sched-change-card { grid-template-columns:minmax(0, 1fr); }
+:root:root:root:root:root:root:root:root:root .avail-decide .sched-change-acts .btn { white-space:nowrap; }
