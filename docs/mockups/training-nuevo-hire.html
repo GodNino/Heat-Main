@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuevo hire en training</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego: a new hire is in training for two weeks, then live. Where it shows. Not the app. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; }
+.c-blue { --pos:#2E74D0; } .c-red { --pos:#C93838; } .c-teal { --pos:#0E8C80; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button, input { font:inherit; color:inherit; }
+.wrap { max-width:1100px; margin:0 auto; padding:20px 16px 40px; display:grid; gap:20px; grid-template-columns:minmax(0, 1fr); }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ol { margin:0; padding-left:18px; } .note li { margin:0 0 4px; }
+.note p { margin:8px 0 0; }
+.step { display:grid; gap:14px; }
+.step > h2 { margin:0; font-size:20px; } .step > p { margin:-8px 0 0; color:var(--muted); font-size:14px; }
+.cols { display:grid; gap:14px; grid-template-columns:minmax(0, 1fr); }
+@media (min-width:900px) { .cols { grid-template-columns:1fr 1fr; align-items:start; } }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; display:grid; gap:14px; }
+.chip-label { justify-self:start; display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.lbl { font-size:13px; font-weight:700; margin:0; }
+.person { display:flex; align-items:center; gap:12px; }
+.av { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; background:var(--pos, var(--muted)); color:#fff; font-weight:700; font-size:13px; flex:none; }
+.person b { display:block; } .person small { color:var(--muted); font-size:13px; }
+/* The training tag: plain, dark outline. It is a state, not a colour of its own. */
+.tag { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px; border-radius:999px; border:1px solid var(--text); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
+.tag.live { border-color:var(--pass); color:var(--pass); }
+.bar { height:8px; border-radius:999px; background:var(--line); overflow:hidden; } .bar i { display:block; height:100%; background:var(--main); border-radius:999px; }
+.rows { display:grid; }
+.row { display:flex; justify-content:space-between; align-items:center; gap:14px; min-height:36px; border-top:1px solid var(--line); font-size:13px; }
+.row:first-child { border-top:0; }
+.row span { color:var(--muted); }
+label { display:grid; gap:4px; font-size:13px; font-weight:600; }
+input { height:44px; border:1px solid var(--line); border-radius:999px; background:var(--bg); padding:0 16px; font-size:16px; font-weight:400; width:100%; }
+.two { display:grid; gap:14px; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); } .card { min-width:0; } input { min-width:0; }
+.btns { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); cursor:pointer; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+/* Schedule row */
+.grid { background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:auto; }
+table { width:100%; min-width:720px; border-collapse:collapse; table-layout:fixed; }
+th, td { border-bottom:1px solid var(--line); padding:6px; vertical-align:top; font-size:13px; }
+th { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); height:40px; vertical-align:middle; }
+th:first-child, td:first-child { width:190px; text-align:left; }
+td + td, th + th { border-left:1px solid var(--line); }
+.who b { display:block; font-size:14px; } .who small { display:block; color:var(--muted); font-size:12px; }
+.who .tag { margin-top:4px; height:22px; font-size:10px; }
+.shift { display:block; border-radius:8px; padding:6px 8px; background:var(--pos); color:#fff; line-height:1.3; }
+.shift b { display:block; font-size:13px; } .shift small { display:block; font-size:11px; opacity:.9; }
+.shift .t { display:inline-block; margin-top:3px; padding:0 6px; border-radius:999px; background:rgba(255,255,255,.25); font-size:10px; font-weight:700; letter-spacing:.04em; }
+/* Tonight */
+.mate { display:flex; align-items:center; gap:10px; min-height:44px; border-top:1px solid var(--line); }
+.mate:first-child { border-top:0; }
+.mate .av { width:32px; height:32px; font-size:11px; }
+.mate b { font-size:14px; } .mate small { color:var(--muted); font-size:12px; display:block; }
+.mate .r { margin-left:auto; text-align:right; font-size:12px; color:var(--muted); }
+.theme { position:fixed; right:12px; bottom:12px; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="note">
+    <h2>Mockup · Nuevo hire en training</h2>
+    <ol>
+      <li><b>Dónde se pone:</b> en <b>Equipo</b>, en la ficha de la persona. Cuando alguien nuevo entra, queda <b>en training por 2 semanas</b> solo, desde su primer día. El manager puede cambiar las fechas o darle <b>"Live ya"</b> antes.</li>
+      <li><b>Dónde se ve:</b> en el <b>Horario</b> (etiqueta TRAINING junto al nombre y en cada turno de esas 2 semanas), en <b>Tonight</b> (con quién está haciendo shadow) y en el <b>Panel</b> del manager ("Ana sale live el lunes").</li>
+      <li>El día que termina pasa a <b>Live</b> sola, y el manager recibe un aviso.</li>
+    </ol>
+    <p><b>Preguntas:</b></p>
+    <ol>
+      <li>¿Siempre 2 semanas, o depende del puesto (por ejemplo, Bartender 3 semanas)?</li>
+      <li>En training, ¿la persona hace shadow a alguien (y se elige a quién), o trabaja normal con la etiqueta?</li>
+      <li>¿En training se le da side work y sección en el piso, o no hasta que esté live?</li>
+    </ol>
+  </div>
+
+  <section class="step">
+    <h2>1 · Equipo › Ana Silva</h2>
+    <p>La ficha de la persona. Aquí se pone y se cambia.</p>
+    <div class="cols">
+      <div class="card">
+        <div class="person c-blue"><span class="av">AS</span><span><b>Ana Silva</b><small>Mesero · entró el lunes 14 dic</small></span><span class="tag" style="margin-left:auto">Training · día 5 de 14</span></div>
+        <div class="bar" aria-label="5 of 14 days"><i style="width:36%"></i></div>
+        <div class="rows">
+          <div class="row"><span>Empezó</span><b>Lun 14 dic</b></div>
+          <div class="row"><span>Sale live</span><b>Lun 28 dic</b></div>
+          <div class="row"><span>Hace shadow con</span><b>Ben Ortiz</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <span class="chip-label">Training</span>
+        <div class="two">
+          <label>Empieza<input type="date" value="2026-12-14"></label>
+          <label>Sale live<input type="date" value="2026-12-28"></label>
+        </div>
+        <label>Hace shadow con<input value="Ben Ortiz"></label>
+        <div class="btns"><button class="btn">Live ya</button><button class="btn primary">Guardar</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>2 · Horario</h2>
+    <p>El color del turno sigue siendo el del puesto. La etiqueta dice que está en training.</p>
+    <div class="grid"><table>
+      <thead><tr><th>Equipo</th><th>Lun 14</th><th>Mar 15</th><th>Mié 16</th><th>Jue 17</th><th>Vie 18</th></tr></thead>
+      <tbody>
+        <tr><td class="who"><b>Ben Ortiz</b><small>Mesero · 25h</small></td>
+          <td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small></span></td><td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small></span></td><td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small></span></td><td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small></span></td><td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small></span></td></tr>
+        <tr><td class="who"><b>Ana Silva</b><small>Mesero · 25h</small><span class="tag">Training · hasta 28 dic</span></td>
+          <td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small><span class="t">TRAINING</span></span></td><td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small><span class="t">TRAINING</span></span></td><td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small><span class="t">TRAINING</span></span></td><td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small><span class="t">TRAINING</span></span></td><td class="c-blue"><span class="shift"><b>11a–4p</b><small>Mesero</small><span class="t">TRAINING</span></span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="step">
+    <h2>3 · Tonight y Panel</h2>
+    <div class="cols">
+      <div class="card">
+        <p class="lbl">Tonight · equipo</p>
+        <div>
+          <div class="mate c-blue"><span class="av">BO</span><span><b>Ben Ortiz</b><small>Mesero · sección 2</small></span></div>
+          <div class="mate c-blue"><span class="av">AS</span><span><b>Ana Silva</b><small>Shadow con Ben · sección 2</small></span><span class="r"><span class="tag">Training</span></span></div>
+          <div class="mate c-red"><span class="av">NP</span><span><b>Nina Patel</b><small>Bartender · barra</small></span></div>
+        </div>
+      </div>
+      <div class="card">
+        <p class="lbl">Panel del manager</p>
+        <div class="rows">
+          <div class="row"><span><b style="color:var(--text)">Ana Silva</b> · Mesero</span><b>Sale live lun 28</b></div>
+          <div class="row"><span><b style="color:var(--text)">Leo Méndez</b> · Runner</span><span class="tag live">Live hoy</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<button class="btn theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Claro / oscuro</button>
+</body></html>

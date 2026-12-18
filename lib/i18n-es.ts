@@ -1011,6 +1011,8 @@ const PHRASES: Record<string, string> = {
   "Someone else on tonight": "Alguien más de hoy", "Also on tonight": "También hoy", "Just for this job, tonight.": "Solo para esta tarea, hoy.", "Just tonight": "Solo hoy", "Tonight only. It isn’t saved in Setup.": "Solo hoy. No se guarda en Configurar.", "Always": "Siempre", "Until a date": "Hasta una fecha", "Side work saved.": "Side work guardado.", "Pick today or a later day.": "Elige hoy o un día después.", "Side work for a person needs database update 081.": "El side work para una persona necesita la actualización 081 de la base de datos.",
   // ── Events › date calendar and client contact (Dec 18) ──
   "Phone": "Teléfono", "Previous month": "Mes anterior", "Next month": "Mes siguiente", "15 minutes earlier": "15 minutos antes", "15 minutes later": "15 minutos después", "How long": "Duración", "Another event that day": "Otro evento ese día",
+  // ── New hires in training (Dec 18) ──
+  "Not in training": "No está en training", "Start training": "Empezar training", "In training for two weeks.": "En training por dos semanas.", "Goes live": "Sale live", "Change days": "Cambiar días", "Live now": "Live ya", "Save days": "Guardar días", "Training days saved.": "Días de training guardados.", "Live now. The Training tag is gone.": "Ya está live. La etiqueta de training se quitó.", "The live day has to come after the first day.": "El día de salir live tiene que ser después del primer día.", "Training isn't set up yet. Run migration 089.": "El training todavía no está listo. Corre la migración 089.", "Training wasn't saved. Try again.": "El training no se guardó. Inténtalo de nuevo.", "That didn't save. Try again.": "No se guardó. Inténtalo de nuevo.",
   // ── Events › Quote (Dec 18) ──
   "Quote": "Presupuesto",
   "Event quote": "Presupuesto del evento",
@@ -1690,6 +1692,9 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Quote sent to (.+)\.$/, m => `Presupuesto enviado a ${m[1]}.`],
   [/^From (.+) vía HEAT$/, m => `De ${m[1]} vía HEAT`],
   [/^Total (\$[\d,.]+)$/, m => `Total ${m[1]}`],
+  [/^Training · until (.+)$/, m => `Training · hasta ${translateCore(m[1]) ?? m[1]}`],
+  [/^Training · day (\d+) of (\d+)$/, m => `Training · día ${m[1]} de ${m[2]}`],
+  [/^Training · starts (.+)$/, m => `Training · empieza ${translateCore(m[1]) ?? m[1]}`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.

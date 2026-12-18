@@ -21,6 +21,8 @@ import { changedFromOtherSide, firstName, mayDelete, myChangesForOtherSide, onSi
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
 import { Field, SectionInfo } from "./ui";
+import { TrainingTag, useTraining } from "./training";
+import { inTraining } from "@/lib/training";
 
 type Person = {user_id: string; name: string; role: string};
 type Tab = "week" | "mine" | "availability" | "timeoff" | "requests";
@@ -150,6 +152,8 @@ function TimeStepper({label, value, onChange}: {label: string; value: string; on
 }
 
 function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, settings, settingsMissing, onSettings, changes, access}: {restaurantId: string; restaurantName: string; userId: string; canManage: boolean; setMessage: (text: string) => void; settings: ScheduleSettings; settingsMissing: boolean; onSettings: (settings: ScheduleSettings) => void; changes: ShiftChange[]; access: ScheduleAccess}) {
+  // New hires in training (089): a tag by the name and on each shift of those days.
+  const {training} = useTraining(restaurantId);
   // Anyone who schedules changes both sides; each side publishes only its own (077). A floor manager
   // publishes the floor, a head chef the kitchen, Team access everything (048).
   const mayEdit = (_position: string) => canManage && (access.all || access.foh || access.kitchen);
@@ -468,6 +472,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     <b><Hours shift={shift} />{kindOf(shift.shift_kind) && <span className="sched-kind" role="img" aria-label={KIND_LABEL[kindOf(shift.shift_kind)!]} title={KIND_LABEL[kindOf(shift.shift_kind)!]}>{KIND_LETTER[kindOf(shift.shift_kind)!]}</span>}</b>
     {changing(shift) && <small className="sched-change"><ArrowLeftRight size={12} aria-hidden="true" />{changing(shift)!.status === "pending" ? "Change to approve" : "Change asked"}</small>}
     <small>{shift.position}{shift.published ? "" : " · Draft"}</small>
+    {inTraining(training.get(shift.user_id), dayKey(new Date(shift.starts_at))) && <small className="trn-pill">Training</small>}
     {(() => { const by = changedFromOtherSide(shift, people, userId, settings); return by ? <small className="sched-by">{`Changed by ${firstName(by.name)}`}</small> : !shift.published && shift.changed_by === userId && !mayPublish(shift.position) && <small className="sched-by">Changed by you</small>; })()}
     {shift.on_call && <small className={`sched-oncall ${shift.on_call_status ?? "waiting"}`}>{onCallText(shift)}</small>}
     {warnings.length > 0 && <small className="sched-warn"><AlertTriangle size={12} aria-hidden="true" />{WARNING_TEXT[warnings[0]]}</small>}
@@ -595,6 +600,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                     <span className="sched-name">{person.name}</span>
                     <span className="sched-role">{person.role.trim() || "No role"}</span>
                     <span className="sched-hours">{formatHours(mine)}</span>
+                    {(() => { const t = training.get(person.user_id); const first = days.map(dayKey).find(d => inTraining(t, d)); return first ? <TrainingTag t={t} day={first} until /> : null; })()}
                     {mine > settings.overtime_weekly && <span className="sched-over">Overtime</span>}
                   </span>
                 </span>
