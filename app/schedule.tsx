@@ -79,7 +79,9 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   useEffect(() => {
     if (!canManage) return;
     // The same rule as the list below it: upcoming, not yours, on your side (lib/time-off-waiting.ts).
-    void countTimeOffWaiting(supabase!, restaurantId).then(setPending, () => setPending(0));
+    // Plus availability waiting to be accepted (094); before that update the count is simply 0.
+    const availability = Promise.resolve(supabase!.from("schedule_unavailability").select("id", {count: "exact", head: true}).eq("restaurant_id", restaurantId).eq("approved", false).neq("user_id", userId)).then(r => r.error ? 0 : r.count ?? 0, () => 0);
+    void Promise.all([countTimeOffWaiting(supabase!, restaurantId), availability]).then(([off, avail]) => setPending(off + avail), () => setPending(0));
   }, [canManage, restaurantId, tab, userId]);
   // One line that slides sideways (Dec 2026 mockup docs/mockups/horario-mejoras.html); what's waiting shows as a blue count.
   const tabs: [Tab, string, number][] = canManage
@@ -97,9 +99,9 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
     {tab === "requests" && canManage && <ChangeRequests changes={changes} reload={reloadChanges} setMessage={setMessage} />}
     {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} onOpenChat={onOpenChat} />}
-    {tab === "availability" && canManage && <AvailabilityDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
     {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
     {tab === "timeoff" && (canManage ? <div className="sched-reqs max-w-3xl">
+      <AvailabilityDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} />
       <TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} access={access} settings={settings} onAsk={() => setAskingOff(true)} />
       <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} manager asking={askingOff} onClose={() => setAskingOff(false)} />
     </div> : <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} />)}
@@ -1738,9 +1740,9 @@ function AvailabilityDecisions({restaurantId, userId, setMessage}: {restaurantId
   }
   if (!rows.length) return null;
   const when = (b: Unavailability) => b.starts && b.ends ? `${timeText(b.starts.slice(0, 5))} – ${timeText(b.ends.slice(0, 5))}` : "All day";
-  return <div className="max-w-2xl sched-reqs avail-decide">
+  return <div className="avail-decide">
     {error && <p role="alert" className="notice bad">{error}</p>}
-    <span className="section-chip">{`To accept · ${rows.length}`}</span>
+    <span className="section-chip">{`Availability to accept · ${rows.length}`}</span>
     <ul className="sched-change-list">{rows.map(b => <li key={b.id} className="panel sched-change-card">
       <span className="sched-change-body">
         <b className="sched-change-title">{names.get(b.user_id) ?? "Team member"}</b>
@@ -1752,7 +1754,6 @@ function AvailabilityDecisions({restaurantId, userId, setMessage}: {restaurantId
         </span>
       </span>
     </li>)}</ul>
-    <span className="section-chip">Your availability</span>
   </div>;
 }
 

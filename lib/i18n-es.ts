@@ -720,7 +720,7 @@ const PHRASES: Record<string, string> = {
   "A manager has to accept your availability. Talk to a manager directly so they can. Until then, you can still be put on the schedule.": "Un manager tiene que aceptar tu disponibilidad. Habla directamente con un manager para que la acepte. Mientras tanto, te pueden poner en el horario.",
   "A manager has to accept this. Talk to a manager directly so they can. Until then, you can still be put on the schedule.": "Un manager tiene que aceptarlo. Habla directamente con un manager para que lo acepte. Mientras tanto, te pueden poner en el horario.",
   "Saved. A manager has to accept it: talk to them directly.": "Guardado. Un manager tiene que aceptarlo: habla con él directamente.",
-  "Waiting for a manager": "Esperando a un manager", "Accept": "Aceptar", "Not accepted": "No aceptar", "Your availability": "Tu disponibilidad",
+  "Waiting for a manager": "Esperando a un manager", "Accept": "Aceptar", "Not accepted": "No aceptar",
   "Accepted. The schedule now counts it.": "Aceptada. El horario ya la tiene en cuenta.", "Not accepted. They show as available again.": "No aceptada. Vuelve a aparecer como disponible.",
   "New messages": "Mensajes nuevos", "See all in Chat": "Ver todos en Chat",
   // Cover and swap: search by name, and the teammate's week (app/schedule.tsx ChangeSheet)
@@ -1882,7 +1882,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(.+)'s week$/, m => `Semana de ${m[1]}`],
   [/^(\d+) shifts?$/, m => `${m[1]} ${m[1] === "1" ? "turno" : "turnos"}`],
   [/^New messages · (\d+)$/, m => `Mensajes nuevos · ${m[1]}`],
-  [/^To accept · (\d+)$/, m => `Por aceptar · ${m[1]}`],
+  [/^Availability to accept · (\d+)$/, m => `Disponibilidad por aceptar · ${m[1]}`],
   [/^Not available (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) · (.+)$/, m => `No disponible el ${lower(m[1])} · ${translateCore(m[2]) ?? m[2]}`],
   [/^All day · (.+)$/, m => `Todo el día · ${m[1]}`],
   [/^(.+) · Too soon to change here$/, m => `${translateCore(m[1]) ?? m[1]} · Muy pronto para cambiarlo aquí`],
