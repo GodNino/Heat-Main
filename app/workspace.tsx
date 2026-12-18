@@ -164,7 +164,7 @@ function AllergyView({items, loading, refresh, shift, restaurantName, memory, on
       info="Choose food, cocktails or wine & sake, then select all of the guest’s allergies."
       action={<>{!!allergies.length && <DownloadSheet label="Download this allergy sheet" build={async () => allergySheet({allergies, items: menuItems}, {restaurant: restaurantName})} />}<button type="button" className="icon-chip" aria-label="Refresh allergen information" title="Refresh" onClick={() => void refresh()} disabled={loading}><RotateCcw size={15} /></button></>}
     />
-    <div className="library-switch mb-4" aria-label="Content type">{CONTENT_TYPES.map(type => <button key={type} type="button" aria-pressed={contentType === type} onClick={() => {if (type !== contentType) {setContentType(type);setSelectedAllergies([]);setResultFilter("all");}}}>{labelFor(type).name}</button>)}</div>
+    <div className="category-tabs mb-4" role="group" aria-label="Content type">{CONTENT_TYPES.map(type => <button key={type} type="button" aria-pressed={contentType === type} onClick={() => {if (type !== contentType) {setContentType(type);setSelectedAllergies([]);setResultFilter("all");}}}>{labelFor(type).name}</button>)}</div>
     {/* A safety warning is never hidden behind the (i): it stays on screen. */}
     <p className="allergy-confirm mb-4" role="note"><span className="allergy-confirm-tag">Confirm</span><span>{`This checks what the cards record, nothing more. Always confirm with the ${checker} before offering.`}</span></p>
     {loading ? <p role="status" className="muted py-8">Loading allergen information…</p> : <>
