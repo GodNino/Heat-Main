@@ -30,7 +30,7 @@ export async function POST(request: Request) {
 
   const [found, ev] = await Promise.all([
     db.from("event_quotes").select("*").eq("event_id", eventId).maybeSingle(),
-    db.from("events").select("restaurant_id, name, starts_at, ends_at, guests, room, service_style, menu").eq("id", eventId).maybeSingle(),
+    db.from("events").select("restaurant_id, name, contact, starts_at, ends_at, guests, room, service_style, menu").eq("id", eventId).maybeSingle(),
   ]);
   if (found.error || !found.data || !ev.data) return Response.json({error: "Save the quote first, then send it."}, {status: 403});
   const quote = readQuote(found.data);
