@@ -243,14 +243,14 @@ export function readSettings(row: Partial<Record<keyof ScheduleSettings, unknown
 // light and dark (globals.css, .pos-<name>).
 export const PALETTE: Record<string, string> = {
   blue: "Blue", red: "Red", green: "Green", orange: "Orange", purple: "Purple",
-  pink: "Pink", teal: "Teal", yellow: "Yellow", brown: "Brown", gray: "Gray",
+  pink: "Pink", teal: "Teal", yellow: "Yellow", brown: "Brown", gray: "Gray", lime: "Lime", cyan: "Sky",
 };
 // One click away in settings: a colour for every usual position.
 export const SUGGESTED_COLORS: Record<string, string> = {
   "Server": "blue", "Server assistant": "teal", "Bartender": "red", "Barback": "orange", "Host": "purple",
   "Runner": "green", "Busser": "brown", "Kitchen": "yellow", "Sommelier": "pink", "Bar Manager": "red", "Manager": "gray", "GM": "gray",
-  "Executive Chef": "brown", "Head Chef": "brown", "Sous Chef": "orange", "Chef de Partie": "yellow", "Line Cook": "yellow", "Prep Cook": "green",
-  "Pastry Chef": "pink", "Sushi Chef": "teal", "Expo": "purple", "Dishwasher": "gray", "Kitchen Manager": "brown",
+  "Executive Chef": "brown", "Head Chef": "brown", "Sous Chef": "orange", "Chef de Partie": "yellow", "Line Cook": "yellow", "Prep Cook": "lime",
+  "Pastry Chef": "pink", "Sushi Chef": "cyan", "Expo": "purple", "Dishwasher": "gray", "Kitchen Manager": "brown",
 };
 // A shift's colour comes from its position, not the person: a server who bartends on Friday is red on Friday.
 export function colorFor(position: string, colors: Record<string, string>) {
