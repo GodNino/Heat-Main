@@ -6418,3 +6418,21 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root .tr-alg { --lime:#c7f23a; --ink:#1b1c1a; flex:none; display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:999px; background:var(--lime); color:var(--ink); font-family:"IBM Plex Mono", monospace; font-size:11px; font-weight:700; }
 :root:root:root:root:root:root:root:root:root:root .tr-guest-says { margin:0; font-size:17px; font-style:italic; line-height:1.45; }
 :root:root:root:root:root:root:root:root:root:root .qz-opt.tr-say { padding-top:8px; padding-bottom:8px; }
+
+/* Tutor round on a computer (Gaby, Dec 2026): the sections on the left, the round in the middle, the
+   coach always open on the right, and the keys under the round. On a phone only the round shows and
+   the coach opens as a sheet. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .tr-round-wrap { width:100%; max-width:42rem; margin:0 auto; }
+:root:root:root:root:root:root:root:root:root:root .tr-side, :root:root:root:root:root:root:root:root:root:root .tr-coach-col, :root:root:root:root:root:root:root:root:root:root .tr-keys { display:none; }
+@media (min-width:1024px) {
+  :root:root:root:root:root:root:root:root:root:root .tr-round-wrap { display:grid; grid-template-columns:220px minmax(0, 1fr) 300px; gap:20px; align-items:start; max-width:1180px; }
+  :root:root:root:root:root:root:root:root:root:root .tr-side { display:flex; flex-direction:column; gap:14px; position:sticky; top:20px; }
+  :root:root:root:root:root:root:root:root:root:root .tr-side .tutor-ask-label { margin:0; }
+  :root:root:root:root:root:root:root:root:root:root .tr-side .tutor-topic-body { flex-direction:column; align-items:stretch; gap:6px; }
+  :root:root:root:root:root:root:root:root:root:root .tr-side .tr-streak { align-self:flex-start; }
+  :root:root:root:root:root:root:root:root:root:root .tr-coach-col { display:flex; flex-direction:column; gap:14px; position:sticky; top:20px; max-height:calc(100dvh - 40px); padding:16px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); overflow-y:auto; }
+  :root:root:root:root:root:root:root:root:root:root .tr-coach-col .tutor-input { background:var(--c-surface); }
+  :root:root:root:root:root:root:root:root:root:root .tr-top .tr-icon { display:none; }
+  :root:root:root:root:root:root:root:root:root:root .tr-keys { display:flex; flex-wrap:wrap; gap:14px; margin:0; font-size:12px; color:var(--c-muted); }
+  :root:root:root:root:root:root:root:root:root:root .tr-keys kbd { display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border:1px solid var(--c-line-5); border-bottom-width:2px; border-radius:6px; background:var(--c-surface); font:600 11px "IBM Plex Sans", system-ui, sans-serif; color:var(--c-muted); }
+}

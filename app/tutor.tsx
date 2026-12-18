@@ -171,6 +171,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
   function answer(choice: number) {
     if (!round || round.status !== "ready" || round.picked[round.at] !== null) return;
     const step = round.steps[round.at];
+    if (choice >= (step.kind === "card" ? step.q.options : step.g.options).length) return;
     const right = choice === correctOf(step);
     const picked = [...round.picked]; picked[round.at] = choice;
     const steps = [...round.steps];
@@ -204,14 +205,53 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rightNow, round?.at, sheet]);
 
-  const coach = <CoachChat turns={turns} waiting={waiting} busy={busy} draft={draft} setDraft={setDraft} send={send} off={off} endRef={end} />;
+  // Keys on a computer: 1–4 (or A–D) answer, Enter goes on, / opens the coach.
+  useEffect(() => {
+    if (round?.status !== "ready") return;
+    const onKey = (event: KeyboardEvent) => {
+      const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName));
+      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+      const choice = "1234".indexOf(event.key) >= 0 ? "1234".indexOf(event.key) : "abcd".indexOf(event.key.toLowerCase());
+      if (choice >= 0 && event.key.length === 1) { event.preventDefault(); answer(choice); return; }
+      if (event.key === "Enter") { event.preventDefault(); next(); return; }
+      if (event.key === "/") {
+        event.preventDefault();
+        const box = document.querySelector<HTMLInputElement>(".tr-coach-col input");
+        if (box && box.offsetParent) box.focus(); else setSheet(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
-  if (round) return <section className="tr-round mx-auto max-w-2xl">
+  const coach = <CoachChat hint={round ? "Ask the coach" : undefined} turns={turns} waiting={waiting} busy={busy} draft={draft} setDraft={setDraft} send={send} off={off} endRef={end} />;
+
+  // On a computer the round sits between the sections and the coach, both always open (step 3).
+  if (round) return <section className="tr-round-wrap">
+    <aside className="tr-side" aria-label="Sections">
+      <p className="tutor-ask-label">Sections</p>
+      <div className="panel tutor-topics">
+        {tutorPlan.libraries.flatMap(type => tutorPlan.sectionsOf(type)).map(section => <button key={section.name} type="button" className="tutor-topic" disabled={round.status === "loading"} onClick={() => void startRound(tutorPlan.sectionRound(section.name))}>
+          <span className="tutor-topic-body">
+            <span className="tutor-topic-line"><span className="font-semibold" data-no-translate>{section.name}</span><span className="muted text-xs">{`${section.done} of ${section.total}`}</span></span>
+            <span className="tutor-bar" aria-hidden="true"><span className={section.done === section.total ? "full" : ""} style={{width: `${Math.round(100 * section.done / section.total)}%`}} /></span>
+          </span>
+        </button>)}
+      </div>
+      {practice && streakDays(practice) > 0 && <span className="tr-streak"><Flame size={14} aria-hidden="true" />{`${streakDays(practice)} ${streakDays(practice) === 1 ? "day" : "days"}`}</span>}
+    </aside>
+    <div className="tr-round">
     <RoundView round={round} byId={byId} progress={progress} error={error}
       onAnswer={answer} onNext={next} onClose={() => { setRound(null); setSheet(false); }}
       onCoach={() => setSheet(true)} onQuiz={onQuiz}
       onAgain={() => void startRound(round.steps.flatMap(s => s.kind === "card" && !s.again && round.firstTry.get(s.q.menu_item_id) === false ? [s.q.menu_item_id] : []))}
       onNew={() => tutorPlan.plan.ids.length ? void startRound(tutorPlan.plan.ids) : setRound(null)} />
+    {round.status === "ready" && <p className="tr-keys" aria-hidden="true"><span><kbd>1</kbd>–<kbd>4</kbd> answer</span><span><kbd>Enter</kbd> next</span><span><kbd>/</kbd> ask the coach</span></p>}
+    </div>
+    <aside className="tr-coach-col" aria-label="Coach">
+      <div className="tr-sheet-head"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><b>Coach</b></div>
+      {coach}
+    </aside>
     {sheet && <div className="tr-sheet-wrap" onClick={() => setSheet(false)}>
       <div className="tr-sheet" role="dialog" aria-modal="true" aria-label="Ask the coach" onClick={e => e.stopPropagation()}>
         <div className="tr-sheet-head"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><b>Coach</b><button type="button" className="tr-icon" aria-label="Close" onClick={() => setSheet(false)}><X size={16} /></button></div>
@@ -241,7 +281,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
 }
 
 // The conversation with the coach: on the Tutor screen, and over a round when 💬 is tapped.
-function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef}: {turns: TutorTurn[]; waiting: boolean; busy: boolean; draft: string; setDraft: (v: string) => void; send: (e: FormEvent) => void; off: boolean; endRef: React.RefObject<HTMLDivElement | null>}) {
+function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef, hint = "Type your answer or question"}: {hint?: string; turns: TutorTurn[]; waiting: boolean; busy: boolean; draft: string; setDraft: (v: string) => void; send: (e: FormEvent) => void; off: boolean; endRef: React.RefObject<HTMLDivElement | null>}) {
   return <div className="tr-chat">
     {turns.length > 0 ? <div className="tutor-chat" aria-live="polite" data-no-translate>
       {turns.map((t, i) => <p key={i} className={`tutor-bubble ${t.role}`}>{t.role === "assistant" ? <Rich text={t.content} /> : t.content}</p>)}
@@ -250,7 +290,7 @@ function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef}: {
     </div> : <p className="muted text-sm">Ask anything about the menu, the restaurant or how to say it to a guest.</p>}
     {turns.length >= MAX_TURNS && <p className="muted text-xs">Long conversation: the tutor now only remembers the most recent messages. Start a new one for a new topic.</p>}
     {!off && <form className="tutor-input" onSubmit={send}>
-      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder="Type your answer or question" onChange={e => setDraft(e.target.value)} />
+      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder={hint} onChange={e => setDraft(e.target.value)} />
       <button type="submit" className="tutor-send" disabled={busy || !draft.trim()} aria-label="Send"><Send size={18} /></button>
     </form>}
   </div>;
