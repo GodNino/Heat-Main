@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha al escribir preguntas</title>
+<meta name="claude:search" content="Mockup for a restaurant training app: while a manager writes a new quiz question, a short summary of the dish card is shown so they know what to ask, on phone and desktop.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego. Not the app. Tokens from DESIGN_RULES. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; --soft:#EEF2FB; --lime:#C7F23A; --ink:#1b1c1a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button, input, textarea { font:inherit; color:inherit; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ol, .note ul { margin:0; padding-left:18px; } .note li { margin:0 0 6px; } .note p { margin:8px 0 0; }
+.group { display:grid; gap:14px; } .group > h2 { margin:0; font-size:20px; } .group > p { margin:-8px 0 0; font-size:14px; color:var(--muted); }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); } }
+@media (min-width:1200px) { .screens { grid-template-columns:repeat(3, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; } .shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; background:var(--bg); border:1px solid var(--line); border-radius:22px; padding:16px; display:flex; flex-direction:column; gap:14px; }
+.title { margin:0; font-size:24px; font-weight:700; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; cursor:pointer; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.back { width:max-content; }
+.label { margin:0; font-size:13px; font-weight:700; }
+.field { width:100%; min-height:44px; border:1px solid var(--line); background:var(--surface); border-radius:22px; padding:10px 16px; font-size:16px; }
+textarea.field { min-height:88px; border-radius:16px; resize:none; }
+.muted { color:var(--muted); }
+.acts { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.answer { display:grid; grid-template-columns:30px minmax(0,1fr); gap:8px; align-items:center; }
+.mark { width:30px; height:30px; border-radius:999px; border:1px solid var(--line); background:var(--surface); display:grid; place-items:center; font-size:14px; }
+.mark.on { background:var(--pass); border-color:var(--pass); color:#fff; }
+
+/* The new part: the dish card, short. */
+.fc { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+.fc-head { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px 16px; min-height:44px; width:100%; border:0; background:none; text-align:left; cursor:pointer; }
+.fc-pic { width:44px; height:44px; border-radius:10px; background:linear-gradient(135deg, var(--soft), var(--line)); display:grid; place-items:center; font-size:11px; font-weight:700; color:var(--muted); }
+.fc-head b { display:block; font-size:15px; }
+.fc-head small { display:block; font-size:12px; color:var(--muted); }
+.fc-chev { color:var(--muted); font-size:14px; }
+.fc-body { border-top:1px solid var(--line); padding:12px 16px 16px; display:grid; gap:12px; font-size:13px; }
+.fc-body p { margin:0; }
+.fact { display:grid; gap:2px; }
+.fact > span { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.fact.ask { grid-template-columns:minmax(0,1fr) auto; align-items:start; column-gap:8px; }
+.fact.ask > span { grid-column:1; } .fact.ask > p { grid-column:1; } .fact.ask > .q { grid-column:2; grid-row:1 / span 2; }
+.q { height:30px; padding:0 10px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-size:12px; font-weight:600; white-space:nowrap; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; }
+.chip { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; border:1px solid var(--line); font-size:12px; }
+/* Allergens stay lime, with codes and the confirm line. */
+.alg { --main:#c7f23a; background:var(--lime); color:var(--ink); border-radius:12px; padding:10px 12px; display:grid; gap:4px; }
+.alg b { font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+.alg code { font:600 11px "IBM Plex Mono", monospace; background:rgba(0,0,0,.08); padding:1px 5px; border-radius:6px; margin-right:2px; }
+.alg small { font-size:12px; }
+.picked { box-shadow:0 0 0 2px var(--main) inset; border-color:var(--main); }
+
+/* Desktop: the form and the card side by side. */
+.desk { border:1px solid var(--line); border-radius:22px; background:var(--bg); padding:20px; overflow-x:auto; }
+.desk-in { min-width:860px; max-width:1040px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start; }
+.col { display:flex; flex-direction:column; gap:14px; }
+.stickyc { position:sticky; top:20px; }
+.tag { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; width:max-content; }
+.opt { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--main); color:var(--on-main); font-size:11px; font-weight:700; letter-spacing:.06em; }
+</style></head>
+<body><div class="wrap">
+
+<div class="note">
+  <h2>Lo que pidió Diego</h2>
+  <p style="margin:0">Al escribir una pregunta nueva para el quiz, ver la información del plato resumida, para saber qué preguntar.</p>
+  <p><b>Propuesta:</b> arriba del formulario aparece <b>"La ficha"</b> del plato, plegada en una línea (foto, nombre, categoría). Al tocarla se abre con lo mismo que ve el equipo en la ficha: descripción, ingredientes, alérgenos (en lima, con códigos), cómo se sirve, observaciones, tiempo y los campos propios del restaurante. En computadora va a la derecha y se queda fija mientras escribes.</p>
+  <p><b>Opcional (B):</b> un botón pequeño <b>"Preguntar"</b> junto a cada dato. Al tocarlo pone ese tema en la pregunta (ej. Ingredientes) y escribe el inicio: "¿Qué lleva…?". Tú decides si lo quieres.</p>
+</div>
+
+<section class="group">
+  <h2>Teléfono</h2>
+  <p>La ficha empieza cerrada para no empujar el formulario hacia abajo. Se recuerda si la dejaste abierta.</p>
+  <div class="screens">
+    <div class="shot">
+      <h3>1 · Cerrada</h3>
+      <p>Una línea con el plato. Toca para ver la ficha.</p>
+      <div class="phone">
+        <button class="btn back">← Preguntas</button>
+        <h1 class="title">Nueva pregunta</h1>
+        <div class="fc">
+          <button class="fc-head"><span class="fc-pic">foto</span><span><b>Yellowtail Tiradito</b><small>Raw bar · Ver la ficha</small></span><span class="fc-chev">⌄</span></button>
+        </div>
+        <p class="label">Pregunta</p>
+        <textarea class="field" placeholder="¿Qué debería saber el equipo de este plato?"></textarea>
+        <button class="btn" style="width:max-content">✦ Mejorar con IA</button>
+        <p class="label">Respuestas · toca ✓ en la correcta</p>
+        <div class="answer"><span class="mark"></span><input class="field"></div>
+        <div class="answer"><span class="mark"></span><input class="field"></div>
+        <div class="answer"><span class="mark"></span><input class="field"></div>
+        <div class="acts"><button class="btn">Cancelar</button><button class="btn primary">Guardar pregunta</button></div>
+      </div>
+    </div>
+
+    <div class="shot">
+      <h3>2 · Abierta (A)</h3>
+      <p>Lo que ve el equipo en la ficha, corto. Los alérgenos siempre en lima.</p>
+      <div class="phone">
+        <button class="btn back">← Preguntas</button>
+        <h1 class="title">Nueva pregunta</h1>
+        <div class="fc">
+          <button class="fc-head"><span class="fc-pic">foto</span><span><b>Yellowtail Tiradito</b><small>Raw bar · Ocultar</small></span><span class="fc-chev">⌃</span></button>
+          <div class="fc-body">
+            <p>Thin-sliced yellowtail dressed at the pass with citrus soy, sliced chili and cilantro, finished with toasted sesame.</p>
+            <div class="fact"><span>Ingredientes</span><div class="chips"><span class="chip">Yellowtail</span><span class="chip">Soy sauce</span><span class="chip">Lime</span><span class="chip">Yuzu</span><span class="chip">Red chili</span><span class="chip">Cilantro</span><span class="chip">Toasted sesame</span></div></div>
+            <div class="alg"><b>Alérgenos</b><span><code>PES</code>Pescado · <code>SOY</code>Soya · <code>GLU</code>Gluten · <code>AJN</code>Ajonjolí (contaminación cruzada)</span><small>Confirma siempre con la cocina.</small></div>
+            <div class="fact"><span>Cómo se sirve</span><p>Chopsticks and a small spoon for the dressing.</p></div>
+            <div class="fact"><span>Observaciones</span><p>Served cold. Recommend it as the first dish for the table.</p></div>
+            <div class="fact"><span>Tiempo</span><p>8 minutos</p></div>
+          </div>
+        </div>
+        <p class="label">Pregunta</p>
+        <textarea class="field">¿Qué cubierto lleva el Yellowtail Tiradito?</textarea>
+      </div>
+    </div>
+
+    <div class="shot">
+      <h3>3 · Abierta con "Preguntar" (B, opcional)</h3>
+      <p>Tocar "Preguntar" junto a un dato pone el tema y el inicio de la pregunta.</p>
+      <div class="phone">
+        <button class="btn back">← Preguntas</button>
+        <h1 class="title">Nueva pregunta</h1>
+        <div class="fc">
+          <button class="fc-head"><span class="fc-pic">foto</span><span><b>Yellowtail Tiradito</b><small>Raw bar · Ocultar</small></span><span class="fc-chev">⌃</span></button>
+          <div class="fc-body">
+            <div class="fact ask"><span>Descripción</span><p>Thin-sliced yellowtail dressed at the pass with citrus soy…</p><button class="q">Preguntar</button></div>
+            <div class="fact ask"><span>Ingredientes</span><p>Yellowtail, soy sauce, lime, yuzu, red chili, cilantro, toasted sesame</p><button class="q picked">Preguntar</button></div>
+            <div class="alg"><b>Alérgenos</b><span><code>PES</code>Pescado · <code>SOY</code>Soya · <code>GLU</code>Gluten · <code>AJN</code>Ajonjolí (c.c.)</span><small>Confirma siempre con la cocina. La pregunta de alérgenos la pone la ficha sola.</small></div>
+            <div class="fact ask"><span>Cómo se sirve</span><p>Chopsticks and a small spoon for the dressing.</p><button class="q">Preguntar</button></div>
+            <div class="fact ask"><span>Observaciones</span><p>Served cold. Recommend it as the first dish.</p><button class="q">Preguntar</button></div>
+          </div>
+        </div>
+        <p class="label">Pregunta · Ingredientes</p>
+        <textarea class="field">¿Qué lleva el Yellowtail Tiradito?</textarea>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="group">
+  <h2>Computadora</h2>
+  <p>El formulario a la izquierda y la ficha abierta a la derecha, fija mientras bajas. Es la misma ficha del teléfono, solo que al lado.</p>
+  <div class="desk"><div class="desk-in">
+    <div class="col">
+      <button class="btn back">← Preguntas</button>
+      <h1 class="title">Nueva pregunta</h1>
+      <p class="label">Pregunta</p>
+      <textarea class="field">¿Qué cubierto lleva el Yellowtail Tiradito?</textarea>
+      <button class="btn" style="width:max-content">✦ Mejorar con IA</button>
+      <p class="label">Respuestas · toca ✓ en la correcta</p>
+      <div class="answer"><span class="mark on">✓</span><input class="field" value="Palillos y una cucharita para el aderezo"></div>
+      <div class="answer"><span class="mark"></span><input class="field" value="Tenedor y cuchillo"></div>
+      <div class="answer"><span class="mark"></span><input class="field" value="Solo palillos"></div>
+      <div class="acts" style="justify-content:flex-start"><button class="btn">✦ Sugerir respuestas incorrectas</button><button class="btn">+ Agregar respuesta</button></div>
+      <p class="label">Explicación (opcional)</p>
+      <input class="field" placeholder="Se muestra después de responder">
+      <div class="acts"><button class="btn">Cancelar</button><button class="btn primary">Guardar pregunta</button></div>
+    </div>
+    <div class="col stickyc">
+      <span class="tag">La ficha</span>
+      <div class="fc">
+        <div class="fc-head" style="cursor:default"><span class="fc-pic">foto</span><span><b>Yellowtail Tiradito</b><small>Raw bar</small></span><span></span></div>
+        <div class="fc-body">
+          <p>Thin-sliced yellowtail dressed at the pass with citrus soy, sliced chili and cilantro, finished with toasted sesame.</p>
+          <div class="fact"><span>Ingredientes</span><div class="chips"><span class="chip">Yellowtail</span><span class="chip">Soy sauce</span><span class="chip">Lime</span><span class="chip">Yuzu</span><span class="chip">Red chili</span><span class="chip">Cilantro</span><span class="chip">Toasted sesame</span></div></div>
+          <div class="alg"><b>Alérgenos</b><span><code>PES</code>Pescado · <code>SOY</code>Soya · <code>GLU</code>Gluten · <code>AJN</code>Ajonjolí (contaminación cruzada)</span><small>Confirma siempre con la cocina.</small></div>
+          <div class="fact"><span>Cómo se sirve</span><p>Chopsticks and a small spoon for the dressing.</p></div>
+          <div class="fact"><span>Observaciones</span><p>Served cold. Recommend it as the first dish for the table.</p></div>
+          <div class="fact"><span>Tiempo</span><p>8 minutos</p></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<div class="note">
+  <h2>Detalles</h2>
+  <ul>
+    <li>Muestra solo lo que el equipo ve en la ficha (los campos ocultos no salen), igual que lo que lee la IA.</li>
+    <li>También aparece al <b>editar</b> una pregunta, no solo al crear una nueva.</li>
+    <li>Tamaños de la guía: botones de 30 px, campos de 44 px y espacios de 14/16/20 px. Un solo botón cobalto: Guardar pregunta.</li>
+    <li>No hace falta cambiar la base de datos.</li>
+  </ul>
+</div>
+
+</div></body></html>
