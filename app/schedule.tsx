@@ -529,6 +529,27 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   const today = dayKey(new Date());
 
   return <div>
+    {/* Phones (mockup docs/mockups/horario-mejoras.html): the week, whether it's published and its totals in one card. */}
+    <div className="panel sched-weekcard">
+      <div className="sched-weeknav">
+        <button type="button" className="sched-icon" aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}><ChevronLeft size={17} /></button>
+        <b>{weekHeading(start)}</b>
+        <button type="button" className="sched-icon" aria-label="Next week" onClick={() => setStart(addDays(start, 7))}><ChevronRight size={17} /></button>
+      </div>
+      {dayKey(start) !== dayKey(weekStart(new Date(), settings.week_start)) && <button type="button" className="btn secondary sched-weektoday" onClick={() => setStart(weekStart(new Date(), settings.week_start))}>Back to this week</button>}
+      {canManage && <div className="sched-weekstate">
+        <span>{drafts ? <><i className="sched-dot" aria-hidden="true" />{`${drafts} ${drafts === 1 ? "change" : "changes"} not published`}</> : shifts && shifts.length ? "Published" : "Nothing scheduled yet"}</span>
+        <span className="sched-weekbtns">
+          {drafts > 0 && <button type="button" className="btn" disabled={busy} onClick={publish}>Publish</button>}
+          <button type="button" className="btn secondary" aria-expanded={moreOpen} aria-label="More options" onClick={() => setMoreOpen(open => !open)}><span aria-hidden="true">···</span></button>
+        </span>
+      </div>}
+      <div className="sched-weekstats">
+        <div><b>{working}</b><span>People</span></div>
+        <div><b>{formatHours(total)}</b><span>Hours</span></div>
+        <div><b>{[...hours.values()].filter(h => h > settings.overtime_weekly).length}</b><span>Overtime</span></div>
+      </div>
+    </div>
     <div className="sched-bar">
       <div className="sched-nav">
         <button type="button" className="btn secondary" onClick={() => setStart(weekStart(new Date(), settings.week_start))}>Today</button>
@@ -558,27 +579,6 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
         <button type="button" className={drafts ? "btn" : "btn secondary"} disabled={busy || !drafts} onClick={publish}>{drafts ? publishLabel(drafts, publishLabelSide(access, side)) : "Published"}</button>
         <button type="button" className="btn secondary sched-more-btn" aria-expanded={moreOpen} aria-label="More options" onClick={() => setMoreOpen(open => !open)}><span aria-hidden="true">···</span></button>
       </div>}
-    </div>
-    {/* Phones (mockup docs/mockups/horario-mejoras.html): the week, whether it's published and its totals in one card. */}
-    <div className="panel sched-weekcard">
-      <div className="sched-weeknav">
-        <button type="button" className="sched-icon" aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}><ChevronLeft size={17} /></button>
-        <b>{weekHeading(start)}</b>
-        <button type="button" className="sched-icon" aria-label="Next week" onClick={() => setStart(addDays(start, 7))}><ChevronRight size={17} /></button>
-      </div>
-      {dayKey(start) !== dayKey(weekStart(new Date(), settings.week_start)) && <button type="button" className="btn secondary sched-weektoday" onClick={() => setStart(weekStart(new Date(), settings.week_start))}>Back to this week</button>}
-      {canManage && <div className="sched-weekstate">
-        <span>{drafts ? <><i className="sched-dot" aria-hidden="true" />{`${drafts} ${drafts === 1 ? "change" : "changes"} not published`}</> : shifts && shifts.length ? "Published" : "Nothing scheduled yet"}</span>
-        <span className="sched-weekbtns">
-          {drafts > 0 && <button type="button" className="btn" disabled={busy} onClick={publish}>Publish</button>}
-          <button type="button" className="btn secondary" aria-expanded={moreOpen} aria-label="More options" onClick={() => setMoreOpen(open => !open)}><span aria-hidden="true">···</span></button>
-        </span>
-      </div>}
-      <div className="sched-weekstats">
-        <div><b>{working}</b><span>People</span></div>
-        <div><b>{formatHours(total)}</b><span>Hours</span></div>
-        <div><b>{[...hours.values()].filter(h => h > settings.overtime_weekly).length}</b><span>Overtime</span></div>
-      </div>
     </div>
     {error && <p role="alert" className="notice bad mb-4">{error}</p>}
     {canManage && !access.all && access.kitchen !== access.foh && <p className="sched-side muted mb-3 text-sm">{access.kitchen ? "You publish the kitchen. You can change front-of-house shifts too: they stay drafts until front of house publishes them." : "You publish front of house. You can change kitchen shifts too: they stay drafts until the kitchen publishes them."}</p>}
