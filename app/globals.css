@@ -5660,3 +5660,13 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root .swk-role { width:180px; flex:none; }
 }
 @media (prefers-reduced-motion: reduce) { :root:root:root:root:root:root:root .swk-chev { transition:none; } }
+
+/* Side work picker in the middle of the screen (Dec 2026, Diego): tapping a job opens who gets it as a centred
+   window on a dimmed page, on a phone and a computer alike, with "Has it now" and a Remove button for each
+   person on the job. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root .swk .swj-pick { position:fixed; top:50%; left:50%; right:auto; bottom:auto; transform:translate(-50%, -50%); width:min(380px, calc(100vw - 32px)); max-width:none; max-height:80vh; border-radius:16px; padding:16px; z-index:41; }
+:root:root:root:root:root:root:root:root .swk .swj-backdrop { background:rgba(16,24,40,.35); }
+:root:root:root:root:root:root:root:root .swk-has-row { display:flex; align-items:center; gap:8px; min-height:44px; border-top:1px solid var(--c-line); font-size:13px; }
+:root:root:root:root:root:root:root:root .swk-has-row b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root:root:root:root:root:root:root:root .swk-remove { gap:4px; color:var(--c-fail); }
+:root:root:root:root:root:root:root:root .swk-job.dim.has-pick { opacity:1; }

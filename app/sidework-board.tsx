@@ -8,7 +8,7 @@
 // tapping a free job gives it straight to them; otherwise tapping a job opens the picker: the people on tonight, grouped and in section order, with who had it a week ago, and "Someone else on
 // tonight" for anyone else working. "+ New job" gives a job typed by hand: just tonight, or every day (saved in
 // Setup). Once sent, each job shows how far it is: green done, blue started, red when it's past its time.
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronRight, Plus, Undo2, X } from "lucide-react";
 import type { OnShift, Phase, Role } from "@/lib/sidework-plan";
 import { PHASE_TITLES, doorsOpenIn, isLate, ownTime, phaseNow, phaseTime } from "@/lib/sidework-times";
@@ -143,15 +143,25 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
       <div className="swj-pick-head"><b data-no-translate>{c.title}</b><span className="muted">{[PHASE_TITLES.find(([p]) => p === c.phase)![1], phaseTime(c.phase, opens)].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && " · "}<span>{part}</span></span>)}</span>
         <button type="button" className="swj-x" aria-label="Close" onClick={() => setPick(null)}><X size={16} aria-hidden="true" /></button></div>
       {before.length > 0 && <p className="swj-sug">{`Last week: ${before.join(", ")}`}</p>}
+      {/* Who has it now, each with a Remove button: the plain way to take a job off someone. */}
+      {holders.length > 0 && <div className="swk-has">
+        <p className="swj-sub">Has it now</p>
+        {holders.map(id => { const p = person(id); return <Fragment key={id}><div className="swk-has-row">
+          {p && badge(p)}<b className="min-w-0 flex-1" data-no-translate>{p ? nameOf(p) : short(id)}</b>
+          <button type="button" className="btn secondary swk-remove" disabled={busy} onClick={() => void give(c, id)}><X size={14} aria-hidden="true" /><span>Remove</span></button>
+        </div>{/* Already started or done: ask right here, under their name. */}
+          {confirm?.key === c.key && confirm.user_id === id && <div className="swj-confirm" role="alert">
+            <p><b data-no-translate>{short(confirm.user_id)}</b>{confirm.done ? " already finished this job. Remove it anyway?" : " already started this job. Remove it anyway?"}</p>
+            <p className="swj-note">It comes off their list. History keeps it, marked removed by you.</p>
+            <div className="swj-confirm-row"><button type="button" className="btn secondary" disabled={busy} onClick={() => setConfirm(null)}>Keep it</button>
+          <button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => void remove(c)}>{busy ? "Removing…" : "Remove"}</button></div>
+          </div>}
+        </Fragment>; })}
+        <p className="swj-sub">Give it to someone else too</p>
+      </div>}
       {people.length ? grouped(p => personRow(p, holders.includes(p.user_id), () => void give(c, p.user_id), "checkbox", true))
         : !others.length && <p className="muted text-sm">Nobody is on the schedule for tonight yet.</p>}
       {othersBlock(id => holders.includes(id), id => void give(c, id), "checkbox", true, "Just for this job, tonight.")}
-      {confirm?.key === c.key && <div className="swj-confirm" role="alert">
-        <p><b data-no-translate>{short(confirm.user_id)}</b>{confirm.done ? " already finished this job. Remove it anyway?" : " already started this job. Remove it anyway?"}</p>
-        <p className="swj-note">It comes off their list. History keeps it, marked removed by you.</p>
-        <div className="swj-confirm-row"><button type="button" className="btn secondary" disabled={busy} onClick={() => setConfirm(null)}>Keep it</button>
-          <button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => void remove(c)}>{busy ? "Removing…" : "Remove"}</button></div>
-      </div>}
       {problem && <p className="tn-sw-err" role="alert">{problem}</p>}
       <button type="button" className="btn secondary swj-done" onClick={() => setPick(null)}>Done</button>
     </div>;
