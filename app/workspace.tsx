@@ -55,7 +55,8 @@ import { allergenBadge, serviceSummary, dishDescription, composeDishDescription 
 import { AllergenList, AllergenSourcesEditor } from "./allergen-sources";
 import { madeWithout, readSources, writeSources, SOURCES_KEY, type AllergenSource } from "@/lib/allergen-sources";
 import { BoardView, EmployeeHome, SHIFT_STATUS_LABELS, shiftAge, type ShiftBoardEntry, type ShiftBoardResponse } from "./employee-home";
-import { QuizPanel, QuizEditor, RetakeRequests, RecentCompletions, CompletionDot, CompletionLine, type Completion, type ProgressRow } from "./quiz";
+import { QuizQuestions, QuizAiPanel, redoQuizAfterEdit } from "./quiz-questions";
+import { QuizPanel, RetakeRequests, RecentCompletions, CompletionDot, CompletionLine, type Completion, type ProgressRow } from "./quiz";
 import { assessAllergies, assessAllergy, menuAllergies, type AllergyResult } from "@/lib/allergies";
 import { detailEntries, detailFields, detailsFromForm, timeLabel } from "@/lib/detail-fields";
 import { cardEntries, detailsToSave, hiddenCore, type CardFieldRow } from "@/lib/card-fields";
@@ -538,7 +539,12 @@ function WordsToKnow({item}: {item: MenuItem}) {
 }
 // Where a manager names their own libraries and the sections inside them.
 // Every word here belongs to the restaurant; the app ships none of it.
-function LibrarySettings({restaurantId, taxonomy, items, onChanged, onItemsChanged}: {restaurantId: string; taxonomy: Taxonomy; items: MenuItem[]; onChanged: () => Promise<void>; onItemsChanged: () => Promise<void>}) {
+// "AI questions" is a screen of its own inside Library settings. Opening a dish from it and coming back
+// lands on it again, not on the top of Library settings.
+let returnToQuizAi = false;
+function LibrarySettings({restaurantId, taxonomy, items, onChanged, onItemsChanged, onOpenQuiz}: {restaurantId: string; taxonomy: Taxonomy; items: MenuItem[]; onChanged: () => Promise<void>; onItemsChanged: () => Promise<void>; onOpenQuiz: (menuItemId: string) => void}) {
+  const [quizAi, setQuizAi] = useState(() => returnToQuizAi);
+  useEffect(() => { returnToQuizAi = false; }, []);
   const [type, setType] = useState<ContentType>("food");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -610,10 +616,17 @@ function LibrarySettings({restaurantId, taxonomy, items, onChanged, onItemsChang
     if (result.error) throw result.error;
     setConfirmDelete("");
   }, "Section deleted.");
+  if (quizAi) return <section className="mx-auto max-w-2xl">
+    <button type="button" className="btn secondary qq-back" onClick={() => {setQuizAi(false); window.scrollTo(0, 0);}}><ArrowLeft size={14} />Library settings</button>
+    <QuizAiPanel restaurantId={restaurantId} onOpenDish={id => {returnToQuizAi = true; onOpenQuiz(id);}} />
+  </section>;
   return <section className="mx-auto max-w-3xl">
     <PageEyebrow>Manager workspace</PageEyebrow>
     <h1 className="mt-3 text-2xl font-semibold">Library settings</h1>
     <p className="muted mt-3">What you call each library and the sections inside it. Servers see these words everywhere.</p>
+    <button type="button" className="qq-waiting mt-5" onClick={() => {setQuizAi(true); window.scrollTo(0, 0);}}>
+      <Sparkles size={16} aria-hidden="true" /><span className="qq-text"><b>AI questions</b><small>Quiz questions for the whole menu, written from each dish card.</small></span><ChevronRight size={16} aria-hidden="true" />
+    </button>
     <div className="mt-4"><Notice text={error} error /><Notice text={message} /></div>
     <div className="library-switch my-5" aria-label="Library">{CONTENT_TYPES.map(one => <button key={one} type="button" aria-pressed={type === one} onClick={() => setType(one)}>{wordsIn(taxonomy, one).name}</button>)}</div>
 
@@ -2651,15 +2664,7 @@ function Workspace({
               }
             </section>
           ) : quizItem && restaurant ? (
-            <>{quizEditing && can("library") ? <QuizEditor item={quizItem} restaurantName={restaurant.name} onClose={() => setQuizItem(null)} onSaved={async () => {
-              // Saving a quiz is finishing a job: close the editor and land back in the menu, like saving a dish.
-              const savedType = contentTypeOf(quizItem);
-              await loadItems();await loadProgress();
-              setQuizItem(null);setDetailItem(null);setQuizEditing(false);
-              setView("library");setContentType(savedType);setCategory("All");setQuery("");
-              setMessage("Quiz saved. Your team sees the new questions, and their earlier results are marked for review.");
-              window.scrollTo(0, 0);
-            }} /> : <QuizPanel key={quizItem.id} item={quizItem} onClose={() => {setQuizItem(null);window.scrollTo(0,0);}} onMenu={() => {setQuizItem(null);setDetailItem(null);setView("library");setContentType(contentTypeOf(quizItem));window.scrollTo(0,0);}} onSaved={loadProgress} items={items} progress={quizProgress} restaurantId={restaurant?.id} onNext={next => {setQuizItem(null);setDetailItem(next);window.scrollTo(0,0);}}>
+            <>{quizEditing && can("library") ? <QuizQuestions key={quizItem.id} item={quizItem} restaurantId={restaurant.id} restaurantName={restaurant.name} onClose={() => {setQuizItem(null);setQuizEditing(false);window.scrollTo(0,0);}} onSaved={async () => {await loadItems();await loadProgress();}} /> : <QuizPanel key={quizItem.id} item={quizItem} onClose={() => {setQuizItem(null);window.scrollTo(0,0);}} onMenu={() => {setQuizItem(null);setDetailItem(null);setView("library");setContentType(contentTypeOf(quizItem));window.scrollTo(0,0);}} onSaved={loadProgress} items={items} progress={quizProgress} restaurantId={restaurant?.id} onNext={next => {setQuizItem(null);setDetailItem(next);window.scrollTo(0,0);}}>
               {!progressLoading && !progressError && <ProgressSummary items={items} progress={quizProgress} compact title="My progress" />}
             </QuizPanel>}</>
           ) : (adding || editing) && restaurant ? (
@@ -2677,8 +2682,11 @@ function Workspace({
                 setEditing(undefined);
               }}
               onSaved={async (savedType) => {
+                const changed = editing;
                 setAdding(false);
                 setEditing(undefined);
+                // The restaurant can ask the AI to write a changed dish's questions again (app/quiz-questions.tsx).
+                if (changed && restaurant) void redoQuizAfterEdit(changed.id, restaurant.id).then(note => { if (note) setMessage(note); });
                 setView("library"); setContentType(savedType); setCategory("All"); setQuery("");
                 setMessage("Menu item saved. Your employees can now view it.");
                 window.scrollTo(0, 0);
@@ -2708,7 +2716,7 @@ function Workspace({
               setMessage(`${item.name} was deleted.`);
             })}/></div></div>}</section>
           ) : (
-            restaurant && (view === "preshift" ? (can("preshift") ? <PreShiftManager key={restaurant.id} restaurant={restaurant} items={items} itemsLoading={itemsLoading} refreshItems={loadItems} startEditing={preshiftEdit} /> : null) : view === "library-settings" ? (can("library") ? <LibrarySettings key={restaurant.id} restaurantId={restaurant.id} taxonomy={taxonomy} items={items} onChanged={loadTaxonomy} onItemsChanged={loadItems} /> : null) : (view === "dashboard" || (view === "home" && isManager)) ? ((can("team") || isManager) ? <section className="mx-auto max-w-4xl">
+            restaurant && (view === "preshift" ? (can("preshift") ? <PreShiftManager key={restaurant.id} restaurant={restaurant} items={items} itemsLoading={itemsLoading} refreshItems={loadItems} startEditing={preshiftEdit} /> : null) : view === "library-settings" ? (can("library") ? <LibrarySettings key={restaurant.id} restaurantId={restaurant.id} taxonomy={taxonomy} items={items} onChanged={loadTaxonomy} onItemsChanged={loadItems} onOpenQuiz={id => {const dish = items.find(one => one.id === id); if (dish) {setQuizEditing(true); setQuizItem(dish); window.scrollTo(0, 0);}}} /> : null) : (view === "dashboard" || (view === "home" && isManager)) ? ((can("team") || isManager) ? <section className="mx-auto max-w-4xl">
               <PageEyebrow>Dashboard</PageEyebrow>
               <h1 className="mt-3 mb-5 text-2xl font-semibold">{dashboardScope === "brand" && brand ? brand.name : restaurant.name}</h1>
               {/* The brand's owner can step back from one location to all of them. */}
