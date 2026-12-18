@@ -1,7 +1,7 @@
 "use client";
 // The small pieces every screen uses. They live here rather than in page.tsx so a screen
 // can be its own file without importing the page back — which would be a circular import.
-import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type InputHTMLAttributes, type ReactElement, type ReactNode } from "react";
 
 export function Notice({ text, error = false }: { text: string; error?: boolean }) {
   const box = useRef<HTMLParagraphElement>(null);
@@ -76,6 +76,16 @@ export function Field({
 // tab cannot drift apart again — they each used to spell this out in their own markup.
 // `quiet` keeps the header for screen readers while hiding it, which the library does for
 // employees: they get the same screen without the manager framing around it.
+// The side-menu group of the screen on show (Today, Team, Menu & training), set by the workspace. When set, it is
+// the small line above every screen title, so people always know where they are.
+export const PageGroup = createContext("");
+
+// For screens that draw their own title: the same small line, the group when the workspace sets one.
+export function PageEyebrow({children}: {children: ReactNode}) {
+  const group = useContext(PageGroup);
+  return <p className="eyebrow muted">{group || children}</p>;
+}
+
 export function ScreenHeader({
   eyebrow,
   title,
@@ -101,11 +111,12 @@ export function ScreenHeader({
   embedded?: boolean;
 }) {
   const [infoOpen, setInfoOpen] = useState(false);
+  const group = useContext(PageGroup);
   if (embedded) return action ? <div className="binder-actions">{action}</div> : null;
   return (
     <div className={quiet ? "sr-only" : `mb-5 flex items-start justify-between gap-5${inlineAction ? "" : " flex-wrap"}`}>
       <div className={inlineAction ? "min-w-0" : undefined}>
-        <p className="eyebrow muted mb-3">{eyebrow}</p>
+        <p className="eyebrow muted mb-3">{group || eyebrow}</p>
         {info ? (
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight md:text-2xl">{title}</h1>
