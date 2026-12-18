@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swap con gente libre</title>
+<meta name="claude:search" content="Mockup for a restaurant schedule app: when swapping a shift, also show teammates who are free that day and can work it.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego. Not the app. Tokens from DESIGN_RULES. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --soft:#EEF2FB; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --soft:#1A2338; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --soft:#1A2338; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note p { margin:8px 0 0; } .note ol { margin:0; padding-left:18px; } .note li { margin:0 0 6px; }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; } .shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; background:var(--surface); border:1px solid var(--line); border-radius:22px; padding:16px; display:flex; flex-direction:column; gap:14px; }
+.back { font-size:13px; font-weight:600; color:var(--muted); }
+.title { margin:0; font-size:20px; font-weight:700; }
+.sub { margin:-8px 0 0; font-size:13px; color:var(--muted); }
+.label { margin:0; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.search { height:44px; border:1px solid var(--line); border-radius:22px; padding:0 16px; display:flex; align-items:center; color:var(--muted); font-size:16px; }
+ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+li { display:grid; grid-template-columns:36px minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 12px; min-height:52px; border-top:1px solid var(--line); }
+li:first-child { border-top:0; }
+li.on { background:var(--soft); box-shadow:inset 3px 0 0 var(--main); }
+.av { width:36px; height:36px; border-radius:999px; background:var(--soft); display:grid; place-items:center; font-size:12px; font-weight:700; color:var(--muted); }
+li b { display:block; font-size:14px; } li small { display:block; font-size:12px; color:var(--muted); }
+.tag { font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap; }
+.free { color:var(--pass); }
+.check { width:22px; height:22px; border-radius:999px; background:var(--main); color:var(--on-main); display:grid; place-items:center; font-size:13px; }
+.box { margin:0; padding:12px; border-radius:12px; background:var(--soft); font-size:13px; }
+.btns { display:flex; gap:8px; flex-wrap:wrap; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; white-space:nowrap; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.hint { margin:0; font-size:12px; color:var(--muted); }
+</style></head><body><div class="wrap">
+
+<div class="note">
+  <h2>Lo que pidió Diego</h2>
+  <p style="margin:0">Que en <b>Cambiar turno</b> también salgan las personas que tienen ese día libre y lo quieren trabajar.</p>
+  <p><b>Propuesta:</b> arriba de la lista sale un grupo nuevo, <b>"Libres el jueves 24 · pueden trabajarlo"</b>, con quienes no tienen turno a esa hora (de tu área primero). Si eliges a alguien de ahí, le pides que trabaje tu turno y tú quedas libre. No le debes un turno a cambio. Debajo sigue la lista de siempre para intercambiar por uno de sus turnos.</p>
+  <p>Igual que hoy: la persona acepta y luego el manager aprueba. Si con ese turno pasa de 40 h, se ve marcado.</p>
+</div>
+
+<div class="screens">
+  <div class="shot"><h3>1 · Cambiar turno: la lista</h3><p>Primero quienes están libres a esa hora; luego quienes tienen turnos para intercambiar.</p>
+    <div class="phone">
+      <span class="back">‹ Atrás</span>
+      <p class="title">Cambiar turno</p>
+      <p class="sub">Tu turno: jueves 24 · 5:00 – 11:00 p.m. · Mesero</p>
+      <span class="search">Buscar por nombre</span>
+      <p class="label">Libres el jueves 24 · pueden trabajarlo</p>
+      <ul>
+        <li><span class="av">AR</span><span><b>Ana Ruiz</b><small>Mesera · 28 h esa semana</small></span><span class="tag free">Libre</span></li>
+        <li><span class="av">LG</span><span><b>Lucía Gómez</b><small>Mesera · 36 h esa semana</small></span><span class="tag free">Libre</span></li>
+        <li><span class="av">BO</span><span><b>Ben Ortiz</b><small>Mesero · 42 h esa semana · Overtime</small></span><span class="tag free">Libre</span></li>
+      </ul>
+      <p class="label">O cambia por uno de sus turnos</p>
+      <ul>
+        <li><span class="av">NP</span><span><b>Nina Patel</b><small>Mesera</small></span><span class="tag">3 turnos ›</span></li>
+        <li><span class="av">JC</span><span><b>James Carter</b><small>Mesero</small></span><span class="tag">2 turnos ›</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="shot"><h3>2 · Elegiste a alguien libre</h3><p>Se marca y el botón dice lo que va a pasar.</p>
+    <div class="phone">
+      <span class="back">‹ Atrás</span>
+      <p class="title">Cambiar turno</p>
+      <p class="label">Libres el jueves 24 · pueden trabajarlo</p>
+      <ul>
+        <li class="on"><span class="av">AR</span><span><b>Ana Ruiz</b><small>Mesera · 28 h esa semana</small></span><span class="check">✓</span></li>
+        <li><span class="av">LG</span><span><b>Lucía Gómez</b><small>Mesera · 36 h esa semana</small></span><span class="tag free">Libre</span></li>
+      </ul>
+      <p class="box">Ana trabaja tu jueves 24 · 5:00 – 11:00 p.m. y tú quedas libre. No le debes un turno a cambio.</p>
+      <div class="btns"><span class="btn primary">Pedirle a Ana que lo trabaje</span><span class="btn">Cancelar</span></div>
+      <p class="hint">Ana acepta y luego tu manager lo aprueba. Hasta entonces el turno sigue siendo tuyo.</p>
+    </div>
+  </div>
+</div>
+</div></body></html>
