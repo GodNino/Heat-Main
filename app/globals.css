@@ -6436,3 +6436,40 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root .tr-keys { display:flex; flex-wrap:wrap; gap:14px; margin:0; font-size:12px; color:var(--c-muted); }
   :root:root:root:root:root:root:root:root:root:root .tr-keys kbd { display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border:1px solid var(--c-line-5); border-bottom-width:2px; border-radius:6px; background:var(--c-surface); font:600 11px "IBM Plex Sans", system-ui, sans-serif; color:var(--c-muted); }
 }
+
+/* Tutor round, one centred column (Gaby, Dec 2026): on a computer too, the round is one column like on
+   the phone, with no sections list or coach beside it. The coach opens from the speech-bubble button as
+   a panel on the right. While the round gets ready, a soft outline of the card shows where it will
+   appear. Replaces the three-column layout. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .tr-round-wrap { display:block; max-width:42rem; margin:0 auto; }
+:root:root:root:root:root:root:root:root:root:root .tr-top .tr-icon { display:grid; }
+:root:root:root:root:root:root:root:root:root:root .tr-wait { flex-direction:row; justify-content:flex-start; align-items:center; gap:10px; margin:14px 0 0; padding:14px 16px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); font-size:14px; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root .tr-wait p { flex:1; }
+:root:root:root:root:root:root:root:root:root:root .tr-skel { display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root .tr-skel i { display:block; height:36px; border-radius:999px; background:var(--c-line-5); opacity:.6; animation:tr-pulse 1.4s infinite ease-in-out; }
+:root:root:root:root:root:root:root:root:root:root .tr-skel i.q { width:70%; height:22px; border-radius:8px; margin-bottom:6px; }
+@keyframes tr-pulse { 50% { opacity:.3; } }
+@media (min-width:1024px) {
+  :root:root:root:root:root:root:root:root:root:root .tr-sheet-wrap { align-items:stretch; justify-content:flex-end; }
+  :root:root:root:root:root:root:root:root:root:root .tr-sheet { width:380px; max-width:380px; max-height:none; height:100dvh; border-radius:0; border-left:1px solid var(--c-line-5); }
+}
+
+/* Coach chat, livelier (Gaby, Dec 2026): a header with what is being practised and a Back arrow; your
+   messages in the main colour; the coach's lines with its face; in a role-play the scene as a small
+   grey line, the guest in a dark card like the round's guest question, and the coach's advice as a
+   green tip; suggested replies under the chat. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .tr-chat-head { display:flex; align-items:center; gap:10px; padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root .tr-chat-title { display:flex; flex-direction:column; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root .tr-chat-title b { font-size:16px; }
+:root:root:root:root:root:root:root:root:root:root .tr-chat-title small { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root .tutor-chat { gap:14px; }
+:root:root:root:root:root:root:root:root:root:root .tutor-bubble.user { background:var(--lime); color:var(--ink); border-bottom-right-radius:6px; }
+:root:root:root:root:root:root:root:root:root:root .tr-said { display:flex; flex-direction:column; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root .tr-coach-line { display:flex; align-items:flex-end; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root .tr-coach-line .tutor-bubble { max-width:calc(100% - 46px); margin:0; }
+:root:root:root:root:root:root:root:root:root:root .tr-scene { margin:0; text-align:center; font-size:12px; font-style:italic; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root .tr-guest-chat .tr-guest-says { font-size:16px; }
+:root:root:root:root:root:root:root:root:root:root .tutor-bubble.tr-tip { background:var(--c-pass-bg); border:1px solid var(--c-line-5); border-left:4px solid var(--c-pass); }
+:root:root:root:root:root:root:root:root:root:root .tr-tip-label { display:block; margin-bottom:4px; color:var(--c-pass); }
+:root:root:root:root:root:root:root:root:root:root .tr-replies { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root .tr-replies button { display:inline-flex; align-items:center; height:30px; padding:0 12px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-size:12px; font-weight:600; }

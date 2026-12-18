@@ -5,7 +5,7 @@
 // went is remembered (tutor_practice, migration 057): rounds start with what the person missed, and
 // TutorProgress shows it on My progress. None of it is a quiz score: the quiz is what counts.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, ChevronRight, Flame, GraduationCap, MessageCircle, Pin, Play, RotateCcw, Send, Smile, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Flame, GraduationCap, MessageCircle, Pin, Play, Send, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { MenuItem } from "@/lib/menu";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, type ContentType } from "@/lib/categories";
@@ -53,9 +53,37 @@ function usePractice(restaurantId: string, userId: string) {
 
 // The coach's line in a chat bubble: **bold** shows as bold (the tutor writes it, and the stars used to
 // show as they are). Nothing else is read as formatting.
+// The coach's **bold** shows as bold and *italics* (a scene in a role-play) as italics; a lone star left
+// over is dropped, so no stars ever show.
 function Rich({text}: {text: string}) {
-  const parts = text.split(/\*\*([^*\n]+)\*\*/g);
-  return <>{parts.map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>;
+  const parts = text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g);
+  return <>{parts.map((part, i) => part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong>
+    : part.startsWith("*") && part.endsWith("*") && part.length > 2 ? <em key={i}>{part.slice(1, -1)}</em>
+    : part.replace(/\*+/g, ""))}</>;
+}
+
+// A coach reply split into its parts: in a role-play the coach starts lines with Scene:, Guest: and
+// Tip: (Escena:, Cliente:, Consejo: in Spanish), and each part gets its own look.
+type Part = {kind: "coach" | "scene" | "guest" | "tip"; text: string};
+const label = (words: string) => new RegExp(`^(?:\\*\\*(?:${words})(?::\\*\\*|\\*\\*:)|(?:${words}):)\\s*`, "i");
+const LABELS: [Part["kind"], RegExp][] = [["scene", label("scene|escena")], ["guest", label("guest|cliente|huésped")], ["tip", label("tip|consejo")]];
+function partsOf(text: string): Part[] {
+  const parts: Part[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    const found = LABELS.find(([, re]) => re.test(line));
+    if (found) {
+      const said = line.replace(found[1], "");
+      const body = (found[0] === "scene" ? said.replace(/^[*(\s]+|[*)\s]+$/g, "") : found[0] === "guest" ? said.replace(/^[*"“\s]+|[*"”\s]+$/g, "") : said).trim();
+      if (body) parts.push({kind: found[0], text: body});
+      continue;
+    }
+    const last = parts.at(-1);
+    if (!line) { if (last?.kind === "coach") last.text += "\n"; continue; }
+    if (last?.kind === "coach") last.text = `${last.text.trimEnd()}${last.text.endsWith("\n") ? "\n\n" : " "}${line}`;
+    else parts.push({kind: "coach", text: line});
+  }
+  return parts.map(part => ({...part, text: part.text.trim()})).filter(part => part.text);
 }
 
 type Step = {kind: "card"; q: RoundQuestion; again?: boolean} | {kind: "guest"; g: GuestQuestion};
@@ -79,7 +107,9 @@ type Round = {
 // passing; the end of a round sends the person to the real quiz when a dish is ready.
 // Opened from a card ("Practice with the tutor"), it talks about that card straight away.
 export function Tutor({restaurantId, restaurantName, userId, items, card, progress, onQuiz}: {restaurantId: string; restaurantName: string; userId: string; items: MenuItem[]; card?: {name: string; onBack: () => void}; progress: ProgressRow[]; onQuiz: (item: MenuItem) => void}) {
-  const [turns, setTurns] = useState<TutorTurn[]>([]);
+  const [turns, setTurns] = useState<(TutorTurn & {label?: string})[]>([]);
+  // What the conversation is about, for its header: "Practise selling · Ceviches".
+  const [topic, setTopic] = useState<{title: string; sub?: string}>({title: "Coach"});
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -93,10 +123,11 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
   const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
   const tutorPlan = useTutorPlan(restaurantId, items, practice ?? [], progress);
 
-  async function ask(text: string) {
+  async function ask(text: string, label?: string, about?: {title: string; sub?: string}) {
     const content = text.trim().slice(0, MAX_CHARS);
     if (!content || busy || !supabase) return;
-    const next: TutorTurn[] = [...turns, {role: "user", content}];
+    if (!turns.length) setTopic(about ?? {title: "Coach"});
+    const next = [...turns, {role: "user" as const, content, label}];
     const undo = (message: string) => { setTurns(turns); setDraft(content); setError(message); };
     setTurns(next); setDraft(""); setBusy(true); setError("");
     try {
@@ -104,7 +135,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       const response = await fetch("/api/tutor", {
         method: "POST",
         headers: {"Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}`},
-        body: JSON.stringify({restaurantId, messages: next.slice(-MAX_TURNS), lang: currentLang()}),
+        body: JSON.stringify({restaurantId, messages: next.slice(-MAX_TURNS).map(({role, content}) => ({role, content})), lang: currentLang()}),
       }).catch(() => null);
       if (!response) return undo(FAILED);
       // Plain JSON means the tutor never started: not switched on, or the request was refused.
@@ -140,7 +171,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
   useEffect(() => {
     if (!card || started.current) return;
     started.current = true;
-    void ask(practiceCard(card.name));
+    void ask(practiceCard(card.name), undefined, {title: "Practise a card", sub: card.name});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const waiting = busy && turns.at(-1)?.role === "user";
@@ -216,30 +247,18 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       if (event.key === "Enter") { event.preventDefault(); next(); return; }
       if (event.key === "/") {
         event.preventDefault();
-        const box = document.querySelector<HTMLInputElement>(".tr-coach-col input");
-        if (box && box.offsetParent) box.focus(); else setSheet(true);
+        setSheet(true);
+        window.setTimeout(() => document.querySelector<HTMLInputElement>(".tr-sheet input")?.focus(), 50);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const coach = <CoachChat hint={round ? "Ask the coach" : undefined} turns={turns} waiting={waiting} busy={busy} draft={draft} setDraft={setDraft} send={send} off={off} endRef={end} />;
+  const coach = <CoachChat hint={round ? "Ask the coach" : undefined} onReply={(text, label) => void ask(text, label)} onDone={() => {setTurns([]); setError("");}} turns={turns} waiting={waiting} busy={busy} draft={draft} setDraft={setDraft} send={send} off={off} endRef={end} />;
 
-  // On a computer the round sits between the sections and the coach, both always open (step 3).
+  // One centred column, on a phone and a computer; the coach opens over it (a sheet, or a panel on the right).
   if (round) return <section className="tr-round-wrap">
-    <aside className="tr-side" aria-label="Sections">
-      <p className="tutor-ask-label">Sections</p>
-      <div className="panel tutor-topics">
-        {tutorPlan.libraries.flatMap(type => tutorPlan.sectionsOf(type)).map(section => <button key={section.name} type="button" className="tutor-topic" disabled={round.status === "loading"} onClick={() => void startRound(tutorPlan.sectionRound(section.name))}>
-          <span className="tutor-topic-body">
-            <span className="tutor-topic-line"><span className="font-semibold" data-no-translate>{section.name}</span><span className="muted text-xs">{`${section.done} of ${section.total}`}</span></span>
-            <span className="tutor-bar" aria-hidden="true"><span className={section.done === section.total ? "full" : ""} style={{width: `${Math.round(100 * section.done / section.total)}%`}} /></span>
-          </span>
-        </button>)}
-      </div>
-      {practice && streakDays(practice) > 0 && <span className="tr-streak"><Flame size={14} aria-hidden="true" />{`${streakDays(practice)} ${streakDays(practice) === 1 ? "day" : "days"}`}</span>}
-    </aside>
     <div className="tr-round">
     <RoundView round={round} byId={byId} progress={progress} error={error}
       onAnswer={answer} onNext={next} onClose={() => { setRound(null); setSheet(false); }}
@@ -248,10 +267,6 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       onNew={() => tutorPlan.plan.ids.length ? void startRound(tutorPlan.plan.ids) : setRound(null)} />
     {round.status === "ready" && <p className="tr-keys" aria-hidden="true"><span><kbd>1</kbd>–<kbd>4</kbd> answer</span><span><kbd>Enter</kbd> next</span><span><kbd>/</kbd> ask the coach</span></p>}
     </div>
-    <aside className="tr-coach-col" aria-label="Coach">
-      <div className="tr-sheet-head"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><b>Coach</b></div>
-      {coach}
-    </aside>
     {sheet && <div className="tr-sheet-wrap" onClick={() => setSheet(false)}>
       <div className="tr-sheet" role="dialog" aria-modal="true" aria-label="Ask the coach" onClick={e => e.stopPropagation()}>
         <div className="tr-sheet-head"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><b>Coach</b><button type="button" className="tr-icon" aria-label="Close" onClick={() => setSheet(false)}><X size={16} /></button></div>
@@ -262,16 +277,19 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
 
   return <section className="tutor mx-auto max-w-2xl">
     {card && <button type="button" className="btn secondary mb-4" onClick={card.onBack}><ArrowLeft size={16} /><span data-no-translate>{card.name}</span></button>}
-    <ScreenHeader
+    {turns.length > 0 ? <div className="tr-chat-head">
+      <button type="button" className="tr-icon" aria-label="Back to the Tutor" disabled={busy} onClick={() => {setTurns([]); setError("");}}><ArrowLeft size={16} /></button>
+      <span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span>
+      <span className="tr-chat-title"><b>{topic.title}</b>{topic.sub && <small data-no-translate>{topic.sub}</small>}</span>
+    </div> : <ScreenHeader
       eyebrow={restaurantName}
       title="Tutor"
       info="Practise in 2 minutes: the coach asks, you tap, and it remembers what you missed. Practice never counts as passing: the quiz does. Allergens: it only repeats what the cards say; when in doubt, ask the chef or a manager."
-      action={turns.length > 0 ? <button type="button" className="btn secondary shrink-0" disabled={busy} onClick={() => {setTurns([]); setError("");}}><RotateCcw size={15} />New conversation</button>
-        : practice && streakDays(practice) > 0 ? <span className="tr-streak"><Flame size={14} aria-hidden="true" />{`${streakDays(practice)} ${streakDays(practice) === 1 ? "day" : "days"}`}</span> : null}
-    />
+      action={practice && streakDays(practice) > 0 ? <span className="tr-streak"><Flame size={14} aria-hidden="true" />{`${streakDays(practice)} ${streakDays(practice) === 1 ? "day" : "days"}`}</span> : null}
+    />}
     {off && <p className="panel mt-4 p-4 text-sm">The tutor isn’t switched on yet. The app’s owner needs to add the tutor’s key (ANTHROPIC_API_KEY) in Vercel.</p>}
     <Notice text={error} error />
-    {!turns.length && !off && <TutorHome tutorPlan={tutorPlan} busy={busy} onRound={ids => void startRound(ids)} onAsk={text => void ask(text)} />}
+    {!turns.length && !off && <TutorHome tutorPlan={tutorPlan} busy={busy} onRound={ids => void startRound(ids)} onAsk={(text, label, about) => void ask(text, label, about)} />}
     {turns.length > 0 && coach}
     {!turns.length && !off && <form className="tutor-input mt-4" onSubmit={send}>
       <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder="Ask the coach anything" onChange={e => setDraft(e.target.value)} />
@@ -281,16 +299,29 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
 }
 
 // The conversation with the coach: on the Tutor screen, and over a round when 💬 is tapped.
-function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef, hint = "Type your answer or question"}: {hint?: string; turns: TutorTurn[]; waiting: boolean; busy: boolean; draft: string; setDraft: (v: string) => void; send: (e: FormEvent) => void; off: boolean; endRef: React.RefObject<HTMLDivElement | null>}) {
+function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef, hint, onReply, onDone}: {hint?: string; turns: (TutorTurn & {label?: string})[]; waiting: boolean; busy: boolean; draft: string; setDraft: (v: string) => void; send: (e: FormEvent) => void; off: boolean; endRef: React.RefObject<HTMLDivElement | null>; onReply: (text: string, label: string) => void; onDone: () => void}) {
+  const last = turns.at(-1)?.role === "assistant" ? partsOf(turns.at(-1)!.content) : [];
+  const coached = last.some(part => part.kind === "tip");
+  const guestWaits = !coached && last.some(part => part.kind === "guest");
+  const say = (en: string, sp: string) => es() ? sp : en;
   return <div className="tr-chat">
     {turns.length > 0 ? <div className="tutor-chat" aria-live="polite" data-no-translate>
-      {turns.map((t, i) => <p key={i} className={`tutor-bubble ${t.role}`}>{t.role === "assistant" ? <Rich text={t.content} /> : t.content}</p>)}
-      {waiting && <p className="tutor-bubble assistant tr-typing" role="status" aria-label="The coach is writing"><i /><i /><i /></p>}
+      {turns.map((t, i) => t.role === "user" ? <p key={i} className="tutor-bubble user">{t.label ?? t.content}</p>
+        : <div key={i} className="tr-said">{partsOf(t.content).map((part, k) => part.kind === "scene" ? <p key={k} className="tr-scene"><Rich text={part.text} /></p>
+          : part.kind === "guest" ? <div key={k} className="tr-guest tr-guest-chat"><div className="tr-guest-head"><span className="tr-guest-face" aria-hidden="true"><Smile size={16} /></span><b>{say("Guest", "Cliente")}</b></div><p className="tr-guest-says">{`“${part.text}”`}</p></div>
+          : <div key={k} className="tr-coach-line"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><p className={`tutor-bubble assistant${part.kind === "tip" ? " tr-tip" : ""}`}>{part.kind === "tip" && <b className="tr-tip-label">{say("Coach’s tip", "Consejo del coach")}</b>}<Rich text={part.text} /></p></div>)}</div>)}
+      {waiting && <div className="tr-coach-line"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><p className="tutor-bubble assistant tr-typing" role="status" aria-label="The coach is writing"><i /><i /><i /></p></div>}
       <div ref={endRef} />
     </div> : <p className="muted text-sm">Ask anything about the menu, the restaurant or how to say it to a guest.</p>}
+    {!busy && (guestWaits || coached) && <div className="tr-replies" role="group" aria-label="Suggested replies">
+      {guestWaits && <button type="button" onClick={() => onReply(say("Give me a hint: what should I say to this guest?", "Dame una pista: ¿qué le digo a este cliente?"), say("Give me a hint", "Dame una pista"))}>Give me a hint</button>}
+      {coached && <button type="button" onClick={() => onReply(say("Let's go again with a harder guest.", "Otra vez, con un cliente más difícil."), say("Again, harder guest", "Otra vez, más difícil"))}>Again, harder guest</button>}
+      {coached && <button type="button" onClick={() => onReply(say("Let's practise selling another section.", "Practiquemos vender otra sección."), say("Another section", "Otra sección"))}>Another section</button>}
+      {coached && <button type="button" onClick={onDone}>I’m done</button>}
+    </div>}
     {turns.length >= MAX_TURNS && <p className="muted text-xs">Long conversation: the tutor now only remembers the most recent messages. Start a new one for a new topic.</p>}
     {!off && <form className="tutor-input" onSubmit={send}>
-      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder={hint} onChange={e => setDraft(e.target.value)} />
+      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder={hint ?? (guestWaits ? "Answer the guest" : "Type your answer or question")} onChange={e => setDraft(e.target.value)} />
       <button type="submit" className="tutor-send" disabled={busy || !draft.trim()} aria-label="Send"><Send size={18} /></button>
     </form>}
   </div>;
@@ -309,7 +340,8 @@ function RoundView({round, byId, progress, error, onAnswer, onNext, onClose, onC
     {round.status === "ready" && <button type="button" className="tr-icon" onClick={onCoach} aria-label="Ask the coach"><MessageCircle size={16} /></button>}
   </div>;
 
-  if (round.status === "loading") return <>{top}<div className="tr-wait" role="status"><span className="tr-coach-face big" aria-hidden="true"><GraduationCap size={22} /></span><p>Your coach is getting your round ready…</p><span className="tr-typing" aria-hidden="true"><i /><i /><i /></span></div></>;
+  if (round.status === "loading") return <>{top}<div className="tr-wait" role="status"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><p>Your coach is getting your round ready…</p><span className="tr-typing" aria-hidden="true"><i /><i /><i /></span></div>
+    <div className="tr-skel" aria-hidden="true"><i className="q" /><i /><i /><i /><i /></div></>;
 
   if (round.status === "done") {
     const firsts = round.steps.filter(s => s.kind === "guest" || !s.again);
@@ -413,7 +445,7 @@ function useTutorPlan(restaurantId: string, items: MenuItem[], practice: Practic
 }
 type TutorPlan = ReturnType<typeof useTutorPlan>;
 
-function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; busy: boolean; onRound: (ids: string[]) => void; onAsk: (text: string) => void}) {
+function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; busy: boolean; onRound: (ids: string[]) => void; onAsk: (text: string, label?: string, about?: {title: string; sub?: string}) => void}) {
   const {labelFor} = useTaxonomy();
   const {libraries, sectionsOf, plan, includesAssigned} = tutorPlan;
   const [picked, setPicked] = useState<ContentType | null>(null);
@@ -454,10 +486,10 @@ function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; bus
     <section className="tutor-step" aria-label="Talk with the coach">
       <p className="tutor-ask-label">Talk with the coach</p>
       <div className="category-tabs" role="group" aria-label="Talk with the coach">
-        <button type="button" disabled={busy || !sections.length} onClick={() => onAsk(topicPrompt("guest", plan.theme ?? sections[0]?.name ?? ""))}>Practise selling</button>
-        <button type="button" disabled={busy} onClick={() => onAsk(allergenPrompt("ask", labelFor(library).name))}>Allergens</button>
-        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "story"))}>Our story</button>
-        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "standards"))}>Standards</button>
+        <button type="button" disabled={busy || !sections.length} onClick={() => { const name = plan.theme ?? sections[0]?.name ?? ""; onAsk(topicPrompt("guest", name), es() ? `Practicar vender: ${name}` : `Practise selling the ${name}`, {title: "Practise selling", sub: name}); }}>Practise selling</button>
+        <button type="button" disabled={busy} onClick={() => onAsk(allergenPrompt("ask", labelFor(library).name), es() ? "Alérgenos" : "Allergens", {title: "Allergens", sub: labelFor(library).name})}>Allergens</button>
+        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "story"), es() ? "Nuestra historia" : "Our story", {title: "Our story"})}>Our story</button>
+        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "standards"), es() ? "Estándares" : "Standards", {title: "Standards"})}>Standards</button>
       </div>
     </section>
   </div>;
