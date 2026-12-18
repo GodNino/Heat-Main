@@ -1749,6 +1749,9 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^How we do things · (\d+) procedures$/, m => `Cómo hacemos las cosas · ${m[1]} procedimientos`],
   [/^(\d+) words? · (\d+) guides?$/, m => `${m[1]} ${m[1] === "1" ? "palabra" : "palabras"} · ${m[2]} ${m[2] === "1" ? "guía" : "guías"}`],
   [/^(Standard|Our story) · assigned to you$/, m => `${m[1] === "Standard" ? "Estándar" : "Nuestra historia"} · asignado a ti`],
+  // Our story cards (app/story.tsx).
+  [/^(?:(New|To read) · )?(\d+) min read$/, m => `${m[1] === "New" ? "Nueva · " : m[1] ? "Para leer · " : ""}${m[2]} min de lectura`],
+  [/^(.+) · (\d+) min read$/, m => `${translateCore(m[1]) ?? m[1]} · ${m[2]} min de lectura`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.
