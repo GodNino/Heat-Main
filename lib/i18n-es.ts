@@ -1071,7 +1071,15 @@ const PHRASES: Record<string, string> = {
   "Allergen training": "Training de alérgenos", "Dining room": "Salón", "Bring your allergen card.": "Traigan su carta de alérgenos.",
   "Training saved. Publish to tell the team.": "Training guardado. Publica para avisarle al equipo.",
   "Training added. Publish to tell the team.": "Training agregado. Publica para avisarle al equipo.",
-  "Training deleted.": "Training borrado.", "Team trainings need database update 090.": "El training del equipo necesita la actualización 090 de la base de datos.",
+  "Training deleted.": "Training borrado.",
+  "Blocked days": "Días bloqueados", "Block days": "Bloquear días", "Block": "Bloquear", "Blocking…": "Bloqueando…", "Blocked:": "Bloqueado:",
+  "Talk to your manager.": "Habla con tu manager.", "e.g. Christmas": "ej. Navidad", "Give it a name, like Christmas.": "Ponle un nombre, como Navidad.",
+  "The team won't be able to ask for these days off.": "El equipo no podrá pedir libres esos días.",
+  "No blocked days. Block the days the team can't ask off, like holidays.": "No hay días bloqueados. Bloquea los días que el equipo no puede pedir, como los feriados.",
+  "Days blocked. The team can't ask for them off.": "Días bloqueados. El equipo no los puede pedir libres.",
+  "Unblocked. The team can ask for these days again.": "Desbloqueados. El equipo puede volver a pedir esos días.",
+  "You can block up to 91 days at a time.": "Puedes bloquear hasta 91 días a la vez.",
+  "Some of these days are blocked. Pick other days or talk to your manager.": "Algunos de esos días están bloqueados. Elige otros días o habla con tu manager.", "Team trainings need database update 090.": "El training del equipo necesita la actualización 090 de la base de datos.",
 };
 
 // Allergens and dietary words: managers type these, and they're the same words in any kitchen,
@@ -1717,6 +1725,9 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(.+) released a shift$/, m => `${m[1]} liberó un turno`],
   [/^Can't work (.+)$/, m => `No puedo ${m[1]}`],
   [/^Change (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/, m => `Cambiar ${translateCore(m[1]) ?? m[1]}`],
+  [/^Blocked days · (\d+)$/, m => `Días bloqueados · ${m[1]}`],
+  [/^Falls on blocked days: (.+)$/, m => `Cae en días bloqueados: ${m[1]}`],
+  [/^Blocked days: (.+)\. Pick other days or talk to your manager\.$/, m => `Días bloqueados: ${m[1]}. Elige otros días o habla con tu manager.`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.
