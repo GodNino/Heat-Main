@@ -5,7 +5,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, GraduationCap, Hand, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { DayRangeCalendar, daysBetween } from "./day-range-calendar";
+import { blocksIn, DayRangeCalendar, daysBetween, type DayBlock } from "./day-range-calendar";
 import {
   KIND_LABEL, KIND_LETTER, positionColor, positionRank, ON_CALL_READY, countedHours, onCallText, type OnCallStatus, PALETTE, POSITIONS, SHIFT_KINDS, SHIFT_TYPES_READY, SUGGESTED_COLORS, WARNING_TEXT, WEEKDAYS, addDays, allWarnings, atTime, clock, colorFor, copiedWeek, newCopies, dayBlocks, dayKey,
   dayTotals, defaultShift, formatHours, hoursByPerson, initials, isLive, movedShift, positionAfterDrop, kindOf, readSettings, shiftHours, shiftLabel, shiftTimes, shortTime, stepClock, weekDays, weekStart,
@@ -1667,6 +1667,8 @@ function TimeOffRequests({restaurantId, userId, setMessage, manager = false, ask
   // Picked on a calendar (mockup docs/mockups/horario-mejoras.html): the first day, then the last (blank for one day).
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const blocks = useTimeOffBlocks(restaurantId);
+  const clash = from ? blocksIn(blocks.list, from, to || from) : [];
   const load = useCallback(async () => {
     const {data, error} = await supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).gte("ends_on", today).order("starts_on");
     if (error) setError(error.message); else setRequests(data as TimeOff[]);
@@ -1679,10 +1681,15 @@ function TimeOffRequests({restaurantId, userId, setMessage, manager = false, ask
     if (!from) return setError("Pick the first day on the calendar.");
     const starts = from, ends = to || from;
     if (daysBetween(starts, ends) > 60) return setError("Time off can be up to 60 days at a time.");
+    if (clash.length) return;
     setBusy(true); setError("");
     const {data: saved, error} = await supabase!.from("time_off_requests").insert({restaurant_id: restaurantId, starts_on: starts, ends_on: ends, note: String(data.get("note") ?? "").trim()}).select("id").single();
     setBusy(false);
-    if (error) return setError(error.message.includes("check constraint") ? "Time off can be up to 60 days at a time." : error.message);
+    if (error) {
+      // Blocked a moment ago, after this screen loaded: the database refuses it (091).
+      if (error.message.includes("row-level security")) { await blocks.reload(); return setError("Some of these days are blocked. Pick other days or talk to your manager."); }
+      return setError(error.message.includes("check constraint") ? "Time off can be up to 60 days at a time." : error.message);
+    }
     notify("time_off_requested", saved.id as string);
     setMessage(manager ? "Request sent. Another manager or the owner will approve it here." : "Request sent. Your manager will approve it here.");
     form.reset(); setFrom(""); setTo(""); onClose?.(); await load();
@@ -1692,10 +1699,11 @@ function TimeOffRequests({restaurantId, userId, setMessage, manager = false, ask
     if (error) setError(error.message); else await load();
   }
   const formBody = <>
-    <DayRangeCalendar from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setError(""); }} />
+    <DayRangeCalendar from={from} to={to} blocked={blocks.list} onChange={(f, t) => { setFrom(f); setTo(t); setError(""); }} />
+    {clash.map(b => <p key={b.id} role="alert" className="notice bad">{`Blocked days: ${b.name}. Pick other days or talk to your manager.`}</p>)}
     <Field label="Reason (optional)"><input id="off-note" name="note" maxLength={300} placeholder="e.g. Family wedding" /></Field>
     {error && <p role="alert" className="notice bad">{error}</p>}
-    <button className="btn sched-wide" disabled={busy || !from}>{busy ? "Sending…" : "Send request"}</button>
+    <button className="btn sched-wide" disabled={busy || !from || clash.length > 0}>{busy ? "Sending…" : "Send request"}</button>
   </>;
   const list = requests && requests.length > 0 && <>
     <span className="section-chip">{manager ? "Your requests" : "My requests"}</span>
@@ -1732,12 +1740,87 @@ function TimeOffRequests({restaurantId, userId, setMessage, manager = false, ask
   </div>;
 }
 
+// Days the team can't ask off (091). Empty, quietly, until the database has the table.
+function useTimeOffBlocks(restaurantId: string) {
+  const [list, setList] = useState<DayBlock[]>([]);
+  const [ready, setReady] = useState(false);
+  const today = dayKey(new Date());
+  const reload = useCallback(async () => {
+    const {data, error} = await supabase!.from("time_off_blocks").select("id,name,starts_on,ends_on").eq("restaurant_id", restaurantId).gte("ends_on", today).order("starts_on");
+    setList(error ? [] : data as DayBlock[]); setReady(!error);
+  }, [restaurantId, today]);
+  useEffect(() => {void reload();}, [reload]);
+  return {list, ready, reload};
+}
+
+// The manager's blocked days: a list with Remove, and a sheet to block a range with a name.
+function TimeOffBlocks({restaurantId, setMessage, blocks}: {restaurantId: string; setMessage: (text: string) => void; blocks: ReturnType<typeof useTimeOffBlocks>}) {
+  const [adding, setAdding] = useState(false);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const close = () => { setAdding(false); setFrom(""); setTo(""); setName(""); setError(""); };
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!from) return setError("Pick the first day on the calendar.");
+    if (!name.trim()) return setError("Give it a name, like Christmas.");
+    const ends = to || from;
+    if (daysBetween(from, ends) > 91) return setError("You can block up to 91 days at a time.");
+    setBusy(true); setError("");
+    const {error} = await supabase!.from("time_off_blocks").insert({restaurant_id: restaurantId, name: name.trim(), starts_on: from, ends_on: ends});
+    setBusy(false);
+    if (error) return setError(error.message);
+    setMessage("Days blocked. The team can't ask for them off.");
+    close(); await blocks.reload();
+  }
+  async function remove(id: string) {
+    setError("");
+    const {error} = await supabase!.from("time_off_blocks").delete().eq("id", id);
+    if (error) return setError(error.message);
+    setMessage("Unblocked. The team can ask for these days again.");
+    await blocks.reload();
+  }
+  if (!blocks.ready) return null;
+  const days = (b: DayBlock) => daysBetween(b.starts_on, b.ends_on) === 1 ? "1 day" : `${daysBetween(b.starts_on, b.ends_on)} days`;
+  return <>
+    <div className="sched-reqhead">
+      <span className="section-chip">{blocks.list.length ? `Blocked days · ${blocks.list.length}` : "Blocked days"}</span>
+      <button type="button" className="btn secondary" onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" />Block days</button>
+    </div>
+    {error && !adding && <p role="alert" className="notice bad">{error}</p>}
+    {blocks.list.length ? <ul className="sched-change-list">{blocks.list.map(b => <li key={b.id} className="panel sched-change-card">
+      <DateTile iso={`${b.starts_on}T12:00:00`} month />
+      <span className="sched-change-body">
+        <b className="sched-change-title" data-no-translate>{b.name}</b>
+        <span className="sched-change-when">{`${b.starts_on === b.ends_on ? dateLabel(b.starts_on) : `${dateLabel(b.starts_on)} – ${dateLabel(b.ends_on)}`} · ${days(b)}`}</span>
+        <span className="sched-change-acts"><button type="button" className="btn secondary" onClick={() => void remove(b.id)}>Remove</button></span>
+      </span>
+    </li>)}</ul> : <p className="panel sched-empty muted">No blocked days. Block the days the team can't ask off, like holidays.</p>}
+    {adding && <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="block-title">
+      <form className="panel sched-form sched-offform" onSubmit={add}>
+        <div className="flex items-center">
+          <h2 id="block-title" className="text-lg font-semibold">Block days</h2>
+          <button type="button" className="ml-auto muted" aria-label="Close" onClick={close}><X size={18} /></button>
+        </div>
+        <p className="muted text-sm">The team won't be able to ask for these days off.</p>
+        <DayRangeCalendar from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setError(""); }} />
+        <Field label="Name"><input id="block-name" value={name} maxLength={60} placeholder="e.g. Christmas" onChange={e => setName(e.target.value)} /></Field>
+        {error && <p role="alert" className="notice bad">{error}</p>}
+        <button className="btn sched-wide" disabled={busy || !from || !name.trim()}>{busy ? "Blocking…" : "Block"}</button>
+      </form>
+    </div>}
+  </>;
+}
+
 function TimeOffDecisions({restaurantId, userId, setMessage, access, settings, onAsk}: {restaurantId: string; userId: string; setMessage: (text: string) => void; access: ScheduleAccess; settings: ScheduleSettings; onAsk: () => void}) {
   const [requests, setRequests] = useState<TimeOff[] | null>(null);
   const [stale, setStale] = useState<TimeOff[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [roles, setRoles] = useState<Map<string, string>>(new Map());
   const [error, setError] = useState("");
+  const blocks = useTimeOffBlocks(restaurantId);
   const today = dayKey(new Date());
   const load = useCallback(async () => {
     const [list, past, team] = await Promise.all([
@@ -1776,6 +1859,7 @@ function TimeOffDecisions({restaurantId, userId, setMessage, access, settings, o
       <b className="sched-change-title">{names.get(r.user_id) ?? "Team member"}</b>
       <span className="sched-change-when">{`${r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`} · ${days(r)}`}</span>
       {r.note && <span className="sched-change-note">{`“${r.note}”`}</span>}
+      {actions === "decide" && blocksIn(blocks.list, r.starts_on, r.ends_on).map(b => <span key={b.id} className="sched-blockwarn">{`Falls on blocked days: ${b.name}`}</span>)}
       {!actions && <span className="sched-change-tags"><span className="sched-status ok"><Check size={12} aria-hidden="true" />Approved</span></span>}
       {actions === "decide" && <span className="sched-change-acts">
         <button type="button" className="btn" onClick={() => void decide(r.id, true)}>Approve</button>
@@ -1794,6 +1878,7 @@ function TimeOffDecisions({restaurantId, userId, setMessage, access, settings, o
       <button type="button" className="btn secondary" onClick={onAsk}><Plus size={14} aria-hidden="true" />Ask for days</button>
     </div>
     {waiting.length ? <ul className="sched-change-list">{waiting.map(r => row(r, "decide"))}</ul> : <p className="panel sched-empty muted">No requests waiting.</p>}
+    <TimeOffBlocks restaurantId={restaurantId} setMessage={setMessage} blocks={blocks} />
     <span className="section-chip">Coming up</span>
     {approved.length ? <ul className="sched-change-list">{approved.map(r => row(r, null))}</ul> : <p className="panel sched-empty muted">No approved time off coming up.</p>}
     {unanswered.length > 0 && <>

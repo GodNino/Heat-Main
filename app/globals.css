@@ -5931,3 +5931,14 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .drc .evw-day.drc-mid:hover:not(:disabled) { background:color-mix(in srgb, var(--c-heat) 14%, transparent); }
 :root:root:root:root:root:root:root:root:root .evw-head b { display:inline-block; text-transform:none; }
 :root:root:root:root:root:root:root:root:root .evw-head b::first-letter { text-transform:uppercase; }
+
+/* Blocked days (091, mockup docs/mockups/dias-bloqueados.html): on the time off calendar a blocked day is
+   grey, striped and struck through, and can't be tapped; the month's blocks are named under it. A waiting
+   request that falls on one carries a red line. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .drc .evw-day.drc-blk { color:var(--c-muted); text-decoration:line-through; cursor:not-allowed; opacity:1;
+  background:repeating-linear-gradient(135deg, var(--c-bg) 0 5px, var(--c-surface) 5px 10px); box-shadow:inset 0 0 0 1px var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .drc .evw-day.drc-blk:hover { background:repeating-linear-gradient(135deg, var(--c-bg) 0 5px, var(--c-surface) 5px 10px); }
+:root:root:root:root:root:root:root:root:root .drc-blocknote { display:flex; align-items:flex-start; gap:6px; margin:0; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .drc-blocknote svg { flex:none; margin-top:2px; }
+:root:root:root:root:root:root:root:root:root .drc-blocknote b { color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root .sched-blockwarn { color:var(--c-fail); font-size:13px; font-weight:600; }
