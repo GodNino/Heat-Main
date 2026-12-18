@@ -715,6 +715,10 @@ const PHRASES: Record<string, string> = {
   "No approved time off coming up.": "No hay días libres aprobados próximamente.", "Approve": "Aprobar", "Deny": "Rechazar",
   "Time off approved.": "Día libre aprobado.", "Time off not approved.": "Día libre rechazado.", "Team member": "Miembro del equipo",
   "Released": "Liberado", "Offered": "Ofrecido", "Swap": "Cambio", "No": "No", "Requests": "Solicitudes", "Cancelled": "Cancelado", "Release": "Liberar",
+  // Cover and swap: search by name, and the teammate's week (app/schedule.tsx ChangeSheet)
+  "Who do you want to swap with?": "¿Con quién quieres cambiar?", "Day off": "Libre", "Search by name": "Buscar por nombre",
+  "Nobody by that name. Check the spelling, or clear the search.": "Nadie con ese nombre. Revisa cómo lo escribiste o borra la búsqueda.",
+  "Overtime: your manager sees it before approving.": "Overtime: tu manager lo ve antes de aprobar.", "Who to swap with": "Con quién cambiar",
   "Other area": "Otra área", "Working then": "Trabaja a esa hora", "Waiting for someone in the same area": "Esperando a alguien del mismo puesto",
   "Waiting for their answer": "Esperando su respuesta", "Waiting for the manager": "Esperando al manager", "They said no": "Dijo que no",
   "I'll cover it": "Yo lo cubro", "Done. Your manager approves it next.": "Listo. Ahora lo aprueba tu manager.", "You said no.": "Dijiste que no.",
@@ -1867,6 +1871,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Review these · (\d+)$/, m => `Repasa estas · ${m[1]}`],
   [/^Review this · (\d+)$/, m => `Repasa esta · ${m[1]}`],
   [/^(\d+) of (\d+) · (\d+)%$/, m => `${m[1]} de ${m[2]} · ${m[3]}%`],
+  [/^(.+)'s week$/, m => `Semana de ${m[1]}`],
+  [/^(\d+) shifts?$/, m => `${m[1]} ${m[1] === "1" ? "turno" : "turnos"}`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.
