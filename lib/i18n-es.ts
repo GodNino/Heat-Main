@@ -1079,7 +1079,18 @@ const PHRASES: Record<string, string> = {
   "Days blocked. The team can't ask for them off.": "Días bloqueados. El equipo no los puede pedir libres.",
   "Unblocked. The team can ask for these days again.": "Desbloqueados. El equipo puede volver a pedir esos días.",
   "You can block up to 91 days at a time.": "Puedes bloquear hasta 91 días a la vez.",
-  "Some of these days are blocked. Pick other days or talk to your manager.": "Algunos de esos días están bloqueados. Elige otros días o habla con tu manager.", "Team trainings need database update 090.": "El training del equipo necesita la actualización 090 de la base de datos.",
+  "Some of these days are blocked. Pick other days or talk to your manager.": "Algunos de esos días están bloqueados. Elige otros días o habla con tu manager.",
+  "Important notice": "Aviso importante", "Got it": "Entendido", "New notice": "Nuevo aviso", "Edit notice": "Editar aviso",
+  "Post notice": "Publicar aviso", "Message": "Mensaje", "e.g. Christmas party": "ej. Fiesta de Navidad",
+  "e.g. Everyone's invited. Bring your family.": "ej. Están todos invitados. Traigan a su familia.",
+  "Does it have a date? (optional)": "¿Tiene fecha? (opcional)", "It comes off by itself after that day.": "Se quita solo después de ese día.",
+  "Without a date, it comes off by itself after 7 days.": "Sin fecha, se quita solo a los 7 días.",
+  "Also tell everyone's phone": "Avisar también al teléfono de todos", "Tell everyone's phone again": "Volver a avisar al teléfono de todos",
+  "Tell the whole team something important.": "Dile algo importante a todo el equipo.", "Give the notice a title.": "Ponle un título al aviso.",
+  "Pick the day too, or clear the time.": "Elige también el día, o borra la hora.", "That day has already passed. Pick a day from today on.": "Ese día ya pasó. Elige un día desde hoy.",
+  "There are already 3 notices up. Remove one first.": "Ya hay 3 avisos publicados. Quita uno primero.",
+  "Notice posted. It's on everyone's dashboard.": "Aviso publicado. Ya está en el dashboard de todos.", "Notice saved.": "Aviso guardado.", "Notice removed.": "Aviso quitado.",
+  "Couldn't save that. Check your connection and try again.": "No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.", "Team trainings need database update 090.": "El training del equipo necesita la actualización 090 de la base de datos.",
 };
 
 // Allergens and dietary words: managers type these, and they're the same words in any kitchen,
@@ -1728,6 +1739,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Blocked days · (\d+)$/, m => `Días bloqueados · ${m[1]}`],
   [/^Falls on blocked days: (.+)$/, m => `Cae en días bloqueados: ${m[1]}`],
   [/^Blocked days: (.+)\. Pick other days or talk to your manager\.$/, m => `Días bloqueados: ${m[1]}. Elige otros días o habla con tu manager.`],
+  [/^Seen by (\d+) of (\d+)$/, m => `Visto por ${m[1]} de ${m[2]}`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.

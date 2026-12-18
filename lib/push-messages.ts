@@ -1,7 +1,7 @@
 // What each phone notification says, in the language the person chose (migration 039 keeps it per
 // device). Short enough for a lock screen: a title and one line.
 export const PUSH_EVENTS = ["preshift_posted", "study_assigned", "urgent_report", "retake_requested", "schedule_published", "time_off_requested", "time_off_decided",
-  "shift_released", "shift_offered", "shift_change_pending", "shift_change_declined", "shift_change_decided", "sections_posted", "sidework_posted", "chat_message", "schedule_side_changed", "study_reminder"] as const;
+  "shift_released", "shift_offered", "shift_change_pending", "shift_change_declined", "shift_change_decided", "sections_posted", "sidework_posted", "chat_message", "schedule_side_changed", "study_reminder", "team_notice"] as const;
 export type PushEvent = typeof PUSH_EVENTS[number];
 
 const MESSAGES: Record<PushEvent, Record<"en" | "es", (place: string) => {title: string; body: string}>> = {
@@ -64,6 +64,11 @@ const MESSAGES: Record<PushEvent, Record<"en" | "es", (place: string) => {title:
   chat_message: {
     en: place => ({title: "New message", body: `You have a new message or notice from your team at ${place}. Open HEAT to read it.`}),
     es: place => ({title: "Mensaje nuevo", body: `Tienes un mensaje o aviso nuevo de tu equipo en ${place}. Abre HEAT para leerlo.`}),
+  },
+  // An important notice on everyone's dashboard (092).
+  team_notice: {
+    en: place => ({title: "Important notice", body: `Your team at ${place} posted an important notice. Open HEAT to read it.`}),
+    es: place => ({title: "Aviso importante", body: `Tu equipo en ${place} publicó un aviso importante. Abre HEAT para leerlo.`}),
   },
   // The manager tapped Remind on an overdue dish (Dec 2026). Who may send it is the same as study_assigned.
   study_reminder: {

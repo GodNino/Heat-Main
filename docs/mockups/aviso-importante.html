@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aviso importante</title>
+<meta name="claude:search" content="A mockup of a restaurant team app where a manager posts an important announcement (for example the Christmas party date and time) that appears at the top of every team member's dashboard, shown as phone screens: the employee card, the manager composer and the manager card with who has seen it.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego: an important announcement on everyone's dashboard. Not the app. Tokens from DESIGN_RULES. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; --soft:#EEF2FB; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button, input { font:inherit; color:inherit; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ol { margin:0; padding-left:18px; } .note li { margin:0 0 6px; } .note p { margin:8px 0 0; }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); justify-content:center; } }
+@media (min-width:1200px) { .screens { grid-template-columns:repeat(3, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; } .shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; background:var(--bg); border:1px solid var(--line); border-radius:22px; padding:16px; display:grid; gap:14px; align-content:start; }
+.section { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; width:max-content; }
+.head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); } .btn.wide { width:100%; }
+.list { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+.item { display:grid; grid-template-columns:52px minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px 16px; border-top:1px solid var(--line); }
+.item:first-child { border-top:0; }
+.cal { width:52px; border-radius:12px; border:1px solid var(--line); text-align:center; padding:6px 0; display:grid; }
+.cal small { font-size:10px; font-weight:700; text-transform:uppercase; color:var(--main); } .cal b { font-size:18px; line-height:1.1; }
+.item h4 { margin:0; font-size:14px; } .item p { margin:2px 0 0; font-size:13px; color:var(--muted); }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; display:grid; gap:14px; }
+.label { font-size:13px; font-weight:700; margin:0; }
+.mhead { display:flex; justify-content:space-between; align-items:center; } .round { width:30px; height:30px; border-radius:999px; border:1px solid var(--line); display:grid; place-items:center; }
+.grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; text-align:center; font-size:14px; }
+.grid span { height:40px; display:grid; place-items:center; border-radius:12px; }
+.grid .hd { height:22px; font-size:11px; font-weight:700; color:var(--muted); }
+.grid .past { color:var(--muted); opacity:.45; }
+.grid .on { background:var(--main); color:var(--on-main); font-weight:700; }
+.grid .mid { background:var(--soft); border-radius:0; }
+
+.top { display:flex; align-items:center; justify-content:space-between; font-weight:700; font-size:18px; }
+.hi { margin:0; font-size:20px; font-weight:700; } .sub { margin:-10px 0 0; font-size:13px; color:var(--muted); }
+/* The announcement: a normal card with a cobalt edge (the main thing on the page) and a megaphone. */
+.ann { background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--main); border-radius:16px; padding:16px; display:grid; gap:12px; }
+.ann .kick { display:flex; align-items:center; gap:8px; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--main); margin:0; }
+.ann h4 { margin:0; font-size:20px; line-height:1.2; }
+.ann .when { display:grid; grid-template-columns:52px minmax(0,1fr); gap:12px; align-items:center; }
+.ann .when b { font-size:14px; } .ann .when p { margin:0; font-size:13px; color:var(--muted); }
+.ann .msg { margin:0; font-size:15px; }
+.ann .by { margin:0; font-size:12px; color:var(--muted); }
+.ann .acts { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.seen { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); margin:0; }
+.bar { flex:1; height:6px; border-radius:999px; background:var(--bg); border:1px solid var(--line); overflow:hidden; } .bar i { display:block; height:100%; width:40%; background:var(--pass); }
+.ghost { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; display:grid; gap:6px; opacity:.75; }
+.ghost h4 { margin:0; font-size:16px; } .ghost p { margin:0; font-size:13px; color:var(--muted); }
+input.field { height:44px; width:100%; border:1px solid var(--line); border-radius:999px; padding:0 16px; font-size:16px; background:var(--bg); }
+textarea.field { font:inherit; font-size:16px; color:inherit; width:100%; min-height:96px; border:1px solid var(--line); border-radius:16px; padding:12px 16px; font-size:16px; background:var(--bg); resize:none; }
+.row2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+.chips { display:flex; gap:8px; flex-wrap:wrap; } .chip { height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--line); font-size:12px; font-weight:600; display:inline-flex; align-items:center; background:var(--surface); } .chip.on { background:var(--text); color:var(--bg); border-color:var(--text); }
+.check { display:flex; gap:10px; align-items:flex-start; font-size:14px; } .check i { width:20px; height:20px; border-radius:6px; background:var(--main); color:var(--on-main); display:grid; place-items:center; font-style:normal; font-size:13px; flex:none; }
+.hint { margin:0; font-size:12px; color:var(--muted); }
+.preview { font-size:12px; color:var(--muted); margin:0 0 -8px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="note">
+    <h2>Mockup · Aviso importante</h2>
+    <ol>
+      <li>El manager toca <b>+ Aviso</b> en su dashboard, escribe el título y el mensaje, y si quiere le pone fecha y hora (por ejemplo la fiesta).</li>
+      <li>El aviso sale <b>arriba de todo en el dashboard de todo el equipo</b>, antes del estudio y los turnos. Si tiene fecha, se ve con la tarjetita del día.</li>
+      <li>Cada persona toca <b>Entendido</b> y el aviso se le guarda (lo puede volver a ver en "Avisos"). El manager ve cuántos ya lo vieron.</li>
+      <li>Se quita solo después del día del evento, o a los 7 días si no tiene fecha. El manager lo puede editar o quitar antes.</li>
+      <li>Opcional: <b>Avisar también al teléfono</b> (la misma notificación que ya usan los Avisos del chat).</li>
+    </ol>
+    <p><b>Preguntas:</b> 1) ¿Quién publica avisos? Propongo: el owner y quien tiene acceso a Equipo. 2) ¿Un solo aviso a la vez, o varios (uno debajo del otro)? Propongo hasta 3. 3) ¿Se puede mandar solo a sala o solo a cocina, o siempre a todos?</p>
+  </div>
+  <div class="screens">
+    <section class="shot"><h3>1 · Empleado: su dashboard</h3><p>El aviso va primero, antes de todo lo demás.</p>
+      <div class="phone">
+        <p class="hi">Hola Nina</p><p class="sub">mar, 24 nov</p>
+        <article class="ann">
+          <p class="kick"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> Aviso importante</p>
+          <h4>Fiesta de Navidad</h4>
+          <div class="when"><div class="cal"><small>Dic</small><b>1</b></div><div><b>Martes, 1 de diciembre de 2026</b><p>1:00 PM</p></div></div>
+          <p class="msg">¡Están todos invitados! Traigan a su familia. Habrá comida, música y regalos.</p>
+          <p class="by">Diego · hace 2 h</p>
+          <div class="acts"><button class="btn">Entendido</button></div>
+        </article>
+        <div class="ghost"><h4>Tu próximo turno</h4><p>Hoy · 4:00 PM – 11:00 PM · Bar</p></div>
+        <div class="ghost"><h4>Estudiar</h4><p>12 de 40 platos aprendidos</p></div>
+      </div>
+    </section>
+    <section class="shot"><h3>2 · Manager: nuevo aviso</h3><p>Desde el botón + Aviso de su dashboard.</p>
+      <div class="phone">
+        <div class="card">
+          <div class="mhead"><b style="font-size:18px">Nuevo aviso</b><span class="round">✕</span></div>
+          <p class="label">Título</p><input class="field" value="Fiesta de Navidad">
+          <p class="label">Mensaje</p><textarea class="field">¡Están todos invitados! Traigan a su familia. Habrá comida, música y regalos.</textarea>
+          <p class="label">¿Tiene fecha? (opcional)</p>
+          <div class="row2"><input class="field" value="1 dic 2026"><input class="field" value="1:00 PM"></div>
+          <p class="hint">Se quita solo después de ese día. Sin fecha, se quita a los 7 días.</p>
+          <label class="check"><i>✓</i><span>Avisar también al teléfono de todos</span></label>
+          <button class="btn primary wide">Publicar aviso</button>
+        </div>
+      </div>
+    </section>
+    <section class="shot"><h3>3 · Manager: su dashboard</h3><p>Ve el aviso igual que el equipo, y quién ya lo vio.</p>
+      <div class="phone">
+        <div class="head"><span class="section">Hoy</span><button class="btn">+ Aviso</button></div>
+        <article class="ann">
+          <p class="kick"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> Aviso importante</p>
+          <h4>Fiesta de Navidad</h4>
+          <div class="when"><div class="cal"><small>Dic</small><b>1</b></div><div><b>Martes, 1 de diciembre de 2026</b><p>1:00 PM</p></div></div>
+          <p class="msg">¡Están todos invitados! Traigan a su familia. Habrá comida, música y regalos.</p>
+          <p class="seen">Visto por 12 de 30 <span class="bar"><i></i></span></p>
+          <div class="acts"><button class="btn">Editar</button><button class="btn">Quitar</button></div>
+        </article>
+        <div class="ghost"><h4>Necesita tu respuesta</h4><p>2 días libres · 1 cambio de turno</p></div>
+        <div class="ghost"><h4>Quién trabaja hoy</h4><p>14 personas · 96 h</p></div>
+      </div>
+    </section>
+  </div>
+</div>
+<button class="btn theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Claro / oscuro</button>
+</body></html>
