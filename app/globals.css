@@ -5814,3 +5814,14 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .sched-trn b { display:block; font-size:12px; }
 :root:root:root:root:root:root:root:root:root .sched-trn small { display:block; font-size:11px; color:var(--c-muted); overflow-wrap:anywhere; }
 :root:root:root:root:root:root:root:root:root .ms-row.ms-trn { box-shadow:inset 3px 0 0 var(--c-text); }
+
+/* Schedule tabs on one line (mockup docs/mockups/horario-mejoras.html): they slide sideways instead of wrapping, the
+   right edge fades on a phone so it's clear more tabs follow, and what's waiting is a small cobalt count.
+   Replaces the Dec 12 wrap block. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs { flex-wrap:nowrap; overflow-x:auto; padding-bottom:0; scrollbar-width:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs::-webkit-scrollbar { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs button { flex:none; display:inline-flex; align-items:center; gap:6px; height:30px; min-height:30px; padding:0 14px; font-size:12px; font-weight:600; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-count { min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:var(--c-heat); color:var(--c-on-heat); font-size:11px; font-weight:700; display:inline-grid; place-items:center; }
+@media (max-width: 640px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs { margin-right:-16px; padding-right:24px; -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+}

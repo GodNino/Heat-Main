@@ -81,14 +81,17 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     // The same rule as the list below it: upcoming, not yours, on your side (lib/time-off-waiting.ts).
     void countTimeOffWaiting(supabase!, restaurantId).then(setPending, () => setPending(0));
   }, [canManage, restaurantId, tab, userId]);
-  const tabs: [Tab, string][] = canManage
-    ? [["week", "Build the week"], ["requests", awaitingManager ? `Requests · ${awaitingManager}` : "Requests"], ["timeoff", pending ? `Time off · ${pending}` : "Time off"], ["mine", askedOfMe ? `My shifts · ${askedOfMe}` : "My shifts"], ["availability", "My availability"]]
-    : [["mine", askedOfMe ? `My shifts · ${askedOfMe}` : "My shifts"], ...(settings?.team_sees_all === false ? [] : [["week", "Team"] as [Tab, string]]), ["availability", "Availability"], ["timeoff", "Time off"]];
+  // One line that slides sideways (Dec 2026 mockup docs/mockups/horario-mejoras.html); what's waiting shows as a blue count.
+  const tabs: [Tab, string, number][] = canManage
+    ? [["week", "Build the week", 0], ["requests", "Requests", awaitingManager], ["timeoff", "Time off", pending], ["mine", "My shifts", askedOfMe], ["availability", "My availability", 0]]
+    : [["mine", "My shifts", askedOfMe], ...(settings?.team_sees_all === false ? [] : [["week", "Team", 0] as [Tab, string, number]]), ["availability", "Availability", 0], ["timeoff", "Time off", 0]];
   return <section className="mx-auto w-full">
     <p className="eyebrow muted">{canManage ? "Manager workspace" : "Your schedule"}</p>
     <h1 className="mt-3 mb-5 text-2xl font-semibold">Schedule</h1>
     <div className="category-tabs sched-tabs mb-5" role="group" aria-label="Schedule">
-      {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
+      {tabs.map(([key, label, count]) => <button key={key} type="button" aria-pressed={tab === key} onClick={e => { setTab(key); e.currentTarget.scrollIntoView({block: "nearest", inline: "nearest", behavior: "smooth"}); }}>
+        {label}{count > 0 && <span className="sched-count" aria-label={`${count} waiting`}>{count}</span>}
+      </button>)}
     </div>
     {!settings ? <p className="muted" role="status">Loading the schedule…</p> : <>
     {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
