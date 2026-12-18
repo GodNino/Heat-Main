@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disponibilidad, mensajes y swap</title>
+<meta name="claude:search" content="Mockup for a restaurant team app, as phone screens: marking a day as not available (all day or some hours), new private messages on the home dashboard, and choosing a teammate then their week to swap a shift.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego. Not the app. Tokens from DESIGN_RULES. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; --soft:#EEF2FB; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button, input { font:inherit; color:inherit; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ol { margin:0; padding-left:18px; } .note li { margin:0 0 6px; } .note p { margin:8px 0 0; }
+.group { display:grid; gap:14px; } .group > h2 { margin:0; font-size:20px; } .group > p { margin:-8px 0 0; font-size:14px; color:var(--muted); }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); } }
+@media (min-width:1200px) { .screens { grid-template-columns:repeat(3, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; } .shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; min-height:600px; background:var(--bg); border:1px solid var(--line); border-radius:22px; padding:16px; display:flex; flex-direction:column; gap:14px; }
+.title { margin:0; font-size:24px; font-weight:700; } .hint { margin:0; font-size:13px; color:var(--muted); }
+.section { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; width:max-content; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); } .btn.wide { width:100%; }
+.stick { margin-top:auto; }
+.list { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden; margin:0; padding:0; list-style:none; }
+.list > li + li { border-top:1px solid var(--line); }
+.row { display:grid; grid-template-columns:48px minmax(0,1fr) auto; align-items:center; gap:12px; min-height:52px; padding:8px 16px; font-size:13px; }
+.row .d { font-weight:700; } .row small { display:block; color:var(--muted); font-size:12px; }
+.free { color:var(--pass); font-weight:600; }
+.off { display:inline-flex; align-items:center; gap:6px; color:var(--fail); font-weight:600; }
+.off::before { content:""; width:8px; height:8px; border-radius:999px; background:var(--fail); }
+.chev { color:var(--muted); }
+.sheet { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; display:grid; gap:14px; }
+.sheet-head { display:flex; align-items:center; justify-content:space-between; } .sheet-head b { font-size:20px; }
+.x { width:30px; height:30px; border-radius:999px; border:1px solid var(--line); display:grid; place-items:center; color:var(--muted); }
+.label { margin:0; font-size:13px; font-weight:700; }
+/* The two big choices: tall enough to read as "the" decision. */
+.choice { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.choice span { height:44px; border-radius:999px; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; gap:8px; font-size:13px; font-weight:700; background:var(--surface); }
+.choice span.on { background:var(--text); color:var(--bg); border-color:var(--text); }
+.choice span.on.no { background:var(--fail); border-color:var(--fail); color:var(--surface); }
+.chips { display:flex; gap:8px; flex-wrap:wrap; }
+.chip { height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--line); font-size:12px; font-weight:600; display:inline-flex; align-items:center; background:var(--surface); }
+.chip.on { background:var(--text); color:var(--bg); border-color:var(--text); }
+.times { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.time { border:1px solid var(--line); border-radius:12px; padding:8px 12px; display:grid; gap:2px; } .time small { font-size:11px; color:var(--muted); } .time b { font-size:16px; }
+input.field { height:44px; width:100%; border:1px solid var(--line); border-radius:999px; padding:0 16px; font-size:16px; background:var(--bg); }
+.box { background:var(--soft); border-radius:12px; padding:12px; font-size:13px; }
+/* Home */
+.top { display:flex; align-items:center; justify-content:space-between; font-weight:700; font-size:18px; }
+.hi { margin:0; font-size:20px; font-weight:700; }
+.ann { background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--main); border-radius:16px; padding:16px; display:grid; gap:8px; }
+.ann .kick { margin:0; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--main); } .ann b { font-size:16px; } .ann p { margin:0; font-size:13px; color:var(--muted); }
+.msg { display:grid; grid-template-columns:36px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 16px; min-height:56px; }
+.av { width:36px; height:36px; border-radius:999px; background:var(--soft); color:var(--main); display:grid; place-items:center; font-size:12px; font-weight:700; }
+.msg b { font-size:14px; } .msg p { margin:0; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.msg .meta { display:grid; justify-items:end; gap:4px; font-size:11px; color:var(--muted); }
+.dot { min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:var(--main); color:var(--on-main); font-size:11px; font-weight:700; display:grid; place-items:center; }
+.more { display:flex; align-items:center; justify-content:center; min-height:36px; font-size:12px; font-weight:600; color:var(--main); }
+.ghost { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; display:grid; gap:4px; opacity:.6; } .ghost b { font-size:15px; } .ghost p { margin:0; font-size:13px; color:var(--muted); }
+/* Swap */
+.mine { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px 16px; display:grid; gap:2px; font-size:13px; } .mine small { color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; } .mine b { font-size:15px; }
+.person { display:grid; grid-template-columns:36px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 16px; min-height:56px; }
+.person b { font-size:14px; } .person p { margin:0; font-size:12px; color:var(--muted); }
+.count { font-size:12px; font-weight:600; color:var(--main); white-space:nowrap; }
+.weeknav { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:700; }
+.round { width:30px; height:30px; border-radius:999px; border:1px solid var(--line); display:grid; place-items:center; background:var(--surface); }
+.day { display:grid; grid-template-columns:44px minmax(0,1fr); gap:10px; align-items:center; padding:6px 12px; min-height:48px; }
+.day .d { font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; } .day .d b { display:block; font-size:16px; color:var(--text); }
+.opt { min-height:36px; display:flex; align-items:center; gap:10px; padding:4px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-size:13px; font-weight:600; }
+.opt small { margin-left:auto; color:var(--muted); font-weight:600; font-size:12px; }
+.opt.on { border:2px solid var(--main); background:color-mix(in srgb, var(--main) 10%, var(--surface)); }
+.opt.on::before { content:"✓"; color:var(--main); font-weight:700; }
+.opt.no { opacity:.5; }
+.rest { font-size:13px; color:var(--muted); }
+.theme { position:fixed; right:16px; bottom:16px; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="note">
+    <h2>Mockup · Disponibilidad, mensajes y swap</h2>
+    <ol>
+      <li><b>Disponibilidad.</b> Al tocar un día, dos botones grandes: <b>Disponible</b> o <b>No disponible</b>. Si eliges No disponible, escoges <b>Todo el día</b> o <b>Ciertas horas</b> (desde / hasta). En la semana, los días no disponibles se ven con un punto rojo.</li>
+      <li><b>Mensajes en el inicio.</b> Si alguien te escribe por privado y no lo has leído, aparece una tarjeta "Mensajes nuevos" debajo del aviso, con quién, la última línea y cuántos. Tocas y te abre ese chat. Si no hay mensajes sin leer, la tarjeta no aparece. Es para todos (managers y equipo).</li>
+      <li><b>Buscador por nombre</b> en "Pedir que te cubran" y en "Cambiar con alguien": escribes y la lista se filtra al momento. Mientras buscas, salen también las personas de otras áreas, marcadas.</li>
+      <li><b>Swap por persona.</b> Primero eliges con quién, y después ves <b>toda su semana</b> (con flechas para la siguiente) y tocas el turno que vas a tomar. Abajo te dice el cambio en una frase: "Tú trabajas el martes en la mañana de Gaby · Gaby trabaja tu sábado en la noche".</li>
+    </ol>
+    <p><b>Pregunta:</b> en la semana de la otra persona, ¿quieres ver también los turnos que <i>no</i> se pueden cambiar (por ejemplo, porque tú ya trabajas ese día), en gris y con el motivo? Eso necesita un cambio pequeño en la base de datos. Si no, solo salen los turnos que sí se pueden cambiar y los demás días dicen "Libre".</p>
+  </div>
+
+  <section class="group"><h2>1 · Disponibilidad</h2><p>Horario → Disponibilidad. Cada semana igual.</p>
+  <div class="screens">
+    <section class="shot"><h3>La semana</h3><p>Un punto rojo = no disponible.</p>
+      <div class="phone">
+        <p class="hint">Cuándo no puedes trabajar, cada semana. Tu manager lo ve al hacer el horario.</p>
+        <ul class="list">
+          <li class="row"><span class="d">Lun</span><span class="free">Disponible</span><span class="chev">›</span></li>
+          <li class="row"><span class="d">Mar</span><span><span class="off">No disponible</span><small>9:00 AM – 2:00 PM · Clases</small></span><span class="chev">›</span></li>
+          <li class="row"><span class="d">Mié</span><span class="free">Disponible</span><span class="chev">›</span></li>
+          <li class="row"><span class="d">Jue</span><span class="free">Disponible</span><span class="chev">›</span></li>
+          <li class="row"><span class="d">Vie</span><span class="free">Disponible</span><span class="chev">›</span></li>
+          <li class="row"><span class="d">Sáb</span><span class="free">Disponible</span><span class="chev">›</span></li>
+          <li class="row"><span class="d">Dom</span><span><span class="off">No disponible</span><small>Todo el día</small></span><span class="chev">›</span></li>
+        </ul>
+      </div>
+    </section>
+    <section class="shot"><h3>No disponible · Todo el día</h3><p>Dos toques.</p>
+      <div class="phone">
+        <div class="sheet">
+          <div class="sheet-head"><b>Domingo</b><span class="x">✕</span></div>
+          <div class="choice"><span>✓ Disponible</span><span class="on no">✕ No disponible</span></div>
+          <p class="label">¿Cuándo?</p>
+          <div class="chips"><span class="chip on">Todo el día</span><span class="chip">Ciertas horas</span></div>
+          <input class="field" placeholder="Nota (opcional), ej. Iglesia">
+          <button class="btn primary wide">Guardar</button>
+        </div>
+      </div>
+    </section>
+    <section class="shot"><h3>No disponible · Ciertas horas</h3><p>Desde / hasta, con las mismas flechas de hora de hoy.</p>
+      <div class="phone">
+        <div class="sheet">
+          <div class="sheet-head"><b>Martes</b><span class="x">✕</span></div>
+          <div class="choice"><span>✓ Disponible</span><span class="on no">✕ No disponible</span></div>
+          <p class="label">¿Cuándo?</p>
+          <div class="chips"><span class="chip">Todo el día</span><span class="chip on">Ciertas horas</span></div>
+          <div class="times"><div class="time"><small>No puedo desde</small><b>9:00 AM</b></div><div class="time"><small>Hasta</small><b>2:00 PM</b></div></div>
+          <input class="field" value="Clases">
+          <button class="btn primary wide">Guardar</button>
+        </div>
+      </div>
+    </section>
+  </div></section>
+
+  <section class="group"><h2>2 · Mensajes nuevos en el inicio</h2><p>Solo los privados sin leer. Los grupos siguen con su número en Chat.</p>
+  <div class="screens">
+    <section class="shot"><h3>Inicio, con mensajes</h3><p>Debajo del aviso del equipo.</p>
+      <div class="phone">
+        <div class="top"><span>HEAT</span><span class="round">☰</span></div>
+        <p class="hi">Hola, Diego</p>
+        <div class="ann"><p class="kick">📣 Aviso</p><b>Reunión del equipo el lunes 4 PM</b><p>Todos, en el comedor.</p></div>
+        <span class="section">Mensajes nuevos · 3</span>
+        <ul class="list">
+          <li class="msg"><span class="av">GA</span><span><b>Gaby</b><p>¿Me cambias el sábado? Te doy mi martes en la mañana</p></span><span class="meta">9:41 AM<span class="dot">2</span></span></li>
+          <li class="msg"><span class="av">NI</span><span><b>Nina</b><p>Llego 10 min tarde, perdón 🙏</p></span><span class="meta">Ayer<span class="dot">1</span></span></li>
+        </ul>
+        <div class="ghost"><b>Hoy</b><p>Tu turno: 5:00 PM – 11:00 PM · Server</p></div>
+      </div>
+    </section>
+    <section class="shot"><h3>Tocar un mensaje</h3><p>Abre ese chat directo. Al leerlo, desaparece del inicio.</p>
+      <div class="phone">
+        <div class="top"><span class="round">‹</span><span>Gaby</span><span style="width:30px"></span></div>
+        <div class="box" style="justify-self:start;max-width:80%">¿Me cambias el sábado? Te doy mi martes en la mañana</div>
+        <div class="box" style="justify-self:start;max-width:80%">Avísame hoy porfa</div>
+        <input class="field stick" placeholder="Escribe un mensaje">
+      </div>
+    </section>
+    <section class="shot"><h3>Más de 3</h3><p>Muestra 3 y un enlace al chat.</p>
+      <div class="phone">
+        <span class="section">Mensajes nuevos · 5</span>
+        <ul class="list">
+          <li class="msg"><span class="av">GA</span><span><b>Gaby</b><p>¿Me cambias el sábado?</p></span><span class="meta">9:41 AM<span class="dot">2</span></span></li>
+          <li class="msg"><span class="av">NI</span><span><b>Nina</b><p>Llego 10 min tarde</p></span><span class="meta">Ayer<span class="dot">1</span></span></li>
+          <li class="msg"><span class="av">CK</span><span><b>Chef Kenji</b><p>Mañana no hay hamachi</p></span><span class="meta">Ayer<span class="dot">1</span></span></li>
+          <li><span class="more">Ver todos en Chat ›</span></li>
+        </ul>
+      </div>
+    </section>
+  </div></section>
+
+  <section class="group"><h2>3 · Swap: primero la persona, después su semana</h2><p>Desde tu turno → "¿No puedes?" → Cambiar con alguien.</p>
+  <div class="screens">
+    <section class="shot"><h3>¿Con quién?</h3><p>Tu área primero. Cuántos turnos suyos puedes tomar.</p>
+      <div class="phone">
+        <div class="mine"><small>Tu turno</small><b>Sábado 20 · 5:00 PM – 11:00 PM</b><span class="hint">Server</span></div>
+        <p class="label">¿Con quién quieres cambiar?</p>
+        <input class="field" placeholder="🔍 Buscar por nombre">
+        <ul class="list">
+          <li class="person"><span class="av">GA</span><span><b>Gaby</b><p>Server</p></span><span class="count">3 turnos ›</span></li>
+          <li class="person"><span class="av">NI</span><span><b>Nina</b><p>Bartender · otra área</p></span><span class="count">2 turnos ›</span></li>
+          <li class="person"><span class="av">LU</span><span><b>Luis</b><p>Server</p></span><span class="count">1 turno ›</span></li>
+        </ul>
+      </div>
+    </section>
+    <section class="shot"><h3>La semana de Gaby</h3><p>Tocas el turno que vas a tomar.</p>
+      <div class="phone">
+        <div class="top" style="font-size:16px"><span class="round">‹</span><span>Semana de Gaby</span><span style="width:30px"></span></div>
+        <div class="weeknav"><span class="round">‹</span><span>15 – 21 dic</span><span class="round">›</span></div>
+        <ul class="list">
+          <li class="day"><span class="d">Lun<b>15</b></span><span class="rest">Libre</span></li>
+          <li class="day"><span class="d">Mar<b>16</b></span><span class="opt on">10:00 AM – 4:00 PM<small>Server</small></span></li>
+          <li class="day"><span class="d">Mié<b>17</b></span><span class="rest">Libre</span></li>
+          <li class="day"><span class="d">Jue<b>18</b></span><span class="opt">5:00 PM – 11:00 PM<small>Server</small></span></li>
+          <li class="day"><span class="d">Vie<b>19</b></span><span class="opt no">5:00 PM – 11:00 PM<small>Tú trabajas</small></span></li>
+          <li class="day"><span class="d">Sáb<b>20</b></span><span class="rest">Libre</span></li>
+          <li class="day"><span class="d">Dom<b>21</b></span><span class="opt">11:00 AM – 5:00 PM<small>Server</small></span></li>
+        </ul>
+        <p class="box">El cambio: tú trabajas el <b>martes 16, 10:00 AM – 4:00 PM</b> de Gaby · Gaby trabaja tu <b>sábado 20, 5:00 PM – 11:00 PM</b>.</p>
+        <button class="btn primary wide stick">Pedirle el cambio a Gaby</button>
+      </div>
+    </section>
+    <section class="shot"><h3>Buscar mientras escribes</h3><p>Igual en "Pedir que te cubran". Escribes "ga" y quedan solo los que coinciden.</p>
+      <div class="phone">
+        <div class="mine"><small>Tu turno</small><b>Sábado 20 · 5:00 PM – 11:00 PM</b><span class="hint">Server</span></div>
+        <p class="label">¿Quién te cubre?</p>
+        <input class="field" value="ga">
+        <ul class="list">
+          <li class="person"><span class="av">GA</span><span><b>Gaby</b><p>Server · 24 h esta semana</p></span><span class="count">Elegir</span></li>
+          <li class="person"><span class="av">GR</span><span><b>Gabriel R.</b><p>Server · trabaja ese día</p></span><span class="count" style="color:var(--muted)">No puede</span></li>
+        </ul>
+        <p class="hint">¿No aparece? Busca también en otras áreas: el buscador las incluye y las marca.</p>
+      </div>
+    </section>
+    <section class="shot"><h3>Después</h3><p>Igual que hoy: Gaby acepta y el manager aprueba.</p>
+      <div class="phone">
+        <div class="sheet"><b>Cambio pedido</b><p class="hint" style="margin:0">Gaby lo ve en su inicio. Después, tu manager lo aprueba. Te avisamos.</p></div>
+        <div class="mine"><small>Sábado 20</small><b>5:00 PM – 11:00 PM</b><span class="hint">Swap pedido · esperando a Gaby</span></div>
+      </div>
+    </section>
+  </div></section>
+</div>
+<button class="btn theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Claro / oscuro</button>
+</body></html>

@@ -6211,3 +6211,74 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .qz-mopen { display:flex; flex-direction:column; gap:6px; padding:0 16px 14px 42px; font-size:13px; }
 :root:root:root:root:root:root:root:root:root .qz-mopen p { margin:0; } :root:root:root:root:root:root:root:root:root .qz-yours { color:var(--c-fail); } :root:root:root:root:root:root:root:root:root .qz-right { color:var(--c-pass); font-weight:600; } :root:root:root:root:root:root:root:root:root .qz-why { color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root .qz-lock { display:grid; place-items:center; width:56px; height:56px; margin-top:20px; border-radius:16px; background:color-mix(in srgb, var(--c-heat) 14%, transparent); color:var(--c-heat); }
+
+/* Availability day sheet: two big choices (Available / Not available), then All day or Some hours; the week
+   marks not-available days with a red dot (mockup docs/mockups/horario-chat-mejoras.html).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .avail-choice { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+:root:root:root:root:root:root:root:root:root .avail-choice button { display:flex; align-items:center; justify-content:center; gap:6px; height:44px; padding:0 12px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-size:13px; font-weight:700; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .avail-choice button[aria-pressed="true"] { border-color:var(--c-text); background:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root .avail-choice button.no[aria-pressed="true"] { border-color:var(--c-fail); background:var(--c-fail); color:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .avail-label { margin:0; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .avail-off { display:inline-flex; align-items:center; gap:6px; color:var(--c-fail); font-weight:600; }
+:root:root:root:root:root:root:root:root:root .avail-off::before { content:""; flex:none; width:8px; height:8px; border-radius:999px; background:var(--c-fail); }
+
+/* Cover and swap: search by name, and the swap in two steps (who, then their week with the shift to take)
+   (mockup docs/mockups/horario-chat-mejoras.html). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .ms-sheet .ms-search { width:100%; height:44px; padding:0 16px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-bg); color:var(--c-text); font-size:16px; }
+:root:root:root:root:root:root:root:root:root .ms-people { margin:0; padding:0; list-style:none; overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .ms-people li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .ms-people button { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:8px 16px; border:0; background:transparent; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .ms-people b { display:block; font-size:14px; } :root:root:root:root:root:root:root:root:root .ms-people small { display:block; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .ms-av { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:999px; background:color-mix(in srgb, var(--c-heat) 12%, var(--c-surface)); color:var(--c-heat-text); font-size:12px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .ms-count { flex:none; font-size:12px; font-weight:600; color:var(--c-heat-text); white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root .ms-weeknav { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:700; text-align:center; }
+:root:root:root:root:root:root:root:root:root .ms-round { position:relative; display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .ms-round::after { content:""; position:absolute; inset:-7px; }
+:root:root:root:root:root:root:root:root:root .ms-round:disabled { opacity:.4; cursor:default; }
+:root:root:root:root:root:root:root:root:root .ms-week { margin:0; padding:0; list-style:none; overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .ms-week > li { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; min-height:48px; padding:6px 12px; }
+:root:root:root:root:root:root:root:root:root .ms-week > li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .ms-wd { font-size:11px; font-weight:700; text-transform:uppercase; color:var(--c-muted); } :root:root:root:root:root:root:root:root:root .ms-wd b { display:block; font-size:16px; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root .ms-wshifts { display:flex; flex-direction:column; gap:6px; }
+:root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt { display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:0; min-height:36px; margin:0; padding:4px 14px; border:1px solid var(--c-line-5); border-radius:18px; background:var(--c-surface); font-size:13px; font-weight:600; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt.on { border:2px solid var(--c-heat); background:color-mix(in srgb, var(--c-heat) 10%, var(--c-surface)); }
+:root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt:focus-within { outline:2px solid var(--c-heat); outline-offset:2px; }
+:root:root:root:root:root:root:root:root:root .ms-opt-check { flex:none; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root .ms-opt-time { min-width:0; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt small { margin-left:auto; text-align:right; overflow-wrap:break-word; font-size:12px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .ms-free { font-size:13px; color:var(--c-muted); }
+
+/* "New messages" on Home: unread direct messages, who wrote and the last line (app/team-chat.tsx NewMessages,
+   mockup docs/mockups/horario-chat-mejoras.html). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .nm { display:flex; flex-direction:column; gap:8px; margin:0 0 14px; }
+:root:root:root:root:root:root:root:root:root .nm .section-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root .nm-list { margin:0; padding:0; list-style:none; overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .nm-list li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .nm-list button { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:8px 16px; border:0; background:transparent; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .nm-av { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:999px; background:color-mix(in srgb, var(--c-heat) 12%, var(--c-surface)); color:var(--c-heat-text); font-size:12px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .nm-text { flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root .nm-text b { display:block; font-size:14px; }
+:root:root:root:root:root:root:root:root:root .nm-text small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .nm-meta { display:flex; flex:none; flex-direction:column; align-items:flex-end; gap:4px; }
+:root:root:root:root:root:root:root:root:root .nm-meta small { font-size:11px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .nm-dot { display:grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:var(--c-heat); color:var(--c-on-heat); font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .nm-list .nm-more { justify-content:center; min-height:36px; font-size:12px; font-weight:600; color:var(--c-heat-text); }
+
+/* Team roster grouped by position: a section chip with the count over each group's card.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .tm-group + .tm-group { margin-top:20px; }
+:root:root:root:root:root:root:root:root:root .tm-group-chip { margin:0 0 8px; }
+
+/* Availability waiting for a manager (094): the note telling people to talk to a manager, the "Waiting for a
+   manager" line in the week, and the managers' "To accept" list. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .avail-note { margin:0; padding:12px 16px; border:1px solid var(--c-line-5); border-left:4px solid var(--c-heat); border-radius:12px; background:var(--c-surface); color:var(--c-text); font-size:13px; line-height:1.45; }
+:root:root:root:root:root:root:root:root:root .avail-wait { display:block; margin-top:2px; font-size:12px; font-weight:600; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root .avail-decide { margin-bottom:20px; }
+:root:root:root:root:root:root:root:root:root .avail-decide .section-chip { margin:0; }
+
+/* Availability to accept (Time off, managers): these cards have no date tile, so the text takes the full width
+   and the Accept / Not accepted buttons never break onto two lines. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .avail-decide .sched-change-card { grid-template-columns:minmax(0, 1fr); }
+:root:root:root:root:root:root:root:root:root .avail-decide .sched-change-acts .btn { white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root .avail-decide { margin-bottom:0; }

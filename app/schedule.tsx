@@ -79,7 +79,9 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   useEffect(() => {
     if (!canManage) return;
     // The same rule as the list below it: upcoming, not yours, on your side (lib/time-off-waiting.ts).
-    void countTimeOffWaiting(supabase!, restaurantId).then(setPending, () => setPending(0));
+    // Plus availability waiting to be accepted (094); before that update the count is simply 0.
+    const availability = Promise.resolve(supabase!.from("schedule_unavailability").select("id", {count: "exact", head: true}).eq("restaurant_id", restaurantId).eq("approved", false).neq("user_id", userId)).then(r => r.error ? 0 : r.count ?? 0, () => 0);
+    void Promise.all([countTimeOffWaiting(supabase!, restaurantId), availability]).then(([off, avail]) => setPending(off + avail), () => setPending(0));
   }, [canManage, restaurantId, tab, userId]);
   // One line that slides sideways (Dec 2026 mockup docs/mockups/horario-mejoras.html); what's waiting shows as a blue count.
   const tabs: [Tab, string, number][] = canManage
@@ -99,6 +101,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} onOpenChat={onOpenChat} />}
     {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
     {tab === "timeoff" && (canManage ? <div className="sched-reqs max-w-3xl">
+      <AvailabilityDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} />
       <TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} access={access} settings={settings} onAsk={() => setAskingOff(true)} />
       <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} manager asking={askingOff} onClose={() => setAskingOff(false)} />
     </div> : <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} />)}
@@ -222,7 +225,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     if (problem) { setError(problem.message.includes("schedule") ? "The schedule needs database update 040." : problem.message); setShifts([]); return; }
     setPeople((team.data as Person[]).map(p => ({...p, name: p.name || "Team member"})));
     setShifts(week.data as Shift[]);
-    setUnavailable(blocks.data as Unavailability[]);
+    // Only accepted availability counts while building the schedule (094); what waits shows in Availability.
+    setUnavailable((blocks.data as Unavailability[]).filter(b => b.approved !== false));
     setTimeOff(off.data as TimeOff[]);
     setTrainings(await loadTrainings(restaurantId, start, end));
   }, [restaurantId, start, end, canManage]);
@@ -1335,6 +1339,9 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
   </div>;
 }
 
+// "Gabriela Ruiz" → "GR"; "Nina" → "NI".
+const initialsOf = (name: string) => { const parts = name.trim().split(/\s+/).filter(Boolean); return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? "?").slice(0, 2)).toUpperCase(); };
+const plainName = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 type Person2 = {user_id: string; name: string; role: string; same_area: boolean; busy: boolean; hours?: number | string; overtime?: boolean};
 type SwapChoice = {shift_id: string; user_id: string; name: string; role: string; shift_position: string; starts_at: string; ends_at: string; same_area: boolean; hours?: number | string; overtime?: boolean};
 // "· 42h that week · Overtime": what taking the shift does to someone's week, when the database says.
@@ -1363,9 +1370,26 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
       setChoices((swaps.data ?? []) as SwapChoice[]);
     });
   }, [shift.id, live, tooSoon]);
-  const visiblePeople = (people ?? []).filter(p => others || p.same_area);
-  const visibleChoices = (choices ?? []).filter(c => others || c.same_area);
-  const hiddenCount = kind === "offer" ? (people ?? []).filter(p => !p.same_area).length : kind === "swap" ? (choices ?? []).filter(c => !c.same_area).length : 0;
+  // Search by name (accents don't matter). While searching, people from other areas show too, marked.
+  const [query, setQuery] = useState("");
+  const q = plainName(query.trim());
+  const matches = (name: string) => !q || plainName(name).includes(q);
+  const visiblePeople = (people ?? []).filter(p => (others || q || p.same_area) && matches(p.name));
+  // The swap, step 1: one row per teammate with shifts to trade; step 2 is their week (Diego, Dec 18).
+  const [swapWith, setSwapWith] = useState("");
+  const [week, setWeek] = useState<Date | null>(null);
+  const swapPeople = [...(choices ?? []).reduce((all, c) => {
+    const start = weekStart(new Date(c.starts_at)).getTime();
+    const had = all.get(c.user_id);
+    all.set(c.user_id, had ? {...had, count: had.count + 1, same_area: had.same_area || c.same_area, firstWeek: Math.min(had.firstWeek, start), lastWeek: Math.max(had.lastWeek, start)}
+      : {user_id: c.user_id, name: c.name, role: c.role, same_area: c.same_area, count: 1, firstWeek: start, lastWeek: start});
+    return all;
+  }, new Map<string, {user_id: string; name: string; role: string; same_area: boolean; count: number; firstWeek: number; lastWeek: number}>()).values()]
+    .sort((a, b) => Number(b.same_area) - Number(a.same_area) || a.name.localeCompare(b.name));
+  const visibleSwapPeople = swapPeople.filter(p => (others || q || p.same_area) && matches(p.name));
+  const swapPerson = swapPeople.find(p => p.user_id === swapWith);
+  const theirShifts = (choices ?? []).filter(c => c.user_id === swapWith);
+  const hiddenCount = kind === "offer" ? (people ?? []).filter(p => !p.same_area).length : kind === "swap" ? swapPeople.filter(p => !p.same_area).length : 0;
   async function send(event: FormEvent) {
     event.preventDefault();
     if (!kind) return;
@@ -1387,7 +1411,7 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
     <form className="panel sched-form ms-sheet" onSubmit={send}>
       <div className="ms-sheet-head">
         <span className="min-w-0 flex-1">
-          {kind && <button type="button" className="ms-back" onClick={() => {setKind(null);setPick("");setError("");setOthers(false);}}><ChevronLeft size={14} aria-hidden="true" />Back</button>}
+          {kind && <button type="button" className="ms-back" onClick={() => {setKind(null);setPick("");setError("");setOthers(false);setQuery("");setSwapWith("");}}><ChevronLeft size={14} aria-hidden="true" />Back</button>}
           <h2 id="change-title">{kind ? titles[kind] : `${dayHeading(new Date(shift.starts_at))} · ${shiftLabel(shift)}`}</h2>
           <small>{kind ? sub : shift.position}</small>
         </span>
@@ -1420,28 +1444,51 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
       </> : <fieldset disabled={busy}>
         {kind === "release" && <p className="ms-text">{`Anyone working as ${shift.position} can take it. It stays yours until someone does and your manager approves.`}</p>}
         {kind !== "release" && (!people || !choices ? <p className="muted ms-text" role="status">Loading your team…</p> : <>
-          <p className="ms-label">{kind === "offer" ? "Who?" : "Which shift would you work instead?"}</p>
-          {(kind === "offer" ? visiblePeople : visibleChoices).length === 0
-            ? <p className="ms-empty">{kind === "offer" ? "Nobody else in your area yet." : "No shifts in your area to swap for in the next four weeks."}</p>
-            : <ul className="sched-pick ms-pick" role="radiogroup" aria-label={kind === "offer" ? "Who covers it" : "Which shift you take instead"}>
-            {kind === "offer" && visiblePeople.map(p => <li key={p.user_id}>
-              <label className={`${p.busy ? "muted" : ""} ${p.overtime ? "overtime" : ""}`}><input type="radio" name="pick" value={p.user_id} disabled={p.busy} checked={pick === p.user_id} onChange={() => setPick(p.user_id)} />
-                <span className="min-w-0 flex-1"><b className="block">{p.name}</b><small className="muted">{p.role}{p.busy ? " · Working then" : weekNote(p.hours, p.overtime)}{!p.same_area ? " · Other area" : ""}</small></span></label>
-            </li>)}
-            {kind === "swap" && [...visibleChoices].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)).map((c, index, list) => {
-              const day = dayHeading(new Date(c.starts_at));
-              const newDay = index === 0 || dayHeading(new Date(list[index - 1].starts_at)) !== day;
-              return <li key={c.shift_id}>
-                {newDay && <p className="ms-day-label">{day}</p>}
-                <label className={c.overtime ? "overtime" : ""}><input type="radio" name="pick" value={c.shift_id} checked={pick === c.shift_id} onChange={() => setPick(c.shift_id)} />
-                  <span className="min-w-0 flex-1"><b className="block">{`${c.name} · ${shiftLabel({starts_at: c.starts_at, ends_at: c.ends_at})}`}</b><small className="muted">{c.shift_position}{weekNote(c.hours, c.overtime)}{!c.same_area ? " · Other area" : ""}</small></span></label>
+          {kind === "swap" && swapPerson ? <>
+            {/* The swap, step 2: the teammate's week, to pick the shift you take (mockup docs/mockups/horario-chat-mejoras.html). */}
+            <button type="button" className="ms-link" onClick={() => {setSwapWith("");setPick("");}}><ChevronLeft size={14} aria-hidden="true" />Everyone</button>
+            <p className="ms-label">{`${swapPerson.name}'s week`}</p>
+            {week && <div className="ms-weeknav">
+              <button type="button" className="ms-round" aria-label="Previous week" disabled={week.getTime() <= swapPerson.firstWeek} onClick={() => setWeek(addDays(week, -7))}><ChevronLeft size={16} aria-hidden="true" /></button>
+              <span>{`${dayHeading(week)} – ${dayHeading(addDays(week, 6))}`}</span>
+              <button type="button" className="ms-round" aria-label="Next week" disabled={week.getTime() >= swapPerson.lastWeek} onClick={() => setWeek(addDays(week, 7))}><ChevronRight size={16} aria-hidden="true" /></button>
+            </div>}
+            {week && <ul className="ms-week" role="radiogroup" aria-label="Which shift you take instead">{weekDays(week).map(day => {
+              const onDay = theirShifts.filter(c => dayKey(new Date(c.starts_at)) === dayKey(day));
+              return <li key={dayKey(day)}>
+                <span className="ms-wd">{WEEKDAYS[day.getDay()].slice(0, 3)}<b>{day.getDate()}</b></span>
+                {onDay.length ? <span className="ms-wshifts">{onDay.map(c => <label key={c.shift_id} className={`ms-opt${pick === c.shift_id ? " on" : ""}`}>
+                  <input type="radio" className="sr-only" name="pick" value={c.shift_id} checked={pick === c.shift_id} onChange={() => setPick(c.shift_id)} />
+                  {pick === c.shift_id && <Check size={14} aria-hidden="true" className="ms-opt-check" />}
+                  <span className="ms-opt-time">{shiftLabel({starts_at: c.starts_at, ends_at: c.ends_at})}</span>
+                  <small>{c.overtime ? `${c.shift_position} · Overtime` : c.shift_position}</small>
+                </label>)}</span> : <span className="ms-free">Day off</span>}
               </li>;
-            })}
-          </ul>}
-          {kind === "swap" && pickedSwap && <p className="ms-box">{`The swap: you work ${pickedSwap.name}'s ${when(pickedSwap.starts_at, pickedSwap.ends_at)} · ${pickedSwap.name} works your ${dayHeading(new Date(shift.starts_at))}.`}</p>}
-          {!others && hiddenCount > 0 && <button type="button" className="ms-link" onClick={() => setOthers(true)}>{kind === "offer" ? "Show people from other areas" : "Show shifts from other areas"}</button>}
-          {others && <p className="muted ms-hint">Someone from another area is marked for your manager, who decides.</p>}
-          {(kind === "offer" ? visiblePeople : visibleChoices).some(p => p.overtime) && <p className="muted ms-hint">People who'd go into overtime with this shift are last. Your manager sees it before approving.</p>}
+            })}</ul>}
+            {pickedSwap && <p className="ms-box">{`The swap: you work ${pickedSwap.name}'s ${when(pickedSwap.starts_at, pickedSwap.ends_at)} · ${pickedSwap.name} works your ${dayHeading(new Date(shift.starts_at))}.`}</p>}
+            {theirShifts.some(c => c.overtime) && <p className="muted ms-hint">Overtime: your manager sees it before approving.</p>}
+          </> : <>
+            <p className="ms-label">{kind === "offer" ? "Who?" : "Who do you want to swap with?"}</p>
+            <input className="ms-search" type="search" aria-label="Search by name" placeholder="Search by name" value={query} onChange={e => setQuery(e.target.value)} />
+            {(kind === "offer" ? visiblePeople : visibleSwapPeople).length === 0
+              ? <p className="ms-empty">{q ? "Nobody by that name. Check the spelling, or clear the search." : kind === "offer" ? "Nobody else in your area yet." : "No shifts in your area to swap for in the next four weeks."}</p>
+              : kind === "offer" ? <ul className="sched-pick ms-pick" role="radiogroup" aria-label="Who covers it">
+              {visiblePeople.map(p => <li key={p.user_id}>
+                <label className={`${p.busy ? "muted" : ""} ${p.overtime ? "overtime" : ""}`}><input type="radio" name="pick" value={p.user_id} disabled={p.busy} checked={pick === p.user_id} onChange={() => setPick(p.user_id)} />
+                  <span className="min-w-0 flex-1"><b className="block">{p.name}</b><small className="muted">{p.role}{p.busy ? " · Working then" : weekNote(p.hours, p.overtime)}{!p.same_area ? " · Other area" : ""}</small></span></label>
+              </li>)}
+            </ul> : <ul className="ms-people" aria-label="Who to swap with">
+              {visibleSwapPeople.map(p => <li key={p.user_id}><button type="button" onClick={() => {setSwapWith(p.user_id);setPick("");setWeek(new Date(p.firstWeek));setError("");}}>
+                <span className="ms-av" aria-hidden="true">{initialsOf(p.name)}</span>
+                <span className="min-w-0 flex-1"><b>{p.name}</b><small>{p.role}{!p.same_area ? " · Other area" : ""}</small></span>
+                <span className="ms-count">{p.count === 1 ? "1 shift" : `${p.count} shifts`}</span>
+                <ChevronRight size={16} aria-hidden="true" className="ms-chev" />
+              </button></li>)}
+            </ul>}
+            {!others && !q && hiddenCount > 0 && <button type="button" className="ms-link" onClick={() => setOthers(true)}>Show people from other areas</button>}
+            {(others || q) && <p className="muted ms-hint">Someone from another area is marked for your manager, who decides.</p>}
+            {kind === "offer" && visiblePeople.some(p => p.overtime) && <p className="muted ms-hint">People who'd go into overtime with this shift are last. Your manager sees it before approving.</p>}
+          </>}
         </>)}
         <Field label="Note (optional)"><input id="change-note" maxLength={300} value={note} placeholder="e.g. Family dinner" onChange={e => setNote(e.target.value)} /></Field>
         {error && <p role="alert" className="verdict-bad ms-hint">{error}</p>}
@@ -1616,21 +1663,23 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
     const gone = (blocks ?? []).filter(b => b.weekday === editing.weekday).map(b => b.id);
     const removed = gone.length ? await supabase!.from("schedule_unavailability").delete().in("id", gone) : {error: null};
     const added = !removed.error && editing.mode !== "free"
-      ? await supabase!.from("schedule_unavailability").insert({restaurant_id: restaurantId, weekday: editing.weekday, starts: editing.mode === "hours" ? editing.from : null, ends: editing.mode === "hours" ? editing.to : null, note: editing.note.trim()})
-      : {error: null};
+      ? await supabase!.from("schedule_unavailability").insert({restaurant_id: restaurantId, weekday: editing.weekday, starts: editing.mode === "hours" ? editing.from : null, ends: editing.mode === "hours" ? editing.to : null, note: editing.note.trim()}).select("*")
+      : {error: null, data: null};
     setBusy(false);
     const problem = removed.error ?? added.error;
     if (problem) return setError(problem.message);
-    setEditing(null); setMessage("Availability updated"); await load();
+    const waits = ((added.data ?? []) as Unavailability[]).some(b => b.approved === false);
+    setEditing(null); setMessage(waits ? "Saved. A manager has to accept it: talk to them directly." : "Availability updated"); await load();
   }
   return <div className="max-w-2xl sched-reqs">
-    <p className="muted text-sm sched-flat">When you can't work, every week. Your manager sees it while building the schedule. For a one-off day, ask for time off instead.</p>
+    <p className="muted text-sm sched-flat">When you can't work, every week. For a one-off day, ask for time off instead.</p>
+    {(blocks ?? []).some(b => b.approved === false) && <p className="avail-note">A manager has to accept your availability. Talk to a manager directly so they can. Until then, you can still be put on the schedule.</p>}
     {error && !editing && <p role="alert" className="notice bad">{error}</p>}
     {blocks ? <ul className="avail-week">{order.map(d => {
       const mine = blocks.filter(b => b.weekday === d);
       return <li key={d}><button type="button" onClick={() => open(d)} aria-label={`Change ${WEEKDAYS[d]}`}>
         <b className="avail-day">{WEEKDAYS[d].slice(0, 3)}</b>
-        <span className="avail-state">{mine.length ? mine.map(b => <span key={b.id} className="avail-busy">{b.starts && b.ends ? `Can't work ${when(b)}` : "All day"}{b.note && <small>{b.note}</small>}</span>) : <span className="avail-free">Available</span>}</span>
+        <span className="avail-state">{mine.length ? <span className="avail-busy"><span className="avail-off">Not available</span>{mine.map(b => <small key={b.id}>{b.note ? `${when(b)} · ${b.note}` : when(b)}</small>)}{mine.some(b => b.approved === false) && <span className="avail-wait">Waiting for a manager</span>}</span> : <span className="avail-free">Available</span>}</span>
         <ChevronRight size={16} aria-hidden="true" className="muted" />
       </button></li>;
     })}</ul> : <p className="muted" role="status">Loading…</p>}
@@ -1640,18 +1689,71 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
           <h2 id="avail-title" className="text-lg font-semibold">{WEEKDAYS[editing.weekday]}</h2>
           <button type="button" className="ml-auto muted" aria-label="Close" onClick={() => setEditing(null)}><X size={18} /></button>
         </div>
-        <div className="category-tabs avail-modes" role="group" aria-label="This day">
-          {([["free", "Available"], ["hours", "Some hours"], ["all", "All day"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={editing.mode === key} onClick={() => setEditing({...editing, mode: key})}>{label}</button>)}
+        {/* Two big choices first (mockup docs/mockups/horario-chat-mejoras.html), then when: all day or some hours. */}
+        <div className="avail-choice" role="group" aria-label="This day">
+          <button type="button" aria-pressed={editing.mode === "free"} onClick={() => setEditing({...editing, mode: "free"})}><Check size={14} aria-hidden="true" />Available</button>
+          <button type="button" className="no" aria-pressed={editing.mode !== "free"} onClick={() => editing.mode === "free" && setEditing({...editing, mode: "all"})}><X size={14} aria-hidden="true" />Not available</button>
         </div>
+        {editing.mode !== "free" && <>
+          <p className="avail-label">When?</p>
+          <div className="category-tabs avail-modes" role="group" aria-label="When">
+            {([["all", "All day"], ["hours", "Some hours"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={editing.mode === key} onClick={() => setEditing({...editing, mode: key})}>{label}</button>)}
+          </div>
+        </>}
         {editing.mode === "hours" && <div className="sched-when">
           <TimeStepper label="Can't work from" value={editing.from} onChange={from => setEditing(e => e && {...e, from})} />
           <TimeStepper label="Until" value={editing.to} onChange={to => setEditing(e => e && {...e, to})} />
         </div>}
+        {editing.mode !== "free" && <p className="avail-note">A manager has to accept this. Talk to a manager directly so they can. Until then, you can still be put on the schedule.</p>}
         {editing.mode !== "free" && <Field label="Note (optional)"><input id="avail-note" maxLength={200} placeholder="e.g. Classes" value={editing.note} onChange={e => setEditing({...editing, note: e.target.value})} /></Field>}
         {error && <p role="alert" className="notice bad">{error}</p>}
         <button className="btn sched-wide" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
       </form>
     </div>}
+  </div>;
+}
+
+// A manager accepts availability (094). Until then the person can still be put on the schedule; "Not accepted"
+// takes it away, so they show as available again.
+function AvailabilityDecisions({restaurantId, userId, setMessage}: {restaurantId: string; userId: string; setMessage: (text: string) => void}) {
+  const [rows, setRows] = useState<(Unavailability & {created_at?: string})[]>([]);
+  const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    const [list, team] = await Promise.all([
+      supabase!.from("schedule_unavailability").select("*").eq("restaurant_id", restaurantId).eq("approved", false).neq("user_id", userId).order("created_at"),
+      supabase!.rpc("schedule_team", {rid: restaurantId}),
+    ]);
+    // Before update 094 there is nothing to accept: say nothing.
+    setRows(list.error ? [] : (list.data ?? []) as Unavailability[]);
+    setNames(new Map(((team.data ?? []) as Person[]).map(p => [p.user_id, p.name])));
+  }, [restaurantId, userId]);
+  useEffect(() => {void load();}, [load]);
+  async function decide(id: string, approve: boolean) {
+    setBusy(id); setError("");
+    const {error} = await supabase!.rpc("decide_availability", {row_id: id, approve});
+    setBusy("");
+    if (error) return setError(error.message);
+    setMessage(approve ? "Accepted. The schedule now counts it." : "Not accepted. They show as available again.");
+    await load();
+  }
+  if (!rows.length) return null;
+  const when = (b: Unavailability) => b.starts && b.ends ? `${timeText(b.starts.slice(0, 5))} – ${timeText(b.ends.slice(0, 5))}` : "All day";
+  return <div className="avail-decide">
+    {error && <p role="alert" className="notice bad">{error}</p>}
+    <span className="section-chip">{`Availability to accept · ${rows.length}`}</span>
+    <ul className="sched-change-list">{rows.map(b => <li key={b.id} className="panel sched-change-card">
+      <span className="sched-change-body">
+        <b className="sched-change-title">{names.get(b.user_id) ?? "Team member"}</b>
+        <span className="sched-change-when">{`Not available ${WEEKDAYS[b.weekday]} · ${when(b)}`}</span>
+        {b.note && <span className="sched-change-note">{`“${b.note}”`}</span>}
+        <span className="sched-change-acts">
+          <button type="button" className="btn" disabled={!!busy} onClick={() => void decide(b.id, true)}>Accept</button>
+          <button type="button" className="btn secondary" disabled={!!busy} onClick={() => void decide(b.id, false)}>Not accepted</button>
+        </span>
+      </span>
+    </li>)}</ul>
   </div>;
 }
 

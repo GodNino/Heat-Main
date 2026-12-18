@@ -503,3 +503,43 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
     </div>}
   </section>;
 }
+
+// "New messages" on Home (mockup docs/mockups/horario-chat-mejoras.html): unread direct messages, who wrote
+// and their last line, newest first. Three at most, then a link to Chat. Nothing shows when all are read.
+export function NewMessages({restaurantId, userId, onOpen}: {restaurantId: string; userId: string; onOpen: (channel?: string) => void}) {
+  const [rows, setRows] = useState<Overview[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  useEffect(() => {
+    if (!supabase) return;
+    let live = true;
+    const load = () => void supabase!.rpc("chat_overview", {rid: restaurantId}).then(({data, error}) => {
+      if (live && !error) setRows(((data ?? []) as Overview[]).filter(o => o.channel.startsWith("dm:") && o.unread > 0 && o.last_at)
+        .sort((a, b) => Date.parse(b.last_at!) - Date.parse(a.last_at!)));
+    });
+    load();
+    void supabase.rpc("schedule_team", {rid: restaurantId}).then(({data}) => { if (live) setPeople((data ?? []) as Person[]); });
+    const timer = window.setInterval(load, 60000);
+    window.addEventListener("focus", load);
+    return () => { live = false; window.clearInterval(timer); window.removeEventListener("focus", load); };
+  }, [restaurantId]);
+  if (!rows.length) return null;
+  const nameOf = (ch: string) => { const id = ch.split(":").slice(1).find(x => x !== userId); return people.find(p => p.user_id === id)?.name || "Team member"; };
+  const total = rows.reduce((n, o) => n + o.unread, 0);
+  const when = (iso: string) => {
+    const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((day(new Date()) - day(new Date(iso))) / 86400000);
+    return days <= 0 ? clock(iso) : days === 1 ? "Yesterday" : new Date(iso).toLocaleDateString("en-US", {weekday: "short"});
+  };
+  const initials = (name: string) => { const parts = name.trim().split(/\s+/).filter(Boolean); return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? "?").slice(0, 2)).toUpperCase(); };
+  return <section className="nm" aria-label="New messages">
+    <span className="section-chip">{`New messages · ${total}`}</span>
+    <ul className="nm-list">
+      {rows.slice(0, 3).map(o => { const name = nameOf(o.channel); return <li key={o.channel}><button type="button" onClick={() => onOpen(o.channel)}>
+        <span className="nm-av" aria-hidden="true">{initials(name)}</span>
+        <span className="nm-text"><b>{name}</b><small>{o.last_kind === "photo" ? "Photo" : o.last_kind === "voice" ? "Voice note" : o.last_body ?? ""}</small></span>
+        <span className="nm-meta"><small>{when(o.last_at!)}</small><span className="nm-dot" aria-label={o.unread === 1 ? "1 unread" : `${o.unread} unread`}>{o.unread}</span></span>
+      </button></li>; })}
+      {rows.length > 3 && <li><button type="button" className="nm-more" onClick={() => onOpen()}>See all in Chat<span aria-hidden="true"> ›</span></button></li>}
+    </ul>
+  </section>;
+}

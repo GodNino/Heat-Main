@@ -93,7 +93,7 @@ import { Files } from "./files";
 import { PositionChips, samePosition } from "./position-chips";
 import { Events } from "./events";
 import { DishPicker } from "./dish-picker";
-import { TeamChat, useChatUnread } from "./team-chat";
+import { NewMessages, TeamChat, useChatUnread } from "./team-chat";
 import { MyWeek, Schedule, ShiftChangesWaiting, type ScheduleTab } from "./schedule";
 import { FOH_POSITIONS, KITCHEN_POSITIONS, POSITIONS } from "@/lib/schedule";
 import { isHelper, isServer } from "@/lib/sidework-plan";
@@ -1526,6 +1526,22 @@ function AccessPanel({restaurantId, member, current, myAccess, meId, busy, actio
     })}>Save access</button>}
   </section>;
 }
+// The roster in groups by position. Positions match whatever case people typed ("server" joins "Server").
+function teamGroups<T extends {user_id: string; name: string; role: string; is_owner?: boolean}>(rows: T[], unplaced: Set<string>) {
+  const order = [...FOH_POSITIONS, ...KITCHEN_POSITIONS].map(p => p.toLowerCase());
+  const groups = new Map<string, {key: string; label: string; rank: number; rows: T[]}>();
+  for (const row of rows) {
+    const role = row.role.trim();
+    const [key, label, rank] = row.is_owner ? ["owner", "Owner", -1]
+      : unplaced.has(row.user_id) || !role ? ["none", "No position yet", 10000]
+      : [role.toLowerCase(), role, order.includes(role.toLowerCase()) ? order.indexOf(role.toLowerCase()) : 1000];
+    const group = groups.get(key) ?? {key, label, rank, rows: []};
+    group.rows.push(row);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label))
+    .map(group => ({...group, rows: group.rows.sort((a, b) => a.name.localeCompare(b.name))}));
+}
 function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy, action, setMessage, onOpenItem, myAccess, meId, onViewing, openMemberId, onOpened, onCount}: {restaurantId: string; restaurantName: string; items: MenuItem[]; itemsLoading: boolean; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onOpenItem: (item: MenuItem) => void; myAccess: string[]; meId: string; onViewing: (id: string | null) => void; openMemberId?: string | null; onOpened?: () => void; onCount?: (n: number) => void}) {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [accessRows, setAccessRows] = useState<Record<string, string[]>>({});
@@ -1593,13 +1609,17 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   // One card of rows (Dec 2026, mockups/team-list-colour.html): owner first, then A to Z; name over position,
   // cobalt initials, red overdue, grey to review, green All passed.
   return <section className="mt-5 tm-roster" aria-label="Team roster">{!!members.length && <div className="team-search"><Search size={18} aria-hidden="true" /><input type="text" aria-label="Search your team" placeholder="Search your team" autoComplete="off" value={teamQuery} onChange={e => setTeamQuery(e.target.value)} />{teamQuery && <button type="button" className="team-search-clear" aria-label="Clear the search" onClick={() => setTeamQuery("")}><X size={16} aria-hidden="true" /></button>}</div>}{unplaced.size > 0 && <p className="notice mb-3">{unplaced.size === 1 ? "1 new person needs a position. Until you choose one, they show as Server on the schedule." : `${unplaced.size} new people need a position. Until you choose one, they show as Server on the schedule.`}</p>}
-    {!!shown.length && <div className="panel mp-card tm-card"><ul className="mp-list">{shown.map(row => { const late = overdue.get(row.user_id) ?? 0; return <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
+    {/* Grouped by position (Diego, Dec 18): owners first, then the floor and the kitchen in the usual order, then
+        anything else A to Z, and people without a position last. A to Z inside each group. */}
+    {teamGroups(shown, unplaced).map(group => <div key={group.key} className="tm-group">
+    <p className="section-chip tm-group-chip"><span>{group.label}</span><span>{` · ${group.rows.length}`}</span></p>
+    <div className="panel mp-card tm-card"><ul className="mp-list">{group.rows.map(row => { const late = overdue.get(row.user_id) ?? 0; return <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
       <span className="ts-av" aria-hidden="true" data-no-translate>{row.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span>
       <span className="mp-text tm-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
       <TrainingTag t={training.get(row.user_id)} />
       {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : row.items_taken > 0 && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : null}
       <ChevronRight size={16} className="muted" aria-hidden="true" />
-    </button></li>; })}</ul></div>}
+    </button></li>; })}</ul></div></div>)}
     {!!members.length && !shown.length && <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}</section>;
 }
 function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantName, member, needsPosition = false, items, busy, action, setMessage, onBack, onReload, onRemoved, onOpenItem, access, myAccess, meId}: {training: Training | undefined; reloadTraining: () => Promise<void>; restaurantId: string; restaurantName: string; member: TeamMember; needsPosition?: boolean; items: MenuItem[]; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onBack: () => void; onReload: () => Promise<void>; onRemoved: () => Promise<void>; onOpenItem: (item: MenuItem) => void; access: string[]; myAccess: string[]; meId: string}) {
@@ -1932,6 +1952,8 @@ function Workspace({
   const [openPage, setOpenPage] = useState<{kind: PageKind; id: string} | null>(null);
   // The conversation a chat notification is about, opened straight.
   const [chatStart, setChatStart] = useState("");
+  // From "New messages" on Home: Chat, straight into that conversation when one was tapped.
+  const openChat = (channel?: string) => { navigate("chat"); if (channel) setChatStart(channel); };
   // How many people are on the team, shown in the "Your team" chip.
   const [teamCount, setTeamCount] = useState(0);
   function openReading(kind: PageKind, id: string) { navigate(kind === "standard" ? "standards" : "story"); setOpenPage({kind, id}); }
@@ -1968,6 +1990,7 @@ function Workspace({
     // and the day itself beside the event and last night. Getting started waits at the bottom.
     return <div className="today">
       <TeamNotices key={`notices-${rid}`} restaurantId={rid} userId={user.id} canPost={canPostNotices} setMessage={setMessage} />
+      <NewMessages key={`messages-${rid}`} restaurantId={rid} userId={user.id} onOpen={openChat} />
       {can("preshift") && <BeforeShiftCard key={`before-${rid}`} restaurantId={rid} onOpen={openNeed} onOpenSchedule={() => openSchedule("week")} />}
       {(can("team") || can("preshift") || can("library") || canSchedule) && <NeedsYou key={`needs-${rid}`} restaurantId={rid} canPreshift={can("preshift")} canSchedule={canSchedule} canTeam={can("team")} canReports={canReports} onOpen={openNeed} withBeforeShift={can("preshift")} />}
       <MyWeek key={`week-${rid}`} restaurantId={rid} userId={user.id} onOpen={() => openSchedule("mine")} />
@@ -2819,7 +2842,7 @@ function Workspace({
             </section>;
           })() : view === "home" ? (
               <section>
-                {!isManager ? <EmployeeHome key={restaurant.id} notices={<TeamNotices key={`notices-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} canPost={canPostNotices} setMessage={setMessage} />} onOpenPage={openReading} waiting={<><ShiftChangesWaiting key={`waiting-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => openSchedule("mine")} setMessage={setMessage} /></>} schedule={<NotificationSwitch variant="card" />} onSchedule={() => openSchedule("mine")} onEvents={() => navigate("events")} onProgress={() => navigate("progress")} onChecklists={() => navigate("checklists")} restaurantId={restaurant.id} canDownloadBoard={can("preshift")} restaurantName={restaurant.name} onFocusQuiz={item => {navigate("library", "All", contentTypeOf(item));setDetailItem(item);setQuizEditing(false);setQuizItem(item);}} onBoardItem={item => {navigate("library", "All", contentTypeOf(item));setCameFrom({view: "home", label: "Pre-shift board"});openCard(item);}} user={user} items={items} progress={quizProgress} loading={itemsLoading || progressLoading} error={progressError || error} onRetry={() => {void loadItems();void loadProgress();}} onStudy={(item, mode) => {if(item && mode === "list"){setStudyType(CONTENT_TYPES.find(type => items.some(other => contentTypeOf(other) === type && !takenIds.has(other.id))) ?? "food");navigate("tostudy");return;}navigate("library", item ? categoryOf(item) : "All", item ? contentTypeOf(item) : "food");setHideTaken(false);if(item)setQuery(item.name);}} /> : null}
+                {!isManager ? <EmployeeHome key={restaurant.id} notices={<><TeamNotices key={`notices-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} canPost={canPostNotices} setMessage={setMessage} /><NewMessages key={`messages-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={openChat} /></>} onOpenPage={openReading} waiting={<><ShiftChangesWaiting key={`waiting-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => openSchedule("mine")} setMessage={setMessage} /></>} schedule={<NotificationSwitch variant="card" />} onSchedule={() => openSchedule("mine")} onEvents={() => navigate("events")} onProgress={() => navigate("progress")} onChecklists={() => navigate("checklists")} restaurantId={restaurant.id} canDownloadBoard={can("preshift")} restaurantName={restaurant.name} onFocusQuiz={item => {navigate("library", "All", contentTypeOf(item));setDetailItem(item);setQuizEditing(false);setQuizItem(item);}} onBoardItem={item => {navigate("library", "All", contentTypeOf(item));setCameFrom({view: "home", label: "Pre-shift board"});openCard(item);}} user={user} items={items} progress={quizProgress} loading={itemsLoading || progressLoading} error={progressError || error} onRetry={() => {void loadItems();void loadProgress();}} onStudy={(item, mode) => {if(item && mode === "list"){setStudyType(CONTENT_TYPES.find(type => items.some(other => contentTypeOf(other) === type && !takenIds.has(other.id))) ?? "food");navigate("tostudy");return;}navigate("library", item ? categoryOf(item) : "All", item ? contentTypeOf(item) : "food");setHideTaken(false);if(item)setQuery(item.name);}} /> : null}
               </section>
             ) : view === "allergy" ? <AllergyView key={restaurant.id} items={items} loading={itemsLoading} refresh={loadItems} shift={shiftFlags} restaurantName={restaurant.name} memory={allergyPick} onMemory={setAllergyPick} onOpen={item => {allergyScroll.current = window.scrollY; setContentType(contentTypeOf(item)); setCameFrom({view: "allergy", label: "Allergy"}); openCard(item);}} /> : <>
                 {/* The switch below already says which library you are in, in coral.
