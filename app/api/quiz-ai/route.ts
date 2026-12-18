@@ -17,8 +17,8 @@ import { createClient } from "@supabase/supabase-js";
 import type { CardFieldRow } from "@/lib/card-fields";
 import { claimRequest } from "@/lib/request-limit";
 import {
-  GENERATE_SCHEMA, IMPROVE_SCHEMA, MAX_AI_QUESTIONS, QUIZ_AI_MODEL, WRONG_SCHEMA, cardMessage, checkImproved, checkQuestions, checkWrong,
-  generateSystem, improveSystem, quizCardText, wrongSystem, type QuizCard,
+  GENERATE_SCHEMA, IMPROVE_SCHEMA, MAX_AI_QUESTIONS, QUIZ_AI_MODELS, WRONG_SCHEMA, cardMessage, checkImproved, checkQuestions, checkWrong,
+  generateSystem, improveSystem, quizCardText, wrongSystem, type QuizAiAction, type QuizCard,
 } from "@/lib/quiz-ai";
 
 type Body = {
@@ -35,14 +35,17 @@ class AiProblem extends Error {
   constructor(message: string, public status = 502) { super(message); }
 }
 
-async function ask(client: Anthropic, system: string, content: string, schema: object, effort: "low" | "medium") {
+async function ask(client: Anthropic, action: QuizAiAction, system: string, content: string, schema: object, effort: "low" | "medium") {
+  const model = QUIZ_AI_MODELS[action];
+  // Sonnet retries a declined answer on another model; Haiku has no server-side fallback (a
+  // fallbacks list is refused), so its requests go without it.
+  const fallback = model.startsWith("claude-sonnet") ? {betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const} : {};
   let message;
   try {
     message = await client.beta.messages.create({
-      model: QUIZ_AI_MODEL,
+      model,
       max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      ...fallback,
       output_config: {effort, format: {type: "json_schema", schema: schema as Record<string, unknown>}},
       system,
       messages: [{role: "user", content}],
@@ -92,7 +95,7 @@ export async function POST(request: Request) {
     if (action === "generate") {
       const count = Math.min(MAX_AI_QUESTIONS, Math.max(1, Math.round(Number(body.count) || 10)));
       const avoid = strings(body.avoid, 40);
-      const raw = await ask(client, generateSystem(), cardMessage(cardText,
+      const raw = await ask(client, "generate", generateSystem(), cardMessage(cardText,
         `<existing>\n${avoid.length ? avoid.map(prompt => `- ${prompt}`).join("\n") : "(none)"}\n</existing>\n\nWrite up to ${count} questions.`), GENERATE_SCHEMA, "medium");
       const {questions, dropped} = checkQuestions(raw, cardText, avoid, count);
       return Response.json({questions, dropped});
@@ -106,7 +109,7 @@ export async function POST(request: Request) {
 
     if (action === "improve") {
       const draft = JSON.stringify({prompt, topic: typeof q.topic === "string" ? q.topic : "", options, correct, explanation: typeof q.explanation === "string" ? q.explanation : ""});
-      const raw = await ask(client, improveSystem(), cardMessage(cardText, `<question>\n${draft}\n</question>\n\nRewrite this question.`), IMPROVE_SCHEMA, "low");
+      const raw = await ask(client, "improve", improveSystem(), cardMessage(cardText, `<question>\n${draft}\n</question>\n\nRewrite this question.`), IMPROVE_SCHEMA, "low");
       const question = checkImproved(raw, cardText, {options, correct});
       if (!question) return Response.json({error: "The AI's version didn't work. Try again."}, {status: 502});
       return Response.json({question});
@@ -114,7 +117,7 @@ export async function POST(request: Request) {
 
     const right = correct >= 0 ? options[correct] : "";
     if (!right) return Response.json({error: "Mark the right answer first."}, {status: 400});
-    const raw = await ask(client, wrongSystem(), cardMessage(cardText,
+    const raw = await ask(client, "wrong", wrongSystem(), cardMessage(cardText,
       `<question>${prompt}</question>\n<right_answer>${right}</right_answer>\n<choices_already_written>\n${options.filter(Boolean).map(option => `- ${option}`).join("\n")}\n</choices_already_written>\n\nWrite 3 wrong answer choices.`), WRONG_SCHEMA, "low");
     return Response.json({wrong: checkWrong(raw, options)});
   } catch (error) {
