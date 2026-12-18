@@ -1630,7 +1630,7 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
       const mine = blocks.filter(b => b.weekday === d);
       return <li key={d}><button type="button" onClick={() => open(d)} aria-label={`Change ${WEEKDAYS[d]}`}>
         <b className="avail-day">{WEEKDAYS[d].slice(0, 3)}</b>
-        <span className="avail-state">{mine.length ? mine.map(b => <span key={b.id} className="avail-busy">{b.starts && b.ends ? `Can't work ${when(b)}` : "All day"}{b.note && <small>{b.note}</small>}</span>) : <span className="avail-free">Available</span>}</span>
+        <span className="avail-state">{mine.length ? <span className="avail-busy"><span className="avail-off">Not available</span>{mine.map(b => <small key={b.id}>{b.note ? `${when(b)} · ${b.note}` : when(b)}</small>)}</span> : <span className="avail-free">Available</span>}</span>
         <ChevronRight size={16} aria-hidden="true" className="muted" />
       </button></li>;
     })}</ul> : <p className="muted" role="status">Loading…</p>}
@@ -1640,9 +1640,17 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
           <h2 id="avail-title" className="text-lg font-semibold">{WEEKDAYS[editing.weekday]}</h2>
           <button type="button" className="ml-auto muted" aria-label="Close" onClick={() => setEditing(null)}><X size={18} /></button>
         </div>
-        <div className="category-tabs avail-modes" role="group" aria-label="This day">
-          {([["free", "Available"], ["hours", "Some hours"], ["all", "All day"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={editing.mode === key} onClick={() => setEditing({...editing, mode: key})}>{label}</button>)}
+        {/* Two big choices first (mockup docs/mockups/horario-chat-mejoras.html), then when: all day or some hours. */}
+        <div className="avail-choice" role="group" aria-label="This day">
+          <button type="button" aria-pressed={editing.mode === "free"} onClick={() => setEditing({...editing, mode: "free"})}><Check size={14} aria-hidden="true" />Available</button>
+          <button type="button" className="no" aria-pressed={editing.mode !== "free"} onClick={() => editing.mode === "free" && setEditing({...editing, mode: "all"})}><X size={14} aria-hidden="true" />Not available</button>
         </div>
+        {editing.mode !== "free" && <>
+          <p className="avail-label">When?</p>
+          <div className="category-tabs avail-modes" role="group" aria-label="When">
+            {([["all", "All day"], ["hours", "Some hours"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={editing.mode === key} onClick={() => setEditing({...editing, mode: key})}>{label}</button>)}
+          </div>
+        </>}
         {editing.mode === "hours" && <div className="sched-when">
           <TimeStepper label="Can't work from" value={editing.from} onChange={from => setEditing(e => e && {...e, from})} />
           <TimeStepper label="Until" value={editing.to} onChange={to => setEditing(e => e && {...e, to})} />

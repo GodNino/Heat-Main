@@ -6211,3 +6211,14 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .qz-mopen { display:flex; flex-direction:column; gap:6px; padding:0 16px 14px 42px; font-size:13px; }
 :root:root:root:root:root:root:root:root:root .qz-mopen p { margin:0; } :root:root:root:root:root:root:root:root:root .qz-yours { color:var(--c-fail); } :root:root:root:root:root:root:root:root:root .qz-right { color:var(--c-pass); font-weight:600; } :root:root:root:root:root:root:root:root:root .qz-why { color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root .qz-lock { display:grid; place-items:center; width:56px; height:56px; margin-top:20px; border-radius:16px; background:color-mix(in srgb, var(--c-heat) 14%, transparent); color:var(--c-heat); }
+
+/* Availability day sheet: two big choices (Available / Not available), then All day or Some hours; the week
+   marks not-available days with a red dot (mockup docs/mockups/horario-chat-mejoras.html).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .avail-choice { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+:root:root:root:root:root:root:root:root:root .avail-choice button { display:flex; align-items:center; justify-content:center; gap:6px; height:44px; padding:0 12px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-size:13px; font-weight:700; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .avail-choice button[aria-pressed="true"] { border-color:var(--c-text); background:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root .avail-choice button.no[aria-pressed="true"] { border-color:var(--c-fail); background:var(--c-fail); color:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .avail-label { margin:0; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .avail-off { display:inline-flex; align-items:center; gap:6px; color:var(--c-fail); font-weight:600; }
+:root:root:root:root:root:root:root:root:root .avail-off::before { content:""; flex:none; width:8px; height:8px; border-radius:999px; background:var(--c-fail); }

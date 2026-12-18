@@ -1068,7 +1068,7 @@ const PHRASES: Record<string, string> = {
   "Save the quote first, then send it.": "Guarda el presupuesto primero y luego envíalo.",
   "The email service didn't accept it. Try again in a minute, or download the PDF instead.": "El servicio de email no lo aceptó. Inténtalo en un minuto o descarga el PDF.",
   "Total": "Total",
-  "Some hours": "Algunas horas", "Available": "Disponible", "Can't work from": "No puedo desde", "Until": "Hasta", "e.g. Classes": "ej. Clases",
+  "Some hours": "Ciertas horas", "Available": "Disponible", "Not available": "No disponible", "When?": "¿Cuándo?", "Can't work from": "No puedo desde", "Until": "Hasta", "e.g. Classes": "ej. Clases",
   "When you can't work, every week. Your manager sees it while building the schedule. For a one-off day, ask for time off instead.": "Cuándo no puedes trabajar, cada semana. Tu manager lo ve al armar el horario. Para un día suelto, pide días libres.",
   "My requests": "Mis pedidos", "Ask for days": "Pedir días", "1 day": "1 día", "Pick the first day on the calendar.": "Elige el primer día en el calendario.",
   "Tap the first day, then the last.": "Toca el primer día y luego el último.",
