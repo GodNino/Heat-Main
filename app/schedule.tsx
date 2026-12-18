@@ -97,6 +97,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
     {tab === "requests" && canManage && <ChangeRequests changes={changes} reload={reloadChanges} setMessage={setMessage} />}
     {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} onOpenChat={onOpenChat} />}
+    {tab === "availability" && canManage && <AvailabilityDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
     {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
     {tab === "timeoff" && (canManage ? <div className="sched-reqs max-w-3xl">
       <TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} access={access} settings={settings} onAsk={() => setAskingOff(true)} />
@@ -222,7 +223,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     if (problem) { setError(problem.message.includes("schedule") ? "The schedule needs database update 040." : problem.message); setShifts([]); return; }
     setPeople((team.data as Person[]).map(p => ({...p, name: p.name || "Team member"})));
     setShifts(week.data as Shift[]);
-    setUnavailable(blocks.data as Unavailability[]);
+    // Only accepted availability counts while building the schedule (094); what waits shows in Availability.
+    setUnavailable((blocks.data as Unavailability[]).filter(b => b.approved !== false));
     setTimeOff(off.data as TimeOff[]);
     setTrainings(await loadTrainings(restaurantId, start, end));
   }, [restaurantId, start, end, canManage]);
@@ -1659,21 +1661,23 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
     const gone = (blocks ?? []).filter(b => b.weekday === editing.weekday).map(b => b.id);
     const removed = gone.length ? await supabase!.from("schedule_unavailability").delete().in("id", gone) : {error: null};
     const added = !removed.error && editing.mode !== "free"
-      ? await supabase!.from("schedule_unavailability").insert({restaurant_id: restaurantId, weekday: editing.weekday, starts: editing.mode === "hours" ? editing.from : null, ends: editing.mode === "hours" ? editing.to : null, note: editing.note.trim()})
-      : {error: null};
+      ? await supabase!.from("schedule_unavailability").insert({restaurant_id: restaurantId, weekday: editing.weekday, starts: editing.mode === "hours" ? editing.from : null, ends: editing.mode === "hours" ? editing.to : null, note: editing.note.trim()}).select("*")
+      : {error: null, data: null};
     setBusy(false);
     const problem = removed.error ?? added.error;
     if (problem) return setError(problem.message);
-    setEditing(null); setMessage("Availability updated"); await load();
+    const waits = ((added.data ?? []) as Unavailability[]).some(b => b.approved === false);
+    setEditing(null); setMessage(waits ? "Saved. A manager has to accept it: talk to them directly." : "Availability updated"); await load();
   }
   return <div className="max-w-2xl sched-reqs">
-    <p className="muted text-sm sched-flat">When you can't work, every week. Your manager sees it while building the schedule. For a one-off day, ask for time off instead.</p>
+    <p className="muted text-sm sched-flat">When you can't work, every week. For a one-off day, ask for time off instead.</p>
+    {(blocks ?? []).some(b => b.approved === false) && <p className="avail-note">A manager has to accept your availability. Talk to a manager directly so they can. Until then, you can still be put on the schedule.</p>}
     {error && !editing && <p role="alert" className="notice bad">{error}</p>}
     {blocks ? <ul className="avail-week">{order.map(d => {
       const mine = blocks.filter(b => b.weekday === d);
       return <li key={d}><button type="button" onClick={() => open(d)} aria-label={`Change ${WEEKDAYS[d]}`}>
         <b className="avail-day">{WEEKDAYS[d].slice(0, 3)}</b>
-        <span className="avail-state">{mine.length ? <span className="avail-busy"><span className="avail-off">Not available</span>{mine.map(b => <small key={b.id}>{b.note ? `${when(b)} · ${b.note}` : when(b)}</small>)}</span> : <span className="avail-free">Available</span>}</span>
+        <span className="avail-state">{mine.length ? <span className="avail-busy"><span className="avail-off">Not available</span>{mine.map(b => <small key={b.id}>{b.note ? `${when(b)} · ${b.note}` : when(b)}</small>)}{mine.some(b => b.approved === false) && <span className="avail-wait">Waiting for a manager</span>}</span> : <span className="avail-free">Available</span>}</span>
         <ChevronRight size={16} aria-hidden="true" className="muted" />
       </button></li>;
     })}</ul> : <p className="muted" role="status">Loading…</p>}
@@ -1698,11 +1702,57 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
           <TimeStepper label="Can't work from" value={editing.from} onChange={from => setEditing(e => e && {...e, from})} />
           <TimeStepper label="Until" value={editing.to} onChange={to => setEditing(e => e && {...e, to})} />
         </div>}
+        {editing.mode !== "free" && <p className="avail-note">A manager has to accept this. Talk to a manager directly so they can. Until then, you can still be put on the schedule.</p>}
         {editing.mode !== "free" && <Field label="Note (optional)"><input id="avail-note" maxLength={200} placeholder="e.g. Classes" value={editing.note} onChange={e => setEditing({...editing, note: e.target.value})} /></Field>}
         {error && <p role="alert" className="notice bad">{error}</p>}
         <button className="btn sched-wide" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
       </form>
     </div>}
+  </div>;
+}
+
+// A manager accepts availability (094). Until then the person can still be put on the schedule; "Not accepted"
+// takes it away, so they show as available again.
+function AvailabilityDecisions({restaurantId, userId, setMessage}: {restaurantId: string; userId: string; setMessage: (text: string) => void}) {
+  const [rows, setRows] = useState<(Unavailability & {created_at?: string})[]>([]);
+  const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    const [list, team] = await Promise.all([
+      supabase!.from("schedule_unavailability").select("*").eq("restaurant_id", restaurantId).eq("approved", false).neq("user_id", userId).order("created_at"),
+      supabase!.rpc("schedule_team", {rid: restaurantId}),
+    ]);
+    // Before update 094 there is nothing to accept: say nothing.
+    setRows(list.error ? [] : (list.data ?? []) as Unavailability[]);
+    setNames(new Map(((team.data ?? []) as Person[]).map(p => [p.user_id, p.name])));
+  }, [restaurantId, userId]);
+  useEffect(() => {void load();}, [load]);
+  async function decide(id: string, approve: boolean) {
+    setBusy(id); setError("");
+    const {error} = await supabase!.rpc("decide_availability", {row_id: id, approve});
+    setBusy("");
+    if (error) return setError(error.message);
+    setMessage(approve ? "Accepted. The schedule now counts it." : "Not accepted. They show as available again.");
+    await load();
+  }
+  if (!rows.length) return null;
+  const when = (b: Unavailability) => b.starts && b.ends ? `${timeText(b.starts.slice(0, 5))} – ${timeText(b.ends.slice(0, 5))}` : "All day";
+  return <div className="max-w-2xl sched-reqs avail-decide">
+    {error && <p role="alert" className="notice bad">{error}</p>}
+    <span className="section-chip">{`To accept · ${rows.length}`}</span>
+    <ul className="sched-change-list">{rows.map(b => <li key={b.id} className="panel sched-change-card">
+      <span className="sched-change-body">
+        <b className="sched-change-title">{names.get(b.user_id) ?? "Team member"}</b>
+        <span className="sched-change-when">{`Not available ${WEEKDAYS[b.weekday]} · ${when(b)}`}</span>
+        {b.note && <span className="sched-change-note">{`“${b.note}”`}</span>}
+        <span className="sched-change-acts">
+          <button type="button" className="btn" disabled={!!busy} onClick={() => void decide(b.id, true)}>Accept</button>
+          <button type="button" className="btn secondary" disabled={!!busy} onClick={() => void decide(b.id, false)}>Not accepted</button>
+        </span>
+      </span>
+    </li>)}</ul>
+    <span className="section-chip">Your availability</span>
   </div>;
 }
 

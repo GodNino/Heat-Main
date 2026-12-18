@@ -715,6 +715,13 @@ const PHRASES: Record<string, string> = {
   "No approved time off coming up.": "No hay días libres aprobados próximamente.", "Approve": "Aprobar", "Deny": "Rechazar",
   "Time off approved.": "Día libre aprobado.", "Time off not approved.": "Día libre rechazado.", "Team member": "Miembro del equipo",
   "Released": "Liberado", "Offered": "Ofrecido", "Swap": "Cambio", "No": "No", "Requests": "Solicitudes", "Cancelled": "Cancelado", "Release": "Liberar",
+  // Availability needs a manager's yes (094)
+  "When you can't work, every week. For a one-off day, ask for time off instead.": "Cuándo no puedes trabajar, cada semana. Para un día suelto, pide tiempo libre.",
+  "A manager has to accept your availability. Talk to a manager directly so they can. Until then, you can still be put on the schedule.": "Un manager tiene que aceptar tu disponibilidad. Habla directamente con un manager para que la acepte. Mientras tanto, te pueden poner en el horario.",
+  "A manager has to accept this. Talk to a manager directly so they can. Until then, you can still be put on the schedule.": "Un manager tiene que aceptarlo. Habla directamente con un manager para que lo acepte. Mientras tanto, te pueden poner en el horario.",
+  "Saved. A manager has to accept it: talk to them directly.": "Guardado. Un manager tiene que aceptarlo: habla con él directamente.",
+  "Waiting for a manager": "Esperando a un manager", "Accept": "Aceptar", "Not accepted": "No aceptar", "Your availability": "Tu disponibilidad",
+  "Accepted. The schedule now counts it.": "Aceptada. El horario ya la tiene en cuenta.", "Not accepted. They show as available again.": "No aceptada. Vuelve a aparecer como disponible.",
   "New messages": "Mensajes nuevos", "See all in Chat": "Ver todos en Chat",
   // Cover and swap: search by name, and the teammate's week (app/schedule.tsx ChangeSheet)
   "Who do you want to swap with?": "¿Con quién quieres cambiar?", "Day off": "Libre", "Search by name": "Buscar por nombre",
@@ -1875,6 +1882,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(.+)'s week$/, m => `Semana de ${m[1]}`],
   [/^(\d+) shifts?$/, m => `${m[1]} ${m[1] === "1" ? "turno" : "turnos"}`],
   [/^New messages · (\d+)$/, m => `Mensajes nuevos · ${m[1]}`],
+  [/^To accept · (\d+)$/, m => `Por aceptar · ${m[1]}`],
+  [/^Not available (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) · (.+)$/, m => `No disponible el ${lower(m[1])} · ${translateCore(m[2]) ?? m[2]}`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.

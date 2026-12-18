@@ -23,7 +23,8 @@ export type Shift = {
   changed_by?: string | null;
 };
 export type OnCallStatus = "needed" | "released";
-export type Unavailability = {id: string; user_id: string; weekday: number; starts: string | null; ends: string | null; note: string};
+// approved (094): false while it waits for a manager. Older databases leave it out, and then it counts.
+export type Unavailability = {id: string; user_id: string; weekday: number; starts: string | null; ends: string | null; note: string; approved?: boolean};
 export type TimeOff = {id: string; user_id: string; starts_on: string; ends_on: string; note: string; status: "pending" | "approved" | "denied"; created_at?: string};
 
 export const OVERTIME_HOURS = 40;
