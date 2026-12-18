@@ -6436,3 +6436,20 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root .tr-keys { display:flex; flex-wrap:wrap; gap:14px; margin:0; font-size:12px; color:var(--c-muted); }
   :root:root:root:root:root:root:root:root:root:root .tr-keys kbd { display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border:1px solid var(--c-line-5); border-bottom-width:2px; border-radius:6px; background:var(--c-surface); font:600 11px "IBM Plex Sans", system-ui, sans-serif; color:var(--c-muted); }
 }
+
+/* Tutor round, one centred column (Gaby, Dec 2026): on a computer too, the round is one column like on
+   the phone, with no sections list or coach beside it. The coach opens from the speech-bubble button as
+   a panel on the right. While the round gets ready, a soft outline of the card shows where it will
+   appear. Replaces the three-column layout. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .tr-round-wrap { display:block; max-width:42rem; margin:0 auto; }
+:root:root:root:root:root:root:root:root:root:root .tr-top .tr-icon { display:grid; }
+:root:root:root:root:root:root:root:root:root:root .tr-wait { flex-direction:row; justify-content:flex-start; align-items:center; gap:10px; margin:14px 0 0; padding:14px 16px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); font-size:14px; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root .tr-wait p { flex:1; }
+:root:root:root:root:root:root:root:root:root:root .tr-skel { display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root .tr-skel i { display:block; height:36px; border-radius:999px; background:var(--c-line-5); opacity:.6; animation:tr-pulse 1.4s infinite ease-in-out; }
+:root:root:root:root:root:root:root:root:root:root .tr-skel i.q { width:70%; height:22px; border-radius:8px; margin-bottom:6px; }
+@keyframes tr-pulse { 50% { opacity:.3; } }
+@media (min-width:1024px) {
+  :root:root:root:root:root:root:root:root:root:root .tr-sheet-wrap { align-items:stretch; justify-content:flex-end; }
+  :root:root:root:root:root:root:root:root:root:root .tr-sheet { width:380px; max-width:380px; max-height:none; height:100dvh; border-radius:0; border-left:1px solid var(--c-line-5); }
+}

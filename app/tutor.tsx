@@ -220,8 +220,8 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       if (event.key === "Enter") { event.preventDefault(); next(); return; }
       if (event.key === "/") {
         event.preventDefault();
-        const box = document.querySelector<HTMLInputElement>(".tr-coach-col input");
-        if (box && box.offsetParent) box.focus(); else setSheet(true);
+        setSheet(true);
+        window.setTimeout(() => document.querySelector<HTMLInputElement>(".tr-sheet input")?.focus(), 50);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -230,20 +230,8 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
 
   const coach = <CoachChat hint={round ? "Ask the coach" : undefined} turns={turns} waiting={waiting} busy={busy} draft={draft} setDraft={setDraft} send={send} off={off} endRef={end} />;
 
-  // On a computer the round sits between the sections and the coach, both always open (step 3).
+  // One centred column, on a phone and a computer; the coach opens over it (a sheet, or a panel on the right).
   if (round) return <section className="tr-round-wrap">
-    <aside className="tr-side" aria-label="Sections">
-      <p className="tutor-ask-label">Sections</p>
-      <div className="panel tutor-topics">
-        {tutorPlan.libraries.flatMap(type => tutorPlan.sectionsOf(type)).map(section => <button key={section.name} type="button" className="tutor-topic" disabled={round.status === "loading"} onClick={() => void startRound(tutorPlan.sectionRound(section.name))}>
-          <span className="tutor-topic-body">
-            <span className="tutor-topic-line"><span className="font-semibold" data-no-translate>{section.name}</span><span className="muted text-xs">{`${section.done} of ${section.total}`}</span></span>
-            <span className="tutor-bar" aria-hidden="true"><span className={section.done === section.total ? "full" : ""} style={{width: `${Math.round(100 * section.done / section.total)}%`}} /></span>
-          </span>
-        </button>)}
-      </div>
-      {practice && streakDays(practice) > 0 && <span className="tr-streak"><Flame size={14} aria-hidden="true" />{`${streakDays(practice)} ${streakDays(practice) === 1 ? "day" : "days"}`}</span>}
-    </aside>
     <div className="tr-round">
     <RoundView round={round} byId={byId} progress={progress} error={error}
       onAnswer={answer} onNext={next} onClose={() => { setRound(null); setSheet(false); }}
@@ -252,10 +240,6 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       onNew={() => tutorPlan.plan.ids.length ? void startRound(tutorPlan.plan.ids) : setRound(null)} />
     {round.status === "ready" && <p className="tr-keys" aria-hidden="true"><span><kbd>1</kbd>–<kbd>4</kbd> answer</span><span><kbd>Enter</kbd> next</span><span><kbd>/</kbd> ask the coach</span></p>}
     </div>
-    <aside className="tr-coach-col" aria-label="Coach">
-      <div className="tr-sheet-head"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><b>Coach</b></div>
-      {coach}
-    </aside>
     {sheet && <div className="tr-sheet-wrap" onClick={() => setSheet(false)}>
       <div className="tr-sheet" role="dialog" aria-modal="true" aria-label="Ask the coach" onClick={e => e.stopPropagation()}>
         <div className="tr-sheet-head"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><b>Coach</b><button type="button" className="tr-icon" aria-label="Close" onClick={() => setSheet(false)}><X size={16} /></button></div>
@@ -313,7 +297,8 @@ function RoundView({round, byId, progress, error, onAnswer, onNext, onClose, onC
     {round.status === "ready" && <button type="button" className="tr-icon" onClick={onCoach} aria-label="Ask the coach"><MessageCircle size={16} /></button>}
   </div>;
 
-  if (round.status === "loading") return <>{top}<div className="tr-wait" role="status"><span className="tr-coach-face big" aria-hidden="true"><GraduationCap size={22} /></span><p>Your coach is getting your round ready…</p><span className="tr-typing" aria-hidden="true"><i /><i /><i /></span></div></>;
+  if (round.status === "loading") return <>{top}<div className="tr-wait" role="status"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><p>Your coach is getting your round ready…</p><span className="tr-typing" aria-hidden="true"><i /><i /><i /></span></div>
+    <div className="tr-skel" aria-hidden="true"><i className="q" /><i /><i /><i /><i /></div></>;
 
   if (round.status === "done") {
     const firsts = round.steps.filter(s => s.kind === "guest" || !s.again);
