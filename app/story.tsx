@@ -17,7 +17,7 @@ const PHOTO_EXTENSIONS: Record<string, string> = {"image/jpeg": "jpg", "image/pn
 const storyParagraphs = (body: string) => body.split("\n").map(part => part.trim()).filter(Boolean);
 const storyExcerpt = (body: string) => { const first = storyParagraphs(body)[0] ?? ""; if (first.length <= 120) return first; const cut = first.slice(0, 117); const space = cut.lastIndexOf(" "); return (space > 60 ? cut.slice(0, space) : cut).trimEnd() + "…"; };
 
-export function Story({openId = "", restaurantId, restaurantName = "HEAT", canEdit}: {openId?: string; restaurantId: string; restaurantName?: string; canEdit: boolean}) {
+export function Story({openId = "", restaurantId, restaurantName = "HEAT", canEdit, embedded = false}: {openId?: string; restaurantId: string; restaurantName?: string; canEdit: boolean; embedded?: boolean}) {
   const [rows, setRows] = useState<StoryTopic[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<StoryDraft>(EMPTY_STORY);
@@ -135,6 +135,7 @@ export function Story({openId = "", restaurantId, restaurantName = "HEAT", canEd
   </section>;
   return <section className="story-page mx-auto max-w-3xl">
     <ScreenHeader
+      embedded={embedded}
       eyebrow={canEdit ? "Manager workspace" : "The restaurant"}
       title="Our story"
       info={canEdit

@@ -5966,3 +5966,43 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .team-notice-dt input { width:100%; min-width:0; }
 :root:root:root:root:root:root:root:root:root .team-notice-check { display:flex; align-items:center; gap:10px; font-size:14px; }
 :root:root:root:root:root:root:root:root:root .team-notice-check input { width:20px; height:20px; accent-color:var(--c-heat); }
+
+/* Osaka Binder (mockup docs/mockups/paginas-al-dia.html, section 0): Our story, Standards and the Glossary in
+   one menu entry. Title + (i), a row of chips to move between the parts (30/12, the chosen one dark), and a home
+   with one search, what is assigned to read and the three parts. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .binder { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root .binder-bar { display:grid; gap:8px; min-width:0; }
+:root:root:root:root:root:root:root:root:root .binder-bar > .eyebrow { margin:0; }
+:root:root:root:root:root:root:root:root:root .binder-title { display:flex; align-items:center; gap:8px; min-width:0; }
+:root:root:root:root:root:root:root:root:root .binder-title h1 { margin:0; font-size:24px; font-weight:700; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .binder-grow { flex:1; }
+:root:root:root:root:root:root:root:root:root .binder-bar .count-info-text { margin:0; }
+:root:root:root:root:root:root:root:root:root .binder-chips { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 -16px; padding:2px 16px; }
+:root:root:root:root:root:root:root:root:root .binder-chips::-webkit-scrollbar { display:none; }
+:root:root:root:root:root:root:root:root:root .binder-chip { flex:none; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 14px; border-radius:999px;
+  border:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-text); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .binder-chip[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root .binder-n { font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:11px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .binder-chip[aria-pressed="true"] .binder-n { color:var(--c-bg); opacity:.75; }
+:root:root:root:root:root:root:root:root:root .binder-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+:root:root:root:root:root:root:root:root:root .binder > section { width:100%; max-width:none; margin:0; }
+:root:root:root:root:root:root:root:root:root .binder-home { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root .binder-home > .section-chip { justify-self:start; margin:0; }
+:root:root:root:root:root:root:root:root:root .binder-search { display:flex; align-items:center; gap:10px; height:44px; padding:0 16px; border-radius:999px;
+  border:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .binder-search:focus-within { border-color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .binder-search input[type="search"] { flex:1; min-width:0; width:auto; height:100%; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--c-text); font-size:16px; outline:none; }
+:root:root:root:root:root:root:root:root:root .binder-results { list-style:none; margin:0; padding:0; overflow:hidden; }
+:root:root:root:root:root:root:root:root:root .binder-results li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .binder-results button, :root:root:root:root:root:root:root:root:root .binder-book { display:flex; align-items:center; gap:14px; width:100%;
+  padding:12px 16px; background:transparent; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .binder-results button > svg, :root:root:root:root:root:root:root:root:root .binder-book > svg { flex:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .binder-results b, :root:root:root:root:root:root:root:root:root .binder-book b { display:block; font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .binder-results small, :root:root:root:root:root:root:root:root:root .binder-book small { display:block; font-size:13px; color:var(--c-muted); overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .binder-kind { display:block; font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .binder-tile { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:12px;
+  background:color-mix(in srgb, var(--c-heat) 12%, var(--c-surface)); color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .binder-shelf { display:grid; gap:14px; }
+@media (min-width: 768px) { :root:root:root:root:root:root:root:root:root .binder-shelf { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  :root:root:root:root:root:root:root:root:root .binder-book { flex-direction:column; align-items:flex-start; padding:16px; }
+  :root:root:root:root:root:root:root:root:root .binder-book > svg { display:none; } }

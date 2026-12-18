@@ -84,6 +84,7 @@ export function ScreenHeader({
   action,
   quiet = false,
   inlineAction = false,
+  embedded = false,
 }: {
   eyebrow: ReactNode;
   title: ReactNode;
@@ -96,8 +97,11 @@ export function ScreenHeader({
   // A wide labelled button cannot sit beside the title on a phone, so it drops below it.
   // A small icon always fits, and belongs on the right where it has always been.
   inlineAction?: boolean;
+  // Inside the Binder (app/binder.tsx), which already shows the title, the (i) and the chips: only the action stays.
+  embedded?: boolean;
 }) {
   const [infoOpen, setInfoOpen] = useState(false);
+  if (embedded) return action ? <div className="binder-actions">{action}</div> : null;
   return (
     <div className={quiet ? "sr-only" : `mb-5 flex items-start justify-between gap-5${inlineAction ? "" : " flex-wrap"}`}>
       <div className={inlineAction ? "min-w-0" : undefined}>
