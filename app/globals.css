@@ -6241,12 +6241,12 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .ms-week > li + li { border-top:1px solid var(--c-line-5); }
 :root:root:root:root:root:root:root:root:root .ms-wd { font-size:11px; font-weight:700; text-transform:uppercase; color:var(--c-muted); } :root:root:root:root:root:root:root:root:root .ms-wd b { display:block; font-size:16px; color:var(--c-text); }
 :root:root:root:root:root:root:root:root:root .ms-wshifts { display:flex; flex-direction:column; gap:6px; }
-:root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt { display:flex; align-items:center; gap:8px; min-height:36px; margin:0; padding:4px 12px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); font-size:13px; font-weight:600; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt { display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:0; min-height:36px; margin:0; padding:4px 14px; border:1px solid var(--c-line-5); border-radius:18px; background:var(--c-surface); font-size:13px; font-weight:600; cursor:pointer; }
 :root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt.on { border:2px solid var(--c-heat); background:color-mix(in srgb, var(--c-heat) 10%, var(--c-surface)); }
 :root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt:focus-within { outline:2px solid var(--c-heat); outline-offset:2px; }
 :root:root:root:root:root:root:root:root:root .ms-opt-check { flex:none; color:var(--c-heat-text); }
 :root:root:root:root:root:root:root:root:root .ms-opt-time { min-width:0; white-space:nowrap; }
-:root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt small { margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt small { margin-left:auto; text-align:right; overflow-wrap:break-word; font-size:12px; font-weight:600; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root .ms-free { font-size:13px; color:var(--c-muted); }
 
 /* "New messages" on Home: unread direct messages, who wrote and the last line (app/team-chat.tsx NewMessages,
