@@ -203,6 +203,7 @@ export function EventQuote({event, restaurantId, restaurantName, contact, pay, o
           <h3>{paper.name}</h3>
           <p className="evq-paper-meta">{[paper.time, `${paper.guests} guests`, paper.room].filter(Boolean).join(" · ")}</p>
           {(paper.client || paper.company) && <p className="evq-paper-meta">{`For ${[paper.client, paper.company].filter(Boolean).join(", ")}`}</p>}
+          {(paper.phone || paper.email) && <p className="evq-paper-meta">{[paper.phone, paper.email].filter(Boolean).join(" · ")}</p>}
           {paper.note.trim() && <p className="evq-paper-note">{paper.note.trim()}</p>}
           <table>
             <thead><tr><th>What</th><th className="r">Qty</th><th className="r">Price</th><th className="r">Amount</th></tr></thead>

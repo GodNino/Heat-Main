@@ -18,6 +18,8 @@ import { eventSheet } from "@/lib/sheets";
 import { eventRole, readSettings } from "@/lib/schedule";
 import { DishPicker } from "./dish-picker";
 import { EventQuote } from "./event-quote";
+import { EventWhen } from "./event-when";
+import { readContact, writeContact, type Contact } from "@/lib/event-contact";
 
 type Dish = {name: string; qty: number; menu_item_id?: string | null};
 type Course = {course: string; time: string; items: Dish[]};
@@ -45,17 +47,17 @@ export function allergyCodes(list: Allergy[]) {
   return [...new Set(list.map(a => allergenCode(a.what)).filter(c => c !== "NOTE" && c !== "NONE"))];
 }
 
-type Draft = {name: string; starts: string; ends: string; guests: string; room: string; contact: string; service_style: string; status: EventRow["status"];
+type Draft = {name: string; starts: string; ends: string; guests: string; room: string; client: Contact; service_style: string; status: EventRow["status"];
   menu: Course[]; allergies: Allergy[]; timeline: Moment[]; bar: string; setup: string; staff: string[]; notes: string; pay: Payment};
 function blank(): Draft {
   const start = new Date(Date.now() + 7 * 86_400_000); start.setHours(19, 0, 0, 0);
   const end = new Date(start.getTime() + 3 * 3_600_000);
-  return {name: "", starts: local(start.toISOString()), ends: local(end.toISOString()), guests: "", room: "", contact: "", service_style: "", status: "draft",
+  return {name: "", starts: local(start.toISOString()), ends: local(end.toISOString()), guests: "", room: "", client: {name: "", phone: "", email: ""}, service_style: "", status: "draft",
     menu: [{course: "First course", time: "", items: [{name: "", qty: 0}]}], allergies: [], timeline: [], bar: "", setup: "", staff: [], notes: "",
     pay: {minimum_spend: null, deposit: null, deposit_paid: false, gratuity: "", notes: ""}};
 }
 function toDraft(e: EventRow, pay: Payment | null): Draft {
-  return {name: e.name, starts: local(e.starts_at), ends: local(e.ends_at), guests: String(e.guests || ""), room: e.room, contact: e.contact, service_style: e.service_style, status: e.status,
+  return {name: e.name, starts: local(e.starts_at), ends: local(e.ends_at), guests: String(e.guests || ""), room: e.room, client: readContact(e.contact), service_style: e.service_style, status: e.status,
     menu: e.menu.length ? e.menu : [{course: "First course", time: "", items: [{name: "", qty: 0}]}], allergies: e.allergies, timeline: e.timeline,
     bar: e.bar.join("\n"), setup: e.setup.join("\n"), staff: e.staff, notes: e.notes, pay: pay ?? {minimum_spend: null, deposit: null, deposit_paid: false, gratuity: "", notes: ""}};
 }
@@ -130,6 +132,8 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
     return () => { live = false; };
   }, [draftDay, restaurantId]);
 
+  // Days that already have another event, for the dots on the calendar.
+  const busyDays = useMemo(() => (events ?? []).filter(e => e.id !== editingId && e.status !== "cancelled").map(e => local(e.starts_at).slice(0, 10)), [events, editingId]);
   const nameOf = useCallback((id: string | null) => team.find(p => p.user_id === id)?.name ?? "Former team member", [team]);
   const roleOf = useCallback((id: string) => team.find(p => p.user_id === id)?.role ?? "", [team]);
   const itemFor = useCallback((d: Dish) => items.find(i => (d.menu_item_id && i.id === d.menu_item_id) || i.name.trim().toLowerCase() === d.name.trim().toLowerCase()), [items]);
@@ -184,7 +188,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
     if (!(ends > starts)) return setError("The event has to end after it starts.");
     const row = {
       name: draft.name.trim(), starts_at: starts.toISOString(), ends_at: ends.toISOString(), guests: Math.max(0, Math.min(5000, Number(draft.guests) || 0)),
-      room: draft.room.trim(), contact: draft.contact.trim(), service_style: draft.service_style.trim(), status: draft.status,
+      room: draft.room.trim(), contact: writeContact(draft.client), service_style: draft.service_style.trim(), status: draft.status,
       menu: draft.menu.map(c => ({course: c.course.trim(), time: c.time.trim(), items: c.items.filter(i => i.name.trim()).map(i => ({name: i.name.trim(), qty: Math.max(0, Number(i.qty) || 0), menu_item_id: i.menu_item_id ?? itemFor(i)?.id ?? null}))})).filter(c => c.course || c.items.length),
       allergies: draft.allergies.filter(a => a.who.trim() || a.what.trim()).map(a => ({who: a.who.trim(), what: a.what.trim(), plan: a.plan.trim()})),
       timeline: draft.timeline.filter(t => t.what.trim()).map(t => ({time: t.time.trim(), what: t.what.trim()})),
@@ -247,15 +251,22 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           <section className="panel ev-card">
             <div className="ev-label-row"><span className="section-chip">The event</span></div>
             <Field label="Event name"><input id="ev-name" maxLength={120} value={draft.name} onChange={e => set({name: e.target.value})} placeholder="Company dinner · Grupo Altamar" /></Field>
+            <EventWhen starts={draft.starts} ends={draft.ends} busyDays={busyDays} onChange={(starts, ends) => set({starts, ends})} />
             <div className="ev-grid3">
-              <Field label="Starts"><input id="ev-starts" type="datetime-local" value={draft.starts} onChange={e => set({starts: e.target.value})} /></Field>
-              <Field label="Ends"><input id="ev-ends" type="datetime-local" value={draft.ends} onChange={e => set({ends: e.target.value})} /></Field>
               <Field label="Guaranteed guests"><input id="ev-guests" inputMode="numeric" value={draft.guests} onChange={e => set({guests: e.target.value.replace(/\D/g, "").slice(0, 4)})} placeholder="45" /></Field>
               <Field label="Room"><input id="ev-room" maxLength={120} value={draft.room} onChange={e => set({room: e.target.value})} placeholder="Private room + terrace" /></Field>
-              <Field label="Client contact"><input id="ev-contact" maxLength={200} value={draft.contact} onChange={e => set({contact: e.target.value})} placeholder="Name · phone" /></Field>
               <Field label="Service"><input id="ev-style" maxLength={120} value={draft.service_style} onChange={e => set({service_style: e.target.value})} placeholder="Set menu, 4 courses" /></Field>
             </div>
             <div className="ev-chips" role="group" aria-label="Status">{(["draft", "confirmed", "cancelled"] as const).map(s => <button key={s} type="button" className="ev-chip" aria-pressed={draft.status === s} onClick={() => set({status: s})}>{STATUS[s]}</button>)}</div>
+          </section>
+
+          <section className="panel ev-card">
+            <div className="ev-label-row"><span className="section-chip">Client contact</span></div>
+            <div className="ev-grid3">
+              <Field label="Name"><input id="ev-client-name" maxLength={80} value={draft.client.name} onChange={e => set({client: {...draft.client, name: e.target.value}})} placeholder="Laura Klein" /></Field>
+              <Field label="Phone"><input id="ev-client-phone" type="tel" inputMode="tel" autoComplete="off" maxLength={30} value={draft.client.phone} onChange={e => set({client: {...draft.client, phone: e.target.value}})} placeholder="(305) 555-0142" /></Field>
+              <Field label="Email"><input id="ev-client-email" type="email" inputMode="email" autoComplete="off" maxLength={80} value={draft.client.email} onChange={e => set({client: {...draft.client, email: e.target.value.trim()}})} placeholder="laura@company.com" /></Field>
+            </div>
           </section>
 
           <section className="panel ev-card">

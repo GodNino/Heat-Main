@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evento: fecha y contacto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego: Events › New / Edit event, the date and the client contact. Not the app. Tokens and sizes from DESIGN_RULES.md. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button, input { font:inherit; color:inherit; }
+.wrap { max-width:760px; margin:0 auto; padding:20px 16px 40px; display:grid; gap:14px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ol { margin:0; padding-left:18px; } .note li { margin:0 0 4px; }
+h1 { font-size:24px; margin:0; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; display:grid; gap:14px; }
+.chip-label { justify-self:start; display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.lbl { font-size:13px; font-weight:700; margin:0; }
+label { display:grid; gap:4px; font-size:13px; font-weight:600; }
+input { font-weight:400; height:44px; border:1px solid var(--line); border-radius:999px; background:var(--bg); padding:0 16px; font-size:16px; width:100%; min-width:0; }
+.three { display:grid; gap:14px; grid-template-columns:1fr; }
+@media (min-width:600px) { .three { grid-template-columns:1fr 1fr 1fr; } }
+/* The summary line: what you picked, in words. */
+.when { display:flex; align-items:center; gap:8px; padding:14px 16px; border-radius:14px; background:var(--bg); border:1px solid var(--line); font-weight:700; }
+.when small { display:block; font-weight:400; color:var(--muted); font-size:12px; }
+.cal-head { display:flex; align-items:center; justify-content:space-between; }
+.cal-head b { font-size:16px; }
+.round { width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--surface); cursor:pointer; position:relative; }
+.round::after { content:""; position:absolute; inset:-7px; }
+.cal { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; text-align:center; }
+.cal .dow { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; padding:4px 0; }
+.day { height:44px; border-radius:12px; border:0; background:none; cursor:pointer; font-size:14px; position:relative; }
+.day:hover { background:var(--bg); }
+.day.past { color:var(--muted); opacity:.45; cursor:default; }
+.day.today { box-shadow:inset 0 0 0 1px var(--line); }
+.day.has::after { content:""; position:absolute; left:50%; bottom:6px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:var(--muted); }
+.day.on { background:var(--main); color:var(--on-main); font-weight:700; }
+.day.on::after { background:var(--on-main); }
+.legend { font-size:12px; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap; }
+.legend i { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--muted); margin-right:6px; vertical-align:middle; }
+.times { display:grid; gap:14px; grid-template-columns:1fr; }
+@media (min-width:600px) { .times { grid-template-columns:1fr 1fr; } }
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { height:30px; padding:0 14px; border-radius:999px; border:1px solid var(--text); background:transparent; font-size:12px; font-weight:600; cursor:pointer; }
+.chip[aria-pressed="true"] { background:var(--text); color:var(--bg); }
+.step { display:flex; align-items:center; gap:8px; }
+.step output { min-width:96px; text-align:center; font-weight:700; font-size:16px; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); cursor:pointer; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.row { display:flex; justify-content:flex-end; gap:8px; }
+.theme { position:fixed; right:12px; bottom:12px; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="note">
+    <h2>Mockup · Evento nuevo / editar</h2>
+    <ol>
+      <li><b>Fecha:</b> un calendario. Tocas el día y listo. Los puntos marcan días que ya tienen un evento. Arriba ves en palabras lo que elegiste.</li>
+      <li><b>Hora:</b> la de empieza con − / + (de 15 en 15 min) y cuánto dura con chips (2, 3, 4, 5 h). La hora de terminar sale sola.</li>
+      <li><b>Contacto del cliente:</b> tres campos: nombre, teléfono y email. El presupuesto los toma de aquí y el PDF los imprime.</li>
+    </ol>
+    <p style="margin:8px 0 0"><b>Pregunta:</b> ¿el calendario siempre abierto (como aquí) o que se abra al tocar la fecha?</p>
+  </div>
+
+  <h1>Edit event</h1>
+
+  <section class="card">
+    <span class="chip-label">The event</span>
+    <label>Event name<input value="Brickell Partners holiday dinner"></label>
+
+    <div class="when" id="when"></div>
+
+    <div>
+      <div class="cal-head">
+        <button class="round" aria-label="Previous month" onclick="move(-1)">‹</button>
+        <b id="month"></b>
+        <button class="round" aria-label="Next month" onclick="move(1)">›</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <p class="legend"><span><i></i>Another event that day</span></p>
+    </div>
+
+    <div class="times">
+      <div style="display:grid;gap:8px">
+        <p class="lbl">Starts</p>
+        <div class="step"><button class="round" aria-label="15 minutes earlier" onclick="shift(-15)">−</button><output id="start"></output><button class="round" aria-label="15 minutes later" onclick="shift(15)">+</button></div>
+      </div>
+      <div style="display:grid;gap:8px">
+        <p class="lbl">How long</p>
+        <div class="chips" id="len"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <span class="chip-label">Client contact</span>
+    <div class="three">
+      <label>Name<input value="Laura Klein" placeholder="Laura Klein"></label>
+      <label>Phone<input type="tel" inputmode="tel" value="(305) 555-0142" placeholder="(305) 555-0142"></label>
+      <label>Email<input type="email" inputmode="email" value="laura@brickell.com" placeholder="laura@company.com"></label>
+    </div>
+  </section>
+
+  <div class="row"><button class="btn">Cancel</button><button class="btn primary">Save event</button></div>
+</div>
+<button class="btn theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Claro / oscuro</button>
+<script>
+const today = new Date(2026, 11, 18), busy = [12, 14, 27, 31];
+let view = new Date(2026, 11, 1), pick = new Date(2026, 11, 21), start = 19 * 60, len = 3;
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const t = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h % 12) || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+function draw() {
+  document.getElementById("month").textContent = `${MONTHS[view.getMonth()]} ${view.getFullYear()}`;
+  const cal = document.getElementById("cal"); cal.innerHTML = "";
+  for (const d of ["S","M","T","W","T","F","S"]) cal.insertAdjacentHTML("beforeend", `<span class="dow">${d}</span>`);
+  const first = new Date(view.getFullYear(), view.getMonth(), 1).getDay(), n = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+  for (let i = 0; i < first; i++) cal.insertAdjacentHTML("beforeend", "<span></span>");
+  for (let d = 1; d <= n; d++) {
+    const date = new Date(view.getFullYear(), view.getMonth(), d), b = document.createElement("button");
+    b.className = "day" + (date < today ? " past" : "") + (+date === +today ? " today" : "") + (view.getMonth() === 11 && busy.includes(d) ? " has" : "") + (+date === +pick ? " on" : "");
+    b.textContent = d; if (date >= today) b.onclick = () => { pick = date; draw(); }; cal.append(b);
+  }
+  document.getElementById("start").textContent = t(start);
+  document.getElementById("len").innerHTML = [2, 3, 4, 5].map(h => `<button class="chip" aria-pressed="${h === len}" onclick="len=${h};draw()">${h} h</button>`).join("");
+  document.getElementById("when").innerHTML = `<span>${DAYS[pick.getDay()]}, ${MONTHS[pick.getMonth()]} ${pick.getDate()}<small>${t(start)} – ${t(start + len * 60)} · ${len} hours</small></span>`;
+}
+const move = k => { view = new Date(view.getFullYear(), view.getMonth() + k, 1); draw(); };
+const shift = k => { start = Math.min(Math.max(start + k, 6 * 60), 23 * 60 + 45); draw(); };
+draw();
+</script>
+</body></html>

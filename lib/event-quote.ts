@@ -3,6 +3,8 @@
 // Everything is per event: each price line is per guest (its quantity follows the event's guests) or per item
 // (the manager types the quantity); the service charge is a percentage of the subtotal; the sales tax is a
 // percentage of the subtotal plus the service charge. Either percentage can be 0.
+import { readContact } from "./event-contact.ts";
+
 export type QuoteLine = {what: string; per: "guest" | "item"; qty: number; price: number};
 export type Quote = {
   client_name: string; client_email: string; company: string; valid_until: string | null;
@@ -89,7 +91,7 @@ ${para(`${m.manager} · ${m.restaurant}`)}
 // What the printed quote needs, from the event, the quote and the payment. The screen and the email route both
 // use this, so the PDF a manager downloads and the one the client gets are the same. Times are shown in
 // `timeZone` (the restaurant's, on the server); in the browser it is left out and the phone's own zone is used.
-export type QuoteEvent = {name: string; starts_at: string; ends_at: string; guests: number; room: string; service_style: string;
+export type QuoteEvent = {name: string; contact?: string; starts_at: string; ends_at: string; guests: number; room: string; service_style: string;
   menu: {course: string; items: {name: string}[]}[]};
 export type QuotePayment = {minimum_spend: number | null; deposit: number | null} | null;
 
@@ -112,7 +114,7 @@ export function quotePrint(event: QuoteEvent, q: Quote, pay: QuotePayment, resta
     name: event.name, startsAt: new Date(event.starts_at).toLocaleDateString("en-CA", {timeZone}), day: quoteDay(event.starts_at, timeZone),
     time: `${quoteHour(event.starts_at, timeZone)} – ${quoteHour(event.ends_at, timeZone)}`, guests: event.guests, room: event.room,
     serviceStyle: event.service_style, menu: event.menu.map(c => ({course: c.course, dishes: c.items.map(d => d.name.trim()).filter(Boolean)})),
-    client: q.client_name.trim(), company: q.company.trim(), validUntil: validLabel(q.valid_until), note: q.note,
+    client: q.client_name.trim(), phone: readContact(event.contact ?? "").phone, email: q.client_email.trim(), company: q.company.trim(), validUntil: validLabel(q.valid_until), note: q.note,
     lines: q.lines.map((l, i) => ({what: l.what.trim() || "Item", qty: qtyOf(l, event.guests), price: money(l.price), amount: money(t.amounts[i])}))
       .filter((_, i) => q.lines[i].what.trim() || q.lines[i].price),
     sums, total: money(t.total), extras, terms: q.terms, signer: restaurant,

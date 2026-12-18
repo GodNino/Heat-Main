@@ -51,14 +51,23 @@ test("the email escapes what the manager typed", () => {
 test("the printed quote has the lines, the totals and the terms", () => {
   const sheet = quoteSheet({
     name: "Brickell Partners holiday dinner", startsAt: "2026-12-18T00:00:00Z", day: "Friday, December 18", time: "7:00 PM - 10:00 PM", guests: 24,
-    room: "Private room", serviceStyle: "Plated", menu: [{course: "First", dishes: ["Yellowtail Tiradito"]}], client: "Laura Klein", company: "Brickell Partners",
+    room: "Private room", serviceStyle: "Plated", menu: [{course: "First", dishes: ["Yellowtail Tiradito"]}], client: "Laura Klein", phone: "(305) 555-0142", email: "laura@brickell.com", company: "Brickell Partners",
     validUntil: "December 21, 2026", note: "Thank you for choosing us.", lines: [{what: "Tasting menu", qty: 24, price: "$145.00", amount: "$3,480.00"}],
     sums: [{label: "Subtotal", amount: "$3,480.00"}, {label: "Service charge 20%", amount: "$696.00"}], total: "$4,176.00",
     extras: [{label: "Deposit", amount: "$1,500.00"}], terms: "Deposit is non-refundable.", signer: "Osaka - Miami",
   }, {restaurant: "Osaka - Miami"});
   assert.equal(sheet.filename, "quote-brickell-partners-holiday-dinner-2026-12-18.pdf");
   const body = text(sheet.bytes);
-  for (const words of ["Tasting menu", "$3,480.00", "Service charge 20%", "$4,176.00", "Deposit is non-refundable.", "Laura Klein", "Yellowtail Tiradito", "Client signature"]) {
+  for (const words of ["Tasting menu", "$3,480.00", "Service charge 20%", "$4,176.00", "Deposit is non-refundable.", "Laura Klein", "555-0142", "laura@brickell.com", "Yellowtail Tiradito", "Client signature"]) {
     assert.ok(body.includes(words), `missing "${words}"`);
   }
+});
+
+test("the client contact line splits into name, phone and email, and joins back", async () => {
+  const { readContact, writeContact } = await import("../lib/event-contact.ts");
+  assert.deepEqual(readContact("Laura Klein · (305) 555-0142 · laura@brickell.com"), {name: "Laura Klein", phone: "(305) 555-0142", email: "laura@brickell.com"});
+  assert.deepEqual(readContact("Mariana Ortiz - 305 555 0100"), {name: "Mariana Ortiz - 305 555 0100", phone: "", email: ""});
+  assert.deepEqual(readContact("Mariana Ortiz · 305 555 0100"), {name: "Mariana Ortiz", phone: "305 555 0100", email: ""});
+  assert.deepEqual(readContact(""), {name: "", phone: "", email: ""});
+  assert.equal(writeContact({name: " Laura ", phone: "", email: "l@x.com"}), "Laura · l@x.com");
 });

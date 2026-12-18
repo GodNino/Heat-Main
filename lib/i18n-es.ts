@@ -1009,6 +1009,8 @@ const PHRASES: Record<string, string> = {
   ". Tap a red job to give it to them. Tap their name again to see everyone.": ". Toca una tarea roja para dársela. Toca su nombre otra vez para ver a todos.", "Showing": "Viendo", "Working…": "Un momento…",
   "Nobody on tonight can take the jobs that are left. Give them by hand.": "Nadie de hoy puede hacer las tareas que quedan. Dalas a mano.",
   "Someone else on tonight": "Alguien más de hoy", "Also on tonight": "También hoy", "Just for this job, tonight.": "Solo para esta tarea, hoy.", "Just tonight": "Solo hoy", "Tonight only. It isn’t saved in Setup.": "Solo hoy. No se guarda en Configurar.", "Always": "Siempre", "Until a date": "Hasta una fecha", "Side work saved.": "Side work guardado.", "Pick today or a later day.": "Elige hoy o un día después.", "Side work for a person needs database update 081.": "El side work para una persona necesita la actualización 081 de la base de datos.",
+  // ── Events › date calendar and client contact (Dec 18) ──
+  "Phone": "Teléfono", "Previous month": "Mes anterior", "Next month": "Mes siguiente", "15 minutes earlier": "15 minutos antes", "15 minutes later": "15 minutos después", "How long": "Duración", "Another event that day": "Otro evento ese día",
   // ── Events › Quote (Dec 18) ──
   "Quote": "Presupuesto",
   "Event quote": "Presupuesto del evento",

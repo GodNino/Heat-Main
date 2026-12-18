@@ -579,6 +579,8 @@ export type QuoteSheetInput = {
   serviceStyle: string;
   menu: { course: string; dishes: string[] }[];
   client: string;
+  phone: string;
+  email: string;
   company: string;
   /** "December 21, 2026", or "". */
   validUntil: string;
@@ -609,6 +611,8 @@ export function plainQuoteSheet(input: QuoteSheetInput, header: SheetHeader): Ui
   if (input.client && measure(input.client, 'bold', CELL) > WIDTH / 3 - 14) { sheet.y += 6; sheet.labelled('For', input.client); }
   sheet.y += 8;
   sheet.labelled('Company', input.company);
+  sheet.labelled('Phone', input.phone);
+  sheet.labelled('Email', input.email);
   sheet.labelled('Room', input.room);
   sheet.labelled('Service', input.serviceStyle);
   if (input.note.trim()) {
