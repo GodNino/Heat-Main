@@ -5942,3 +5942,27 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .drc-blocknote svg { flex:none; margin-top:2px; }
 :root:root:root:root:root:root:root:root:root .drc-blocknote b { color:var(--c-text); }
 :root:root:root:root:root:root:root:root:root .sched-blockwarn { color:var(--c-fail); font-size:13px; font-weight:600; }
+
+/* Important notices on everyone's dashboard (092, mockup docs/mockups/aviso-importante.html): a normal card with
+   a cobalt edge and a megaphone, the day as a date tile, and for managers how many have seen it.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .team-notices { display:grid; gap:14px; margin-bottom:14px; }
+:root:root:root:root:root:root:root:root:root .today > .team-notices { margin-bottom:0; }
+:root:root:root:root:root:root:root:root:root .team-notices-head { display:flex; align-items:center; justify-content:flex-end; gap:14px; }
+:root:root:root:root:root:root:root:root:root .team-notices-head .muted { margin-right:auto; }
+:root:root:root:root:root:root:root:root:root .team-notice { display:grid; gap:14px; padding:16px; border-left:4px solid var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .team-notice-kick { display:flex; align-items:center; gap:8px; margin:0; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .team-notice-title { margin:0; font-size:20px; font-weight:700; line-height:1.2; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .team-notice-when { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root .team-notice-when > span:last-child { display:grid; font-size:14px; }
+:root:root:root:root:root:root:root:root:root .team-notice-body { margin:0; font-size:16px; white-space:pre-line; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .team-notice-seen { display:flex; align-items:center; gap:14px; margin:0; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .team-notice-bar { flex:1; height:6px; border-radius:999px; background:var(--c-bg); box-shadow:inset 0 0 0 1px var(--c-line-5); overflow:hidden; }
+:root:root:root:root:root:root:root:root:root .team-notice-bar i { display:block; height:100%; background:var(--c-pass); }
+:root:root:root:root:root:root:root:root:root .team-notice-acts { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root .team-notice-form { display:grid; gap:14px; width:100%; max-width:480px; max-height:calc(100dvh - 32px); overflow-y:auto; }
+:root:root:root:root:root:root:root:root:root .team-notice-form textarea { width:100%; min-height:96px; border-radius:16px; padding:12px 16px; font-size:16px; resize:vertical; }
+:root:root:root:root:root:root:root:root:root .team-notice-dt { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+:root:root:root:root:root:root:root:root:root .team-notice-dt input { width:100%; min-width:0; }
+:root:root:root:root:root:root:root:root:root .team-notice-check { display:flex; align-items:center; gap:10px; font-size:14px; }
+:root:root:root:root:root:root:root:root:root .team-notice-check input { width:20px; height:20px; accent-color:var(--c-heat); }
