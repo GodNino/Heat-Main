@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Días bloqueados</title>
+<meta name="claude:search" content="A mockup of a restaurant schedule app where a manager blocks dates so staff cannot ask for time off on them, shown as phone screens. The manager adds a blocked range with a name; staff see those days greyed out with a lock on the time-off calendar.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego: days the team can't ask off. Not the app. Tokens from DESIGN_RULES. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; --soft:#EEF2FB; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button, input { font:inherit; color:inherit; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ol { margin:0; padding-left:18px; } .note li { margin:0 0 6px; } .note p { margin:8px 0 0; }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); justify-content:center; } }
+@media (min-width:1200px) { .screens { grid-template-columns:repeat(3, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; } .shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; background:var(--bg); border:1px solid var(--line); border-radius:22px; padding:16px; display:grid; gap:14px; align-content:start; }
+.section { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; width:max-content; }
+.head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); } .btn.wide { width:100%; }
+.list { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+.item { display:grid; grid-template-columns:52px minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px 16px; border-top:1px solid var(--line); }
+.item:first-child { border-top:0; }
+.cal { width:52px; border-radius:12px; border:1px solid var(--line); text-align:center; padding:6px 0; display:grid; }
+.cal small { font-size:10px; font-weight:700; text-transform:uppercase; color:var(--main); } .cal b { font-size:18px; line-height:1.1; }
+.item h4 { margin:0; font-size:14px; } .item p { margin:2px 0 0; font-size:13px; color:var(--muted); }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; display:grid; gap:14px; }
+.label { font-size:13px; font-weight:700; margin:0; }
+.mhead { display:flex; justify-content:space-between; align-items:center; } .round { width:30px; height:30px; border-radius:999px; border:1px solid var(--line); display:grid; place-items:center; }
+.grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; text-align:center; font-size:14px; }
+.grid span { height:40px; display:grid; place-items:center; border-radius:12px; }
+.grid .hd { height:22px; font-size:11px; font-weight:700; color:var(--muted); }
+.grid .past { color:var(--muted); opacity:.45; }
+.grid .on { background:var(--main); color:var(--on-main); font-weight:700; }
+.grid .mid { background:var(--soft); border-radius:0; }
+/* Blocked: grey stripes, crossed out. Not tappable for the team. */
+.grid .blk { color:var(--muted); background:repeating-linear-gradient(135deg, var(--bg) 0 5px, var(--surface) 5px 10px); box-shadow:inset 0 0 0 1px var(--line); text-decoration:line-through; position:relative; }
+.grid .blkpick { background:var(--text); color:var(--bg); font-weight:700; }
+.grid .blkmid { background:color-mix(in srgb, var(--text) 14%, transparent); border-radius:0; }
+.legend { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--muted); margin:0; }
+.legend i { width:14px; height:14px; border-radius:4px; background:repeating-linear-gradient(135deg, var(--bg) 0 3px, var(--surface) 3px 6px); box-shadow:inset 0 0 0 1px var(--line); }
+input.field { height:44px; width:100%; border:1px solid var(--line); border-radius:999px; padding:0 16px; font-size:16px; background:var(--bg); }
+.notice { border:1px solid var(--fail); color:var(--fail); border-radius:12px; padding:10px 12px; font-size:13px; margin:0; }
+.picked { margin:0; font-size:14px; }
+.theme { position:fixed; right:12px; bottom:12px; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="note">
+    <h2>Mockup · Días bloqueados</h2>
+    <ol>
+      <li>En <b>Horario › Días libres</b>, el manager tiene una sección nueva, <b>Días bloqueados</b>, con el botón <b>+ Bloquear días</b>. Elige los días en el calendario y les pone un nombre (por ejemplo, "Navidad" o "Evento privado").</li>
+      <li>El equipo ve esos días <b>tachados y en gris</b> en el calendario de Pedir días libres, y no los puede tocar. Debajo sale por qué: "Bloqueado: Navidad".</li>
+      <li>Si alguien ya había pedido esos días antes de bloquearlos, al manager le sale el aviso <b>"Cae en días bloqueados"</b> para decidir.</li>
+      <li>La app también lo revisa por detrás: aunque alguien intente saltárselo, el pedido no entra.</li>
+    </ol>
+    <p><b>Pregunta:</b> ¿quién bloquea días? Propongo: los mismos que aprueban días libres (owner, acceso a Equipo y quien arma el horario de su lado).</p>
+  </div>
+  <div class="screens">
+    <section class="shot">
+      <h3>1 · Manager: Días libres</h3>
+      <p>Una sección nueva debajo de lo que espera tu respuesta.</p>
+      <div class="phone">
+        <div class="head"><span class="section">Días bloqueados · 2</span><button class="btn">+ Bloquear días</button></div>
+        <div class="list">
+          <div class="item"><span class="cal"><small>Dic</small><b>24</b></span><div><h4>Navidad</h4><p>Jue 24 – jue 31 dic · 8 días</p></div><button class="btn">Quitar</button></div>
+          <div class="item"><span class="cal"><small>Feb</small><b>14</b></span><div><h4>San Valentín</h4><p>Dom 14 feb · 1 día</p></div><button class="btn">Quitar</button></div>
+        </div>
+        <span class="section">Esperando tu respuesta · 1</span>
+        <div class="list">
+          <div class="item" style="grid-template-columns:52px minmax(0,1fr)"><span class="cal"><small>Dic</small><b>26</b></span><div><h4>Marco Rossi</h4><p>Sáb 26 – dom 27 dic · 2 días</p>
+            <p style="color:var(--fail);font-weight:600;margin-top:6px">Cae en días bloqueados: Navidad</p>
+            <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary">Aprobar</button><button class="btn">Rechazar</button></div></div></div>
+        </div>
+      </div>
+    </section>
+    <section class="shot">
+      <h3>2 · Manager: Bloquear días</h3>
+      <p>El mismo calendario de los días libres.</p>
+      <div class="phone">
+        <div class="card">
+          <div class="head"><p class="label" style="font-size:20px">Bloquear días</p><span class="round">✕</span></div>
+          <p style="margin:0;font-size:13px;color:var(--muted)">El equipo no podrá pedir libres esos días.</p>
+          <div class="mhead"><span class="round">‹</span><b>Diciembre de 2026</b><span class="round">›</span></div>
+          <div class="grid">
+            <span class="hd">D</span><span class="hd">L</span><span class="hd">M</span><span class="hd">M</span><span class="hd">J</span><span class="hd">V</span><span class="hd">S</span>
+            <span></span><span></span><span class="past">1</span><span class="past">2</span><span class="past">3</span><span class="past">4</span><span class="past">5</span>
+            <span class="past">6</span><span class="past">7</span><span class="past">8</span><span class="past">9</span><span class="past">10</span><span class="past">11</span><span class="past">12</span>
+            <span class="past">13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span>
+            <span>20</span><span>21</span><span>22</span><span>23</span><span class="blkpick">24</span><span class="blkmid">25</span><span class="blkmid">26</span>
+            <span class="blkmid">27</span><span class="blkmid">28</span><span class="blkmid">29</span><span class="blkmid">30</span><span class="blkpick">31</span><span></span><span></span>
+          </div>
+          <p class="picked"><b>Jue 24 – jue 31 dic</b> <span style="color:var(--muted)">· 8 días</span></p>
+          <input class="field" value="Navidad" aria-label="Nombre">
+          <button class="btn primary wide">Bloquear</button>
+        </div>
+      </div>
+    </section>
+    <section class="shot">
+      <h3>3 · Empleado: Pedir días libres</h3>
+      <p>Los días bloqueados no se pueden tocar, y dice por qué.</p>
+      <div class="phone">
+        <div class="card">
+          <p class="label">Pedir días libres</p>
+          <div class="mhead"><span class="round">‹</span><b>Diciembre de 2026</b><span class="round">›</span></div>
+          <div class="grid">
+            <span class="hd">D</span><span class="hd">L</span><span class="hd">M</span><span class="hd">M</span><span class="hd">J</span><span class="hd">V</span><span class="hd">S</span>
+            <span></span><span></span><span class="past">1</span><span class="past">2</span><span class="past">3</span><span class="past">4</span><span class="past">5</span>
+            <span class="past">6</span><span class="past">7</span><span class="past">8</span><span class="past">9</span><span class="past">10</span><span class="past">11</span><span class="past">12</span>
+            <span class="past">13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span>
+            <span class="on">20</span><span class="mid">21</span><span class="on">22</span><span>23</span><span class="blk">24</span><span class="blk">25</span><span class="blk">26</span>
+            <span class="blk">27</span><span class="blk">28</span><span class="blk">29</span><span class="blk">30</span><span class="blk">31</span><span></span><span></span>
+          </div>
+          <p class="legend"><i></i>Bloqueado: Navidad (24–31 dic). Habla con tu manager.</p>
+          <p class="picked"><b>Dom 20 – mar 22 dic</b> <span style="color:var(--muted)">· 3 días</span></p>
+          <input class="field" placeholder="Motivo (opcional)">
+          <button class="btn primary wide">Enviar solicitud</button>
+        </div>
+        <p class="notice">Si intenta pedir del 22 al 26: "Del 24 al 31 dic está bloqueado (Navidad). Elige otros días o habla con tu manager."</p>
+      </div>
+    </section>
+  </div>
+</div>
+<button class="btn theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Claro / oscuro</button>
+</body></html>
