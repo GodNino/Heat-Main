@@ -21,7 +21,7 @@ import type { CustomTerm } from "./glossary.ts";
 import { contentTypeOf, CONTENT_LABELS } from "./categories.ts";
 import { plainScheduleSheet, type ScheduleSheetInput } from "./schedule-sheet.ts";
 import { scheduleWorkbookBytes } from "./schedule-workbook.ts";
-import { plainShiftReportSheet, type ShiftReportSheetInput, plainEventSheet, type EventSheetInput, plainSideworkSheet, type SideworkSheetInput } from "./plain-sheets.ts";
+import { plainShiftReportSheet, type ShiftReportSheetInput, plainEventSheet, type EventSheetInput, plainQuoteSheet, type QuoteSheetInput, plainSideworkSheet, type SideworkSheetInput } from "./plain-sheets.ts";
 import { plainLaborSheet, type LaborSheetInput } from "./labor-sheet.ts";
 import { plainSectionsSheet, type SectionsSheetInput } from "./sections-sheet.ts";
 
@@ -291,6 +291,16 @@ export function eventSheet(input: EventSheetInput & { startsAt: string; updated?
   return {
     filename: `${input.kitchen ? "kitchen" : "beo"}-${slug(input.name)}-${stamp}.pdf`,
     bytes: plainEventSheet(input, header(context, input.kitchen ? "Kitchen sheet" : "BEO", input.updated)),
+  };
+}
+
+export type { QuoteSheetInput };
+
+/** The quote a client gets for a private event (Events › Quote, 088). Built in the browser and in the email route. */
+export function quoteSheet(input: QuoteSheetInput & { startsAt: string }, context: SheetContext): PrintedSheet {
+  return {
+    filename: `quote-${slug(input.name)}-${input.startsAt.slice(0, 10)}.pdf`,
+    bytes: plainQuoteSheet(input, header(context, "Event quote")),
   };
 }
 
