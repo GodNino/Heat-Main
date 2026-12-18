@@ -1432,7 +1432,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(\d+) steps? · (.+)$/, m => `${m[1]} ${m[1] === "1" ? "paso" : "pasos"} · ${m[2].replace("Given by hand", "Se da a mano").replace("Opening", "Apertura").replace("Closing", "Cierre").replace("S.A.s", "S.A.").replace("Servers", "Meseros").replace("One person, rotating", "Una persona, rotando").replace("Everyone", "Todos").replace("The closer", "El closer")}`],
   [/^Started from the (\d+) servers? on the published schedule\. Save it to send it out\.$/, m => `Armado con ${m[1] === "1" ? "el mesero" : `los ${m[1]} meseros`} del horario publicado. Guárdalo para enviarlo.`],
   [/^Floor plan · (Brunch|Lunch|Dinner)$/, m => `Plan de piso · ${MEAL_ES[m[1]]}`],
-  [/^(Today|Tomorrow|Yesterday) · (.+)$/, m => `${{Today: "Hoy", Tomorrow: "Mañana", Yesterday: "Ayer"}[m[1] as "Today" | "Tomorrow" | "Yesterday"]} · ${m[2]}`],
+  [/^(Today|Tomorrow|Yesterday) · (.+)$/, m => `${{Today: "Hoy", Tomorrow: "Mañana", Yesterday: "Ayer"}[m[1] as "Today" | "Tomorrow" | "Yesterday"]} · ${translateCore(m[2]) ?? m[2]}`],
   [/^Section (\w{1,8})$/, m => `Sección ${m[1]}`],
   // Side work list (Dec 2026): "Sections 1 and 2 · Hot runner", "Section 3 · Cold runner".
   [/^(Sections? [\d, ]+(?: and \d+)?)((?: · .+)*)$/, m => { const head = m[1].startsWith("Sections") ? `Secciones ${m[1].slice(9).replace(" and ", " y ")}` : `Sección ${m[1].slice(8)}`; const rest = m[2] ? m[2].split(" · ").slice(1).map(w => translateCore(w) ?? w).join(" · ") : ""; return rest ? `${head} · ${rest}` : head; }],
