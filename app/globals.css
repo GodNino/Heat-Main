@@ -6248,3 +6248,19 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .ms-opt-time { min-width:0; white-space:nowrap; }
 :root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt small { margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:600; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root .ms-free { font-size:13px; color:var(--c-muted); }
+
+/* "New messages" on Home: unread direct messages, who wrote and the last line (app/team-chat.tsx NewMessages,
+   mockup docs/mockups/horario-chat-mejoras.html). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .nm { display:flex; flex-direction:column; gap:8px; margin:0 0 14px; }
+:root:root:root:root:root:root:root:root:root .nm .section-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root .nm-list { margin:0; padding:0; list-style:none; overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .nm-list li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .nm-list button { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:8px 16px; border:0; background:transparent; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .nm-av { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:999px; background:color-mix(in srgb, var(--c-heat) 12%, var(--c-surface)); color:var(--c-heat-text); font-size:12px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .nm-text { flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root .nm-text b { display:block; font-size:14px; }
+:root:root:root:root:root:root:root:root:root .nm-text small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .nm-meta { display:flex; flex:none; flex-direction:column; align-items:flex-end; gap:4px; }
+:root:root:root:root:root:root:root:root:root .nm-meta small { font-size:11px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .nm-dot { display:grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:var(--c-heat); color:var(--c-on-heat); font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .nm-list .nm-more { justify-content:center; min-height:36px; font-size:12px; font-weight:600; color:var(--c-heat-text); }
