@@ -12,6 +12,8 @@
 //
 // The map is the restaurant's floor_maps row (058). Sections are saved, on every change, as the rows
 // of that service's floor plan (050), which My shift already shows to each server and S.A.
+import { TrainingTag, useTraining } from "./training";
+import { inTraining } from "@/lib/training";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Copy, Minus, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -158,6 +160,8 @@ export type TonightSidework = {
 };
 
 export function FloorSections({restaurantId, day, service, people, roles = {}, onOpenSchedule, toolbar, sidework, view: shownView, onView}: {restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; toolbar?: ReactNode; sidework?: TonightSidework; view?: "sidework" | "sections"; onView?: (v: "sidework" | "sections") => void}) {
+  // New hires in training (089): a tag by their name tonight.
+  const {training} = useTraining(restaurantId);
   const [layout, setLayout] = useState<FloorLayout | null>(null);
   const [sections, setSections] = useState<Section[]>([]);
   const [drawing, setDrawing] = useState<Set<string>>(new Set());
@@ -535,7 +539,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   if (loading) return <>{bar(false)}<p className="muted py-6" role="status">Loading the floor map…</p></>;
   if (editing) return <><Notice text={error} error /><MapEditor restaurantId={restaurantId} start={layout ?? EMPTY_MAP} onCancel={() => setEditing(false)} onSave={saveMap} /></>;
 
-  const closerTag = (id: string) => closing.has(id) ? <span className="tn-closer">Closes</span> : null;
+  const closerTag = (id: string) => <>{closing.has(id) ? <span className="tn-closer">Closes</span> : null}<TrainingTag t={training.get(id)} day={day} /></>;
   const tablesOf = (s: Section) => layout ? whereOf(layout, s.tables) : "";
   const free = layout ? layout.tables.filter(t => !isFixture(t) && !sectionOf(t.id)).length : 0;
   const total = layout ? layout.tables.filter(t => !isFixture(t)).length : 0;
@@ -599,7 +603,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
         const on = s ? s.server?.id === p.user_id : pickedServer?.user_id === p.user_id;
         return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={on}
           onClick={() => s ? void setServer(s, on ? null : {id: p.user_id, name: nameOf(p)}) : setSelected(on ? null : `srv-${p.user_id}`)}>
-          <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{other ? String(other.n) : clock(p.starts_at)}</small></button>; })}
+          <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{other ? String(other.n) : clock(p.starts_at)}</small>{inTraining(training.get(p.user_id), day) && <small className="trn-chip">Training</small>}</button>; })}
       <button type="button" className="fs-chip" aria-pressed={s ? !s.server : !pickedServer} onClick={() => s ? void setServer(s, null) : setSelected(null)}>Pick-up</button>
     </div>
     {!servers.length && <p className="muted text-xs">No servers on the published schedule for this service. Which positions count as servers is set in Schedule, Settings.</p>}
