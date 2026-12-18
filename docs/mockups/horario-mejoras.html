@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horario más claro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego: the Schedule tab and its sub-tabs, cleaner. Not the app. Tokens from DESIGN_RULES. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; --soft:#EEF2FB; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; }
+.c-blue { --pos:#2E74D0; } .c-teal { --pos:#0E8C80; } .c-red { --pos:#C93838; } .c-purple { --pos:#8247D1; } .c-brown { --pos:#8C531D; } .c-orange { --pos:#D9620F; } .c-yellow { --pos:#E3B21A; --pos-on:#1A1405; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button, input { font:inherit; color:inherit; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ol { margin:0; padding-left:18px; } .note li { margin:0 0 6px; } .note p { margin:8px 0 0; }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); justify-content:center; } }
+@media (min-width:1200px) { .screens { grid-template-columns:repeat(3, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; }
+.shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; background:var(--bg); border:1px solid var(--line); border-radius:22px; padding:16px; display:grid; gap:14px; align-content:start; overflow:hidden; }
+.eyebrow { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0; }
+h1 { margin:0; font-size:24px; }
+/* Sub-tabs: one line that scrolls sideways (the proposed 4+ rule), never two lines. */
+.tabs { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 -16px; padding:0 16px; }
+.tabs::-webkit-scrollbar { display:none; }
+.chip { flex:none; height:30px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; cursor:pointer; }
+.chip[aria-pressed="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
+.chip .n { min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:var(--main); color:var(--on-main); font-size:11px; display:inline-grid; place-items:center; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; white-space:nowrap; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.btn.wide { width:100%; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; display:grid; gap:12px; }
+.label { font-size:13px; font-weight:700; margin:0; }
+.muted { color:var(--muted); }
+.row { display:flex; align-items:center; gap:14px; }
+.between { justify-content:space-between; }
+/* Week bar: the week and its state in one card. */
+.weekbar { display:grid; gap:12px; }
+.weeknav { display:flex; align-items:center; gap:8px; }
+.icon { width:30px; height:30px; border-radius:999px; border:1px solid var(--line); background:var(--surface); display:grid; place-items:center; font-size:14px; flex:none; }
+.weeknav b { flex:1; text-align:center; font-size:15px; }
+.state { display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:13px; }
+.dot { width:8px; height:8px; border-radius:999px; background:var(--main); display:inline-block; margin-right:6px; }
+.stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); border-top:1px solid var(--line); padding-top:12px; }
+.stats div { display:grid; gap:2px; } .stats b { font-size:18px; } .stats span { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; font-weight:700; }
+.days { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; }
+.day { height:52px; border-radius:12px; border:1px solid var(--line); background:var(--surface); display:grid; place-items:center; align-content:center; gap:0; font-size:10px; font-weight:700; text-transform:uppercase; color:var(--muted); }
+.day b { font-size:16px; color:var(--text); } .day i { width:5px; height:5px; border-radius:999px; background:var(--main); margin-top:2px; }
+.day[aria-pressed="true"] { background:var(--text); border-color:var(--text); color:var(--bg); } .day[aria-pressed="true"] b { color:var(--bg); } .day[aria-pressed="true"] i { background:var(--bg); }
+.filters { display:flex; gap:8px; overflow-x:auto; margin:0 -16px; padding:0 16px; scrollbar-width:none; }
+/* Compact shift rows: the colour is a bar, the time leads. */
+.list { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+.group { padding:8px 16px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); background:var(--bg); border-top:1px solid var(--line); display:flex; justify-content:space-between; }
+.group:first-child { border-top:0; }
+.shift { display:grid; grid-template-columns:6px 96px minmax(0,1fr) auto; align-items:center; gap:12px; min-height:52px; padding:0 16px 0 0; border-top:1px solid var(--line); font-size:13px; }
+.group + .shift { border-top:0; }
+.shift .bar { align-self:stretch; background:var(--pos); }
+.shift .time { font-weight:700; font-size:13px; white-space:nowrap; }
+.shift .who { min-width:0; } .shift .who b { display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .shift .who small { color:var(--muted); font-size:12px; }
+.tag { height:22px; padding:0 8px; border-radius:999px; border:1px solid var(--text); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; display:inline-flex; align-items:center; white-space:nowrap; }
+.tag.draft { border-color:var(--muted); color:var(--muted); }
+.add { display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; border-top:1px solid var(--line); font-size:13px; font-weight:600; color:var(--main); }
+/* Requests and time off: the date leads, like My shifts. */
+.req { display:grid; grid-template-columns:52px minmax(0,1fr); gap:12px; align-items:start; padding:14px 16px; border-top:1px solid var(--line); }
+.req:first-of-type { border-top:0; }
+.cal { width:52px; border-radius:12px; border:1px solid var(--line); text-align:center; padding:6px 0; display:grid; }
+.cal small { font-size:10px; font-weight:700; text-transform:uppercase; color:var(--main); } .cal b { font-size:18px; line-height:1.1; }
+.req h4 { margin:0; font-size:14px; } .req p { margin:2px 0 0; font-size:13px; color:var(--muted); }
+.req .quote { font-size:13px; color:var(--text); margin-top:6px; padding-left:10px; border-left:2px solid var(--line); }
+.req .acts { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.status { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:700; margin-top:6px; }
+.status.wait { background:var(--soft); color:var(--main); }
+.status.ok { color:var(--pass); border:1px solid var(--pass); }
+.status.no { color:var(--fail); border:1px solid var(--fail); }
+.section { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; width:max-content; }
+.head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+/* Availability: the week at a glance; tap a day to change it. */
+.avail { display:grid; }
+.av { display:grid; grid-template-columns:48px minmax(0,1fr) auto; align-items:center; gap:12px; min-height:52px; padding:0 16px; border-top:1px solid var(--line); font-size:13px; }
+.av:first-child { border-top:0; }
+.av b { font-size:14px; }
+.av .free { color:var(--pass); font-weight:600; }
+.av .busy { font-weight:600; }
+.av .busy small { display:block; color:var(--muted); font-weight:400; }
+.chev { color:var(--muted); }
+.mini { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:2px; text-align:center; font-size:12px; }
+.mini span { height:36px; display:grid; place-items:center; border-radius:999px; }
+.mini .hd { height:24px; font-size:10px; font-weight:700; color:var(--muted); text-transform:uppercase; }
+.mini .on { background:var(--main); color:var(--on-main); font-weight:700; }
+.mini .mid { background:var(--soft); border-radius:0; }
+.mini .past { color:var(--muted); opacity:.5; }
+input.field { height:44px; width:100%; min-width:0; border:1px solid var(--line); border-radius:999px; padding:0 16px; font-size:16px; background:var(--bg); }
+.theme { position:fixed; right:12px; bottom:12px; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="note">
+    <h2>Mockup · Horario más claro</h2>
+    <ol>
+      <li><b>Pestañas en una sola línea</b> que se desliza de lado, con el número de pendientes en un punto azul. Hoy saltan a dos líneas en el teléfono.</li>
+      <li><b>Armar la semana:</b> la semana, su estado (publicada o con cambios) y el resumen (personas, horas, overtime) en una sola tarjeta. Los turnos del día pasan a filas compactas: la hora primero y el color como una franja, agrupados por Salón y Cocina. Así caben el doble en la pantalla. La lista gigante de nombres para "Agregar un turno" se cambia por un botón.</li>
+      <li><b>Solicitudes y Días libres:</b> la fecha va primero en un cuadrito de calendario, como en Mis turnos, y el estado con color: esperando (azul), aprobado (verde), rechazado (rojo). Al manager le sale primero lo que espera su respuesta. Su propio pedido de días libres queda detrás de un botón.</li>
+      <li><b>Pedir días libres:</b> se eligen los días en un calendario, como en Eventos, en vez de dos listas.</li>
+      <li><b>Disponibilidad:</b> se ve la semana completa de un vistazo, día por día. Se toca un día para cambiarlo.</li>
+    </ol>
+    <p>Lo que no cambia: el horario en computadora (la tabla con colores) y cómo funciona cada cosa. Es solo cómo se ve.</p>
+  </div>
+
+  <div class="screens">
+    <!-- 1 · Build the week, phone -->
+    <section class="shot">
+      <h3>1 · Armar la semana (teléfono)</h3>
+      <p>Antes había 7 filas de controles antes del primer turno; ahora 3.</p>
+      <div class="phone">
+        <p class="eyebrow">Espacio del manager</p>
+        <h1>Horario</h1>
+        <div class="tabs"><button class="chip" aria-pressed="true">Armar la semana</button><button class="chip">Solicitudes <span class="n">1</span></button><button class="chip">Días libres <span class="n">1</span></button><button class="chip">Mis turnos</button><button class="chip">Mi disponibilidad</button></div>
+        <div class="card weekbar">
+          <div class="weeknav"><span class="icon">‹</span><b>14 – 20 dic</b><span class="icon">›</span></div>
+          <div class="state"><span><span class="dot"></span>3 cambios sin publicar</span><button class="btn primary">Publicar</button></div>
+          <div class="stats"><div><b>20</b><span>Personas</span></div><div><b>884h</b><span>Horas</span></div><div><b>2</b><span>Overtime</span></div></div>
+        </div>
+        <div class="filters"><button class="chip" aria-pressed="true">Todos</button><button class="chip">Salón · 15</button><button class="chip">Cocina · 5</button><button class="chip">⌕ Buscar</button><button class="chip">Más ···</button></div>
+        <div class="days">
+          <span class="day" aria-pressed="true">Lun<b>14</b><i></i></span><span class="day">Mar<b>15</b></span><span class="day">Mié<b>16</b><i></i></span><span class="day">Jue<b>17</b></span><span class="day">Vie<b>18</b></span><span class="day">Sáb<b>19</b></span><span class="day">Dom<b>20</b></span>
+        </div>
+        <div class="list">
+          <div class="group"><span>Salón</span><span>12 · 96h</span></div>
+          <div class="shift c-blue"><span class="bar"></span><span class="time">11a–4p</span><span class="who"><b>Ben Ortiz</b><small>Mesero</small></span></div>
+          <div class="shift c-blue"><span class="bar"></span><span class="time">4:30p–10:30p</span><span class="who"><b>Daniel Reyes</b><small>Mesero</small></span></div>
+          <div class="shift c-blue"><span class="bar"></span><span class="time">4:30p–11p</span><span class="who"><b>Sofia Pérez</b><small>Mesero</small></span><span class="tag">Training</span></div>
+          <div class="shift c-teal"><span class="bar"></span><span class="time">4p–11:30p</span><span class="who"><b>Emily Chen</b><small>Server Assistant</small></span><span class="tag draft">Borrador</span></div>
+          <div class="shift c-red"><span class="bar"></span><span class="time">4p–12a</span><span class="who"><b>Nina Patel</b><small>Bartender</small></span></div>
+          <div class="shift c-purple"><span class="bar"></span><span class="time">4:30p–10:30p</span><span class="who"><b>Luis Herrera</b><small>Host</small></span></div>
+          <div class="group"><span>Cocina</span><span>5 · 49h</span></div>
+          <div class="shift c-brown"><span class="bar"></span><span class="time">9a–5p</span><span class="who"><b>Kenji Sato</b><small>Chef ejecutivo</small></span></div>
+          <div class="shift c-orange"><span class="bar"></span><span class="time">2p–11p</span><span class="who"><b>Maria Gil</b><small>Sous chef</small></span><span class="tag">Overtime</span></div>
+          <div class="shift c-yellow"><span class="bar"></span><span class="time">9:30a–3p</span><span class="who"><b>Tomás Vega</b><small>Cocinero de línea</small></span></div>
+          <div class="add">+ Agregar turno</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 · Requests -->
+    <section class="shot">
+      <h3>2 · Solicitudes</h3>
+      <p>Lo que espera tu respuesta arriba; la fecha primero y el estado con color.</p>
+      <div class="phone">
+        <p class="eyebrow">Espacio del manager</p>
+        <h1>Horario</h1>
+        <div class="tabs"><button class="chip">Armar la semana</button><button class="chip" aria-pressed="true">Solicitudes <span class="n">1</span></button><button class="chip">Días libres <span class="n">1</span></button><button class="chip">Mis turnos</button></div>
+        <span class="section">Esperando tu respuesta · 1</span>
+        <div class="list">
+          <div class="req"><span class="cal"><small>Sáb</small><b>19</b></span><div>
+            <h4>Grace Lee → Nina Patel</h4><p>Cambio de turno · 11a–5p · Bartender</p>
+            <span class="status wait">Nina aceptó · falta tu OK</span>
+            <div class="acts"><button class="btn primary">Aprobar</button><button class="btn">Rechazar</button></div>
+          </div></div>
+        </div>
+        <span class="section">Todavía con el equipo · 1</span>
+        <div class="list">
+          <div class="req"><span class="cal"><small>Jue</small><b>17</b></span><div>
+            <h4>Lucía Gómez suelta su turno</h4><p>4:30p–11:30p · Mesero</p>
+            <p class="quote">“Doctor appointment, can anyone take it?”</p>
+            <span class="status wait">Esperando a alguien del mismo puesto</span>
+          </div></div>
+        </div>
+        <span class="section">Resueltas</span>
+        <div class="list">
+          <div class="req"><span class="cal"><small>Vie</small><b>11</b></span><div>
+            <h4>Marco Rossi → James Carter</h4><p>5p–11p · Mesero</p>
+            <span class="status ok">✓ Aprobado</span>
+          </div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 · Time off, manager -->
+    <section class="shot">
+      <h3>3 · Días libres (manager)</h3>
+      <p>Primero lo que tienes que decidir. Tu propio pedido va en el botón de arriba.</p>
+      <div class="phone">
+        <p class="eyebrow">Espacio del manager</p>
+        <h1>Horario</h1>
+        <div class="tabs"><button class="chip">Solicitudes <span class="n">1</span></button><button class="chip" aria-pressed="true">Días libres <span class="n">1</span></button><button class="chip">Mis turnos</button><button class="chip">Mi disponibilidad</button></div>
+        <div class="head"><span class="section">Esperando tu respuesta · 1</span><button class="btn">+ Pedir días</button></div>
+        <div class="list">
+          <div class="req"><span class="cal"><small>Dic</small><b>24</b></span><div>
+            <h4>Marco Rossi</h4><p>Jue 24 – sáb 26 dic · 3 días</p>
+            <p class="quote">“Family in Orlando for Christmas”</p>
+            <p class="muted" style="font-size:12px;margin-top:6px">Tiene 3 turnos esos días.</p>
+            <div class="acts"><button class="btn primary">Aprobar</button><button class="btn">Rechazar</button></div>
+          </div></div>
+        </div>
+        <span class="section">Próximos</span>
+        <div class="list">
+          <div class="req"><span class="cal"><small>Dic</small><b>31</b></span><div>
+            <h4>Nina Patel</h4><p>Jue 31 dic – vie 1 ene · 2 días</p>
+            <span class="status ok">✓ Aprobado</span>
+          </div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 · Ask for time off, employee -->
+    <section class="shot">
+      <h3>4 · Pedir días libres (empleado)</h3>
+      <p>Se marcan los días en el calendario: el primero y el último.</p>
+      <div class="phone">
+        <p class="eyebrow">Tu horario</p>
+        <h1>Horario</h1>
+        <div class="tabs"><button class="chip">Mis turnos</button><button class="chip">Equipo</button><button class="chip">Disponibilidad</button><button class="chip" aria-pressed="true">Días libres</button></div>
+        <div class="card">
+          <p class="label">Pedir días libres</p>
+          <div class="row between"><span class="icon">‹</span><b style="font-size:15px">Diciembre 2026</b><span class="icon">›</span></div>
+          <div class="mini">
+            <span class="hd">L</span><span class="hd">M</span><span class="hd">M</span><span class="hd">J</span><span class="hd">V</span><span class="hd">S</span><span class="hd">D</span>
+            <span class="past">7</span><span class="past">8</span><span class="past">9</span><span class="past">10</span><span class="past">11</span><span class="past">12</span><span class="past">13</span>
+            <span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span>
+            <span>21</span><span>22</span><span>23</span><span class="on">24</span><span class="mid">25</span><span class="on">26</span><span>27</span>
+            <span>28</span><span>29</span><span>30</span><span>31</span><span></span><span></span><span></span>
+          </div>
+          <p style="margin:0;font-size:14px"><b>Jue 24 – sáb 26 dic</b> <span class="muted">· 3 días</span></p>
+          <input class="field" placeholder="Motivo (opcional)">
+          <button class="btn primary wide">Enviar solicitud</button>
+        </div>
+        <span class="section">Mis pedidos</span>
+        <div class="list">
+          <div class="req"><span class="cal"><small>Dic</small><b>31</b></span><div><h4>Jue 31 dic – vie 1 ene</h4><span class="status ok">✓ Aprobado</span></div></div>
+          <div class="req"><span class="cal"><small>Nov</small><b>27</b></span><div><h4>Vie 27 nov</h4><span class="status no">✕ Rechazado</span><p>Thanksgiving: necesitamos a todo el equipo.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 · Availability -->
+    <section class="shot">
+      <h3>5 · Disponibilidad</h3>
+      <p>La semana completa de un vistazo. Tocas un día para cambiarlo.</p>
+      <div class="phone">
+        <p class="eyebrow">Tu horario</p>
+        <h1>Horario</h1>
+        <div class="tabs"><button class="chip">Mis turnos</button><button class="chip">Equipo</button><button class="chip" aria-pressed="true">Disponibilidad</button><button class="chip">Días libres</button></div>
+        <p class="muted" style="margin:0;font-size:13px">Cuándo NO puedes trabajar. Tu manager lo ve al armar el horario.</p>
+        <div class="list avail">
+          <div class="av"><b>Lun</b><span class="busy">No puedo 9a–4p<small>Clases</small></span><span class="chev">›</span></div>
+          <div class="av"><b>Mar</b><span class="free">Disponible</span><span class="chev">›</span></div>
+          <div class="av"><b>Mié</b><span class="busy">No puedo 9a–4p<small>Clases</small></span><span class="chev">›</span></div>
+          <div class="av"><b>Jue</b><span class="free">Disponible</span><span class="chev">›</span></div>
+          <div class="av"><b>Vie</b><span class="free">Disponible</span><span class="chev">›</span></div>
+          <div class="av"><b>Sáb</b><span class="free">Disponible</span><span class="chev">›</span></div>
+          <div class="av"><b>Dom</b><span class="busy">Todo el día</span><span class="chev">›</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 · Day sheet for availability -->
+    <section class="shot">
+      <h3>6 · Al tocar un día</h3>
+      <p>Tres opciones claras; las horas solo si eliges "Algunas horas".</p>
+      <div class="phone">
+        <div class="card">
+          <div class="row between"><p class="label" style="font-size:20px">Lunes</p><span class="icon">✕</span></div>
+          <div class="tabs" style="margin:0;padding:0;flex-wrap:wrap"><button class="chip">Disponible</button><button class="chip" aria-pressed="true">Algunas horas</button><button class="chip">Todo el día</button></div>
+          <div class="row"><div style="flex:1"><p class="eyebrow" style="margin-bottom:4px">No puedo desde</p><input class="field" value="9:00 AM"></div><div style="flex:1"><p class="eyebrow" style="margin-bottom:4px">Hasta</p><input class="field" value="4:00 PM"></div></div>
+          <input class="field" placeholder="Nota (opcional)" value="Clases">
+          <button class="btn primary wide">Guardar</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<button class="btn theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Claro / oscuro</button>
+</body></html>
