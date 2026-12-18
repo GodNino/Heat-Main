@@ -9,6 +9,10 @@
 // QuizAiPanel is the whole-menu version, in Library settings; redoQuizAfterEdit runs after a dish is
 // saved, when the restaurant asked for it.
 import { useEffect, useRef, useState } from "react";
+import { useLang } from "./language";
+import { useCardRows } from "./card-fields-editor";
+import { AllergenList } from "./allergen-sources";
+import { cardEntries, hiddenCore } from "@/lib/card-fields";
 import { ArrowLeft, Check, ChevronRight, Lock, PenLine, Plus, Sparkles, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { MenuItem } from "@/lib/menu";
@@ -179,7 +183,7 @@ export function QuizQuestions({item, restaurantId, restaurantName, onClose, onSa
   if (screen.name === "form") {
     const fromReview = screen.from === "review";
     const current = fromReview ? draft?.[screen.index] : list[screen.index];
-    return <QuestionForm key={`${screen.from}-${screen.index}`} menuItemId={item.id} start={current} isNew={!current}
+    return <QuestionForm key={`${screen.from}-${screen.index}`} item={item} menuItemId={item.id} start={current} isNew={!current}
       backLabel="Questions" onCancel={() => setScreen(fromReview ? {name: "review"} : {name: "list"})}
       onDelete={current && !fromReview ? async () => {
         const next = list.filter((_, i) => i !== screen.index);
@@ -271,8 +275,8 @@ export function QuizQuestions({item, restaurantId, restaurantName, onClose, onSa
 }
 
 // One question, written or changed by the manager, with the AI's help when they want it.
-function QuestionForm({menuItemId, start, isNew, backLabel, onCancel, onSave, onDelete}: {
-  menuItemId: string; start?: BankQuestion; isNew: boolean; backLabel: string;
+function QuestionForm({item, menuItemId, start, isNew, backLabel, onCancel, onSave, onDelete}: {
+  item: MenuItem; menuItemId: string; start?: BankQuestion; isNew: boolean; backLabel: string;
   onCancel: () => void; onSave: (q: BankQuestion) => Promise<void>; onDelete?: () => Promise<void>;
 }) {
   const [prompt, setPrompt] = useState(start?.prompt ?? "");
@@ -283,6 +287,16 @@ function QuestionForm({menuItemId, start, isNew, backLabel, onCancel, onSave, on
   const [suggestion, setSuggestion] = useState<(BankQuestion & {conflict?: string}) | null>(null);
   const [busy, setBusy] = useState(""), [error, setError] = useState(""), [confirmDelete, setConfirmDelete] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  const promptBox = useRef<HTMLTextAreaElement>(null);
+  // "Ask" beside a fact of the card: sets the topic and starts the question, unless the manager
+  // already wrote their own (then only the topic changes).
+  const [asked, setAsked] = useState<{key: string; starter: string} | null>(null);
+  const ask = (key: string, nextTopic: string, starter: string) => {
+    setTopic(nextTopic);
+    if (!prompt.trim() || prompt === asked?.starter) setPrompt(starter);
+    setAsked({key, starter: !prompt.trim() || prompt === asked?.starter ? starter : asked?.starter ?? ""});
+    promptBox.current?.focus();
+  };
   useEffect(() => { if (error) top.current?.scrollIntoView({behavior: "smooth", block: "start"}); }, [error]);
 
   async function run(label: string, work: () => Promise<void>) {
@@ -319,13 +333,16 @@ function QuestionForm({menuItemId, start, isNew, backLabel, onCancel, onSave, on
     await onSave({...start, ...q, options: filled.map(x => x.o), correct: filled.findIndex(x => x.i === q.correct), basis: undefined});
   });
 
-  return <section className="mx-auto max-w-2xl qq">
+  return <section className="mx-auto max-w-2xl qq qq-page">
     <div ref={top} />
     <button type="button" className="btn secondary qq-back" disabled={!!busy} onClick={onCancel}><ArrowLeft size={14} />{backLabel}</button>
     <h1 className="qq-title">{isNew ? "New question" : "Edit question"}</h1>
     <Notice text={error} error />
-    <label className="qq-label" htmlFor="qq-prompt">Question</label>
-    <textarea id="qq-prompt" className="qq-field" maxLength={2000} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="What should the team know about this dish?" />
+    <div className="qq-split">
+    <DishBrief item={item} picked={asked?.key ?? ""} onAsk={ask} />
+    <div className="qq qq-main">
+    <label className="qq-label" htmlFor="qq-prompt">{topic && topic !== DEFAULT_TOPIC ? `Question · ${topic}` : "Question"}</label>
+    <textarea ref={promptBox} id="qq-prompt" className="qq-field" maxLength={2000} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="What should the team know about this dish?" />
     <button type="button" className="btn secondary qq-ai" disabled={!!busy || !prompt.trim()} onClick={() => void improve()}><Sparkles size={14} aria-hidden="true" />{busy === "improve" ? "Thinking…" : "Improve with AI"}</button>
     {suggestion && <div className="qq-suggestion" role="status">
       <p className="qq-suggestion-k"><Sparkles size={14} aria-hidden="true" />Suggestion</p>
@@ -366,7 +383,59 @@ function QuestionForm({menuItemId, start, isNew, backLabel, onCancel, onSave, on
     {onDelete && <div className="qq-tools">{confirmDelete
       ? <><button type="button" className="btn secondary card-admin-danger" disabled={!!busy} onClick={() => void run("delete", onDelete)}>Delete for good</button><button type="button" className="btn secondary" onClick={() => setConfirmDelete(false)}>Keep it</button></>
       : <button type="button" className="btn secondary card-admin-danger" disabled={!!busy} onClick={() => setConfirmDelete(true)}>Delete question</button>}</div>}
+    </div>
+    </div>
   </section>;
+}
+
+// The dish card, short, beside the question form (Diego, Dec 18; mockup docs/mockups/quiz-ficha-resumen.html):
+// what the team sees on the card, so the manager knows what to ask. Folded to one line on a phone
+// (remembered on this device), always open beside the form on a computer. "Ask" sets the topic and
+// starts the question. Allergens stay lime and have no Ask: their question comes from the card.
+const BRIEF_KEY = "heat-quiz-brief-open";
+function DishBrief({item, picked, onAsk}: {item: MenuItem; picked: string; onAsk: (key: string, topic: string, starter: string) => void}) {
+  const rows = useCardRows();
+  const es = useLang() === "es";
+  const type = item.content_type ?? "food";
+  const hidden = hiddenCore(type, rows);
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(BRIEF_KEY) === "1"; } catch { return false; } });
+  const flip = () => setOpen(was => { try { localStorage.setItem(BRIEF_KEY, was ? "0" : "1"); } catch {} return !was; });
+  const name = item.name.trim();
+  const facts: {key: string; label: string; value: string; topic: string; starter: string}[] = [];
+  if (item.description?.trim()) facts.push({key: "description", label: "Description", value: item.description.trim(), topic: DEFAULT_TOPIC,
+    starter: es ? `¿Cómo le describirías el ${name} a un invitado?` : `How would you describe the ${name} to a guest?`});
+  const ingredients = item.ingredients.map(i => i.trim()).filter(Boolean);
+  if (ingredients.length) facts.push({key: "ingredients", label: "Ingredients", value: ingredients.join(", "), topic: "Ingredients",
+    starter: es ? `¿Qué lleva el ${name}?` : `What's in the ${name}?`});
+  for (const entry of cardEntries(type, item.details, rows, "team")) facts.push({key: `field:${entry.field.id}`, label: entry.field.label, value: entry.value, topic: entry.field.label,
+    starter: es ? `¿Qué dice la ficha del ${name} sobre ${entry.field.label.toLowerCase()}?` : `What does the card say about the ${name}'s ${entry.field.label.toLowerCase()}?`});
+  if (!hidden.has("table_setting") && item.table_setting?.trim()) facts.push({key: "table_setting", label: "Table setting", value: item.table_setting.trim(), topic: "Table setting",
+    starter: es ? `¿Cómo se monta la mesa para el ${name}?` : `How is the table set for the ${name}?`});
+  if (!hidden.has("observations") && item.observations?.trim()) facts.push({key: "observations", label: "Observations", value: item.observations.trim(), topic: "Observations",
+    starter: es ? `¿Qué hay que saber al servir el ${name}?` : `What should you know when serving the ${name}?`});
+  if (item.fire_minutes) facts.push({key: "fire", label: "Fire time", value: `${item.fire_minutes} min`, topic: "Fire time",
+    starter: es ? `¿Cuánto tarda en salir el ${name}?` : `How long does the ${name} take to come out?`});
+  const none = item.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note));
+  return <aside className={open ? "qq-brief open" : "qq-brief"} aria-label="The dish card">
+    <p className="section-chip qq-brief-chip">The dish card</p>
+    <button type="button" className="qq-brief-head" aria-expanded={open} onClick={flip}>
+      {item.photo_url ? <img className="qq-brief-pic" src={item.photo_url} alt="" /> : <span className="qq-brief-pic" aria-hidden="true">{name.slice(0, 2).toUpperCase()}</span>}
+      <span className="qq-brief-name"><b data-no-translate>{name}</b><small>{item.category ? <span data-no-translate>{item.category}</span> : null}<span className="qq-brief-toggle">{item.category ? " · " : ""}<span>{open ? "Hide" : "See the card"}</span></span></small></span>
+      <ChevronRight size={16} className="qq-brief-chev" aria-hidden="true" />
+    </button>
+    <div className="qq-brief-body">
+      {facts.map(fact => <div key={fact.key} className="qq-brief-fact">
+        <span className="qq-brief-k">{fact.label}</span>
+        <p data-no-translate>{fact.value}</p>
+        <button type="button" className={picked === fact.key ? "btn secondary qq-brief-ask on" : "btn secondary qq-brief-ask"} aria-pressed={picked === fact.key} onClick={() => onAsk(fact.key, fact.topic, fact.starter)}>Ask</button>
+      </div>)}
+      <section className="dish-allergens qq-brief-alg" aria-label="Allergen notes">
+        <h3>Allergens</h3>
+        {none ? <p className="text-sm">No allergens recorded.</p> : item.allergens.length ? <AllergenList item={item} /> : <p className="text-sm">Allergen information not yet provided.</p>}
+        <p className="dish-allergen-help">The allergen question comes from the card on its own. Always confirm with the kitchen.</p>
+      </section>
+    </div>
+  </aside>;
 }
 
 type Overview = {menu_item_id: string; name: string; content_type: string; category: string; own: number; ai: number; drafts: number};

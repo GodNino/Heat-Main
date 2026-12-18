@@ -147,6 +147,8 @@ const PHRASES: Record<string, string> = {
   "Trainer's copy": "Copia del entrenador", "Which copy?": "¿Qué copia?", "That did not download. Check your connection and try again.": "No se descargó. Revisa tu conexión e intenta de nuevo.",
   // Questions and choices written by the automatic quiz (see QUIZ_PATTERNS for the ones with a dish name).
   "Category": "Categoría", "Description": "Descripción", "Ingredients": "Ingredientes", "Allergen notes": "Notas de alérgenos",
+  // The dish card beside the quiz question form (quiz-ficha-resumen).
+  "The dish card": "La ficha", "See the card": "Ver la ficha", "Ask": "Preguntar", "Fire time": "Tiempo de salida", "No allergens recorded.": "No hay alérgenos registrados.", "Allergen information not yet provided.": "Todavía no hay información de alérgenos.", "The allergen question comes from the card on its own. Always confirm with the kitchen.": "La pregunta de alérgenos sale sola de la ficha. Confirma siempre con la cocina.",
   "Preparation method": "Método de preparación", "Glassware": "Cristalería", "Origin": "Origen", "Producer": "Productor",
   "Sauces and components": "Salsas y componentes", "Dish recognition": "Reconocer el plato", "Shake": "Agitado", "Stir": "Mezclado", "Building": "Directo",
   "Not recorded in this item": "No está registrado en este plato", "Use another item’s notes": "Usar las notas de otro plato",
@@ -1886,6 +1888,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Not available (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) · (.+)$/, m => `No disponible el ${lower(m[1])} · ${translateCore(m[2]) ?? m[2]}`],
   [/^All day · (.+)$/, m => `Todo el día · ${m[1]}`],
   [/^(.+) · Too soon to change here$/, m => `${translateCore(m[1]) ?? m[1]} · Muy pronto para cambiarlo aquí`],
+  [/^Question · (.+)$/, m => `Pregunta · ${translateCore(m[1]) ?? m[1]}`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.
