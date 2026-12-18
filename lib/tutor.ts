@@ -40,10 +40,12 @@ const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g
 // The app writes CC on cards for cross-contamination; spell it out so the tutor can't misread it.
 const spellCC = (value: string) => value.replace(/\bCC\b/gi, "cross-contamination");
 
-function itemText(item: TutorItem, rows: readonly CardFieldRow[], number: number) {
+// One dish card as text: every fact the team sees on it, including the restaurant's own fields.
+// The quiz AI (lib/quiz-ai.ts) reads the same text, without a card number.
+export function itemText(item: TutorItem, rows: readonly CardFieldRow[], number?: number) {
   const type: ContentType = item.content_type ?? "food";
   const hidden = hiddenCore(type, rows);
-  const lines = [`### ${clean(item.name)} (card ${number})`];
+  const lines = [`### ${clean(item.name)}${number ? ` (card ${number})` : ""}`];
   if (clean(item.category)) lines.push(`Category: ${clean(item.category)}`);
   if (clean(item.description)) lines.push(`Description: ${clean(item.description)}`);
   if (item.ingredients?.length) lines.push(`Ingredients: ${item.ingredients.map(clean).filter(Boolean).join(", ")}`);
