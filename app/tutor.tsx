@@ -5,12 +5,13 @@
 // went is remembered (tutor_practice, migration 057): rounds start with what the person missed, and
 // TutorProgress shows it on My progress. None of it is a quiz score: the quiz is what counts.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, ChevronRight, Flame, GraduationCap, MessageCircle, Pin, Play, RotateCcw, Send, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Flame, GraduationCap, MessageCircle, Pin, Play, RotateCcw, Send, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { MenuItem } from "@/lib/menu";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, type ContentType } from "@/lib/categories";
 import { MAX_CHARS, MAX_TURNS, toReview, type PracticeRow, type TutorTurn } from "@/lib/tutor";
 import { pickRound, streakDays, type RoundCard, type RoundQuestion } from "@/lib/tutor-round";
+import { guestQuestion, type GuestQuestion } from "@/lib/tutor-guest";
 import type { ProgressRow } from "./quiz";
 import { studyState, type MyAssignment } from "./my-progress";
 import { Notice, ScreenHeader } from "./ui";
@@ -57,7 +58,10 @@ function Rich({text}: {text: string}) {
   return <>{parts.map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>;
 }
 
-type Step = {kind: "card"; q: RoundQuestion; again?: boolean};
+type Step = {kind: "card"; q: RoundQuestion; again?: boolean} | {kind: "guest"; g: GuestQuestion};
+const correctOf = (step: Step) => step.kind === "card" ? step.q.correct : step.g.correct;
+// The key a step's first answer is kept under: the card, or the guest question about it.
+const keyOf = (step: Step) => step.kind === "card" ? step.q.menu_item_id : `guest:${step.g.menu_item_id}`;
 type Round = {
   status: "loading" | "ready" | "done";
   steps: Step[];
@@ -158,17 +162,21 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
     const questions = (result?.questions ?? []).filter(q => byId.has(q.menu_item_id));
     if (!questions.length) { setRound(null); setError(result?.error ?? "The coach couldn't get your round ready. Check your connection and try again."); return; }
     const steps: Step[] = questions.map(q => ({kind: "card", q}));
+    // One guest question per round, about a card in it that has an allergen, just before the last card.
+    const guest = guestQuestion(questions.map(q => byId.get(q.menu_item_id)!).map(item => ({id: item.id, name: item.name, allergens: item.allergens, details: item.details})));
+    if (guest) steps.splice(Math.max(steps.length - 1, 1), 0, {kind: "guest", g: guest});
     setRound({status: "ready", steps, at: 0, picked: steps.map(() => null), inRow: 0, best: 0, started: Date.now(), firstTry: new Map()});
   }
 
   function answer(choice: number) {
     if (!round || round.status !== "ready" || round.picked[round.at] !== null) return;
     const step = round.steps[round.at];
-    const right = choice === step.q.correct;
+    const right = choice === correctOf(step);
     const picked = [...round.picked]; picked[round.at] = choice;
     const steps = [...round.steps];
     const firstTry = new Map(round.firstTry);
-    if (!step.again) {
+    if (step.kind === "guest") firstTry.set(keyOf(step), right);
+    else if (!step.again) {
       firstTry.set(step.q.menu_item_id, right);
       // How it went is saved for the person, as the chat does (tutor_practice, migration 057).
       void supabase?.from("tutor_practice").insert({restaurant_id: restaurantId, menu_item_id: step.q.menu_item_id, result: right ? "correct" : "wrong", missed: right ? "" : step.q.topic.slice(0, 200)})
@@ -188,7 +196,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
   // A right answer moves on by itself after 2 seconds; a wrong one waits for Next.
   const current = round?.status === "ready" ? round.steps[round.at] : null;
   const chosen = round?.status === "ready" ? round.picked[round.at] : null;
-  const rightNow = current && chosen !== null && chosen !== undefined && chosen === current.q.correct;
+  const rightNow = current && chosen !== null && chosen !== undefined && chosen === correctOf(current);
   useEffect(() => {
     if (!rightNow || sheet) return;
     const timer = window.setTimeout(next, 2000);
@@ -202,7 +210,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
     <RoundView round={round} byId={byId} progress={progress} error={error}
       onAnswer={answer} onNext={next} onClose={() => { setRound(null); setSheet(false); }}
       onCoach={() => setSheet(true)} onQuiz={onQuiz}
-      onAgain={() => void startRound(round.steps.filter(s => !s.again).map(s => s.q.menu_item_id).filter(id => round.firstTry.get(id) === false))}
+      onAgain={() => void startRound(round.steps.flatMap(s => s.kind === "card" && !s.again && round.firstTry.get(s.q.menu_item_id) === false ? [s.q.menu_item_id] : []))}
       onNew={() => tutorPlan.plan.ids.length ? void startRound(tutorPlan.plan.ids) : setRound(null)} />
     {sheet && <div className="tr-sheet-wrap" onClick={() => setSheet(false)}>
       <div className="tr-sheet" role="dialog" aria-modal="true" aria-label="Ask the coach" onClick={e => e.stopPropagation()}>
@@ -252,7 +260,7 @@ function RoundView({round, byId, progress, error, onAnswer, onNext, onClose, onC
   const total = round.steps.length;
   const segs = <span className="qz-segs" aria-hidden="true">{round.steps.map((step, i) => {
     const pick = round.picked[i];
-    return <i key={i} className={pick !== null && pick !== undefined ? (pick === step.q.correct ? "ok" : "no") : round.status === "ready" && i === round.at ? "cur" : ""} />;
+    return <i key={i} className={pick !== null && pick !== undefined ? (pick === correctOf(step) ? "ok" : "no") : round.status === "ready" && i === round.at ? "cur" : ""} />;
   })}</span>;
   const top = <div className="qz-top tr-top">
     <button type="button" className="qz-close" onClick={onClose} aria-label="Leave the round"><X size={18} /></button>
@@ -264,19 +272,20 @@ function RoundView({round, byId, progress, error, onAnswer, onNext, onClose, onC
   if (round.status === "loading") return <>{top}<div className="tr-wait" role="status"><span className="tr-coach-face big" aria-hidden="true"><GraduationCap size={22} /></span><p>Your coach is getting your round ready…</p><span className="tr-typing" aria-hidden="true"><i /><i /><i /></span></div></>;
 
   if (round.status === "done") {
-    const firsts = round.steps.filter(s => !s.again);
-    const right = firsts.filter(s => round.firstTry.get(s.q.menu_item_id)).length;
+    const firsts = round.steps.filter(s => s.kind === "guest" || !s.again);
+    const right = firsts.filter(s => round.firstTry.get(keyOf(s))).length;
     const pct = firsts.length ? Math.round(right / firsts.length * 100) : 0;
     const seconds = Math.max(1, Math.round(((round.ended ?? Date.now()) - round.started) / 1000));
     const time = seconds >= 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${seconds} s`;
-    const missed = firsts.filter(s => round.firstTry.get(s.q.menu_item_id) === false);
+    const cards = firsts.flatMap(s => s.kind === "card" ? [s.q] : []);
+    const missed = cards.filter(q => round.firstTry.get(q.menu_item_id) === false);
     // Ready for the real quiz: right first time here, and not passed yet.
-    const ready = firsts.map(s => byId.get(s.q.menu_item_id)).find(item => item && round.firstTry.get(item.id) && studyState(item, progress) !== "passed");
+    const ready = cards.map(q => byId.get(q.menu_item_id)).find(item => item && round.firstTry.get(item.id) && studyState(item, progress) !== "passed");
     return <>{top}
       <div className="qz-ring tr-ring" style={{"--p": `${pct}%`} as React.CSSProperties}><div><b>{`${right}/${firsts.length}`}</b><small>right</small></div></div>
       <div className="qz-verdict"><h2>{pct >= 75 ? "Great round!" : pct >= 50 ? "Good practice!" : "Good start!"}</h2><p>{`${time} · best streak ${round.best}`}</p></div>
       {ready && <div className="panel tr-ready"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><div><b data-no-translate>{ready.name}</b><p className="muted text-sm">You got it right: you’re ready for its quiz. The quiz is what counts.</p></div></div>}
-      {missed.length > 0 && <div className="panel tr-missed">{missed.map(s => <div key={s.q.menu_item_id} className="tr-missed-row"><span className="font-semibold" data-no-translate>{byId.get(s.q.menu_item_id)?.name}</span><span className="tr-tag no">To review</span></div>)}</div>}
+      {missed.length > 0 && <div className="panel tr-missed">{missed.map(q => <div key={q.menu_item_id} className="tr-missed-row"><span className="font-semibold" data-no-translate>{byId.get(q.menu_item_id)?.name}</span><span className="tr-tag no">To review</span></div>)}</div>}
       <div className="qz-stick qz-acts">
         {ready ? <button type="button" className="btn qz-wide" onClick={() => onQuiz(ready)}>Take the quiz</button>
           : missed.length ? <button type="button" className="btn qz-wide" onClick={onAgain}>Practise what I missed</button>
@@ -287,31 +296,44 @@ function RoundView({round, byId, progress, error, onAnswer, onNext, onClose, onC
   }
 
   const step = round.steps[round.at];
-  const item = byId.get(step.q.menu_item_id);
   const pick = round.picked[round.at];
   const answered = pick !== null && pick !== undefined;
-  const right = answered && pick === step.q.correct;
+  const correct = correctOf(step);
+  const right = answered && pick === correct;
+  const options = step.kind === "card" ? step.q.options : step.g.options;
+  const item = byId.get(step.kind === "card" ? step.q.menu_item_id : step.g.menu_item_id);
   return <>{top}
     <Notice text={error} error />
-    {item?.photo_url && <div className="qz-hero tr-hero"><img src={item.photo_url} alt="" /></div>}
-    <p className="tr-eyebrow"><span data-no-translate>{item?.name}</span>{` · ${round.at + 1} of ${total}`}</p>
-    <h1 className="qz-q" data-no-translate>{step.q.prompt}</h1>
-    <div className="qz-opts" role="group" aria-label="Answer choices">{step.q.options.map((option, i) => {
-      const state = answered ? (i === step.q.correct ? "ok" : i === pick ? "no" : "dim") : "";
-      return <button key={i} type="button" disabled={answered} className={`qz-opt ${state}`} onClick={() => onAnswer(i)}>
+    {step.kind === "card" ? <>
+      {item?.photo_url && <div className="qz-hero tr-hero"><img src={item.photo_url} alt="" /></div>}
+      <p className="tr-eyebrow"><span data-no-translate>{item?.name}</span>{` · ${round.at + 1} of ${total}`}</p>
+      <h1 className="qz-q" data-no-translate>{step.q.prompt}</h1>
+    </> : <>
+      <div className="tr-guest">
+        <div className="tr-guest-head"><span className="tr-guest-face" aria-hidden="true"><Smile size={18} /></span><b>A guest asks</b><span className="tr-alg">ALG</span></div>
+        <p className="tr-guest-says">{`“${step.g.says}”`}</p>
+      </div>
+      <p className="tr-eyebrow">What do you say?</p>
+    </>}
+    <div className="qz-opts" role="group" aria-label="Answer choices">{options.map((option, i) => {
+      const state = answered ? (i === correct ? "ok" : i === pick ? "no" : "dim") : "";
+      return <button key={i} type="button" disabled={answered} className={`qz-opt ${state} ${step.kind === "guest" ? "tr-say" : ""}`} onClick={() => onAnswer(i)}>
         <span className="qz-l" aria-hidden="true">{state === "ok" ? <Check size={13} /> : state === "no" ? <X size={13} /> : String.fromCharCode(65 + i)}</span>
-        <span className="qz-grow" data-no-translate>{option}</span>
+        <span className="qz-grow" data-no-translate={step.kind === "card" || undefined}>{option}</span>
       </button>;
     })}</div>
     {answered && <div role="status" className={`qz-card qz-fb tr-fb ${right ? "ok" : "no"}`} onClick={right ? onNext : undefined}>
       <span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span>
       <div>
-        <b>{right ? (round.inRow >= 2 ? `Right! ${round.inRow} in a row.` : "Right!") : "Not quite."}</b>
-        <p className="qz-text" data-no-translate><Rich text={step.q.explanation || step.q.options[step.q.correct]} /></p>
-        {right && step.q.tip && <p className="qz-text"><span>Tell guests:</span> <span data-no-translate>{step.q.tip}</span></p>}
-        {!right && !step.again && <p className="qz-text">It comes back at the end of the round.</p>}
+        <b>{right ? (step.kind === "guest" ? "Perfect." : round.inRow >= 2 ? `Right! ${round.inRow} in a row.` : "Right!") : "Not quite."}</b>
+        {step.kind === "card" ? <>
+          <p className="qz-text" data-no-translate><Rich text={step.q.explanation || step.q.options[step.q.correct]} /></p>
+          {right && step.q.tip && <p className="qz-text"><span>Tell guests:</span> <span data-no-translate>{step.q.tip}</span></p>}
+          {!right && !step.again && <p className="qz-text">It comes back at the end of the round.</p>}
+        </> : <p className="qz-text">{step.g.why}</p>}
       </div>
     </div>}
+    {step.kind === "guest" && <p className="qz-alg"><span>ALG</span>Always confirm with the kitchen.</p>}
     {answered && right && <><span className="tr-auto" aria-hidden="true"><i key={round.at} /></span><p className="qz-hint tr-faster" onClick={onNext}>Tap to go faster</p></>}
     {answered && !right && <div className="qz-stick"><button type="button" className="btn qz-wide" onClick={onNext}>{round.at + 1 >= total ? "See my round" : "Next"}</button></div>}
   </>;

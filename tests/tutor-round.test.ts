@@ -52,3 +52,17 @@ test('The streak counts days in a row up to today or yesterday', () => {
   assert.equal(streakDays([at('17'), at('16')], now), 2);
   assert.equal(streakDays([at('15')], now), 0);
 });
+
+test('The guest question comes from the card: its first allergen and whether it can be removed', async () => {
+  const { guestQuestion } = await import('../lib/tutor-guest.ts');
+  const sources = JSON.stringify({list: [{note: 'Soy', from: ['Sweet soy glaze'], out: 'no', why: ''}], by: '', on: ''});
+  const g = guestQuestion([{id: 'x', name: 'Plain Rice', allergens: []}, {id: 'a', name: 'Cecina Nigiri', allergens: ['Fish (CC)', 'Soy'], details: {allergen_sources: sources}}], () => 0)!;
+  assert.equal(g.menu_item_id, 'a');
+  assert.equal(g.says, "I can't have soy. Is the Cecina Nigiri OK for me?");
+  assert.equal(g.options[g.correct], "It has soy and it can't be removed. Can I suggest something else?");
+  assert.equal(g.options.length, 3);
+  const ask = guestQuestion([{id: 'b', name: 'Crab Roll', allergens: ['Shellfish']}], () => 0.9)!;
+  assert.equal(ask.correct, 2);
+  assert.equal(ask.options[ask.correct], 'It has shellfish. Let me ask the kitchen whether it can be removed.');
+  assert.equal(guestQuestion([{id: 'c', name: 'Rice', allergens: ['Sesame (CC)']}]), null);
+});

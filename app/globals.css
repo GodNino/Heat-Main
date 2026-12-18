@@ -6407,3 +6407,14 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root .tr-chat > p { margin:0; }
 :root:root:root:root:root:root:root:root:root:root .tutor-bubble strong { font-weight:700; }
 :root:root:root:root:root:root:root:root:root:root .tutor-bubble.tr-typing { display:inline-flex; padding:14px; }
+
+/* Tutor round, the guest question (Gaby, Dec 2026): a guest with an allergy asks, the person picks the
+   best answer. The allergen tag stays lime, as on every allergen. To undo, revert the commit that added
+   this block. */
+:root:root:root:root:root:root:root:root:root:root .tr-guest { display:flex; flex-direction:column; gap:14px; padding:16px; border-radius:16px; background:var(--c-invert-bg); color:var(--c-invert-text); }
+:root:root:root:root:root:root:root:root:root:root .tr-guest-head { display:flex; align-items:center; gap:10px; }
+:root:root:root:root:root:root:root:root:root:root .tr-guest-head b { flex:1; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root .tr-guest-face { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:999px; background:color-mix(in srgb, var(--c-invert-text) 16%, transparent); }
+:root:root:root:root:root:root:root:root:root:root .tr-alg { --lime:#c7f23a; --ink:#1b1c1a; flex:none; display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:999px; background:var(--lime); color:var(--ink); font-family:"IBM Plex Mono", monospace; font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root .tr-guest-says { margin:0; font-size:17px; font-style:italic; line-height:1.45; }
+:root:root:root:root:root:root:root:root:root:root .qz-opt.tr-say { padding-top:8px; padding-bottom:8px; }
