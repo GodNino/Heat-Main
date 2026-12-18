@@ -1006,7 +1006,7 @@ const PHRASES: Record<string, string> = {
   "Save note": "Guardar nota", "Nobody is on the schedule for tonight yet.": "Todavía no hay nadie en el horario de hoy.", "Side work isn’t ready yet.": "El side work todavía no está listo.",
   // ── Side work for anyone on tonight (Dec 14) ──
   "Tap someone to see their jobs": "Toca a alguien para ver sus tareas", "The number is how many jobs each person has. Red means no jobs yet.": "El número es cuántas tareas tiene cada persona. Rojo es que todavía no tiene ninguna.",
-  ". Tap again to see everyone.": ". Toca otra vez para ver a todos.", "Showing": "Viendo", "Working…": "Un momento…",
+  ". Tap a red job to give it to them. Tap their name again to see everyone.": ". Toca una tarea roja para dársela. Toca su nombre otra vez para ver a todos.", "Showing": "Viendo", "Working…": "Un momento…",
   "Nobody on tonight can take the jobs that are left. Give them by hand.": "Nadie de hoy puede hacer las tareas que quedan. Dalas a mano.",
   "Someone else on tonight": "Alguien más de hoy", "Also on tonight": "También hoy", "Just for this job, tonight.": "Solo para esta tarea, hoy.", "Just tonight": "Solo hoy", "Tonight only. It isn’t saved in Setup.": "Solo hoy. No se guarda en Configurar.", "Always": "Siempre", "Until a date": "Hasta una fecha", "Side work saved.": "Side work guardado.", "Pick today or a later day.": "Elige hoy o un día después.", "Side work for a person needs database update 081.": "El side work para una persona necesita la actualización 081 de la base de datos.",
 };

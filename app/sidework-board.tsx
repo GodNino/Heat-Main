@@ -4,8 +4,8 @@
 // gave. Then everyone on tonight by role (Servers, S.A.s, runners, anyone turned on in Team › Side work), each
 // with how many jobs they have (none in red); tap one to light up their jobs. Then the three parts of the shift
 // the team sees (Before service, by the time the jobs are due; During service; After close), side by side on a
-// computer and each one opens and closes. Jobs nobody has come first with a red dot; tap any job for the
-// picker: the people on tonight, grouped and in section order, with who had it a week ago, and "Someone else on
+// computer and each one opens and closes. Jobs nobody has come first with a red dot. With someone picked,
+// tapping a free job gives it straight to them; otherwise tapping a job opens the picker: the people on tonight, grouped and in section order, with who had it a week ago, and "Someone else on
 // tonight" for anyone else working. "+ New job" gives a job typed by hand: just tonight, or every day (saved in
 // Setup). Once sent, each job shows how far it is: green done, blue started, red when it's past its time.
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -205,6 +205,15 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
     setSaved(`Undone. ${n} ${n === 1 ? "job is" : "jobs are"} free again.`);
   }
 
+  // With someone picked in On tonight, tapping a free job gives it straight to them (no picker).
+  async function giveFocused(c: BoardJob) {
+    if (!focus || busy) return;
+    setBusy(true); setSaved(""); setOops("");
+    await sidework.toggle(c, focus);
+    setBusy(false);
+    setSaved(`${c.title} → ${short(focus)}`);
+  }
+
   const chips = (c: BoardJob) => {
     const hs = sidework.holders(c.key);
     const shown = hs.slice(0, 2);
@@ -223,9 +232,9 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
       {free ? <span className="swk-dot" aria-hidden="true" />
         : sent ? <span className={`swj-state${done ? " done" : late ? " late" : started ? " started" : ""}`} aria-label={done ? "Done" : late ? "Late" : started ? "Started" : "Not started"}>{done && <Check size={12} strokeWidth={3} aria-hidden="true" />}</span>
         : <span className="swk-dot given" aria-hidden="true" />}
-      <button type="button" className="swj-open" aria-haspopup="dialog" aria-expanded={open} onClick={() => open ? setPick(null) : openPick({key: c.key})}>
+      <button type="button" className="swj-open" aria-haspopup={free && focus ? undefined : "dialog"} aria-expanded={free && focus ? undefined : open} onClick={() => free && focus ? void giveFocused(c) : open ? setPick(null) : openPick({key: c.key})}>
         <span className="min-w-0 flex-1"><b data-no-translate>{c.title}</b>{detail && <small className={late ? "late" : ""}>{detail}</small>}</span>
-        {free ? <span className="swk-plus" aria-label="Give to…"><Plus size={14} aria-hidden="true" /></span> : sent && late ? <span className="today-pill no">Late</span> : chips(c)}
+        {free ? <span className="swk-plus" aria-label={focus ? `Give to ${short(focus)}` : "Give to…"}><Plus size={14} aria-hidden="true" /></span> : sent && late ? <span className="today-pill no">Late</span> : chips(c)}
       </button>
       {open && picker(c)}
     </div>;
@@ -291,7 +300,7 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
           <div className="swk-mates">{byFloor(list).map(mate)}</div>
         </div>;
       })}
-      {focused ? <p className="swk-legend"><span>Showing </span><b data-no-translate>{nameOf(focused)}</b><span>. Tap again to see everyone.</span></p>
+      {focused ? <p className="swk-legend"><span>Showing </span><b data-no-translate>{nameOf(focused)}</b><span>. Tap a red job to give it to them. Tap their name again to see everyone.</span></p>
         : nobody.length > 0 && <p className="swk-legend">The number is how many jobs each person has. Red means no jobs yet.</p>}
     </div>
     <div className="swk-cols" style={cols}>
