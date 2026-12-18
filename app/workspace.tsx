@@ -24,8 +24,6 @@ import {
   ChevronRight,
   BarChart3,
   LayoutDashboard,
-  BadgeCheck,
-  ScrollText,
   FileText,
   GraduationCap,
   Sparkles,
@@ -47,7 +45,7 @@ import {
   Plus,
   ShieldCheck,
   ShieldAlert,
-  Languages,
+  BookMarked,
   ListChecks,
   Utensils,
   Users,
@@ -67,7 +65,7 @@ import { dishCard, allergySheet, preshiftSheet, employeeSheet } from "@/lib/shee
 import { termsFor, mergeTerms, type Term, type CustomTerm } from "@/lib/glossary";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, filterContent, type ContentType } from "@/lib/categories";
 import { TaxonomyContext, useTaxonomy, namesIn, wordsIn, type SectionWords, type MenuCategoryRow, type Taxonomy } from "./taxonomy";
-import { Notice, Field, InfoRow, PasswordInput, ScreenHeader, SectionInfo } from "./ui";
+import { Notice, Field, InfoRow, PasswordInput, PageEyebrow, PageGroup, ScreenHeader, SectionInfo } from "./ui";
 import { AssignDishes, type DishScore } from "./assign-dishes";
 import { TodayFigures } from "./today";
 import { photoLinks, shrinkPhoto, forgetPhotoLinks } from "./photos";
@@ -103,10 +101,11 @@ import { type AttentionTarget } from "./home-cards";
 import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, type NeedTarget } from "./manager-today";
 
 // Every screen the workspace can show. Named once: it used to be spelled out in two places.
-type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files";
+type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files" | "binder";
 import { supabase } from "@/lib/supabase";
 import { useNotificationLinks, type NotificationLink } from "./notification-link";
 import { TeamNotices } from "./team-notices";
+import { BinderBar, BinderHome, binderName, useBinderCounts, type BinderOpen, type BinderPart } from "./binder";
 import {
   expandCrossContamination,
   listFromText,
@@ -165,7 +164,7 @@ function AllergyView({items, loading, refresh, shift, restaurantName, memory, on
       info="Choose food, cocktails or wine & sake, then select all of the guest’s allergies."
       action={<>{!!allergies.length && <DownloadSheet label="Download this allergy sheet" build={async () => allergySheet({allergies, items: menuItems}, {restaurant: restaurantName})} />}<button type="button" className="icon-chip" aria-label="Refresh allergen information" title="Refresh" onClick={() => void refresh()} disabled={loading}><RotateCcw size={15} /></button></>}
     />
-    <div className="library-switch mb-4" aria-label="Content type">{CONTENT_TYPES.map(type => <button key={type} type="button" aria-pressed={contentType === type} onClick={() => {if (type !== contentType) {setContentType(type);setSelectedAllergies([]);setResultFilter("all");}}}>{labelFor(type).name}</button>)}</div>
+    <div className="category-tabs mb-4" role="group" aria-label="Content type">{CONTENT_TYPES.map(type => <button key={type} type="button" aria-pressed={contentType === type} onClick={() => {if (type !== contentType) {setContentType(type);setSelectedAllergies([]);setResultFilter("all");}}}>{labelFor(type).name}</button>)}</div>
     {/* A safety warning is never hidden behind the (i): it stays on screen. */}
     <p className="allergy-confirm mb-4" role="note"><span className="allergy-confirm-tag">Confirm</span><span>{`This checks what the cards record, nothing more. Always confirm with the ${checker} before offering.`}</span></p>
     {loading ? <p role="status" className="muted py-8">Loading allergen information…</p> : <>
@@ -612,7 +611,7 @@ function LibrarySettings({restaurantId, taxonomy, items, onChanged, onItemsChang
     setConfirmDelete("");
   }, "Section deleted.");
   return <section className="mx-auto max-w-3xl">
-    <p className="eyebrow muted">Manager workspace</p>
+    <PageEyebrow>Manager workspace</PageEyebrow>
     <h1 className="mt-3 text-2xl font-semibold">Library settings</h1>
     <p className="muted mt-3">What you call each library and the sections inside it. Servers see these words everywhere.</p>
     <div className="mt-4"><Notice text={error} error /><Notice text={message} /></div>
@@ -1363,7 +1362,7 @@ function PreShiftManager({restaurant, items, itemsLoading, refreshItems, startEd
   </div>;
 
   return <section className="preshift pb-page mx-auto">
-    <p className="eyebrow muted">Manager workspace · {restaurant.name}</p>
+    <PageEyebrow>Manager workspace · {restaurant.name}</PageEyebrow>
     <h1 className="mt-3 text-2xl font-semibold">Pre-shift</h1>
     {serviceDate && <p className="muted mt-2 mb-5"><time dateTime={serviceDate}>{new Date(`${serviceDate}T12:00:00Z`).toLocaleDateString(undefined, {dateStyle: "full", timeZone: "UTC"})}</time></p>}
     <Notice text={error} error /><Notice text={message} />
@@ -1904,8 +1903,18 @@ function Workspace({
     if (next !== "allergy" || view !== "allergy") setAllergyPick(ALLERGY_START);
     setDetailItem(null);setView(next); setContentType(nextType); setCategory(nextCategory); setQuery(""); setCameFrom(null);
     setQuizItem(null); setAdding(false); setEditing(undefined); setCreating(false); setNavOpen(false); setViewingMember(null);
-    setError(""); setMessage(""); setScheduleTab(null); setReportsTab(null); setPreshiftEdit(false); setTutorCard(null); setOpenPage(null); setChatStart("");
+    setError(""); setMessage(""); setScheduleTab(null); setReportsTab(null); setPreshiftEdit(false); setTutorCard(null); setOpenPage(null); setChatStart(""); setBinderTerm("");
   }
+  // The Binder (app/binder.tsx): Our story, Standards and the Glossary behind one menu entry. Each part keeps
+  // its own view, so links from readings and notifications still land in the right place.
+  const [wordsSide, setWordsSide] = useState<"words" | "guides">("words");
+  const [binderTerm, setBinderTerm] = useState("");
+  function openBinder(open: BinderOpen) {
+    navigate(open.part === "home" ? "binder" : open.part === "guides" ? "words" : open.part);
+    if (open.part === "words" || open.part === "guides") { setWordsSide(open.part); setBinderTerm(open.term ?? ""); }
+    if (open.id) setOpenPage({kind: open.part === "standards" ? "standard" : "story", id: open.id});
+  }
+  const inBinder = view === "binder" || view === "words" || view === "standards" || view === "story";
   // A standard or story topic straight open, from an assigned reading (087).
   const [openPage, setOpenPage] = useState<{kind: PageKind; id: string} | null>(null);
   // The conversation a chat notification is about, opened straight.
@@ -1924,6 +1933,19 @@ function Workspace({
   // The manager's Today, the first part of the Dashboard: what the day needs, in the order a manager asks.
   // Buttons and their dots, anything waiting (nothing shows when nothing waits), the posted pre-shift,
   // who is working, then the two doors out. Everything else that used to crowd Home waits underneath.
+  function renderBinder() {
+    if (!restaurant) return null;
+    const part: BinderPart = view === "binder" ? "home" : view === "words" ? wordsSide : view as BinderPart;
+    const rid = restaurant.id;
+    return <section className="binder mx-auto max-w-3xl">
+      <BinderBar restaurantName={restaurant.name} part={part} counts={binderCounts} onPart={next => openBinder({part: next})}
+        info="Everything about how this restaurant works, in one place: our story, our standards and the words we use. Search it all from here." />
+      {part === "home" ? <BinderHome key={rid} restaurantId={rid} terms={customTerms} onOpen={openBinder} />
+        : part === "story" ? <Story key={`${rid}-${openPage?.id ?? ""}`} embedded openId={openPage?.kind === "story" ? openPage.id : ""} restaurantId={rid} restaurantName={restaurant.name} canEdit={can("words")} />
+        : part === "standards" ? <Standards key={`${rid}-${openPage?.id ?? ""}`} embedded openId={openPage?.kind === "standard" ? openPage.id : ""} restaurantId={rid} canEdit={can("standards")} restaurantName={restaurant.name} />
+        : <WordsManager key={`${rid}-${part}-${binderTerm}`} embedded side={part} openTerm={binderTerm} restaurantId={rid} restaurantName={restaurant.name} custom={customTerms} onChanged={loadGlossary} canEdit={can("words")} />}
+    </section>;
+  }
   function renderToday() {
     if (!restaurant) return null;
     const rid = restaurant.id;
@@ -1998,6 +2020,7 @@ function Workspace({
   const [teamReset, setTeamReset] = useState(0);
   const fetchSequence = useRef(0);
   const restaurant = restaurants.find((r) => r.id === selected);
+  const binderCounts = useBinderCounts(restaurant?.id ?? "", customTerms);
   // A tapped notification opens what it's about (notification-link.ts). It waits until the restaurant is
   // loaded, switching to the notification's restaurant first when it's another of yours.
   const [pendingLink, setPendingLink] = useState<NotificationLink | null>(null);
@@ -2079,6 +2102,13 @@ function Workspace({
   // toggle can always switch itself back off.
   const manages = isOwner || access.includes("library");
   const isManager = manages && !employeeView;
+  // The small line above each screen's title names its group in the side menu, so people know where they are.
+  const teamNav = isManager || ((isOwner || access.length > 0) && !employeeView);
+  const pageGroup = ({home: "Today", dashboard: "Today", preshift: "Today", checklists: "Today", events: "Today", chat: "Today", reports: "Today",
+    schedule: teamNav ? "Team" : "Today", team: "Team", assistant: "Team", files: teamNav ? "Team" : "Menu & training",
+    allergy: "Menu & training", binder: "Menu & training", words: "Menu & training", standards: "Menu & training", story: "Menu & training",
+    library: "Menu & training", tostudy: "Menu & training", review: "Menu & training", tutor: "Menu & training", progress: "Menu & training", "library-settings": "Menu & training",
+  } as Partial<Record<View, string>>)[view] ?? "";
   const can = (area: string) => !employeeView && (isOwner || access.includes(area));
   const learnerName = String(user.user_metadata?.display_name || user.user_metadata?.full_name || "Team member");
   // Weakest first, then menu order: the dish someone is actually lost on comes to the top.
@@ -2272,9 +2302,9 @@ function Workspace({
     <div className="min-h-screen">
       <header className="app-header border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-3 px-4 py-3 md:px-9">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <button className="nav-toggle rounded-lg p-2 hover:bg-raised md:hidden" aria-label="Toggle navigation" aria-expanded={navOpen} aria-controls="workspace-navigation" onClick={event => {const header = event.currentTarget.closest("header"); if (header) document.documentElement.style.setProperty("--header-h", `${Math.round(header.getBoundingClientRect().bottom)}px`); setNavOpen(!navOpen);}}><Menu size={22} /></button>
-            {restaurant && !isManager ? <div className="flex items-center gap-3"><button type="button" className="header-home" aria-label="Go to Home" onClick={() => navigate("home")}><HeatIcon /></button><div><p className="text-sm font-semibold">{learnerName}</p><p className="muted text-xs uppercase tracking-widest">{restaurant.name}</p></div></div> : <button type="button" className="header-home" aria-label="Go to Home" onClick={() => navigate("home")}><Brand /></button>}
+            {restaurant && !isManager ? <div className="flex min-w-0 items-center gap-3"><button type="button" className="header-home" aria-label="Go to Home" onClick={() => navigate("home")}><HeatIcon /></button><div className="header-who"><p className="text-sm font-semibold" data-no-translate>{learnerName}</p><p className="muted text-xs" data-no-translate>{restaurant.name}</p></div></div> : <button type="button" className="header-home" aria-label="Go to Home" onClick={() => navigate("home")}><Brand /></button>}
           </div>
           <div className="app-header-actions flex items-center gap-2">
             <span className="muted hidden max-w-56 truncate text-sm md:inline">
@@ -2466,11 +2496,10 @@ function Workspace({
               <button className={`category-nav ${view === "library" && contentType === "wine" ? "active" : ""}`} aria-pressed={view === "library" && contentType === "wine"} onClick={() => navigate("library", "All", "wine")}>Wine &amp; Sake</button>
             </div>
             <button className={`nav-item ${view === "allergy" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "allergy" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("allergy")}><ShieldAlert size={19} />Allergy</button>
-            <button className={`nav-item ${view === "words" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "words" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("words")}><Languages size={19} />Glossary</button>
-            <button className={`nav-item ${view === "standards" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "standards" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("standards")}><BadgeCheck size={19} />Standards</button>
+            <button className={`nav-item ${inBinder && !adding && !editing && !creating ? "active" : ""}`} aria-current={inBinder && !adding && !editing && !creating ? "page" : undefined} onClick={() => openBinder({part: "home"})}><BookMarked size={19} /><span data-no-translate>{binderName(restaurant?.name ?? "")}</span></button>
             {!isManager && restaurant && !user.is_anonymous && <button className={`nav-item ${view === "files" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "files" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("files")}><FolderOpen size={19} />Files</button>}
           </nav>
-          {restaurant && <nav aria-label="Learning navigation" className="space-y-2"><button className={`nav-item ${view === "story" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "story" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("story")}><ScrollText size={19} />Our story</button><button className={`nav-item ${view === "tutor" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "tutor" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("tutor")}><GraduationCap size={19} />Tutor</button><button className={`nav-item ${view==='progress'||view==='review'?'active':''}`} onClick={()=>navigate('progress')}><BarChart3 size={19}/>My progress</button></nav>}
+          {restaurant && <nav aria-label="Learning navigation" className="space-y-2"><button className={`nav-item ${view === "tutor" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "tutor" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("tutor")}><GraduationCap size={19} />Tutor</button><button className={`nav-item ${view==='progress'||view==='review'?'active':''}`} onClick={()=>navigate('progress')}><BarChart3 size={19}/>My progress</button></nav>}
           {/* Settings folds like Content library (closed unless you're on one of its pages or previewing) and holds
             Library settings, Locations, Create restaurant, Preview as a server, Take the tour and notifications
             (menu polish, Dec 2026). */}
@@ -2497,6 +2526,7 @@ function Workspace({
           <ThemeChoice />
         </aside>
         <main className="workspace-main min-w-0 p-4 md:p-9">
+          <PageGroup.Provider value={pageGroup}>
           <Notice text={error} error />
           <Notice text={message} />
           {invitation && (
@@ -2679,7 +2709,7 @@ function Workspace({
             })}/></div></div>}</section>
           ) : (
             restaurant && (view === "preshift" ? (can("preshift") ? <PreShiftManager key={restaurant.id} restaurant={restaurant} items={items} itemsLoading={itemsLoading} refreshItems={loadItems} startEditing={preshiftEdit} /> : null) : view === "library-settings" ? (can("library") ? <LibrarySettings key={restaurant.id} restaurantId={restaurant.id} taxonomy={taxonomy} items={items} onChanged={loadTaxonomy} onItemsChanged={loadItems} /> : null) : (view === "dashboard" || (view === "home" && isManager)) ? ((can("team") || isManager) ? <section className="mx-auto max-w-4xl">
-              <p className="eyebrow muted">Dashboard</p>
+              <PageEyebrow>Dashboard</PageEyebrow>
               <h1 className="mt-3 mb-5 text-2xl font-semibold">{dashboardScope === "brand" && brand ? brand.name : restaurant.name}</h1>
               {/* The brand's owner can step back from one location to all of them. */}
               {ownsBrand && brand && <div className="library-switch mb-5" aria-label="Dashboard scope">
@@ -2689,7 +2719,7 @@ function Workspace({
               {dashboardScope === "brand" && ownsBrand && brand
                 ? <BrandDashboard key={brand.id} organization={brand} currentId={restaurant.id} onOpen={id => {setSelected(id);setDashboardScope("location");window.scrollTo(0, 0);}} />
                 : can("team") ? <ManagerDashboard key={restaurant.id} jump={dashJump} onJumped={() => setDashJump(null)} today={renderToday()} restaurantId={restaurant.id} restaurantName={restaurant.name} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} onOpenSchedule={() => openSchedule("week")} onOpenReports={openPastReports} onAssignStudy={() => navigate("team")} training={<TeamStudy key={`study-${restaurant.id}`} restaurantId={restaurant.id} items={items} group={list => CONTENT_TYPES.map(type => ({key: type, heading: wordsIn(taxonomy, type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesIn(taxonomy, type))})).filter(section => section.items.length)} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} onMessage={setMessage} />} /> : renderToday()}
-            </section> : null) : view === "schedule" ? <Schedule key={`${restaurant.id}-${scheduleTab ?? ""}`} initialTab={scheduleTab} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={(can("team") || can("schedule_foh") || can("schedule_boh")) && !employeeView} access={{all: can("team"), foh: can("schedule_foh"), kitchen: can("schedule_boh")}} setMessage={setMessage} onOpenChat={() => navigate("chat")} /> : view === "reports" ? (can("preshift") || can("team") ? <ShiftReports key={`${restaurant.id}-${reportsTab ?? ""}`} initialTab={reportsTab ?? undefined} restaurant={restaurant} restaurants={restaurants} brand={brand} ownsBrand={ownsBrand} canWrite={can("preshift")} canManageRecipients={can("team")} setMessage={setMessage} /> : null) : view === "locations" ? (can("library") ? <Locations key={restaurant.id} userId={user.id} restaurant={restaurant} restaurants={restaurants} organizations={organizations} items={items} canImport={can("library")} busy={busy} action={action} setMessage={setMessage} onChanged={loadRestaurants} onItemsChanged={loadItems} onOpen={id => {setDetailItem(null);setSelected(id);setCategory("All");setQuery("");setNavOpen(false);setEmployeeView(false);setInviteLink("");window.scrollTo(0, 0);}} /> : null) : view === "words" ? <WordsManager key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} custom={customTerms} onChanged={loadGlossary} canEdit={can("words")} /> : view === "story" ? <Story key={`${restaurant.id}-${openPage?.id ?? ""}`} openId={openPage?.kind === "story" ? openPage.id : ""} restaurantId={restaurant.id} restaurantName={restaurant.name} canEdit={can("words")} /> : view === "assistant" ? ((isOwner || access.length > 0) && !employeeView ? <Assistant key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} /> : null) : view === "tutor" ? <Tutor key={`${restaurant.id}-${tutorCard?.id ?? ""}`} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} card={tutorCard ? {name: tutorCard.name, onBack: () => openCard(tutorCard)} : undefined} items={items} /> : view === "standards" ? <Standards key={`${restaurant.id}-${openPage?.id ?? ""}`} openId={openPage?.kind === "standard" ? openPage.id : ""} restaurantId={restaurant.id} canEdit={can("standards")} restaurantName={restaurant.name} /> : view === "chat" ? <TeamChat key={`${restaurant.id}-${chatStart}`} start={chatStart} restaurantId={restaurant.id} userId={user.id} isManager={isOwner || access.length > 0} onUnread={setLiveUnread} /> : view === "files" ? <Files key={restaurant.id} restaurantId={restaurant.id} userId={user.id} isManager={(isOwner || access.length > 0) && !employeeView} /> : view === "events" ? <Events key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={can("preshift") && !employeeView} items={items} /> : view === "checklists" ? <Checklists key={restaurant.id} restaurantId={restaurant.id} canManage={can("preshift")} onOpenSchedule={can("team") ? () => navigate("schedule") : undefined} /> : view === "team" ? (can("team") ? <section className="mx-auto max-w-3xl">{!viewingMember && <h1 className="text-2xl font-semibold">Team</h1>}{!viewingMember && <div className="category-tabs team-tabs mt-5" role="group" aria-label="Team view"><button type="button" aria-pressed={teamTab === "team"} onClick={() => setTeamTab("team")}>{teamCount ? `Your team · ${teamCount}` : "Your team"}</button><button type="button" data-tour="invite" aria-pressed={teamTab === "invite"} onClick={() => setTeamTab("invite")}>Invite</button></div>}{!viewingMember && teamTab === "invite" && <><EmailInvites key={`invites-${restaurant.id}`} restaurantId={restaurant.id} restaurantName={restaurant.name} /><section className="panel mt-5 mb-5 p-5"><InfoRow info={<>Create an invitation link and share it through WhatsApp, text, or email. Employees can create an account or sign in to join {restaurant.name}.<br /><br />Links expire after 7 days. Creating a replacement disables the previous link.</>}><h2 className="text-xl font-semibold">Or share a link (WhatsApp, text)</h2></InfoRow>                    {can("team") && (
+            </section> : null) : view === "schedule" ? <Schedule key={`${restaurant.id}-${scheduleTab ?? ""}`} initialTab={scheduleTab} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={(can("team") || can("schedule_foh") || can("schedule_boh")) && !employeeView} access={{all: can("team"), foh: can("schedule_foh"), kitchen: can("schedule_boh")}} setMessage={setMessage} onOpenChat={() => navigate("chat")} /> : view === "reports" ? (can("preshift") || can("team") ? <ShiftReports key={`${restaurant.id}-${reportsTab ?? ""}`} initialTab={reportsTab ?? undefined} restaurant={restaurant} restaurants={restaurants} brand={brand} ownsBrand={ownsBrand} canWrite={can("preshift")} canManageRecipients={can("team")} setMessage={setMessage} /> : null) : view === "locations" ? (can("library") ? <Locations key={restaurant.id} userId={user.id} restaurant={restaurant} restaurants={restaurants} organizations={organizations} items={items} canImport={can("library")} busy={busy} action={action} setMessage={setMessage} onChanged={loadRestaurants} onItemsChanged={loadItems} onOpen={id => {setDetailItem(null);setSelected(id);setCategory("All");setQuery("");setNavOpen(false);setEmployeeView(false);setInviteLink("");window.scrollTo(0, 0);}} /> : null) : inBinder ? renderBinder() : view === "assistant" ? ((isOwner || access.length > 0) && !employeeView ? <Assistant key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} /> : null) : view === "tutor" ? <Tutor key={`${restaurant.id}-${tutorCard?.id ?? ""}`} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} card={tutorCard ? {name: tutorCard.name, onBack: () => openCard(tutorCard)} : undefined} items={items} /> : view === "chat" ? <TeamChat key={`${restaurant.id}-${chatStart}`} start={chatStart} restaurantId={restaurant.id} userId={user.id} isManager={isOwner || access.length > 0} onUnread={setLiveUnread} /> : view === "files" ? <Files key={restaurant.id} restaurantId={restaurant.id} userId={user.id} isManager={(isOwner || access.length > 0) && !employeeView} /> : view === "events" ? <Events key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={can("preshift") && !employeeView} items={items} /> : view === "checklists" ? <Checklists key={restaurant.id} restaurantId={restaurant.id} canManage={can("preshift")} onOpenSchedule={can("team") ? () => navigate("schedule") : undefined} /> : view === "team" ? (can("team") ? <section className="mx-auto max-w-3xl">{!viewingMember && <ScreenHeader eyebrow="Team" title="Team" info="Everyone on your team: their role, what they can change and what they study. Bring someone new in from Invite." />}{!viewingMember && <div className="category-tabs team-tabs" role="group" aria-label="Team view"><button type="button" aria-pressed={teamTab === "team"} onClick={() => setTeamTab("team")}>{teamCount ? `Your team · ${teamCount}` : "Your team"}</button><button type="button" data-tour="invite" aria-pressed={teamTab === "invite"} onClick={() => setTeamTab("invite")}>Invite</button></div>}{!viewingMember && teamTab === "invite" && <><EmailInvites key={`invites-${restaurant.id}`} restaurantId={restaurant.id} restaurantName={restaurant.name} /><section className="panel mt-5 mb-5 p-5"><InfoRow info={<>Create an invitation link and share it through WhatsApp, text, or email. Employees can create an account or sign in to join {restaurant.name}.<br /><br />Links expire after 7 days. Creating a replacement disables the previous link.</>}><h2 className="text-xl font-semibold">Or share a link (WhatsApp, text)</h2></InfoRow>                    {can("team") && (
                       <button
                         disabled={busy}
                         className="btn mt-6"
@@ -2901,6 +2931,7 @@ function Workspace({
               </>
             )
           )}
+          </PageGroup.Provider>
         </main>
       </div>
 

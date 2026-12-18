@@ -5966,3 +5966,105 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .team-notice-dt input { width:100%; min-width:0; }
 :root:root:root:root:root:root:root:root:root .team-notice-check { display:flex; align-items:center; gap:10px; font-size:14px; }
 :root:root:root:root:root:root:root:root:root .team-notice-check input { width:20px; height:20px; accent-color:var(--c-heat); }
+
+/* Osaka Binder (mockup docs/mockups/paginas-al-dia.html, section 0): Our story, Standards and the Glossary in
+   one menu entry. Title + (i), a row of chips to move between the parts (30/12, the chosen one dark), and a home
+   with one search, what is assigned to read and the three parts. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .binder { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root .binder-bar { display:grid; gap:8px; min-width:0; }
+:root:root:root:root:root:root:root:root:root .binder-bar > .eyebrow { margin:0; }
+:root:root:root:root:root:root:root:root:root .binder-title { display:flex; align-items:center; gap:8px; min-width:0; }
+:root:root:root:root:root:root:root:root:root .binder-title h1 { margin:0; font-size:24px; font-weight:700; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .binder-grow { flex:1; }
+:root:root:root:root:root:root:root:root:root .binder-bar .count-info-text { margin:0; }
+:root:root:root:root:root:root:root:root:root .binder-chips { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 -16px; padding:2px 16px; }
+:root:root:root:root:root:root:root:root:root .binder-chips::-webkit-scrollbar { display:none; }
+:root:root:root:root:root:root:root:root:root .binder-chip { flex:none; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 14px; border-radius:999px;
+  border:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-text); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .binder-chip[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root .binder-n { font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:11px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .binder-chip[aria-pressed="true"] .binder-n { color:var(--c-bg); opacity:.75; }
+:root:root:root:root:root:root:root:root:root .binder-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+:root:root:root:root:root:root:root:root:root .binder > section { width:100%; max-width:none; margin:0; }
+:root:root:root:root:root:root:root:root:root .binder-home { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root .binder-home > .section-chip { justify-self:start; margin:0; }
+:root:root:root:root:root:root:root:root:root .binder-search { display:flex; align-items:center; gap:10px; height:44px; padding:0 16px; border-radius:999px;
+  border:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .binder-search:focus-within { border-color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .binder-search input[type="search"] { flex:1; min-width:0; width:auto; height:100%; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--c-text); font-size:16px; outline:none; }
+:root:root:root:root:root:root:root:root:root .binder-results { list-style:none; margin:0; padding:0; overflow:hidden; }
+:root:root:root:root:root:root:root:root:root .binder-results li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .binder-results button, :root:root:root:root:root:root:root:root:root .binder-book { display:flex; align-items:center; gap:14px; width:100%;
+  padding:12px 16px; background:transparent; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .binder-results button > svg, :root:root:root:root:root:root:root:root:root .binder-book > svg { flex:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .binder-results b, :root:root:root:root:root:root:root:root:root .binder-book b { display:block; font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .binder-results small, :root:root:root:root:root:root:root:root:root .binder-book small { display:block; font-size:13px; color:var(--c-muted); overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .binder-kind { display:block; font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .binder-tile { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:12px;
+  background:color-mix(in srgb, var(--c-heat) 12%, var(--c-surface)); color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .binder-shelf { display:grid; gap:14px; }
+@media (min-width: 768px) { :root:root:root:root:root:root:root:root:root .binder-shelf { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  :root:root:root:root:root:root:root:root:root .binder-book { flex-direction:column; align-items:flex-start; padding:16px; }
+  :root:root:root:root:root:root:root:root:root .binder-book > svg { display:none; } }
+
+/* Our story cards (mockup docs/mockups/paginas-al-dia.html, section 1): the first topic of each group as a big
+   card with its photo (or a soft cobalt block), the rest as rows with a small picture; read time and a blue dot
+   for new or assigned topics; the reading view gets a hero, the group and read time, and Next.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .story-list { display:grid; gap:20px; margin-top:14px; }
+:root:root:root:root:root:root:root:root:root .story-group { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root .story-group > .section-chip { justify-self:start; margin:0; }
+:root:root:root:root:root:root:root:root:root .story-card { display:grid; width:100%; padding:0; overflow:hidden; text-align:left; color:var(--c-text); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .story-card-photo { display:grid; place-items:center; width:100%; height:160px; object-fit:cover; color:var(--c-heat);
+  background:linear-gradient(135deg, color-mix(in srgb, var(--c-heat) 28%, var(--c-surface)), color-mix(in srgb, var(--c-heat) 8%, var(--c-surface))); }
+:root:root:root:root:root:root:root:root:root .story-card-text { display:grid; gap:6px; padding:16px; }
+:root:root:root:root:root:root:root:root:root .story-card-text b { font-size:20px; font-weight:700; line-height:1.25; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .story-card-line { font-size:14px; color:var(--c-muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+:root:root:root:root:root:root:root:root:root .story-meta { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .story-dot { flex:none; width:8px; height:8px; border-radius:999px; background:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .story-rows { list-style:none; margin:0; padding:0; overflow:hidden; }
+:root:root:root:root:root:root:root:root:root .story-rows li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .story-rows button { display:flex; align-items:center; gap:14px; width:100%; padding:12px 16px; background:transparent; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .story-rows button > svg { flex:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .story-rows b { display:block; font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .story-rows small { display:block; font-size:13px; color:var(--c-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root:root:root .story-rows .story-meta { margin-top:2px; }
+:root:root:root:root:root:root:root:root:root .story-thumb { flex:none; display:grid; place-items:center; width:56px; height:56px; border-radius:12px; object-fit:cover; color:var(--c-heat);
+  background:linear-gradient(135deg, color-mix(in srgb, var(--c-heat) 26%, var(--c-surface)), color-mix(in srgb, var(--c-heat) 6%, var(--c-surface))); }
+:root:root:root:root:root:root:root:root:root .story-read { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root .story-read > .eyebrow { margin:0; }
+:root:root:root:root:root:root:root:root:root .story-hero { display:block; width:100%; height:200px; border-radius:16px; object-fit:cover;
+  background:linear-gradient(135deg, color-mix(in srgb, var(--c-heat) 34%, var(--c-surface)), color-mix(in srgb, var(--c-heat) 8%, var(--c-surface))); }
+@media (min-width: 768px) { :root:root:root:root:root:root:root:root:root .story-hero { height:300px; } :root:root:root:root:root:root:root:root:root .story-card-photo { height:220px; } }
+:root:root:root:root:root:root:root:root:root .story-read-title { margin:0; font-size:24px; font-weight:700; line-height:1.2; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .story-read-body { display:grid; gap:14px; font-size:16px; line-height:1.6; }
+:root:root:root:root:root:root:root:root:root .story-read-body p { margin:0; }
+:root:root:root:root:root:root:root:root:root .story-read-foot { display:flex; align-items:center; justify-content:space-between; gap:14px; padding-top:14px; border-top:1px solid var(--c-line-5); font-size:13px; }
+:root:root:root:root:root:root:root:root:root .story-read .card-admin { margin-top:0; }
+
+/* Tutor, cleaner (mockup docs/mockups/paginas-al-dia.html, section 2): the start card's label in cobalt, shorter
+   section names, topic rows 36 px with a small bar on the right, "Ask me about" as chips, and the message box a
+   normal 44 px bar with a round send button. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .tutor-lead-eyebrow { margin:0; color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .tutor-lead-title { margin:0; }
+:root:root:root:root:root:root:root:root:root .tutor-home { gap:14px; }
+:root:root:root:root:root:root:root:root:root .tutor-step { gap:14px; }
+:root:root:root:root:root:root:root:root:root .tutor-step .section-chip { align-self:flex-start; }
+:root:root:root:root:root:root:root:root:root .tutor-step .category-tabs { margin:0; }
+:root:root:root:root:root:root:root:root:root .tutor-step > p.muted { margin:0; }
+:root:root:root:root:root:root:root:root:root .tutor-topic { min-height:36px; padding:6px 0; }
+:root:root:root:root:root:root:root:root:root .tutor-topic-body { flex-direction:row; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root .tutor-topic-line { flex:1; min-width:0; align-items:center; }
+:root:root:root:root:root:root:root:root:root .tutor-topic-line > :first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root .tutor-bar { flex:none; width:48px; background:var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .tutor-ask-label { margin:0; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .tutor-input { align-items:center; }
+:root:root:root:root:root:root:root:root:root .tutor-input input { flex:1; min-width:0; height:44px; padding:0 16px; border-radius:999px; font-size:16px; }
+:root:root:root:root:root:root:root:root:root .tutor-send { flex:none; display:grid; place-items:center; width:44px; height:44px; border-radius:999px; border:0; background:var(--c-heat); color:var(--c-on-heat); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .tutor-send:disabled { opacity:.45; cursor:default; }
+
+/* Phone top bar on one line (mockup docs/mockups/paginas-al-dia.html, section 4): the person's name and the
+   restaurant each stay on one line and end in "…" when they do not fit. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .header-who { min-width:0; }
+:root:root:root:root:root:root:root:root:root .header-who p { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root:root:root .header-who p + p { font-size:11px; letter-spacing:.06em; text-transform:uppercase; }

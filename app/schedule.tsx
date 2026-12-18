@@ -19,7 +19,7 @@ import { countTimeOffWaiting, decidable, splitPending } from "@/lib/time-off-wai
 import { changedFromOtherSide, firstName, mayDelete, myChangesForOtherSide, onSide, publishable, publishLabel, publishLabelSide, publishSide } from "@/lib/schedule-sides";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
-import { Field, SectionInfo } from "./ui";
+import { Field, PageEyebrow, SectionInfo } from "./ui";
 import { TrainingTag, useTraining } from "./training";
 import { inTraining } from "@/lib/training";
 import { AUDIENCES, audienceText, invitedPeople, trainingExtraHours, trainingHoursByPerson, type Audience, type TeamTraining } from "@/lib/team-training";
@@ -86,7 +86,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     ? [["week", "Build the week", 0], ["requests", "Requests", awaitingManager], ["timeoff", "Time off", pending], ["mine", "My shifts", askedOfMe], ["availability", "My availability", 0]]
     : [["mine", "My shifts", askedOfMe], ...(settings?.team_sees_all === false ? [] : [["week", "Team", 0] as [Tab, string, number]]), ["availability", "Availability", 0], ["timeoff", "Time off", 0]];
   return <section className="mx-auto w-full">
-    <p className="eyebrow muted">{canManage ? "Manager workspace" : "Your schedule"}</p>
+    <PageEyebrow>{canManage ? "Manager workspace" : "Your schedule"}</PageEyebrow>
     <h1 className="mt-3 mb-5 text-2xl font-semibold">Schedule</h1>
     <div className="category-tabs sched-tabs mb-5" role="group" aria-label="Schedule">
       {tabs.map(([key, label, count]) => <button key={key} type="button" aria-pressed={tab === key} onClick={e => { setTab(key); e.currentTarget.scrollIntoView({block: "nearest", inline: "nearest", behavior: "smooth"}); }}>

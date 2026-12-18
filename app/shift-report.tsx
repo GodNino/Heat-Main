@@ -9,7 +9,7 @@ import type { Restaurant } from "@/lib/menu";
 import { ISSUE_KINDS, MOODS, SERVICES, URGENT_KINDS, change, compTotal, hasItem, heatLines, issueTitle, joinShoutouts, money, serviceDate, serviceDay, splitShoutouts, toggleItem, weekBefore, type FromHeat, type IssueKind, type Mood, type ShiftReport } from "@/lib/shift-report";
 import type { Organization } from "./locations";
 import { shiftReportSheet } from "@/lib/sheets";
-import { Field, SectionInfo } from "./ui";
+import { Field, PageEyebrow, SectionInfo } from "./ui";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
 import { AttachFiles, ReportAttachments, listReportFiles, noFiles, removeReportFiles, saveReportFiles, type FileChanges, type StoredFile } from "./report-files";
@@ -34,9 +34,9 @@ export function ShiftReports({restaurant, restaurants, brand, ownsBrand, canWrit
     ...(canManageRecipients && !canWrite ? [["recipients", "Who gets it"] as [Tab, string]] : []),
   ];
   return <section className={`mx-auto max-w-3xl${tab === "past" ? " report-wide" : ""}`}>
-    <p className="eyebrow muted">{`Shift report · ${restaurant.name}`}</p>
+    <PageEyebrow>{`Shift report · ${restaurant.name}`}</PageEyebrow>
     <h1 className="mt-3 mb-5 text-2xl font-semibold">End of shift</h1>
-    {tabs.length > 1 && <div className="library-switch report-switch mb-5" aria-label="Shift report">
+    {tabs.length > 1 && <div className="category-tabs mb-5" role="group" aria-label="Shift report">
       {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
     </div>}
     {tab === "tonight" && <TonightReport restaurant={restaurant} canManageRecipients={canManageRecipients} setMessage={setMessage} onSent={() => setTab("past")} />}
@@ -473,7 +473,7 @@ function PastReports({restaurant, restaurants, brand, canEdit, canDeleteAny, can
   const urgentCount = (reports ?? []).filter(report => report.urgent).length;
   const compCount = (reports ?? []).filter(report => compTotal(report) > 0).length;
   return <div>
-    {brand && <div className="library-switch report-switch mb-4" aria-label="Which reports">
+    {brand && <div className="category-tabs mb-4" role="group" aria-label="Which reports">
       <button type="button" aria-pressed={scope === "location"} onClick={() => setScope("location")}>{restaurant.name}</button>
       <button type="button" aria-pressed={scope === "brand"} onClick={() => setScope("brand")}>All {brand.name} locations</button>
     </div>}

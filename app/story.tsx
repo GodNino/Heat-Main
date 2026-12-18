@@ -2,7 +2,7 @@
 // Our story: what the restaurant is and where it comes from, written by managers and read by the team.
 // Plain topics with an optional photo, optionally filed under a group. Nothing here is scored or tracked.
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ImagePlus, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, ImagePlus, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { validatePhoto } from "@/lib/menu";
 import { Notice, Field, ScreenHeader } from "./ui";
@@ -17,7 +17,11 @@ const PHOTO_EXTENSIONS: Record<string, string> = {"image/jpeg": "jpg", "image/pn
 const storyParagraphs = (body: string) => body.split("\n").map(part => part.trim()).filter(Boolean);
 const storyExcerpt = (body: string) => { const first = storyParagraphs(body)[0] ?? ""; if (first.length <= 120) return first; const cut = first.slice(0, 117); const space = cut.lastIndexOf(" "); return (space > 60 ? cut.slice(0, space) : cut).trimEnd() + "…"; };
 
-export function Story({openId = "", restaurantId, restaurantName = "HEAT", canEdit}: {openId?: string; restaurantId: string; restaurantName?: string; canEdit: boolean}) {
+// About 200 words a minute, never less than a minute.
+const readMinutes = (body: string) => Math.max(1, Math.round(body.trim().split(/\s+/).filter(Boolean).length / 200));
+const FRESH_DAYS = 14;
+
+export function Story({openId = "", restaurantId, restaurantName = "HEAT", canEdit, embedded = false}: {openId?: string; restaurantId: string; restaurantName?: string; canEdit: boolean; embedded?: boolean}) {
   const [rows, setRows] = useState<StoryTopic[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<StoryDraft>(EMPTY_STORY);
@@ -34,6 +38,16 @@ export function Story({openId = "", restaurantId, restaurantName = "HEAT", canEd
   const [preview, setPreview] = useState("");
   const [links, setLinks] = useState<Record<string, string>>({});
   const [newGroup, setNewGroup] = useState(false);
+  // Topics assigned to me and not read yet (087) get the blue dot, like ones changed in the last two weeks.
+  const [toRead, setToRead] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!supabase || !restaurantId) return;
+    let live = true;
+    void supabase.rpc("my_readings", {rid: restaurantId}).then(({data}) => {
+      if (live) setToRead(new Set(((data ?? []) as {kind: string; ref_id: string; read_at: string | null}[]).filter(r => r.kind === "story" && !r.read_at).map(r => r.ref_id)));
+    });
+    return () => { live = false; };
+  }, [restaurantId, reading]);
   function explain(e: unknown) {
     const text = e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e);
     return /story_topics|PGRST205|42P01/.test(text) ? "Our story can’t be saved yet: the database update hasn’t been run in Supabase." : text;
@@ -126,21 +140,41 @@ export function Story({openId = "", restaurantId, restaurantName = "HEAT", canEd
   // A topic uses the dish cards' Manager only row (Edit, Download, Delete, one size); the list keeps its small buttons.
   const actions = (row: StoryTopic, card?: {download?: ReactNode}) => !canEdit ? null : card ? buttons(row, card) : <div className="word-actions">{buttons(row)}</div>;
   // One topic on a screen of its own. The photo only shows when a manager added one.
-  if (reader) return <section className="mx-auto max-w-2xl">
-    <button className="btn secondary" onClick={() => setReading("")}><ArrowLeft size={16} />Our story</button>
-    {!!shotFor(reader) && <img src={shotFor(reader)} alt="" className="mt-4 w-full rounded-xl object-cover" style={{aspectRatio: "4 / 3"}} />}
-    <h1 className="mt-5 text-2xl font-semibold">{reader.title}</h1>
-    <div className="mt-4 space-y-3">{storyParagraphs(reader.body).map((part, index) => <p key={index}>{part}</p>)}</div>
+  const open = (row: StoryTopic) => { setReading(row.id); window.scrollTo(0, 0); };
+  const fresh = (row: StoryTopic) => Date.now() - new Date(row.updated_at).getTime() < FRESH_DAYS * 86400000;
+  // One string per line, so the Spanish layer translates it whole.
+  const meta = (row: StoryTopic) => {
+    const label = toRead.has(row.id) ? "To read · " : fresh(row) ? "New · " : "";
+    return <span className="story-meta">{!!label && <i className="story-dot" aria-hidden="true" />}{`${label}${readMinutes(row.body)} min read`}</span>;
+  };
+  if (reader) {
+    const at = rows.findIndex(row => row.id === reader.id);
+    const next = rows[at + 1];
+    return <section className="story-read mx-auto max-w-2xl">
+      <button className="btn secondary justify-self-start" onClick={() => setReading("")}><ArrowLeft size={16} />Our story</button>
+      {shotFor(reader) ? <img src={shotFor(reader)} alt="" className="story-hero" /> : <div className="story-hero" aria-hidden="true" />}
+      <p className="eyebrow muted">{reader.section.trim() ? `${reader.section.trim()} · ${readMinutes(reader.body)} min read` : `${readMinutes(reader.body)} min read`}</p>
+      <h1 className="story-read-title">{reader.title}</h1>
+      <div className="story-read-body">{storyParagraphs(reader.body).map((part, index) => <p key={index}>{part}</p>)}</div>
+      <div className="story-read-foot">
+        <span className="muted">{`${at + 1} of ${rows.length}`}</span>
+        {next && <button className="btn" onClick={() => {setReading(next.id); window.scrollTo(0, 0);}}>Next<ArrowRight size={16} /></button>}
+      </div>
     {canEdit && <div className="card-admin"><p className="eyebrow muted mb-3">Manager only</p><div className="card-admin-actions">{actions(reader, {download: <DownloadSheet variant="button" label="Download this topic" build={async () => storySheet({topics: [{title: reader.title, body: reader.body, section: reader.section}], photo: await loadPhoto(shotFor(reader)), updated: reader.updated_at}, {restaurant: restaurantName})} />})}</div></div>}
-  </section>;
+    </section>;
+  }
   return <section className="story-page mx-auto max-w-3xl">
     <ScreenHeader
+      embedded={embedded}
       eyebrow={canEdit ? "Manager workspace" : "The restaurant"}
       title="Our story"
       info={canEdit
         ? "The story of the restaurant, in your own words: the concept, where it comes from, what the design means. Add a topic, with a photo if you like. Your team reads it; nothing here is scored."
         : "The story behind the restaurant: the concept, where it comes from, what the design means. Read it any time. Nothing here is scored."}
-      action={canEdit && !form && <button className="btn shrink-0" onClick={() => openForm()}><Plus size={16} />Add</button>}
+      action={canEdit && !form && <>
+        {rows.length > 0 && <DownloadSheet label="Download all of Our story" build={async () => storySheet({topics: rows.map(row => ({title: row.title, body: row.body, section: row.section})), updated: rows.reduce((latest, row) => row.updated_at > latest ? row.updated_at : latest, "")}, {restaurant: restaurantName})} />}
+        <button className="btn shrink-0" onClick={() => openForm()}><Plus size={16} />Add</button>
+      </>}
     />
     <div><Notice text={error} error /><Notice text={message} /></div>
     {canEdit && form && <form className="panel my-6 p-6" onSubmit={save}>
@@ -174,18 +208,25 @@ export function Story({openId = "", restaurantId, restaurantName = "HEAT", canEd
         <div className="flex flex-wrap gap-3"><button className="btn" type="submit">{busy ? "Saving…" : "Save"}</button><button className="btn secondary" type="button" onClick={closeForm}>Cancel</button></div>
       </fieldset>
     </form>}
-    {!form && (loading ? <p className="muted py-6" role="status">Loading…</p> : <div className="mt-4 space-y-2">
-      {sections.map(([label, list]) => <div key={label || "all"} className="space-y-2">{!!label && <p className="section-chip">{label}</p>}{list.map(row => <div key={row.id}>
-        <button className="panel word-row sop-row w-full text-left" onClick={() => {setReading(row.id); window.scrollTo(0, 0);}}>
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">{row.title}</span>
-            {!!storyExcerpt(row.body) && <span className="muted mt-1 block text-sm">{storyExcerpt(row.body)}</span>}
+    {!form && (loading ? <p className="muted py-6" role="status">Loading…</p> : <div className="story-list">
+      {sections.map(([label, list]) => <div key={label || "all"} className="story-group">
+        {!!label && <p className="section-chip">{label}</p>}
+        {/* The first topic of each group as a big card, the rest as rows with a small picture. */}
+        {list.slice(0, 1).map(row => <button key={row.id} type="button" className="panel story-card" onClick={() => open(row)}>
+          {shotFor(row) ? <img src={shotFor(row)} alt="" className="story-card-photo" /> : <span className="story-card-photo" aria-hidden="true"><BookOpen size={28} /></span>}
+          <span className="story-card-text">
+            <b>{row.title}</b>
+            {!!storyExcerpt(row.body) && <span className="story-card-line">{storyExcerpt(row.body)}</span>}
+            {meta(row)}
           </span>
-        </button>
-        {/* Edit and Delete live inside the topic, one tap away. */}
-      </div>)}</div>)}
+        </button>)}
+        {list.length > 1 && <ul className="panel story-rows">{list.slice(1).map(row => <li key={row.id}><button type="button" onClick={() => open(row)}>
+          {shotFor(row) ? <img src={shotFor(row)} alt="" className="story-thumb" /> : <span className="story-thumb" aria-hidden="true"><BookOpen size={20} /></span>}
+          <span className="min-w-0 flex-1"><b>{row.title}</b><small>{storyExcerpt(row.body)}</small>{meta(row)}</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button></li>)}</ul>}
+      </div>)}
       {!rows.length && <p className="muted py-6">{canEdit ? "Nothing here yet. Add the first topic. The concept is a good place to start." : "Nothing here yet. Your manager writes this."}</p>}
     </div>)}
-    {canEdit && !form && !loading && rows.length > 0 && <div className="card-admin"><p className="eyebrow muted mb-3">Manager only</p><div className="card-admin-actions"><DownloadSheet variant="button" buttonLabel="Download all" label="Download all of Our story" build={async () => storySheet({topics: rows.map(row => ({title: row.title, body: row.body, section: row.section})), updated: rows.reduce((latest, row) => row.updated_at > latest ? row.updated_at : latest, "")}, {restaurant: restaurantName})} /></div></div>}
   </section>;
 }

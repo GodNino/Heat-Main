@@ -20,7 +20,8 @@ const EMPTY_WORD: WordDraft = {term: "", say: "", means: "", note: "", also: "",
 const storyOf = (row?: WordRow) => (row?.custom?.story ?? "").trim();
 const photoOf = (row?: WordRow) => (row?.custom?.photo_path ?? "").trim();
 const PHOTO_EXTENSIONS: Record<string, string> = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"};
-export function WordsManager({restaurantId, restaurantName, custom, onChanged, canEdit}: {restaurantId: string; restaurantName: string; custom: CustomTerm[]; onChanged: () => Promise<void>; canEdit: boolean}) {
+// In the Binder, the chips choose words or guides (side) and a search result can open one word (openTerm).
+export function WordsManager({restaurantId, restaurantName, custom, onChanged, canEdit, embedded = false, side: chosenSide, openTerm = ""}: {restaurantId: string; restaurantName: string; custom: CustomTerm[]; onChanged: () => Promise<void>; canEdit: boolean; embedded?: boolean; side?: "words" | "guides"; openTerm?: string}) {
   const [draft, setDraft] = useState<WordDraft>(EMPTY_WORD);
   const [form, setForm] = useState<{row?: WordRow} | null>(null);
   const [query, setQuery] = useState("");
@@ -28,9 +29,10 @@ export function WordsManager({restaurantId, restaurantName, custom, onChanged, c
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [confirmDelete, setConfirmDelete] = useState("");
-  const [side, setSide] = useState<"words" | "guides">("words");
-  const [reading, setReading] = useState("");
-  const [openWord, setOpenWord] = useState("");
+  const [ownSide, setSide] = useState<"words" | "guides">("words");
+  const side = chosenSide ?? ownSide;
+  const [reading, setReading] = useState(chosenSide === "guides" ? openTerm : "");
+  const [openWord, setOpenWord] = useState(chosenSide === "guides" ? "" : openTerm);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [links, setLinks] = useState<Record<string, string>>({});
@@ -184,6 +186,7 @@ export function WordsManager({restaurantId, restaurantName, custom, onChanged, c
   </section>;
   return <section className="mx-auto max-w-3xl">
     <ScreenHeader
+      embedded={embedded}
       eyebrow={canEdit ? "Manager workspace" : "Know your menu"}
       title={side === "guides" ? "Guides" : "Glossary"}
       info={canEdit
@@ -192,10 +195,10 @@ export function WordsManager({restaurantId, restaurantName, custom, onChanged, c
       action={canEdit && !form && <button className="btn shrink-0" onClick={() => openForm()}><Plus size={16} />{side === "guides" ? "Add a guide" : "Add a word"}</button>}
     />
     {canEdit && !form && side === "words" && rows.length > 0 && <div className="mb-4"><DownloadSheet variant="button" buttonLabel="Download all words" label="Download all words" build={async () => wordsSheet(custom, {restaurant: restaurantName})} /></div>}
-    <div className="library-switch mb-4" aria-label="Words or guides">
+    {!chosenSide && <div className="library-switch mb-4" aria-label="Words or guides">
       <button type="button" aria-pressed={side === "words"} onClick={() => {setSide("words"); setQuery(""); setMessage("");}}>Words</button>
       <button type="button" aria-pressed={side === "guides"} onClick={() => {setSide("guides"); setQuery(""); setMessage("");}}>Guides</button>
-    </div>
+    </div>}
     <div><Notice text={error} error /><Notice text={message} /></div>
     {canEdit && form && <form className="panel my-6 p-6" onSubmit={save}>
       <fieldset disabled={busy} className="space-y-4">

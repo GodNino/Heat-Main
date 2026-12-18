@@ -136,9 +136,8 @@ export function Tutor({restaurantId, restaurantName, userId, items, card}: {rest
       <div ref={end} />
     </div>}
     {!off && <form className="tutor-input mt-4" onSubmit={send}>
-      <textarea aria-label="Your message" rows={2} maxLength={MAX_CHARS} value={draft} placeholder="Type your answer or question" onChange={e => setDraft(e.target.value)}
-        onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(draft); } }} />
-      <button type="submit" className="btn" disabled={busy || !draft.trim()} aria-label="Send"><Send size={16} /></button>
+      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder="Type your answer or question" onChange={e => setDraft(e.target.value)} />
+      <button type="submit" className="tutor-send" disabled={busy || !draft.trim()} aria-label="Send"><Send size={18} /></button>
     </form>}
     {turns.length >= MAX_TURNS && <p className="muted mt-2 text-xs">Long conversation: the tutor now only remembers the most recent messages. Start a new one for a new topic.</p>}
   </section>;
@@ -182,14 +181,14 @@ function TutorHome({items, practice, busy, onAsk}: {items: MenuItem[]; practice:
       <button type="button" className="btn" disabled={busy} onClick={() => onAsk(reviewMissed())}>Review now</button>
     </section>}
     {start && <section className="panel tutor-lead" aria-label="Start here">
-      <p className="tutor-lead-eyebrow">Start here</p>
+      <p className="tutor-lead-eyebrow">For today</p>
       <h2 className="tutor-lead-title" data-no-translate>{start.name}</h2>
       <p className="muted text-sm">{`${start.total} ${start.total === 1 ? "card" : "cards"}, about ${minutes(start.total)} minutes. I ask, correct you and remember what you miss for next time.`}</p>
       <button type="button" className="btn" disabled={busy} onClick={() => onAsk(topicPrompt(mode, start.name))}>Start</button>
     </section>}
 
     <section className="tutor-step" aria-label="How do you want to practise?">
-      <p className="section-chip">1 · How do you want to practise?</p>
+      <p className="section-chip">How to practise</p>
       <div className="category-tabs" role="group" aria-label="Way to practise">
         {MODES.map(m => <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}</button>)}
       </div>
@@ -197,7 +196,7 @@ function TutorHome({items, practice, busy, onAsk}: {items: MenuItem[]; practice:
     </section>
 
     <section className="tutor-step" aria-label="What do you want to study?">
-      <p className="section-chip">2 · What do you want to study?</p>
+      <p className="section-chip">What to study</p>
       {libraries.length > 1 && <div className="category-tabs" role="group" aria-label="Menu section">
         {libraries.map(type => <button key={type} type="button" aria-pressed={library === type} onClick={() => setPicked(type)}><span data-no-translate>{labelFor(type).name}</span></button>)}
       </div>}
@@ -217,14 +216,14 @@ function TutorHome({items, practice, busy, onAsk}: {items: MenuItem[]; practice:
       </div>}
     </section>
 
-    <section className="tutor-step" aria-label="Get to know the restaurant">
-      <p className="font-semibold text-sm">Get to know the restaurant</p>
-      <div className="tutor-know">
-        <button type="button" className="btn secondary" disabled={busy} onClick={() => onAsk(restaurantPrompt(mode, "story"))}>Our story</button>
-        <button type="button" className="btn secondary" disabled={busy} onClick={() => onAsk(restaurantPrompt(mode, "standards"))}>Standards</button>
+    <section className="tutor-step" aria-label="Ask me about the restaurant">
+      <p className="tutor-ask-label">Ask me about</p>
+      <div className="category-tabs" role="group" aria-label="Ask me about">
+        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt(mode, "story"))}>Our story</button>
+        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt(mode, "standards"))}>Standards</button>
       </div>
+      <p className="muted text-xs">Or ask anything below.</p>
     </section>
-    <p className="muted text-xs">Or ask anything below.</p>
   </div>;
 }
 

@@ -30,7 +30,7 @@ function since(when: string) {
   return `Updated ${years} year${years === 1 ? "" : "s"} ago`;
 }
 
-export function Standards({openId = "", restaurantId, canEdit, restaurantName}: {openId?: string; restaurantId: string; canEdit: boolean; restaurantName: string}) {
+export function Standards({openId = "", restaurantId, canEdit, restaurantName, embedded = false}: {openId?: string; restaurantId: string; canEdit: boolean; restaurantName: string; embedded?: boolean}) {
   const [rows, setRows] = useState<Sop[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Draft>(EMPTY);
@@ -184,6 +184,7 @@ export function Standards({openId = "", restaurantId, canEdit, restaurantName}: 
   </section>;
   return <section className="mx-auto max-w-3xl">
     <ScreenHeader
+      embedded={embedded}
       eyebrow={canEdit ? "Manager workspace" : "Know the floor"}
       title="Standards"
       info={canEdit
