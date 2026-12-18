@@ -6,6 +6,7 @@
 -- 3. Questions the AI writes wait in quiz_drafts until a manager saves them (unless the restaurant turned off
 --    "Review before publishing" in quiz_ai_settings).
 -- 4. quiz_ai_card gives the AI the dish card and nothing else, so it only asks about what the card says.
+-- 5. claim_request learns 'quiz_ai' (the route's daily limit).
 begin;
 
 -- The same checks manage_menu_quiz has always made, in one place, for the bank and for drafts.
@@ -303,5 +304,56 @@ begin
 end $$;
 revoke all on function public.quiz_ai_card(uuid) from public, anon;
 grant execute on function public.quiz_ai_card(uuid) to authenticated;
+
+-- 088, plus quiz_ai: the AI writing or polishing quiz questions. Never from the demo, 300 a day (a whole menu
+-- of drafts is one request per dish).
+alter table public.request_log drop constraint if exists request_log_kind_check;
+alter table public.request_log add constraint request_log_kind_check check (kind in ('tutor', 'assistant', 'report_email', 'notify', 'invite_email', 'quote_email', 'quiz_ai'));
+create or replace function public.claim_request(kind text, ref text default null)
+returns boolean
+language plpgsql security definer set search_path = '' as $$
+#variable_conflict use_variable
+declare
+  me uuid := (select auth.uid());
+  visitor boolean := public.is_anonymous();
+  per_day integer;
+  used integer;
+begin
+  if me is null then
+    raise exception 'Please sign in again.' using errcode = '42501';
+  end if;
+  per_day := case kind
+    when 'tutor' then case when visitor then 40 else 400 end
+    when 'assistant' then case when visitor then 15 else 150 end
+    when 'report_email' then case when visitor then 0 else 20 end
+    when 'notify' then case when visitor then 30 else 300 end
+    when 'invite_email' then case when visitor then 0 else 40 end
+    when 'quote_email' then case when visitor then 0 else 40 end
+    when 'quiz_ai' then case when visitor then 0 else 300 end
+  end;
+  if per_day is null then
+    raise exception 'Unknown request.' using errcode = '22023';
+  end if;
+  if per_day = 0 then
+    return false;
+  end if;
+  delete from public.request_log l where l.user_id = me and l.created_at < now() - interval '2 days';
+  select count(*) into used from public.request_log l
+  where l.user_id = me and l.kind = claim_request.kind and l.created_at > now() - interval '24 hours';
+  if used >= per_day then
+    return false;
+  end if;
+  if ref is not null and exists (
+    select 1 from public.request_log l
+    where l.user_id = me and l.kind = claim_request.kind and l.ref = claim_request.ref
+      and l.created_at > now() - case kind when 'report_email' then interval '10 minutes' when 'invite_email' then interval '2 minutes' when 'quote_email' then interval '2 minutes' else interval '1 minute' end
+  ) then
+    return false;
+  end if;
+  insert into public.request_log(user_id, kind, ref) values (me, kind, left(ref, 200));
+  return true;
+end $$;
+revoke all on function public.claim_request(text, text) from public, anon;
+grant execute on function public.claim_request(text, text) to authenticated;
 
 commit;
