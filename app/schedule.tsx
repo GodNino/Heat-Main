@@ -1356,6 +1356,8 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
   const [choices, setChoices] = useState<SwapChoice[] | null>(null);
   const [others, setOthers] = useState(false);
   const [pick, setPick] = useState("");
+  // In a swap, someone free at that time can just work it (Diego, Dec 18): it goes as a cover, nothing owed back.
+  const [cover, setCover] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1389,14 +1391,17 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
   const visibleSwapPeople = swapPeople.filter(p => (others || q || p.same_area) && matches(p.name));
   const swapPerson = swapPeople.find(p => p.user_id === swapWith);
   const theirShifts = (choices ?? []).filter(c => c.user_id === swapWith);
-  const hiddenCount = kind === "offer" ? (people ?? []).filter(p => !p.same_area).length : kind === "swap" ? swapPeople.filter(p => !p.same_area).length : 0;
+  const freePeople = (people ?? []).filter(p => !p.busy && (others || q || p.same_area) && matches(p.name));
+  const coverPerson = kind === "swap" && cover ? (people ?? []).find(p => p.user_id === cover) : undefined;
+  const hiddenCount = kind === "offer" ? (people ?? []).filter(p => !p.same_area).length : kind === "swap" ? swapPeople.filter(p => !p.same_area).length + (people ?? []).filter(p => !p.busy && !p.same_area).length : 0;
   async function send(event: FormEvent) {
     event.preventDefault();
     if (!kind) return;
-    if (kind !== "release" && !pick) return setError(kind === "offer" ? "Choose who covers it." : "Choose the shift to swap for.");
+    if (kind !== "release" && !pick && !coverPerson) return setError(kind === "offer" ? "Choose who covers it." : "Choose who works it, or the shift to swap for.");
     setBusy(true); setError("");
     const result = kind === "release" ? await supabase!.rpc("release_shift", {shift: shift.id, note})
       : kind === "offer" ? await supabase!.rpc("offer_shift", {shift: shift.id, to_user: pick, note})
+      : coverPerson ? await supabase!.rpc("offer_shift", {shift: shift.id, to_user: coverPerson.user_id, note})
       : await supabase!.rpc("swap_shift", {shift: shift.id, their_shift: pick, note});
     setBusy(false);
     if (result.error) return setError(changeError(result.error.message));
@@ -1404,14 +1409,14 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
       result.data as string, kind === "release" ? "shift_released" : "shift_offered");
   }
   const pickedSwap = kind === "swap" ? (choices ?? []).find(c => c.shift_id === pick) : undefined;
-  const pickedName = kind === "offer" ? (people ?? []).find(p => p.user_id === pick)?.name : kind === "swap" ? (choices ?? []).find(c => c.shift_id === pick)?.name : undefined;
+  const pickedName = kind === "offer" ? (people ?? []).find(p => p.user_id === pick)?.name : coverPerson ? coverPerson.name : kind === "swap" ? (choices ?? []).find(c => c.shift_id === pick)?.name : undefined;
   const titles = {offer: "Ask someone to cover", swap: "Swap with someone", release: "Release it"} as const;
   const sub = `${dayHeading(new Date(shift.starts_at))} · ${shiftLabel(shift)} · ${shift.position}`;
   return <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="change-title">
     <form className="panel sched-form ms-sheet" onSubmit={send}>
       <div className="ms-sheet-head">
         <span className="min-w-0 flex-1">
-          {kind && <button type="button" className="ms-back" onClick={() => {setKind(null);setPick("");setError("");setOthers(false);setQuery("");setSwapWith("");}}><ChevronLeft size={14} aria-hidden="true" />Back</button>}
+          {kind && <button type="button" className="ms-back" onClick={() => {setKind(null);setPick("");setCover("");setError("");setOthers(false);setQuery("");setSwapWith("");}}><ChevronLeft size={14} aria-hidden="true" />Back</button>}
           <h2 id="change-title">{kind ? titles[kind] : `${dayHeading(new Date(shift.starts_at))} · ${shiftLabel(shift)}`}</h2>
           <small>{kind ? sub : shift.position}</small>
         </span>
@@ -1470,15 +1475,27 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
           </> : <>
             <p className="ms-label">{kind === "offer" ? "Who?" : "Who do you want to swap with?"}</p>
             <input className="ms-search" type="search" aria-label="Search by name" placeholder="Search by name" value={query} onChange={e => setQuery(e.target.value)} />
+            {kind === "swap" && freePeople.length > 0 && <>
+              <p className="ms-label">{`Free on ${dayHeading(new Date(shift.starts_at))} · they can work it`}</p>
+              <ul className="ms-people ms-free-people" role="radiogroup" aria-label="Who can work it">
+                {freePeople.map(p => <li key={p.user_id}><button type="button" role="radio" aria-checked={cover === p.user_id} className={cover === p.user_id ? "on" : undefined} onClick={() => {setCover(cover === p.user_id ? "" : p.user_id);setPick("");setError("");}}>
+                  <span className="ms-av" aria-hidden="true">{initialsOf(p.name)}</span>
+                  <span className="min-w-0 flex-1"><b>{p.name}</b><small>{p.role}{weekNote(p.hours, p.overtime)}{!p.same_area ? " · Other area" : ""}</small></span>
+                  {cover === p.user_id ? <span className="ms-pick-check" aria-hidden="true"><Check size={14} /></span> : <span className="ms-free-tag">Free then</span>}
+                </button></li>)}
+              </ul>
+              {coverPerson && <p className="ms-box">{`${coverPerson.name} works your ${when(shift.starts_at, shift.ends_at)} and you're off. You don't owe a shift back.`}</p>}
+              {visibleSwapPeople.length > 0 && <p className="ms-label">Or trade for one of their shifts</p>}
+            </>}
             {(kind === "offer" ? visiblePeople : visibleSwapPeople).length === 0
-              ? <p className="ms-empty">{q ? "Nobody by that name. Check the spelling, or clear the search." : kind === "offer" ? "Nobody else in your area yet." : "No shifts in your area to swap for in the next four weeks."}</p>
+              ? (kind === "swap" && freePeople.length ? null : <p className="ms-empty">{q ? "Nobody by that name. Check the spelling, or clear the search." : kind === "offer" ? "Nobody else in your area yet." : "No shifts in your area to swap for in the next four weeks."}</p>)
               : kind === "offer" ? <ul className="sched-pick ms-pick" role="radiogroup" aria-label="Who covers it">
               {visiblePeople.map(p => <li key={p.user_id}>
                 <label className={`${p.busy ? "muted" : ""} ${p.overtime ? "overtime" : ""}`}><input type="radio" name="pick" value={p.user_id} disabled={p.busy} checked={pick === p.user_id} onChange={() => setPick(p.user_id)} />
                   <span className="min-w-0 flex-1"><b className="block">{p.name}</b><small className="muted">{p.role}{p.busy ? " · Working then" : weekNote(p.hours, p.overtime)}{!p.same_area ? " · Other area" : ""}</small></span></label>
               </li>)}
             </ul> : <ul className="ms-people" aria-label="Who to swap with">
-              {visibleSwapPeople.map(p => <li key={p.user_id}><button type="button" onClick={() => {setSwapWith(p.user_id);setPick("");setWeek(new Date(p.firstWeek));setError("");}}>
+              {visibleSwapPeople.map(p => <li key={p.user_id}><button type="button" onClick={() => {setSwapWith(p.user_id);setPick("");setCover("");setWeek(new Date(p.firstWeek));setError("");}}>
                 <span className="ms-av" aria-hidden="true">{initialsOf(p.name)}</span>
                 <span className="min-w-0 flex-1"><b>{p.name}</b><small>{p.role}{!p.same_area ? " · Other area" : ""}</small></span>
                 <span className="ms-count">{p.count === 1 ? "1 shift" : `${p.count} shifts`}</span>
@@ -1487,13 +1504,13 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
             </ul>}
             {!others && !q && hiddenCount > 0 && <button type="button" className="ms-link" onClick={() => setOthers(true)}>Show people from other areas</button>}
             {(others || q) && <p className="muted ms-hint">Someone from another area is marked for your manager, who decides.</p>}
-            {kind === "offer" && visiblePeople.some(p => p.overtime) && <p className="muted ms-hint">People who'd go into overtime with this shift are last. Your manager sees it before approving.</p>}
+            {(kind === "offer" ? visiblePeople : kind === "swap" && !swapPerson ? freePeople : []).some(p => p.overtime) && <p className="muted ms-hint">People who'd go into overtime with this shift are last. Your manager sees it before approving.</p>}
           </>}
         </>)}
         <Field label="Note (optional)"><input id="change-note" maxLength={300} value={note} placeholder="e.g. Family dinner" onChange={e => setNote(e.target.value)} /></Field>
         {error && <p role="alert" className="verdict-bad ms-hint">{error}</p>}
         <div className="ms-buttons">
-          <button className="btn">{kind === "release" ? "Release shift" : kind === "swap" ? (pickedName ? `Ask ${pickedName} to swap` : "Ask to swap") : (pickedName ? `Ask ${pickedName} to cover` : "Ask them")}</button>
+          <button className="btn">{kind === "release" ? "Release shift" : coverPerson ? `Ask ${coverPerson.name} to work it` : kind === "swap" ? (pickedName ? `Ask ${pickedName} to swap` : "Ask to swap") : (pickedName ? `Ask ${pickedName} to cover` : "Ask them")}</button>
           <button type="button" className="btn secondary" onClick={onClose}>Cancel</button>
         </div>
         <p className="muted ms-hint">Until your manager approves, the shift is still yours.</p>
