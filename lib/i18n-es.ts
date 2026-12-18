@@ -1884,6 +1884,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^New messages · (\d+)$/, m => `Mensajes nuevos · ${m[1]}`],
   [/^To accept · (\d+)$/, m => `Por aceptar · ${m[1]}`],
   [/^Not available (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) · (.+)$/, m => `No disponible el ${lower(m[1])} · ${translateCore(m[2]) ?? m[2]}`],
+  [/^All day · (.+)$/, m => `Todo el día · ${m[1]}`],
+  [/^(.+) · Too soon to change here$/, m => `${translateCore(m[1]) ?? m[1]} · Muy pronto para cambiarlo aquí`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.

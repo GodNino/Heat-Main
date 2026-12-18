@@ -1478,7 +1478,7 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
             </ul> : <ul className="ms-people" aria-label="Who to swap with">
               {visibleSwapPeople.map(p => <li key={p.user_id}><button type="button" onClick={() => {setSwapWith(p.user_id);setPick("");setWeek(new Date(p.firstWeek));setError("");}}>
                 <span className="ms-av" aria-hidden="true">{initialsOf(p.name)}</span>
-                <span className="min-w-0 flex-1"><b>{p.name}</b><small>{p.same_area ? p.role : `${p.role} · Other area`}</small></span>
+                <span className="min-w-0 flex-1"><b>{p.name}</b><small>{p.role}{!p.same_area ? " · Other area" : ""}</small></span>
                 <span className="ms-count">{p.count === 1 ? "1 shift" : `${p.count} shifts`}</span>
                 <ChevronRight size={16} aria-hidden="true" className="ms-chev" />
               </button></li>)}
