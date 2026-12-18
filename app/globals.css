@@ -6068,3 +6068,77 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .header-who { min-width:0; }
 :root:root:root:root:root:root:root:root:root .header-who p { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 :root:root:root:root:root:root:root:root:root .header-who p + p { font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
+
+/* Quiz questions for managers, with AI help (mockup docs/mockups/quiz-preguntas.html): the dish's question list,
+   the AI drafts to review, the question form and "AI questions" in Library settings (app/quiz-questions.tsx).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .qq { display:flex; flex-direction:column; gap:14px; }
+:root:root:root:root:root:root:root:root:root .qq-panel { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root .qq > .notice { margin:0; }
+:root:root:root:root:root:root:root:root:root .qq-back { align-self:flex-start; gap:6px; }
+:root:root:root:root:root:root:root:root:root .qq-title { margin:0; font-size:20px; font-weight:700; line-height:1.25; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .qq-hint { margin:0; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .qq .section-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root .qq-ways { display:grid; gap:14px; }
+@media (min-width:640px){ :root:root:root:root:root:root:root:root:root .qq-ways { grid-template-columns:1fr 1fr; } }
+:root:root:root:root:root:root:root:root:root .qq-way, :root:root:root:root:root:root:root:root:root .qq-card { display:flex; flex-direction:column; align-items:flex-start; gap:14px; padding:16px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .qq-card { align-items:stretch; }
+:root:root:root:root:root:root:root:root:root .qq-card > .btn { align-self:flex-start; }
+:root:root:root:root:root:root:root:root:root .qq-way h2 { display:flex; align-items:center; gap:8px; margin:0; font-size:16px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .qq-way h2 svg { flex:none; color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .qq-way p { margin:0; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .qq-way .btn { margin-top:auto; gap:6px; }
+:root:root:root:root:root:root:root:root:root .qq-list { list-style:none; margin:0; padding:0; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); overflow:hidden; }
+:root:root:root:root:root:root:root:root:root .qq-row { display:flex; align-items:center; gap:14px; min-height:36px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root .qq-row + .qq-row { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .qq-row.is-locked { padding:8px 16px; }
+:root:root:root:root:root:root:root:root:root .qq-row.is-locked > svg { flex:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .qq-row.is-off .qq-text { opacity:.45; }
+:root:root:root:root:root:root:root:root:root .qq-row.is-off .qq-text b { text-decoration:line-through; }
+:root:root:root:root:root:root:root:root:root .qq-keep { margin-right:16px; }
+:root:root:root:root:root:root:root:root:root .qq-open { display:flex; flex:1; min-width:0; align-items:center; gap:14px; min-height:44px; padding:8px 16px; border:0; background:transparent; color:var(--c-text); font:inherit; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .qq-open > svg { flex:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .qq-text { display:grid; flex:1; min-width:0; gap:2px; }
+:root:root:root:root:root:root:root:root:root .qq-text b { font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .qq-text small { font-size:12px; font-weight:600; color:var(--c-pass); overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .qq-text small.muted, :root:root:root:root:root:root:root:root:root .qq-switch .qq-text small, :root:root:root:root:root:root:root:root:root .qq-waiting .qq-text small { color:var(--c-muted); font-weight:400; }
+:root:root:root:root:root:root:root:root:root .qq-tag { display:inline-flex; flex:none; align-items:center; height:20px; padding:0 8px; border:1px solid var(--c-line-5); border-radius:999px; color:var(--c-muted); font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .qq-tag.ai { color:var(--c-heat-text); border-color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .qq-alg {
+  --lime:#c7f23a;--ink:#1b1c1a;
+  display:inline-flex; flex:none; align-items:center; height:20px; padding:0 8px; border-radius:999px; background:var(--lime); color:var(--ink); font-family:"IBM Plex Mono", monospace; font-size:11px; font-weight:700;
+}
+:root:root:root:root:root:root:root:root:root .qq-alg-note { display:flex; align-items:center; gap:8px; margin:0; font-size:12px; }
+:root:root:root:root:root:root:root:root:root .qq-keep, :root:root:root:root:root:root:root:root:root .qq-mark, :root:root:root:root:root:root:root:root:root .qq-remove { position:relative; display:grid; flex:none; place-items:center; width:30px; height:30px; padding:0; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-muted); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .qq-keep::after, :root:root:root:root:root:root:root:root:root .qq-mark::after, :root:root:root:root:root:root:root:root:root .qq-remove::after { content:""; position:absolute; inset:-7px; }
+:root:root:root:root:root:root:root:root:root .qq-keep.on, :root:root:root:root:root:root:root:root:root .qq-mark.on { border-color:var(--c-pass); background:var(--c-pass); color:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .qq-remove { border-color:transparent; background:transparent; }
+:root:root:root:root:root:root:root:root:root .qq-actions { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+:root:root:root:root:root:root:root:root:root .qq-actions .btn { width:100%; }
+:root:root:root:root:root:root:root:root:root .qq-tools { display:flex; flex-wrap:wrap; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root .qq-tools .btn, :root:root:root:root:root:root:root:root:root .qq-ai { gap:6px; }
+:root:root:root:root:root:root:root:root:root .qq-ai { align-self:flex-start; }
+:root:root:root:root:root:root:root:root:root .qq-waiting { display:flex; align-items:center; gap:14px; width:100%; min-height:44px; padding:14px 16px; border:1px solid var(--c-heat); border-radius:16px; background:var(--c-heat-bg); color:var(--c-text); font:inherit; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .qq-waiting > svg { flex:none; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root .qq-label { margin:0 0 -6px; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .qq-field { display:block; width:100%; min-height:44px; padding:0 16px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-bg); color:var(--c-text); font:inherit; font-size:16px; }
+:root:root:root:root:root:root:root:root:root textarea.qq-field { min-height:96px; padding:12px 16px; border-radius:16px; resize:vertical; }
+:root:root:root:root:root:root:root:root:root .qq-answers { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root .qq-answer { display:flex; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root:root:root .qq-answer .qq-field { flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root .qq-suggestion { display:grid; gap:14px; padding:16px; border:1px solid var(--c-heat); border-radius:16px; background:var(--c-heat-bg); }
+:root:root:root:root:root:root:root:root:root .qq-suggestion p { margin:0; }
+:root:root:root:root:root:root:root:root:root .qq-suggestion-k { display:flex; align-items:center; gap:6px; color:var(--c-heat-text); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+:root:root:root:root:root:root:root:root:root .qq-suggestion-q { font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .qq-conflict { font-size:13px; font-weight:600; color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root .qq-stat { display:flex; justify-content:space-between; gap:14px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root .qq-stat b { font-weight:700; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root .qq-bar { height:6px; border-radius:999px; background:var(--c-line-5); overflow:hidden; }
+:root:root:root:root:root:root:root:root:root .qq-bar i { display:block; height:100%; background:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .qq-switch { display:flex; align-items:center; gap:14px; width:100%; min-height:44px; padding:0; border:0; background:transparent; color:var(--c-text); font:inherit; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .qq-switch + .qq-switch { padding-top:14px; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .qq-switch .qq-text b { font-size:14px; }
+:root:root:root:root:root:root:root:root:root .qq-switch i { position:relative; flex:none; width:44px; height:26px; border-radius:999px; background:var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .qq-switch i::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .qq-switch[aria-checked="true"] i { background:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .qq-switch[aria-checked="true"] i::after { left:21px; }
