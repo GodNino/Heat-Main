@@ -5896,3 +5896,16 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .sched-status.off { border-color:var(--c-line-5); color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root .sched-change-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 :root:root:root:root:root:root:root:root:root .sched-change-body .sched-overtime { margin-top:4px; }
+
+/* Time off (mockup docs/mockups/horario-mejoras.html): days picked on a calendar (first, then last; the days between
+   are a soft band), the manager's waiting list first with "Ask for days" beside it, and each request with a date tile
+   and its state in colour. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .sched-offform { display:grid; gap:14px; padding:16px; }
+:root:root:root:root:root:root:root:root:root .sched-offform .field { margin:0; }
+:root:root:root:root:root:root:root:root:root .sched-wide { width:100%; }
+:root:root:root:root:root:root:root:root:root .drc .evw-day.drc-mid { background:color-mix(in srgb, var(--c-heat) 14%, transparent); border-radius:0; }
+:root:root:root:root:root:root:root:root:root .drc-picked { margin:0; font-size:14px; }
+:root:root:root:root:root:root:root:root:root .sched-reqhead { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root:root:root .sched-reqhead .section-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root .sched-flat { margin:0; }
+:root:root:root:root:root:root:root:root:root .sched-change-card.sched-past { opacity:.85; }

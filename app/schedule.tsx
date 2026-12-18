@@ -5,8 +5,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, GraduationCap, Hand, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { DayPill } from "@/app/day-pill";
-import { dayRange } from "@/lib/day-words";
+import { DayRangeCalendar, daysBetween } from "./day-range-calendar";
 import {
   KIND_LABEL, KIND_LETTER, positionColor, positionRank, ON_CALL_READY, countedHours, onCallText, type OnCallStatus, PALETTE, POSITIONS, SHIFT_KINDS, SHIFT_TYPES_READY, SUGGESTED_COLORS, WARNING_TEXT, WEEKDAYS, addDays, allWarnings, atTime, clock, colorFor, copiedWeek, newCopies, dayBlocks, dayKey,
   dayTotals, defaultShift, formatHours, hoursByPerson, initials, isLive, movedShift, positionAfterDrop, kindOf, readSettings, shiftHours, shiftLabel, shiftTimes, shortTime, stepClock, weekDays, weekStart,
@@ -76,6 +75,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   const awaitingManager = changes.filter(c => c.status === "pending").length;
   const askedOfMe = changes.filter(c => c.status === "asked" && c.taker_id === userId).length;
   const [pending, setPending] = useState(0);
+  const [askingOff, setAskingOff] = useState(false);
   useEffect(() => {
     if (!canManage) return;
     // The same rule as the list below it: upcoming, not yours, on your side (lib/time-off-waiting.ts).
@@ -98,7 +98,10 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     {tab === "requests" && canManage && <ChangeRequests changes={changes} reload={reloadChanges} setMessage={setMessage} />}
     {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} onOpenChat={onOpenChat} />}
     {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
-    {tab === "timeoff" && (canManage ? <><div className="mb-8"><TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} manager /></div><TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} access={access} settings={settings} /></> : <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} />)}
+    {tab === "timeoff" && (canManage ? <div className="sched-reqs max-w-3xl">
+      <TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} access={access} settings={settings} onAsk={() => setAskingOff(true)} />
+      <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} manager asking={askingOff} onClose={() => setAskingOff(false)} />
+    </div> : <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} />)}
     </>}
   </section>;
 }
@@ -1650,13 +1653,13 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
 const STATUS_TEXT = {pending: "Waiting for approval", approved: "Approved", denied: "Not approved"} as const;
 
 // manager: a manager asking for their own time off. The wording says who approves it, and the button is plain because Approve on the same screen is the lime one.
-function TimeOffRequests({restaurantId, userId, setMessage, manager = false}: {restaurantId: string; userId: string; setMessage: (text: string) => void; manager?: boolean}) {
+function TimeOffRequests({restaurantId, userId, setMessage, manager = false, asking = false, onClose}: {restaurantId: string; userId: string; setMessage: (text: string) => void; manager?: boolean; asking?: boolean; onClose?: () => void}) {
   const [requests, setRequests] = useState<TimeOff[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const today = dayKey(new Date());
-  // The days are pills with a menu (like Side work), not browser date boxes. Last day is blank for a single day.
-  const [from, setFrom] = useState(today);
+  // Picked on a calendar (mockup docs/mockups/horario-mejoras.html): the first day, then the last (blank for one day).
+  const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const load = useCallback(async () => {
     const {data, error} = await supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).gte("ends_on", today).order("starts_on");
@@ -1667,43 +1670,63 @@ function TimeOffRequests({restaurantId, userId, setMessage, manager = false}: {r
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    if (!from) return setError("Pick the first day on the calendar.");
     const starts = from, ends = to || from;
-    if (ends < starts) return setError("The last day must be on or after the first.");
+    if (daysBetween(starts, ends) > 60) return setError("Time off can be up to 60 days at a time.");
     setBusy(true); setError("");
     const {data: saved, error} = await supabase!.from("time_off_requests").insert({restaurant_id: restaurantId, starts_on: starts, ends_on: ends, note: String(data.get("note") ?? "").trim()}).select("id").single();
     setBusy(false);
     if (error) return setError(error.message.includes("check constraint") ? "Time off can be up to 60 days at a time." : error.message);
     notify("time_off_requested", saved.id as string);
     setMessage(manager ? "Request sent. Another manager or the owner will approve it here." : "Request sent. Your manager will approve it here.");
-    form.reset(); setFrom(today); setTo(""); await load();
+    form.reset(); setFrom(""); setTo(""); onClose?.(); await load();
   }
   async function withdraw(id: string) {
     const {error} = await supabase!.from("time_off_requests").delete().eq("id", id);
     if (error) setError(error.message); else await load();
   }
-  return <div className="max-w-2xl">
-    <form className="panel dash-panel" onSubmit={ask}>
-      <SectionInfo heading="Ask for time off">{manager ? "Another manager or the owner approves it, and the schedule shows it while the week is built." : "Your manager approves it, and the schedule shows it while they build the week."}</SectionInfo>
-      <div className="timeoff-fields mt-3">
-        <div className="field"><label>First day</label><DayPill label="First day" value={from} choices={dayRange(today, 181)} onChange={day => { setFrom(day); if (to && to <= day) setTo(""); }} /></div>
-        <div className="field"><label>Last day (optional)</label><DayPill label="Last day" value={to} blank="Same day" choices={dayRange(dayRange(from, 2)[1], 60)} onChange={setTo} /></div>
-        <Field label="Reason (optional)"><input id="off-note" name="note" maxLength={300} placeholder="e.g. Family wedding" /></Field>
-      </div>
-      {error && <p role="alert" className="notice bad mb-3">{error}</p>}
-      <button className={manager ? "btn secondary" : "btn"} disabled={busy}>{busy ? "Sending…" : "Send request"}</button>
-    </form>
-    {manager && requests && requests.length > 0 && <p className="eyebrow muted mb-2 mt-6">Your requests</p>}
-    {requests && requests.length > 0 && <ul className={manager ? "space-y-2" : "mt-4 space-y-2"}>{requests.map(r => <li key={r.id} className="panel sched-mine">
-      <span className="min-w-0 flex-1">
-        <b className="block">{r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`}</b>
-        <small className="muted">{STATUS_TEXT[r.status]}{r.note ? ` · ${r.note}` : ""}</small>
+  const formBody = <>
+    <DayRangeCalendar from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setError(""); }} />
+    <Field label="Reason (optional)"><input id="off-note" name="note" maxLength={300} placeholder="e.g. Family wedding" /></Field>
+    {error && <p role="alert" className="notice bad">{error}</p>}
+    <button className="btn sched-wide" disabled={busy || !from}>{busy ? "Sending…" : "Send request"}</button>
+  </>;
+  const list = requests && requests.length > 0 && <>
+    <span className="section-chip">{manager ? "Your requests" : "My requests"}</span>
+    <ul className="sched-change-list">{requests.map(r => <li key={r.id} className="panel sched-change-card">
+      <DateTile iso={`${r.starts_on}T12:00:00`} month />
+      <span className="sched-change-body">
+        <b className="sched-change-title">{r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`}</b>
+        <span className="sched-change-when">{daysBetween(r.starts_on, r.ends_on) === 1 ? "1 day" : `${daysBetween(r.starts_on, r.ends_on)} days`}</span>
+        {r.note && <span className="sched-change-note">{`“${r.note}”`}</span>}
+        <span className="sched-change-tags"><span className={`sched-status ${r.status === "approved" ? "ok" : r.status === "denied" ? "no" : "wait"}`}>{r.status === "approved" ? <Check size={12} aria-hidden="true" /> : r.status === "denied" ? <X size={12} aria-hidden="true" /> : null}{STATUS_TEXT[r.status]}</span></span>
+        {r.status === "pending" && <span className="sched-change-acts"><button type="button" className="btn secondary" onClick={() => void withdraw(r.id)}>Withdraw</button></span>}
       </span>
-      {r.status === "pending" && <button type="button" className="btn secondary" onClick={() => void withdraw(r.id)}>Withdraw</button>}
-    </li>)}</ul>}
+    </li>)}</ul>
+  </>;
+  if (manager) return <>
+    {list}
+    {asking && <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="off-title">
+      <form className="panel sched-form sched-offform" onSubmit={ask}>
+        <div className="flex items-center">
+          <h2 id="off-title" className="text-lg font-semibold">Ask for time off</h2>
+          <button type="button" className="ml-auto muted" aria-label="Close" onClick={onClose}><X size={18} /></button>
+        </div>
+        <p className="muted text-sm">Another manager or the owner approves it, and the schedule shows it while the week is built.</p>
+        {formBody}
+      </form>
+    </div>}
+  </>;
+  return <div className="max-w-2xl sched-reqs">
+    <form className="panel sched-offform" onSubmit={ask}>
+      <SectionInfo heading="Ask for time off">Your manager approves it, and the schedule shows it while they build the week.</SectionInfo>
+      {formBody}
+    </form>
+    {list}
   </div>;
 }
 
-function TimeOffDecisions({restaurantId, userId, setMessage, access, settings}: {restaurantId: string; userId: string; setMessage: (text: string) => void; access: ScheduleAccess; settings: ScheduleSettings}) {
+function TimeOffDecisions({restaurantId, userId, setMessage, access, settings, onAsk}: {restaurantId: string; userId: string; setMessage: (text: string) => void; access: ScheduleAccess; settings: ScheduleSettings; onAsk: () => void}) {
   const [requests, setRequests] = useState<TimeOff[] | null>(null);
   const [stale, setStale] = useState<TimeOff[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
@@ -1740,37 +1763,39 @@ function TimeOffDecisions({restaurantId, userId, setMessage, access, settings}: 
   const mine = decidable(requests, who);
   const waiting = splitPending(mine, today).waiting, approved = mine.filter(r => r.status === "approved");
   const unanswered = decidable(stale, who);
-  const row = (r: TimeOff, actions: boolean) => <li key={r.id} className="panel sched-mine">
-    <span className="min-w-0 flex-1">
-      <b className="block">{names.get(r.user_id) ?? "Team member"}</b>
-      <small className="muted">{r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`}{r.note ? ` · ${r.note}` : ""}</small>
+  const days = (r: TimeOff) => daysBetween(r.starts_on, r.ends_on) === 1 ? "1 day" : `${daysBetween(r.starts_on, r.ends_on)} days`;
+  const row = (r: TimeOff, actions: "decide" | "past" | null) => <li key={r.id} className={`panel sched-change-card${actions === "past" ? " sched-past" : ""}`}>
+    <DateTile iso={`${r.starts_on}T12:00:00`} month />
+    <span className="sched-change-body">
+      <b className="sched-change-title">{names.get(r.user_id) ?? "Team member"}</b>
+      <span className="sched-change-when">{`${r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`} · ${days(r)}`}</span>
+      {r.note && <span className="sched-change-note">{`“${r.note}”`}</span>}
+      {!actions && <span className="sched-change-tags"><span className="sched-status ok"><Check size={12} aria-hidden="true" />Approved</span></span>}
+      {actions === "decide" && <span className="sched-change-acts">
+        <button type="button" className="btn" onClick={() => void decide(r.id, true)}>Approve</button>
+        <button type="button" className="btn secondary" onClick={() => void decide(r.id, false)}>Deny</button>
+      </span>}
+      {actions === "past" && <span className="sched-change-acts">
+        <button type="button" className="btn secondary" onClick={() => void decide(r.id, true, true)}>Mark as taken</button>
+        <button type="button" className="btn secondary" onClick={() => void decide(r.id, false, true)}>Dismiss</button>
+      </span>}
     </span>
-    {actions && <span className="flex gap-2">
-      <button type="button" className="btn" onClick={() => void decide(r.id, true)}>Approve</button>
-      <button type="button" className="btn secondary" onClick={() => void decide(r.id, false)}>Deny</button>
-    </span>}
   </li>;
-  return <div className="max-w-3xl">
-    {error && <p role="alert" className="notice bad mb-4">{error}</p>}
-    <p className="eyebrow muted mb-2">Waiting for you</p>
-    {waiting.length ? <ul className="mb-6 space-y-2">{waiting.map(r => row(r, true))}</ul> : <p className="panel mb-6 p-5 muted">No requests waiting.</p>}
-    <p className="eyebrow muted mb-2">Coming up</p>
-    {approved.length ? <ul className="space-y-2">{approved.map(r => row(r, false))}</ul> : <p className="panel p-5 muted">No approved time off coming up.</p>}
+  return <>
+    {error && <p role="alert" className="notice bad">{error}</p>}
+    <div className="sched-reqhead">
+      <span className="section-chip">{waiting.length ? `Waiting for you · ${waiting.length}` : "Waiting for you"}</span>
+      <button type="button" className="btn secondary" onClick={onAsk}><Plus size={14} aria-hidden="true" />Ask for days</button>
+    </div>
+    {waiting.length ? <ul className="sched-change-list">{waiting.map(r => row(r, "decide"))}</ul> : <p className="panel sched-empty muted">No requests waiting.</p>}
+    <span className="section-chip">Coming up</span>
+    {approved.length ? <ul className="sched-change-list">{approved.map(r => row(r, null))}</ul> : <p className="panel sched-empty muted">No approved time off coming up.</p>}
     {unanswered.length > 0 && <>
-      <p className="eyebrow muted mt-8 mb-2">Past, never answered</p>
-      <p className="muted mb-3 text-sm">These days have already gone. Mark each one as taken or dismiss it. The person isn't notified.</p>
-      <ul className="space-y-2">{unanswered.map(r => <li key={r.id} className="panel sched-mine sched-past">
-        <span className="min-w-0 flex-1">
-          <b className="block">{names.get(r.user_id) ?? "Team member"}</b>
-          <small className="muted">{r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`}{r.note ? ` · ${r.note}` : ""}</small>
-        </span>
-        <span className="flex gap-2">
-          <button type="button" className="btn secondary" onClick={() => void decide(r.id, true, true)}>Mark as taken</button>
-          <button type="button" className="btn secondary" onClick={() => void decide(r.id, false, true)}>Dismiss</button>
-        </span>
-      </li>)}</ul>
+      <span className="section-chip">Past, never answered</span>
+      <p className="muted text-sm sched-flat">These days have already gone. Mark each one as taken or dismiss it. The person isn't notified.</p>
+      <ul className="sched-change-list">{unanswered.map(r => row(r, "past"))}</ul>
     </>}
-  </div>;
+  </>;
 }
 
 // ── On Home ──────────────────────────────────────────────────────────────────────────────────────
