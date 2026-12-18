@@ -6346,3 +6346,10 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .assistant-action .assistant-proposal-actions > span { flex-basis:100%; }
 :root:root:root:root:root:root:root:root:root .assistant-action.replaced, :root:root:root:root:root:root:root:root:root .assistant-action.cancelled { opacity:.7; }
 :root:root:root:root:root:root:root:root:root .assistant-confirm-all { display:flex; justify-content:flex-start; }
+
+/* Swap: teammates free at that time, who can just work the shift (docs/mockups/swap-libres.html).
+   A green "Free" tag; the chosen row is marked like a selected option (cobalt edge and check).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .ms-free-tag { flex:none; font-size:12px; font-weight:600; color:var(--c-pass); white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root .ms-free-people button.on { background:color-mix(in srgb, var(--c-heat) 10%, var(--c-surface)); box-shadow:inset 3px 0 0 var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .ms-pick-check { flex:none; display:grid; place-items:center; color:var(--c-heat-text); }
