@@ -1,18 +1,22 @@
 "use client";
 // Assistant: a manager asks about the restaurant -- the schedule and hours, the team's study, the
 // shift reports -- and gets an answer from the app's own data, as it is written (app/api/assistant,
-// lib/assistant.ts). It can propose giving study to people; nothing changes until the manager
-// confirms the card, and then the app's own assign_menu_items does it with their access. The
-// conversation lives on this screen only.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+// lib/assistant.ts). It is the manager's right hand too (lib/assistant-actions.ts, mockup
+// docs/mockups/asistente-acciones.html): it proposes study, a team training, a notice, an answer to
+// a request or a private message as a card. Nothing changes until the manager confirms; then this
+// screen does it with the app's own calls and the manager's access, exactly as the buttons
+// elsewhere would. The conversation lives on this screen only.
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, ChevronRight, RotateCcw, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import type { Proposal } from "@/lib/assistant";
+import { cardSummary, type ActionCard, type ActionRun } from "@/lib/assistant-actions";
 import { MAX_CHARS, MAX_TURNS } from "@/lib/tutor";
 import { Notice, ScreenHeader } from "./ui";
 import { currentLang } from "./language";
+import { notify } from "./notifications";
 
-type Turn = {role: "user" | "assistant"; content: string; proposal?: Proposal; decided?: "done" | "cancelled"};
+type Action = {card: ActionCard; state?: "done" | "cancelled" | "replaced" | "failed"; result?: string};
+type Turn = {role: "user" | "assistant"; content: string; actions?: Action[]};
 const es = () => currentLang() === "es";
 const FAILED = "Couldn't reach the assistant. Check your connection and try again.";
 
@@ -32,8 +36,18 @@ const GROUPS: {title: string; questions: {en: string; es: string}[]}[] = [
     {en: "Sum up this week's shift reports", es: "Resume los reportes de turno de esta semana"},
     {en: "What problems keep coming up?", es: "¿Qué problemas se repiten?"},
   ]},
+  {title: "Get it done", questions: [
+    {en: "Answer the requests that are waiting", es: "Responde las solicitudes pendientes"},
+    {en: "Post a notice for the whole team", es: "Publica un aviso para todo el equipo"},
+    {en: "Set up a training for the front of house", es: "Arma un entrenamiento para el FOH"},
+  ]},
 ];
-const WORKING: Record<string, string> = {schedule: "Looking at the schedule…", team: "Looking at the team's study…", reports: "Reading the shift reports…", menu: "Looking at the menu…", proposal: "Preparing a proposal…", other: "Working on it…"};
+const WORKING: Record<string, string> = {schedule: "Looking at the schedule…", team: "Looking at the team…", reports: "Reading the shift reports…", menu: "Looking at the menu…", proposal: "Preparing a card…", other: "Working on it…"};
+const dm = (a: string, b: string) => { const [x, y] = [a, b].sort(); return `dm:${x}:${y}`; };
+// What the conversation sends back: each turn's words, plus one line per card and what happened to it.
+const forAssistant = (t: Turn) => ({role: t.role, content: [t.content, ...(t.actions ?? []).map(a => cardSummary(a.card, a.state ?? "waiting"))].filter(Boolean).join("\n\n")});
+// A newer card of the same kind (the same request, for answers) replaces one still waiting.
+const sameThing = (a: ActionRun, b: ActionRun) => a.kind === b.kind && (!("id" in a) || !("id" in b) || a.id === b.id);
 
 export function Assistant({restaurantId, restaurantName}: {restaurantId: string; restaurantName: string}) {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -43,8 +57,10 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [off, setOff] = useState(false);
-  const [confirming, setConfirming] = useState(-1);
+  const [confirming, setConfirming] = useState("");
+  const [changing, setChanging] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { end.current?.scrollIntoView({block: "end", behavior: "smooth"}); }, [turns, busy, working]);
 
   async function ask(text: string) {
@@ -52,13 +68,13 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
     if (!content || busy || !supabase) return;
     const next: Turn[] = [...turns, {role: "user", content}];
     const undo = (why: string) => { setTurns(turns); setDraft(content); setError(why); };
-    setTurns(next); setDraft(""); setBusy(true); setError(""); setMessage(""); setWorking("");
+    setTurns(next); setDraft(""); setBusy(true); setError(""); setMessage(""); setWorking(""); setChanging(false);
     try {
       const {data: session} = await supabase.auth.getSession();
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: {"Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}`},
-        body: JSON.stringify({restaurantId, messages: next.slice(-MAX_TURNS).map(t => ({role: t.role, content: t.content})), lang: currentLang()}),
+        body: JSON.stringify({restaurantId, messages: next.slice(-MAX_TURNS).map(forAssistant), lang: currentLang()}),
       }).catch(() => null);
       if (!response) return undo(FAILED);
       // Plain JSON means the assistant never started: not switched on, or the request was refused.
@@ -67,63 +83,119 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
         if (result?.configured === false) { setOff(true); setTurns(turns); return; }
         return undo(result?.error ?? FAILED);
       }
-      // One JSON object per line: pieces of the answer, what it is looking at, a proposal, or why it stopped.
+      // One JSON object per line: pieces of the answer, what it is looking at, a card, or why it stopped.
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "", reply = "", stopped = "";
-      let proposal: Proposal | undefined;
-      const show = () => setTurns([...next, {role: "assistant", content: reply, proposal}]);
+      let base = next;
+      const actions: Action[] = [];
+      const show = () => setTurns([...base, {role: "assistant", content: reply, actions: actions.length ? [...actions] : undefined}]);
       for (;;) {
         const {value, done} = await reader.read().catch(() => ({value: undefined, done: true}));
         buffer += decoder.decode(value, {stream: !done});
         const lines = buffer.split("\n");
         buffer = done ? "" : lines.pop() ?? "";
         for (const line of lines) {
-          const piece = (() => { try { return JSON.parse(line) as {text?: string; working?: string; proposal?: Proposal; error?: string}; } catch { return null; } })();
+          const piece = (() => { try { return JSON.parse(line) as {text?: string; working?: string; action?: ActionCard; error?: string}; } catch { return null; } })();
           if (piece?.working) setWorking(WORKING[piece.working] ?? WORKING.other);
           if (piece?.text) { reply += piece.text; setWorking(""); show(); }
-          if (piece?.proposal) { proposal = piece.proposal; show(); }
+          if (piece?.action) {
+            const card = piece.action;
+            base = base.map(t => t.actions ? {...t, actions: t.actions.map(a => !a.state && sameThing(a.card.run, card.run) ? {...a, state: "replaced" as const} : a)} : t);
+            actions.push({card}); show();
+          }
           if (piece?.error) stopped = piece.error;
         }
         if (done) break;
       }
-      if (!reply.trim() && !proposal) return undo(stopped || FAILED);
+      if (!reply.trim() && !actions.length) return undo(stopped || FAILED);
       if (stopped) setError(stopped);
     } finally { setBusy(false); setWorking(""); }
   }
   const send = (event: FormEvent) => { event.preventDefault(); void ask(draft); };
 
-  // Confirming does the assigning, as this manager, through the app's own function.
-  async function confirm(index: number) {
-    const turn = turns[index];
-    if (!turn?.proposal || !supabase || confirming >= 0) return;
-    setConfirming(index); setError(""); setMessage("");
-    try {
-      for (const learner of turn.proposal.learners) {
-        const result = await supabase.rpc("assign_menu_items", {rid: restaurantId, learner_id: learner.id, mids: turn.proposal.items.map(i => i.id), note: turn.proposal.note});
-        if (result.error) throw result.error;
+  // Confirming does it, as this manager, through the same calls the app's own buttons make.
+  async function perform(run: ActionRun): Promise<string> {
+    const db = supabase!;
+    const fail = (e: {message: string} | null) => { if (e) throw new Error(e.message); };
+    switch (run.kind) {
+      case "study": {
+        for (const learner of run.learners) fail((await db.rpc("assign_menu_items", {rid: restaurantId, learner_id: learner, mids: run.items, note: run.note})).error);
+        return "Assigned. It's on their Home to study.";
       }
-      const count = turn.proposal.learners.length;
-      const names = turn.proposal.learners.map(l => l.name).join(", ");
-      const done = es() ? `Listo: asigné ${turn.proposal.items.length === 1 ? "la ficha" : `${turn.proposal.items.length} fichas`} a ${names}. Les aparece en su inicio.`
-        : `Done: I assigned ${turn.proposal.items.length === 1 ? "the card" : `${turn.proposal.items.length} cards`} to ${names}. They'll see it on their Home.`;
-      setTurns(current => [...current.map((t, i) => i === index ? {...t, decided: "done" as const} : t), {role: "assistant", content: done}]);
-      setMessage(`Assigned to ${count} ${count === 1 ? "person" : "people"}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e));
-    } finally { setConfirming(-1); }
+      case "training": {
+        const saved = await db.from("schedule_trainings").insert({restaurant_id: restaurantId, ...run.row}).select("id").single();
+        if (saved.error) throw new Error(/schedule_training/.test(saved.error.message) ? "Team trainings need database update 090." : saved.error.message);
+        const id = (saved.data as {id: string}).id;
+        const who = await db.from("schedule_training_people").insert(run.people.map(user_id => ({training_id: id, user_id})));
+        if (who.error) { await db.from("schedule_trainings").delete().eq("id", id); throw new Error(who.error.message); }
+        // Before update 095 a training can only go out with the whole schedule: it stays a draft.
+        const published = await db.rpc("publish_training", {tid: id});
+        if (published.error) return "Added to the schedule as a draft. Publish it from Schedule to tell the team.";
+        notify("schedule_published", (published.data as {id: string}).id);
+        return "Created and published. The team got a notification.";
+      }
+      case "notice": {
+        const posted = await db.from("team_notices").insert({restaurant_id: restaurantId, ...run.row}).select("id").single();
+        if (posted.error) throw new Error(posted.error.message.includes("3 notices") ? "There are already 3 notices up. Remove one first." : posted.error.message);
+        if (run.phones) notify("team_notice", (posted.data as {id: string}).id);
+        return "Posted. It's on everyone's dashboard.";
+      }
+      case "time_off":
+        fail((await db.rpc("decide_time_off", {request_id: run.id, approve: run.approve})).error);
+        notify("time_off_decided", run.id);
+        return run.approve ? "Time off approved. They're told." : "Time off not approved. They're told.";
+      case "shift_change":
+        fail((await db.rpc("decide_shift_change", {change: run.id, approve: run.approve})).error);
+        notify("shift_change_decided", run.id);
+        return run.approve ? "Approved. The schedule is updated and they're told." : "Not approved. The shift stays as it was.";
+      case "availability":
+        fail((await db.rpc("decide_availability", {row_id: run.id, approve: run.approve})).error);
+        return run.approve ? "Accepted. The schedule now counts it." : "Not accepted. They show as available again.";
+      case "message": {
+        const me = (await db.auth.getUser()).data.user?.id;
+        if (!me) throw new Error("Please sign in again.");
+        const sent = await db.from("chat_messages").insert({restaurant_id: restaurantId, channel: dm(me, run.to), user_id: me, body: run.body}).select("id").single();
+        fail(sent.error);
+        notify("chat_message", (sent.data as {id: string}).id);
+        return "Sent.";
+      }
+    }
   }
-  const cancel = (index: number) => setTurns(current => current.map((t, i) => i === index ? {...t, decided: "cancelled" as const} : t));
+  const setAction = (ti: number, ai: number, change: Partial<Action>) =>
+    setTurns(current => current.map((t, i) => i === ti && t.actions ? {...t, actions: t.actions.map((a, j) => j === ai ? {...a, ...change} : a)} : t));
+  async function confirm(list: [number, number][]) {
+    if (!supabase || confirming) return;
+    setError(""); setMessage("");
+    let done = 0;
+    for (const [ti, ai] of list) {
+      const action = turns[ti]?.actions?.[ai];
+      if (!action || action.state) continue;
+      setConfirming(`${ti}:${ai}`);
+      try {
+        setAction(ti, ai, {state: "done", result: await perform(action.card.run)});
+        done += 1;
+      } catch (e) {
+        setAction(ti, ai, {state: "failed"});
+        setError(e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e));
+        break;
+      }
+    }
+    setConfirming("");
+    if (done) setMessage(done === 1 ? "Done" : `Done: ${done} things`);
+  }
+  const change = () => { setChanging(true); box.current?.focus(); };
+  const waitingCards = turns.flatMap((t, ti) => (t.actions ?? []).flatMap((a, ai) => a.state ? [] : [[ti, ai] as [number, number]]));
   const waiting = busy && (turns.at(-1)?.role === "user" || !!working);
-  // One lime button on screen: while a proposal waits, Confirm is it and Send steps back.
-  const pending = turns.some(t => t.proposal && !t.decided);
+  // One cobalt button on screen: one card waiting, its Confirm; several, Confirm all; none, Send.
+  const pending = waitingCards.length > 0;
 
   return <section className="assistant mx-auto max-w-2xl">
     <ScreenHeader
       eyebrow={restaurantName}
       title="Assistant"
-      info="Ask about the schedule, hours, the team's study and the shift reports. It only sees what your access lets you see, and it changes nothing until you confirm."
-      action={turns.length > 0 && <button type="button" className="btn secondary shrink-0" disabled={busy} onClick={() => {setTurns([]); setError(""); setMessage("");}}><RotateCcw size={15} />New conversation</button>}
+      info="Ask about the schedule, hours, the team's study and the shift reports, or ask it to set up a training, post a notice, answer requests or message someone. It only sees what your access lets you see, and it changes nothing until you confirm."
+      action={turns.length > 0 && <button type="button" className="btn secondary shrink-0" disabled={busy || !!confirming} onClick={() => {setTurns([]); setError(""); setMessage(""); setChanging(false);}}><RotateCcw size={15} />New conversation</button>}
     />
     {off && <p className="panel mt-4 p-4 text-sm">The assistant isn’t switched on yet. The app’s owner needs to add the key (ANTHROPIC_API_KEY) in Vercel.</p>}
     <Notice text={error} error /><Notice text={message} />
@@ -141,28 +213,37 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
     {turns.length > 0 && <div className="tutor-chat mt-5" aria-live="polite">
       {turns.map((t, i) => <div key={i} className={`assistant-turn ${t.role}`}>
         {t.content && <p className={`tutor-bubble ${t.role}`} data-no-translate>{t.content}</p>}
-        {t.proposal && <section className="assistant-proposal" aria-label="Proposal">
-          <p className="tutor-lead-eyebrow">Proposal · Give study</p>
+        {t.actions?.map((a, ai) => <section key={ai} className={`assistant-proposal assistant-action${a.state ? ` ${a.state}` : ""}`} aria-label={a.card.heading}>
+          <p className="tutor-lead-eyebrow">{a.state === "done" ? a.card.heading : `Proposal · ${a.card.heading}`}</p>
+          <h3 className="assistant-action-title" data-no-translate>{a.card.title}</h3>
           <dl>
-            <dt>What</dt><dd data-no-translate>{t.proposal.items.map(item => item.name).join(", ")}</dd>
-            <dt>Who</dt><dd data-no-translate>{t.proposal.learners.map(l => l.name).join(", ")}</dd>
-            {t.proposal.note && <><dt>Note</dt><dd data-no-translate>{t.proposal.note}</dd></>}
-            <dt>They see</dt><dd>It appears on their Home to study.</dd>
+            {a.card.facts.map((f, k) => <Fragment key={k}><dt>{f.label}</dt><dd data-no-translate>{f.value}</dd></Fragment>)}
           </dl>
-          {!t.decided ? <div className="assistant-proposal-actions">
-            <button type="button" className="btn" disabled={confirming >= 0 || busy} onClick={() => void confirm(i)}>{confirming === i ? "Assigning…" : "Confirm"}</button>
-            <button type="button" className="btn secondary" disabled={confirming >= 0} onClick={() => cancel(i)}>Cancel</button>
+          {!a.state && a.card.people && a.card.people.length > 1 && <p className="assistant-action-people" data-no-translate>
+            {a.card.people.slice(0, 10).map((p, k) => <span key={k} className={p.out ? "out" : undefined}>{p.name}</span>)}
+            {a.card.people.length > 10 && <span>+{a.card.people.length - 10}</span>}
+          </p>}
+          {!a.state && a.card.warnings.length > 0 && <ul className="assistant-action-checks">
+            {a.card.warnings.map((w, k) => <li key={k} className={w.tone}><span className="assistant-action-mark" aria-hidden="true">{w.tone === "ok" ? <Check size={12} /> : "!"}</span><span data-no-translate>{w.text}</span></li>)}
+          </ul>}
+          {!a.state ? <div className="assistant-proposal-actions">
+            <button type="button" className={waitingCards.length === 1 ? "btn" : "btn secondary"} disabled={!!confirming || busy} onClick={() => void confirm([[i, ai]])}>{confirming === `${i}:${ai}` ? "Working…" : "Confirm"}</button>
+            <button type="button" className="btn secondary" disabled={!!confirming || busy} onClick={change}>Change something</button>
+            <button type="button" className="btn secondary" disabled={!!confirming} onClick={() => setAction(i, ai, {state: "cancelled"})}>Cancel</button>
             <span className="muted text-xs">Nothing changes until you confirm.</span>
-          </div> : t.decided === "done"
-            ? <p className="assistant-proposal-done"><Check size={15} aria-hidden="true" />Assigned</p>
-            : <p className="muted text-sm">Cancelled. Nothing was changed.</p>}
-        </section>}
+          </div> : a.state === "done"
+            ? <p className="assistant-proposal-done"><Check size={15} aria-hidden="true" />{a.result}</p>
+            : <p className="muted text-sm">{a.state === "replaced" ? "Replaced by the card below. Nothing was changed." : a.state === "failed" ? "It didn't go through. Nothing was changed." : "Cancelled. Nothing was changed."}</p>}
+        </section>)}
       </div>)}
+      {waitingCards.length > 1 && !busy && <div className="assistant-confirm-all">
+        <button type="button" className="btn" disabled={!!confirming} onClick={() => void confirm(waitingCards)}>{`Confirm all (${waitingCards.length})`}</button>
+      </div>}
       {waiting && <p className="tutor-bubble assistant muted" role="status">{working || "…"}</p>}
       <div ref={end} />
     </div>}
     {!off && <form className="tutor-input mt-4" onSubmit={send}>
-      <textarea aria-label="Your question" rows={2} maxLength={MAX_CHARS} value={draft} placeholder="Ask anything about your restaurant" onChange={e => setDraft(e.target.value)}
+      <textarea ref={box} aria-label="Your question" rows={2} maxLength={MAX_CHARS} value={draft} placeholder={changing ? "Tell me what to change" : "Ask anything about your restaurant, or ask me to do something"} onChange={e => setDraft(e.target.value)}
         onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(draft); } }} />
       <button type="submit" className={pending ? "btn secondary" : "btn"} disabled={busy || !draft.trim()} aria-label="Send"><Send size={16} /></button>
     </form>}
