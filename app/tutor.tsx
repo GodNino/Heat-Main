@@ -1,28 +1,25 @@
 "use client";
-// Tutor: study by talking. Pick a topic (or type anything) and the tutor asks, corrects and explains
-// from the restaurant's own cards, story, standards and words (app/api/tutor, lib/tutor.ts). Its
-// answer appears as it is written. The conversation lives on this screen only, but the tutor
-// remembers how each card went (tutor_practice, migration 057): it starts with what the person
-// missed, and TutorProgress shows it on My progress. None of it is a quiz score.
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ChevronRight, GraduationCap, RotateCcw, Send } from "lucide-react";
+// Tutor: the team's coach (Gaby, Dec 2026). A 2-minute round of one-tap cards the coach writes from
+// the restaurant's own cards (app/api/tutor/round, lib/tutor-round.ts), and the coach to talk to
+// about the menu, the story, the standards and the words (app/api/tutor, lib/tutor.ts). How each card
+// went is remembered (tutor_practice, migration 057): rounds start with what the person missed, and
+// TutorProgress shows it on My progress. None of it is a quiz score: the quiz is what counts.
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, Check, ChevronRight, Flame, GraduationCap, MessageCircle, Pin, Play, RotateCcw, Send, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { MenuItem } from "@/lib/menu";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, type ContentType } from "@/lib/categories";
 import { MAX_CHARS, MAX_TURNS, toReview, type PracticeRow, type TutorTurn } from "@/lib/tutor";
+import { pickRound, streakDays, type RoundCard, type RoundQuestion } from "@/lib/tutor-round";
+import type { ProgressRow } from "./quiz";
+import { studyState, type MyAssignment } from "./my-progress";
 import { Notice, ScreenHeader } from "./ui";
 import { currentLang } from "./language";
 import { useTaxonomy } from "./taxonomy";
 
 // Every starter is sent as the person's first message, in the language they use the app in (the
-// conversation itself isn't run through the translator). The home screen reads top to bottom: what
-// to review (or where to start), then how to practise, then what to study.
+// conversation itself isn't run through the translator).
 type Mode = "ask" | "teach" | "guest";
-const MODES: {id: Mode; label: string; hint: string}[] = [
-  {id: "ask", label: "Quiz me", hint: "I ask you questions, one card at a time, and correct you."},
-  {id: "teach", label: "Explain it", hint: "I explain each card first, then ask you about it so it sticks."},
-  {id: "guest", label: "Practise selling", hint: "I'm the guest at your table: you describe, recommend and sell, then I tell you what would make it even better."},
-];
 const es = () => currentLang() === "es";
 const topicPrompt = (mode: Mode, name: string) => mode === "teach"
   ? (es() ? `Explícame ${name}: cuéntame cada ficha y luego pregúntame.` : `Teach me the ${name}: explain each card, then ask me about it.`)
@@ -38,34 +35,59 @@ const restaurantPrompt = (mode: Mode, what: "story" | "standards") => what === "
   ? (mode === "ask" ? (es() ? "Pregúntame sobre la historia del restaurante." : "Ask me about the story of the restaurant.") : (es() ? "Enséñame la historia del restaurante." : "Teach me the story of the restaurant."))
   : (mode === "ask" ? (es() ? "Pregúntame sobre nuestros estándares, uno a la vez." : "Quiz me on our standards, one at a time.") : (es() ? "Ayúdame a aprender nuestros estándares, uno a la vez." : "Help me learn our standards, one at a time."));
 const practiceCard = (name: string) => es() ? `Quiero practicar la ficha "${name}". Hazme preguntas sobre ella.` : `I want to practice the card "${name}". Ask me about it.`;
-const reviewMissed = () => es() ? "Repasemos las fichas que fallé antes." : "Let's review the cards I missed before.";
 const FAILED = "Couldn't reach the tutor. Check your connection and try again.";
 
 // This person's practice in this restaurant, newest first. Null until loaded, or when migration 057
 // hasn't run (then there is nothing to show).
 function usePractice(restaurantId: string, userId: string) {
   const [rows, setRows] = useState<PracticeRow[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    void supabase?.from("tutor_practice").select("menu_item_id, result, missed, created_at").eq("restaurant_id", restaurantId).eq("user_id", userId)
-      .order("created_at", {ascending: false}).limit(500)
-      .then(({data, error}) => { if (live) setRows(error ? null : (data ?? []) as PracticeRow[]); });
-    return () => { live = false; };
+  const load = useCallback(async () => {
+    const result = await supabase?.from("tutor_practice").select("menu_item_id, result, missed, created_at").eq("restaurant_id", restaurantId).eq("user_id", userId)
+      .order("created_at", {ascending: false}).limit(500);
+    if (result) setRows(result.error ? null : (result.data ?? []) as PracticeRow[]);
   }, [restaurantId, userId]);
-  return rows;
+  useEffect(() => { void load(); }, [load]);
+  return [rows, load] as const;
 }
 
-// Opened from a card, it starts on that card straight away and offers a way back to it.
-export function Tutor({restaurantId, restaurantName, userId, items, card}: {restaurantId: string; restaurantName: string; userId: string; items: MenuItem[]; card?: {name: string; onBack: () => void}}) {
+// The coach's line in a chat bubble: **bold** shows as bold (the tutor writes it, and the stars used to
+// show as they are). Nothing else is read as formatting.
+function Rich({text}: {text: string}) {
+  const parts = text.split(/\*\*([^*\n]+)\*\*/g);
+  return <>{parts.map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>;
+}
+
+type Step = {kind: "card"; q: RoundQuestion; again?: boolean};
+type Round = {
+  status: "loading" | "ready" | "done";
+  steps: Step[];
+  at: number;
+  picked: (number | null)[];
+  inRow: number;
+  best: number;
+  started: number;
+  ended?: number;
+  firstTry: Map<string, boolean>;
+};
+
+// The Tutor (Gaby, Dec 2026): home with one Continue button, a 2-minute round of one-tap cards the
+// coach writes (app/api/tutor/round), and the coach to talk to at any time. Practice never counts as
+// passing; the end of a round sends the person to the real quiz when a dish is ready.
+// Opened from a card ("Practice with the tutor"), it talks about that card straight away.
+export function Tutor({restaurantId, restaurantName, userId, items, card, progress, onQuiz}: {restaurantId: string; restaurantName: string; userId: string; items: MenuItem[]; card?: {name: string; onBack: () => void}; progress: ProgressRow[]; onQuiz: (item: MenuItem) => void}) {
   const [turns, setTurns] = useState<TutorTurn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [off, setOff] = useState(false);
-  const practice = usePractice(restaurantId, userId);
+  const [practice, reloadPractice] = usePractice(restaurantId, userId);
+  const [round, setRound] = useState<Round | null>(null);
+  const [sheet, setSheet] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({block: "end", behavior: "smooth"}); }, [turns, busy]);
   const started = useRef(false);
+  const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
+  const tutorPlan = useTutorPlan(restaurantId, items, practice ?? [], progress);
 
   async function ask(text: string) {
     const content = text.trim().slice(0, MAX_CHARS);
@@ -106,7 +128,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card}: {rest
       if (!reply.trim()) return undo(stopped || FAILED);
       // Part of an answer is still worth reading; say it was cut short.
       if (stopped) setError(stopped);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); void reloadPractice(); }
   }
   const send = (event: FormEvent) => { event.preventDefault(); void ask(draft); };
   // Once per card: the screen is remounted for each card, and the ref keeps a second effect run
@@ -119,42 +141,192 @@ export function Tutor({restaurantId, restaurantName, userId, items, card}: {rest
   }, []);
   const waiting = busy && turns.at(-1)?.role === "user";
 
+  // A new round: the screen picks the cards, the coach writes the questions.
+  async function startRound(cardIds: string[]) {
+    if (!cardIds.length || !supabase) return;
+    setError(""); setSheet(false);
+    setRound({status: "loading", steps: [], at: 0, picked: [], inRow: 0, best: 0, started: Date.now(), firstTry: new Map()});
+    window.scrollTo(0, 0);
+    const {data: session} = await supabase.auth.getSession();
+    const response = await fetch("/api/tutor/round", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}`},
+      body: JSON.stringify({restaurantId, cardIds, lang: currentLang()}),
+    }).catch(() => null);
+    const result = response ? await response.json().catch(() => null) as {configured?: boolean; error?: string; questions?: RoundQuestion[]} | null : null;
+    if (result?.configured === false) { setOff(true); setRound(null); return; }
+    const questions = (result?.questions ?? []).filter(q => byId.has(q.menu_item_id));
+    if (!questions.length) { setRound(null); setError(result?.error ?? "The coach couldn't get your round ready. Check your connection and try again."); return; }
+    const steps: Step[] = questions.map(q => ({kind: "card", q}));
+    setRound({status: "ready", steps, at: 0, picked: steps.map(() => null), inRow: 0, best: 0, started: Date.now(), firstTry: new Map()});
+  }
+
+  function answer(choice: number) {
+    if (!round || round.status !== "ready" || round.picked[round.at] !== null) return;
+    const step = round.steps[round.at];
+    const right = choice === step.q.correct;
+    const picked = [...round.picked]; picked[round.at] = choice;
+    const steps = [...round.steps];
+    const firstTry = new Map(round.firstTry);
+    if (!step.again) {
+      firstTry.set(step.q.menu_item_id, right);
+      // How it went is saved for the person, as the chat does (tutor_practice, migration 057).
+      void supabase?.from("tutor_practice").insert({restaurant_id: restaurantId, menu_item_id: step.q.menu_item_id, result: right ? "correct" : "wrong", missed: right ? "" : step.q.topic.slice(0, 200)})
+        .then(() => reloadPractice());
+      // Missed: the same card comes back once, at the end of the round.
+      if (!right) { steps.push({...step, again: true}); picked.push(null); }
+    }
+    const inRow = right ? round.inRow + 1 : 0;
+    setRound({...round, steps, picked, inRow, best: Math.max(round.best, inRow), firstTry});
+  }
+  function next() {
+    if (!round || round.picked[round.at] === null) return;
+    if (round.at + 1 >= round.steps.length) setRound({...round, status: "done", ended: Date.now()});
+    else setRound({...round, at: round.at + 1});
+    window.scrollTo(0, 0);
+  }
+  // A right answer moves on by itself after 2 seconds; a wrong one waits for Next.
+  const current = round?.status === "ready" ? round.steps[round.at] : null;
+  const chosen = round?.status === "ready" ? round.picked[round.at] : null;
+  const rightNow = current && chosen !== null && chosen !== undefined && chosen === current.q.correct;
+  useEffect(() => {
+    if (!rightNow || sheet) return;
+    const timer = window.setTimeout(next, 2000);
+    return () => window.clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rightNow, round?.at, sheet]);
+
+  const coach = <CoachChat turns={turns} waiting={waiting} busy={busy} draft={draft} setDraft={setDraft} send={send} off={off} endRef={end} />;
+
+  if (round) return <section className="tr-round mx-auto max-w-2xl">
+    <RoundView round={round} byId={byId} progress={progress} error={error}
+      onAnswer={answer} onNext={next} onClose={() => { setRound(null); setSheet(false); }}
+      onCoach={() => setSheet(true)} onQuiz={onQuiz}
+      onAgain={() => void startRound(round.steps.filter(s => !s.again).map(s => s.q.menu_item_id).filter(id => round.firstTry.get(id) === false))}
+      onNew={() => tutorPlan.plan.ids.length ? void startRound(tutorPlan.plan.ids) : setRound(null)} />
+    {sheet && <div className="tr-sheet-wrap" onClick={() => setSheet(false)}>
+      <div className="tr-sheet" role="dialog" aria-modal="true" aria-label="Ask the coach" onClick={e => e.stopPropagation()}>
+        <div className="tr-sheet-head"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><b>Coach</b><button type="button" className="tr-icon" aria-label="Close" onClick={() => setSheet(false)}><X size={16} /></button></div>
+        {coach}
+      </div>
+    </div>}
+  </section>;
+
   return <section className="tutor mx-auto max-w-2xl">
     {card && <button type="button" className="btn secondary mb-4" onClick={card.onBack}><ArrowLeft size={16} /><span data-no-translate>{card.name}</span></button>}
     <ScreenHeader
       eyebrow={restaurantName}
       title="Tutor"
-      info="Study by talking. The tutor asks you about the menu, the restaurant's story and its standards, and corrects you from the cards. It remembers which cards you practised and starts with what you missed; none of it is a quiz score. Allergens: it only repeats what the cards say; when in doubt, ask the chef or a manager."
-      action={turns.length > 0 && <button type="button" className="btn secondary shrink-0" disabled={busy} onClick={() => {setTurns([]); setError("");}}><RotateCcw size={15} />New conversation</button>}
+      info="Practise in 2 minutes: the coach asks, you tap, and it remembers what you missed. Practice never counts as passing: the quiz does. Allergens: it only repeats what the cards say; when in doubt, ask the chef or a manager."
+      action={turns.length > 0 ? <button type="button" className="btn secondary shrink-0" disabled={busy} onClick={() => {setTurns([]); setError("");}}><RotateCcw size={15} />New conversation</button>
+        : practice && streakDays(practice) > 0 ? <span className="tr-streak"><Flame size={14} aria-hidden="true" />{`${streakDays(practice)} ${streakDays(practice) === 1 ? "day" : "days"}`}</span> : null}
     />
     {off && <p className="panel mt-4 p-4 text-sm">The tutor isn’t switched on yet. The app’s owner needs to add the tutor’s key (ANTHROPIC_API_KEY) in Vercel.</p>}
     <Notice text={error} error />
-    {!turns.length && !off && <TutorHome items={items} practice={practice ?? []} busy={busy} onAsk={text => void ask(text)} />}
-    {turns.length > 0 && <div className="tutor-chat mt-5" aria-live="polite" data-no-translate>
-      {turns.map((t, i) => <p key={i} className={`tutor-bubble ${t.role}`}>{t.content}</p>)}
-      {waiting && <p className="tutor-bubble assistant muted" role="status">…</p>}
-      <div ref={end} />
-    </div>}
-    {!off && <form className="tutor-input mt-4" onSubmit={send}>
-      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder="Type your answer or question" onChange={e => setDraft(e.target.value)} />
+    {!turns.length && !off && <TutorHome tutorPlan={tutorPlan} busy={busy} onRound={ids => void startRound(ids)} onAsk={text => void ask(text)} />}
+    {turns.length > 0 && coach}
+    {!turns.length && !off && <form className="tutor-input mt-4" onSubmit={send}>
+      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder="Ask the coach anything" onChange={e => setDraft(e.target.value)} />
       <button type="submit" className="tutor-send" disabled={busy || !draft.trim()} aria-label="Send"><Send size={18} /></button>
     </form>}
-    {turns.length >= MAX_TURNS && <p className="muted mt-2 text-xs">Long conversation: the tutor now only remembers the most recent messages. Start a new one for a new topic.</p>}
   </section>;
 }
 
-// The home screen, top to bottom: the cards to review (or, with nothing to review, where to start)
-// with the screen's one primary button; how to practise; what to study, one library at a time, each
-// section in the restaurant's own order with how much of it was practised; the restaurant itself.
-function TutorHome({items, practice, busy, onAsk}: {items: MenuItem[]; practice: PracticeRow[]; busy: boolean; onAsk: (text: string) => void}) {
-  const {namesFor, labelFor} = useTaxonomy();
-  const [mode, setMode] = useState<Mode>("ask");
+// The conversation with the coach: on the Tutor screen, and over a round when 💬 is tapped.
+function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef}: {turns: TutorTurn[]; waiting: boolean; busy: boolean; draft: string; setDraft: (v: string) => void; send: (e: FormEvent) => void; off: boolean; endRef: React.RefObject<HTMLDivElement | null>}) {
+  return <div className="tr-chat">
+    {turns.length > 0 ? <div className="tutor-chat" aria-live="polite" data-no-translate>
+      {turns.map((t, i) => <p key={i} className={`tutor-bubble ${t.role}`}>{t.role === "assistant" ? <Rich text={t.content} /> : t.content}</p>)}
+      {waiting && <p className="tutor-bubble assistant tr-typing" role="status" aria-label="The coach is writing"><i /><i /><i /></p>}
+      <div ref={endRef} />
+    </div> : <p className="muted text-sm">Ask anything about the menu, the restaurant or how to say it to a guest.</p>}
+    {turns.length >= MAX_TURNS && <p className="muted text-xs">Long conversation: the tutor now only remembers the most recent messages. Start a new one for a new topic.</p>}
+    {!off && <form className="tutor-input" onSubmit={send}>
+      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder="Type your answer or question" onChange={e => setDraft(e.target.value)} />
+      <button type="submit" className="tutor-send" disabled={busy || !draft.trim()} aria-label="Send"><Send size={18} /></button>
+    </form>}
+  </div>;
+}
+
+function RoundView({round, byId, progress, error, onAnswer, onNext, onClose, onCoach, onQuiz, onAgain, onNew}: {round: Round; byId: Map<string, MenuItem>; progress: ProgressRow[]; error: string; onAnswer: (choice: number) => void; onNext: () => void; onClose: () => void; onCoach: () => void; onQuiz: (item: MenuItem) => void; onAgain: () => void; onNew: () => void}) {
+  const total = round.steps.length;
+  const segs = <span className="qz-segs" aria-hidden="true">{round.steps.map((step, i) => {
+    const pick = round.picked[i];
+    return <i key={i} className={pick !== null && pick !== undefined ? (pick === step.q.correct ? "ok" : "no") : round.status === "ready" && i === round.at ? "cur" : ""} />;
+  })}</span>;
+  const top = <div className="qz-top tr-top">
+    <button type="button" className="qz-close" onClick={onClose} aria-label="Leave the round"><X size={18} /></button>
+    {round.status !== "loading" && segs}
+    {round.inRow >= 2 && round.status === "ready" && <span className="tr-streak"><Flame size={14} aria-hidden="true" />{round.inRow}</span>}
+    {round.status === "ready" && <button type="button" className="tr-icon" onClick={onCoach} aria-label="Ask the coach"><MessageCircle size={16} /></button>}
+  </div>;
+
+  if (round.status === "loading") return <>{top}<div className="tr-wait" role="status"><span className="tr-coach-face big" aria-hidden="true"><GraduationCap size={22} /></span><p>Your coach is getting your round ready…</p><span className="tr-typing" aria-hidden="true"><i /><i /><i /></span></div></>;
+
+  if (round.status === "done") {
+    const firsts = round.steps.filter(s => !s.again);
+    const right = firsts.filter(s => round.firstTry.get(s.q.menu_item_id)).length;
+    const pct = firsts.length ? Math.round(right / firsts.length * 100) : 0;
+    const seconds = Math.max(1, Math.round(((round.ended ?? Date.now()) - round.started) / 1000));
+    const time = seconds >= 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${seconds} s`;
+    const missed = firsts.filter(s => round.firstTry.get(s.q.menu_item_id) === false);
+    // Ready for the real quiz: right first time here, and not passed yet.
+    const ready = firsts.map(s => byId.get(s.q.menu_item_id)).find(item => item && round.firstTry.get(item.id) && studyState(item, progress) !== "passed");
+    return <>{top}
+      <div className="qz-ring tr-ring" style={{"--p": `${pct}%`} as React.CSSProperties}><div><b>{`${right}/${firsts.length}`}</b><small>right</small></div></div>
+      <div className="qz-verdict"><h2>{pct >= 75 ? "Great round!" : pct >= 50 ? "Good practice!" : "Good start!"}</h2><p>{`${time} · best streak ${round.best}`}</p></div>
+      {ready && <div className="panel tr-ready"><span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span><div><b data-no-translate>{ready.name}</b><p className="muted text-sm">You got it right: you’re ready for its quiz. The quiz is what counts.</p></div></div>}
+      {missed.length > 0 && <div className="panel tr-missed">{missed.map(s => <div key={s.q.menu_item_id} className="tr-missed-row"><span className="font-semibold" data-no-translate>{byId.get(s.q.menu_item_id)?.name}</span><span className="tr-tag no">To review</span></div>)}</div>}
+      <div className="qz-stick qz-acts">
+        {ready ? <button type="button" className="btn qz-wide" onClick={() => onQuiz(ready)}>Take the quiz</button>
+          : missed.length ? <button type="button" className="btn qz-wide" onClick={onAgain}>Practise what I missed</button>
+          : <button type="button" className="btn qz-wide" onClick={onNew}>Another round</button>}
+        {(ready || missed.length > 0) && <button type="button" className="btn secondary qz-wide" onClick={missed.length && ready ? onAgain : onNew}>{missed.length && ready ? "Practise what I missed" : "Another round"}</button>}
+      </div>
+    </>;
+  }
+
+  const step = round.steps[round.at];
+  const item = byId.get(step.q.menu_item_id);
+  const pick = round.picked[round.at];
+  const answered = pick !== null && pick !== undefined;
+  const right = answered && pick === step.q.correct;
+  return <>{top}
+    <Notice text={error} error />
+    {item?.photo_url && <div className="qz-hero tr-hero"><img src={item.photo_url} alt="" /></div>}
+    <p className="tr-eyebrow"><span data-no-translate>{item?.name}</span>{` · ${round.at + 1} of ${total}`}</p>
+    <h1 className="qz-q" data-no-translate>{step.q.prompt}</h1>
+    <div className="qz-opts" role="group" aria-label="Answer choices">{step.q.options.map((option, i) => {
+      const state = answered ? (i === step.q.correct ? "ok" : i === pick ? "no" : "dim") : "";
+      return <button key={i} type="button" disabled={answered} className={`qz-opt ${state}`} onClick={() => onAnswer(i)}>
+        <span className="qz-l" aria-hidden="true">{state === "ok" ? <Check size={13} /> : state === "no" ? <X size={13} /> : String.fromCharCode(65 + i)}</span>
+        <span className="qz-grow" data-no-translate>{option}</span>
+      </button>;
+    })}</div>
+    {answered && <div role="status" className={`qz-card qz-fb tr-fb ${right ? "ok" : "no"}`} onClick={right ? onNext : undefined}>
+      <span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span>
+      <div>
+        <b>{right ? (round.inRow >= 2 ? `Right! ${round.inRow} in a row.` : "Right!") : "Not quite."}</b>
+        <p className="qz-text" data-no-translate><Rich text={step.q.explanation || step.q.options[step.q.correct]} /></p>
+        {right && step.q.tip && <p className="qz-text"><span>Tell guests:</span> <span data-no-translate>{step.q.tip}</span></p>}
+        {!right && !step.again && <p className="qz-text">It comes back at the end of the round.</p>}
+      </div>
+    </div>}
+    {answered && right && <><span className="tr-auto" aria-hidden="true"><i key={round.at} /></span><p className="qz-hint tr-faster" onClick={onNext}>Tap to go faster</p></>}
+    {answered && !right && <div className="qz-stick"><button type="button" className="btn qz-wide" onClick={onNext}>{round.at + 1 >= total ? "See my round" : "Next"}</button></div>}
+  </>;
+}
+
+// The home screen: the round's one button, then the sections to pick from, then other ways to
+// practise with the coach (selling, allergens, the restaurant).
+// What the Tutor offers: the menu in the person's order, its sections with how much was practised,
+// and the next round (lib/tutor-round.ts).
+function useTutorPlan(restaurantId: string, items: MenuItem[], practice: PracticeRow[], progress: ProgressRow[]) {
+  const {namesFor} = useTaxonomy();
+  const assigned = useAssigned(restaurantId);
   const libraries = CONTENT_TYPES.filter(type => items.some(item => contentTypeOf(item) === type));
-  const [picked, setPicked] = useState<ContentType | null>(null);
-  const library = picked && libraries.includes(picked) ? picked : libraries[0] ?? "food";
-  const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
-  const practised = useMemo(() => new Set(practice.map(row => row.menu_item_id)), [practice]);
-  const review = toReview(practice).filter(row => byId.has(row.menu_item_id));
+  const practised = new Set(practice.map(row => row.menu_item_id));
+  const passed = new Set(items.filter(item => studyState(item, progress) === "passed").map(item => item.id));
   // Sections that have cards, in the restaurant's order; any it hasn't placed come after, A to Z.
   const sectionsOf = (type: ContentType) => {
     const counts = new Map<string, {total: number; done: number}>();
@@ -166,47 +338,48 @@ function TutorHome({items, practice, busy, onAsk}: {items: MenuItem[]; practice:
     const rest = [...counts.keys()].filter(name => !order.includes(name)).sort((a, b) => a.localeCompare(b));
     return [...order, ...rest].map(name => ({name, ...counts.get(name)!}));
   };
+  // The menu as the person sees it: library by library, section by section.
+  const order: RoundCard[] = libraries.flatMap(type => sectionsOf(type).flatMap(section =>
+    items.filter(item => contentTypeOf(item) === type && categoryOf(item) === section.name).map(item => ({id: item.id, name: item.name, category: categoryOf(item)}))));
+  const plan = pickRound({order, practice, assigned, passed});
+  return {
+    libraries, sectionsOf, plan,
+    includesAssigned: plan.ids.some(id => assigned.includes(id) && !passed.has(id)),
+    sectionRound: (name: string) => pickRound({order, practice, section: name}).ids,
+    newIn: (section: string | null) => plan.ids.slice(plan.toFix).every(id => order.find(card => card.id === id)?.category === section),
+  };
+}
+type TutorPlan = ReturnType<typeof useTutorPlan>;
+
+function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; busy: boolean; onRound: (ids: string[]) => void; onAsk: (text: string) => void}) {
+  const {labelFor} = useTaxonomy();
+  const {libraries, sectionsOf, plan, includesAssigned} = tutorPlan;
+  const [picked, setPicked] = useState<ContentType | null>(null);
+  const library = picked && libraries.includes(picked) ? picked : libraries[0] ?? "food";
+  const fresh = plan.ids.length - plan.toFix;
+  // The section is named only when every new card comes from it.
+  const oneSection = tutorPlan.newIn(plan.theme);
+  const summary = plan.toFix && fresh ? `${plan.toFix} to fix · ${fresh} new` : plan.toFix ? `${plan.toFix} to fix` : `${plan.ids.length} ${plan.ids.length === 1 ? "card" : "cards"}`;
   const sections = sectionsOf(library);
-  const start = review.length ? null : libraries.flatMap(sectionsOf).find(section => section.done < section.total);
-  const minutes = (cards: number) => Math.max(5, Math.round(cards * 1.5));
+  const sectionRound = (name: string) => onRound(tutorPlan.sectionRound(name));
 
   return <div className="tutor-home mt-5">
-    {review.length > 0 && <section className="panel tutor-lead" aria-label="Pick up where you left off">
-      <p className="tutor-lead-eyebrow">Pick up where you left off</p>
-      <h2 className="tutor-lead-title">{`${review.length} ${review.length === 1 ? "card" : "cards"} to review`}</h2>
-      <ul className="tutor-lead-list">{review.slice(0, 3).map(row => <li key={row.menu_item_id}>
-        <span className="font-semibold" data-no-translate>{byId.get(row.menu_item_id)!.name}</span>
-        {row.missed ? <span className="muted text-xs" data-no-translate>{row.missed}</span> : <span className="muted text-xs">{row.result === "wrong" ? "Missed" : "Partly right"}</span>}
-      </li>)}</ul>
-      <button type="button" className="btn" disabled={busy} onClick={() => onAsk(reviewMissed())}>Review now</button>
-    </section>}
-    {start && <section className="panel tutor-lead" aria-label="Start here">
-      <p className="tutor-lead-eyebrow">For today</p>
-      <h2 className="tutor-lead-title" data-no-translate>{start.name}</h2>
-      <p className="muted text-sm">{`${start.total} ${start.total === 1 ? "card" : "cards"}, about ${minutes(start.total)} minutes. I ask, correct you and remember what you miss for next time.`}</p>
-      <button type="button" className="btn" disabled={busy} onClick={() => onAsk(topicPrompt(mode, start.name))}>Start</button>
+    {plan.ids.length > 0 && <section className="panel tr-lead" aria-label="Your round">
+      <div className="tr-lead-row"><span className="tr-coach-face on-main" aria-hidden="true"><GraduationCap size={20} /></span><div>
+        <h2 className="tr-lead-title">Your 2-minute round</h2>
+        <p className="tr-lead-sub">{summary}{plan.theme && fresh > 0 && oneSection ? <> · <span data-no-translate>{plan.theme}</span></> : null}</p>
+      </div></div>
+      {includesAssigned && <p className="tr-lead-sub"><Pin size={13} aria-hidden="true" /> Includes your assigned study</p>}
+      <button type="button" className="btn tr-go" disabled={busy} onClick={() => onRound(plan.ids)}>Continue<Play size={13} aria-hidden="true" /></button>
     </section>}
 
-    <section className="tutor-step" aria-label="How do you want to practise?">
-      <p className="section-chip">How to practise</p>
-      <div className="category-tabs" role="group" aria-label="Way to practise">
-        {MODES.map(m => <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}</button>)}
-      </div>
-      <p className="muted text-sm">{MODES.find(m => m.id === mode)!.hint}</p>
-    </section>
-
-    <section className="tutor-step" aria-label="What do you want to study?">
-      <p className="section-chip">What to study</p>
-      {libraries.length > 1 && <div className="category-tabs" role="group" aria-label="Menu section">
+    <section className="tutor-step" aria-label="Pick a section">
+      <p className="section-chip">Or pick a section</p>
+      {libraries.length > 1 && <div className="category-tabs" role="group" aria-label="Menu">
         {libraries.map(type => <button key={type} type="button" aria-pressed={library === type} onClick={() => setPicked(type)}><span data-no-translate>{labelFor(type).name}</span></button>)}
       </div>}
       {sections.length > 0 && <div className="panel tutor-topics">
-        <button type="button" className="tutor-topic" disabled={busy} onClick={() => onAsk(allergenPrompt(mode, labelFor(library).name))}>
-          <span className="tutor-allergen-tag">ALG</span>
-          <span className="flex-1 font-semibold">Allergens in this section</span>
-          <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
-        </button>
-        {sections.map(section => <button key={section.name} type="button" className="tutor-topic" disabled={busy} onClick={() => onAsk(topicPrompt(mode, section.name))}>
+        {sections.map(section => <button key={section.name} type="button" className="tutor-topic" disabled={busy} onClick={() => sectionRound(section.name)}>
           <span className="tutor-topic-body">
             <span className="tutor-topic-line"><span className="font-semibold" data-no-translate>{section.name}</span><span className="muted text-xs">{section.done === section.total ? "All practised" : `${section.done} of ${section.total} practised`}</span></span>
             <span className="tutor-bar" aria-hidden="true"><span className={section.done === section.total ? "full" : ""} style={{width: `${Math.round(100 * section.done / section.total)}%`}} /></span>
@@ -216,21 +389,35 @@ function TutorHome({items, practice, busy, onAsk}: {items: MenuItem[]; practice:
       </div>}
     </section>
 
-    <section className="tutor-step" aria-label="Ask me about the restaurant">
-      <p className="tutor-ask-label">Ask me about</p>
-      <div className="category-tabs" role="group" aria-label="Ask me about">
-        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt(mode, "story"))}>Our story</button>
-        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt(mode, "standards"))}>Standards</button>
+    <section className="tutor-step" aria-label="Talk with the coach">
+      <p className="tutor-ask-label">Talk with the coach</p>
+      <div className="category-tabs" role="group" aria-label="Talk with the coach">
+        <button type="button" disabled={busy || !sections.length} onClick={() => onAsk(topicPrompt("guest", plan.theme ?? sections[0]?.name ?? ""))}>Practise selling</button>
+        <button type="button" disabled={busy} onClick={() => onAsk(allergenPrompt("ask", labelFor(library).name))}>Allergens</button>
+        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "story"))}>Our story</button>
+        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "standards"))}>Standards</button>
       </div>
-      <p className="muted text-xs">Or ask anything below.</p>
     </section>
   </div>;
+}
+
+// The dishes a manager asked this person to study (my_assignments, as on Home). Empty until loaded.
+function useAssigned(restaurantId: string) {
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    void supabase?.rpc("my_assignments", {rid: restaurantId}).then(({data, error}) => {
+      if (live && !error) setIds(((data ?? []) as MyAssignment[]).map(a => a.menu_item_id).filter(Boolean));
+    });
+    return () => { live = false; };
+  }, [restaurantId]);
+  return ids;
 }
 
 // On My progress: how many cards were practised with the tutor and which to review, each opening its
 // card. Shows nothing until the person has practised (or before migration 057).
 export function TutorProgress({restaurantId, userId, items, onOpen, onTutor}: {restaurantId: string; userId: string; items: MenuItem[]; onOpen: (item: MenuItem) => void; onTutor: () => void}) {
-  const practice = usePractice(restaurantId, userId);
+  const [practice] = usePractice(restaurantId, userId);
   if (!practice?.length) return null;
   const byId = new Map(items.map(item => [item.id, item]));
   const cards = new Set(practice.map(row => row.menu_item_id).filter(id => byId.has(id))).size;

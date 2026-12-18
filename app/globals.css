@@ -6353,3 +6353,57 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .ms-free-tag { flex:none; font-size:12px; font-weight:600; color:var(--c-pass); white-space:nowrap; }
 :root:root:root:root:root:root:root:root:root .ms-free-people button.on { background:color-mix(in srgb, var(--c-heat) 10%, var(--c-surface)); box-shadow:inset 3px 0 0 var(--c-heat); }
 :root:root:root:root:root:root:root:root:root .ms-pick-check { flex:none; display:grid; place-items:center; color:var(--c-heat-text); }
+
+/* Tutor as a coach (Gaby, Dec 2026): home with one round button, the one-tap round (it reuses the
+   quiz's answers, progress bar and result ring), the coach sheet over the round, and bold in the
+   coach's chat. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .tr-round { display:flex; flex-direction:column; gap:14px; min-height:calc(100dvh - 140px); }
+:root:root:root:root:root:root:root:root:root:root .tr-top .qz-segs { min-width:0; }
+:root:root:root:root:root:root:root:root:root:root .tr-streak { display:inline-flex; align-items:center; gap:4px; flex:none; height:30px; padding:0 12px; border-radius:999px; background:var(--c-warning-bg); color:var(--c-warning); font-size:12px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root .tr-icon { position:relative; display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root .tr-icon::after { content:""; position:absolute; inset:-7px; }
+:root:root:root:root:root:root:root:root:root:root .tr-coach-face { display:grid; place-items:center; flex:none; width:30px; height:30px; border-radius:999px; background:var(--lime); color:var(--ink); }
+:root:root:root:root:root:root:root:root:root:root .tr-coach-face.big { width:56px; height:56px; }
+:root:root:root:root:root:root:root:root:root:root .tr-coach-face.on-main { width:44px; height:44px; background:color-mix(in srgb, var(--ink) 18%, transparent); }
+:root:root:root:root:root:root:root:root:root:root .tr-wait { display:flex; flex-direction:column; align-items:center; gap:14px; margin:auto 0; padding:20px 0; text-align:center; font-size:16px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root .tr-wait p { margin:0; }
+:root:root:root:root:root:root:root:root:root:root .tr-typing { display:inline-flex; align-items:center; gap:4px; }
+:root:root:root:root:root:root:root:root:root:root .tr-typing i { width:7px; height:7px; border-radius:999px; background:var(--c-muted); animation:tr-dot 1s infinite ease-in-out; }
+:root:root:root:root:root:root:root:root:root:root .tr-typing i:nth-child(2) { animation-delay:.15s; } :root:root:root:root:root:root:root:root:root:root .tr-typing i:nth-child(3) { animation-delay:.3s; }
+@keyframes tr-dot { 0%, 80%, 100% { opacity:.3; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
+:root:root:root:root:root:root:root:root:root:root .tr-hero { height:170px; }
+:root:root:root:root:root:root:root:root:root:root .tr-eyebrow { margin:0 0 -8px; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--c-muted); overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root .tr-fb { flex-direction:row; align-items:flex-start; gap:10px; }
+:root:root:root:root:root:root:root:root:root:root .tr-fb > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root .tr-fb.ok { background:var(--c-pass-bg); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root .tr-fb.no { background:var(--c-fail-bg); }
+:root:root:root:root:root:root:root:root:root:root .tr-fb .qz-text { color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root .tr-auto { display:block; height:4px; margin-top:-8px; border-radius:999px; background:var(--c-line-5); overflow:hidden; }
+:root:root:root:root:root:root:root:root:root:root .tr-auto i { display:block; height:100%; width:0; background:var(--c-pass); animation:tr-fill 2s linear forwards; }
+@keyframes tr-fill { to { width:100%; } }
+:root:root:root:root:root:root:root:root:root:root .tr-faster { text-align:center; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root .tr-ring { background:conic-gradient(var(--c-pass) 0 var(--p), var(--c-fail) var(--p) 100%); }
+:root:root:root:root:root:root:root:root:root:root .tr-ring b { font-size:26px; }
+:root:root:root:root:root:root:root:root:root:root .tr-ready { display:flex; align-items:center; gap:10px; padding:16px; border-color:var(--c-pass); background:var(--c-pass-bg); }
+:root:root:root:root:root:root:root:root:root:root .tr-ready b { color:var(--c-pass); font-size:15px; }
+:root:root:root:root:root:root:root:root:root:root .tr-ready p { margin:2px 0 0; }
+:root:root:root:root:root:root:root:root:root:root .tr-missed { padding:0 16px; }
+:root:root:root:root:root:root:root:root:root:root .tr-missed-row { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:36px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root .tr-missed-row + .tr-missed-row { border-top:1px solid var(--c-line); }
+:root:root:root:root:root:root:root:root:root:root .tr-tag { flex:none; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root .tr-tag.no { background:var(--c-fail-bg); color:var(--c-fail); }
+/* Home: the round card is the screen's one primary thing, in the main colour. */
+:root:root:root:root:root:root:root:root:root:root .tr-lead { display:flex; flex-direction:column; gap:14px; padding:16px; border:0; background:var(--lime); color:var(--ink); }
+:root:root:root:root:root:root:root:root:root:root .tr-lead-row { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root .tr-lead-title { margin:0; font-size:20px; font-weight:700; line-height:1.25; color:var(--ink); }
+:root:root:root:root:root:root:root:root:root:root .tr-lead-sub { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:2px 0 0; font-size:13px; color:var(--ink); opacity:.9; }
+:root:root:root:root:root:root:root:root:root:root:root .tr-lead .btn.tr-go { --ink:var(--lime); width:100%; justify-content:center; gap:6px; background:var(--c-surface); border:0; }
+/* The coach over the round: a sheet from the bottom. */
+:root:root:root:root:root:root:root:root:root:root .tr-sheet-wrap { position:fixed; inset:0; z-index:80; display:flex; align-items:flex-end; justify-content:center; background:color-mix(in srgb, var(--c-text) 35%, transparent); }
+:root:root:root:root:root:root:root:root:root:root .tr-sheet { display:flex; flex-direction:column; gap:14px; width:100%; max-width:560px; max-height:80dvh; padding:16px 16px max(16px, env(safe-area-inset-bottom)); border-radius:20px 20px 0 0; background:var(--c-bg); overflow-y:auto; }
+:root:root:root:root:root:root:root:root:root:root .tr-sheet-head { display:flex; align-items:center; gap:10px; }
+:root:root:root:root:root:root:root:root:root:root .tr-sheet-head b { flex:1; font-size:16px; }
+:root:root:root:root:root:root:root:root:root:root .tr-chat { display:flex; flex-direction:column; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root .tr-chat > p { margin:0; }
+:root:root:root:root:root:root:root:root:root:root .tutor-bubble strong { font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root .tutor-bubble.tr-typing { display:inline-flex; padding:14px; }
