@@ -93,7 +93,7 @@ import { Files } from "./files";
 import { PositionChips, samePosition } from "./position-chips";
 import { Events } from "./events";
 import { DishPicker } from "./dish-picker";
-import { TeamChat, useChatUnread } from "./team-chat";
+import { NewMessages, TeamChat, useChatUnread } from "./team-chat";
 import { MyWeek, Schedule, ShiftChangesWaiting, type ScheduleTab } from "./schedule";
 import { FOH_POSITIONS, KITCHEN_POSITIONS, POSITIONS } from "@/lib/schedule";
 import { isHelper, isServer } from "@/lib/sidework-plan";
@@ -1932,6 +1932,8 @@ function Workspace({
   const [openPage, setOpenPage] = useState<{kind: PageKind; id: string} | null>(null);
   // The conversation a chat notification is about, opened straight.
   const [chatStart, setChatStart] = useState("");
+  // From "New messages" on Home: Chat, straight into that conversation when one was tapped.
+  const openChat = (channel?: string) => { navigate("chat"); if (channel) setChatStart(channel); };
   // How many people are on the team, shown in the "Your team" chip.
   const [teamCount, setTeamCount] = useState(0);
   function openReading(kind: PageKind, id: string) { navigate(kind === "standard" ? "standards" : "story"); setOpenPage({kind, id}); }
@@ -1968,6 +1970,7 @@ function Workspace({
     // and the day itself beside the event and last night. Getting started waits at the bottom.
     return <div className="today">
       <TeamNotices key={`notices-${rid}`} restaurantId={rid} userId={user.id} canPost={canPostNotices} setMessage={setMessage} />
+      <NewMessages key={`messages-${rid}`} restaurantId={rid} userId={user.id} onOpen={openChat} />
       {can("preshift") && <BeforeShiftCard key={`before-${rid}`} restaurantId={rid} onOpen={openNeed} onOpenSchedule={() => openSchedule("week")} />}
       {(can("team") || can("preshift") || can("library") || canSchedule) && <NeedsYou key={`needs-${rid}`} restaurantId={rid} canPreshift={can("preshift")} canSchedule={canSchedule} canTeam={can("team")} canReports={canReports} onOpen={openNeed} withBeforeShift={can("preshift")} />}
       <MyWeek key={`week-${rid}`} restaurantId={rid} userId={user.id} onOpen={() => openSchedule("mine")} />
@@ -2819,7 +2822,7 @@ function Workspace({
             </section>;
           })() : view === "home" ? (
               <section>
-                {!isManager ? <EmployeeHome key={restaurant.id} notices={<TeamNotices key={`notices-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} canPost={canPostNotices} setMessage={setMessage} />} onOpenPage={openReading} waiting={<><ShiftChangesWaiting key={`waiting-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => openSchedule("mine")} setMessage={setMessage} /></>} schedule={<NotificationSwitch variant="card" />} onSchedule={() => openSchedule("mine")} onEvents={() => navigate("events")} onProgress={() => navigate("progress")} onChecklists={() => navigate("checklists")} restaurantId={restaurant.id} canDownloadBoard={can("preshift")} restaurantName={restaurant.name} onFocusQuiz={item => {navigate("library", "All", contentTypeOf(item));setDetailItem(item);setQuizEditing(false);setQuizItem(item);}} onBoardItem={item => {navigate("library", "All", contentTypeOf(item));setCameFrom({view: "home", label: "Pre-shift board"});openCard(item);}} user={user} items={items} progress={quizProgress} loading={itemsLoading || progressLoading} error={progressError || error} onRetry={() => {void loadItems();void loadProgress();}} onStudy={(item, mode) => {if(item && mode === "list"){setStudyType(CONTENT_TYPES.find(type => items.some(other => contentTypeOf(other) === type && !takenIds.has(other.id))) ?? "food");navigate("tostudy");return;}navigate("library", item ? categoryOf(item) : "All", item ? contentTypeOf(item) : "food");setHideTaken(false);if(item)setQuery(item.name);}} /> : null}
+                {!isManager ? <EmployeeHome key={restaurant.id} notices={<><TeamNotices key={`notices-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} canPost={canPostNotices} setMessage={setMessage} /><NewMessages key={`messages-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={openChat} /></>} onOpenPage={openReading} waiting={<><ShiftChangesWaiting key={`waiting-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => openSchedule("mine")} setMessage={setMessage} /></>} schedule={<NotificationSwitch variant="card" />} onSchedule={() => openSchedule("mine")} onEvents={() => navigate("events")} onProgress={() => navigate("progress")} onChecklists={() => navigate("checklists")} restaurantId={restaurant.id} canDownloadBoard={can("preshift")} restaurantName={restaurant.name} onFocusQuiz={item => {navigate("library", "All", contentTypeOf(item));setDetailItem(item);setQuizEditing(false);setQuizItem(item);}} onBoardItem={item => {navigate("library", "All", contentTypeOf(item));setCameFrom({view: "home", label: "Pre-shift board"});openCard(item);}} user={user} items={items} progress={quizProgress} loading={itemsLoading || progressLoading} error={progressError || error} onRetry={() => {void loadItems();void loadProgress();}} onStudy={(item, mode) => {if(item && mode === "list"){setStudyType(CONTENT_TYPES.find(type => items.some(other => contentTypeOf(other) === type && !takenIds.has(other.id))) ?? "food");navigate("tostudy");return;}navigate("library", item ? categoryOf(item) : "All", item ? contentTypeOf(item) : "food");setHideTaken(false);if(item)setQuery(item.name);}} /> : null}
               </section>
             ) : view === "allergy" ? <AllergyView key={restaurant.id} items={items} loading={itemsLoading} refresh={loadItems} shift={shiftFlags} restaurantName={restaurant.name} memory={allergyPick} onMemory={setAllergyPick} onOpen={item => {allergyScroll.current = window.scrollY; setContentType(contentTypeOf(item)); setCameFrom({view: "allergy", label: "Allergy"}); openCard(item);}} /> : <>
                 {/* The switch below already says which library you are in, in coral.
