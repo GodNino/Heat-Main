@@ -6041,3 +6041,24 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .story-read-body p { margin:0; }
 :root:root:root:root:root:root:root:root:root .story-read-foot { display:flex; align-items:center; justify-content:space-between; gap:14px; padding-top:14px; border-top:1px solid var(--c-line-5); font-size:13px; }
 :root:root:root:root:root:root:root:root:root .story-read .card-admin { margin-top:0; }
+
+/* Tutor, cleaner (mockup docs/mockups/paginas-al-dia.html, section 2): the start card's label in cobalt, shorter
+   section names, topic rows 36 px with a small bar on the right, "Ask me about" as chips, and the message box a
+   normal 44 px bar with a round send button. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .tutor-lead-eyebrow { margin:0; color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .tutor-lead-title { margin:0; }
+:root:root:root:root:root:root:root:root:root .tutor-home { gap:14px; }
+:root:root:root:root:root:root:root:root:root .tutor-step { gap:14px; }
+:root:root:root:root:root:root:root:root:root .tutor-step .section-chip { align-self:flex-start; }
+:root:root:root:root:root:root:root:root:root .tutor-step .category-tabs { margin:0; }
+:root:root:root:root:root:root:root:root:root .tutor-step > p.muted { margin:0; }
+:root:root:root:root:root:root:root:root:root .tutor-topic { min-height:36px; padding:6px 0; }
+:root:root:root:root:root:root:root:root:root .tutor-topic-body { flex-direction:row; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root .tutor-topic-line { flex:1; min-width:0; align-items:center; }
+:root:root:root:root:root:root:root:root:root .tutor-topic-line > :first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root .tutor-bar { flex:none; width:48px; background:var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .tutor-ask-label { margin:0; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root .tutor-input { align-items:center; }
+:root:root:root:root:root:root:root:root:root .tutor-input input { flex:1; min-width:0; height:44px; padding:0 16px; border-radius:999px; font-size:16px; }
+:root:root:root:root:root:root:root:root:root .tutor-send { flex:none; display:grid; place-items:center; width:44px; height:44px; border-radius:999px; border:0; background:var(--c-heat); color:var(--c-on-heat); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root .tutor-send:disabled { opacity:.45; cursor:default; }
