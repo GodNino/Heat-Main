@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horario: color por puesto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego: Schedule, each shift filled with its position's colour. Not the app. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; }
+/* One colour per position (the ten the app already has). Solid = the fill; on = the letters on it. */
+.c-blue   { --pos:#2E74D0; --on:#fff; } .c-teal { --pos:#0E8C80; --on:#fff; } .c-red { --pos:#C93838; --on:#fff; }
+.c-purple { --pos:#8247D1; --on:#fff; } .c-green { --pos:#2D8F4E; --on:#fff; } .c-brown { --pos:#8C531D; --on:#fff; }
+.c-orange { --pos:#D9620F; --on:#fff; } .c-yellow { --pos:#E3B21A; --on:#1A1405; } .c-pink { --pos:#C93F78; --on:#fff; } .c-gray { --pos:#667085; --on:#fff; }
+.c-lime2 { --pos:#5E8F12; --on:#fff; } .c-cyan { --pos:#0B83A8; --on:#fff; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button { font:inherit; color:inherit; }
+.wrap { max-width:1180px; margin:0 auto; padding:20px 16px 40px; display:grid; gap:14px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ol { margin:0; padding-left:18px; } .note li { margin:0 0 4px; }
+h1 { font-size:24px; margin:0; }
+.bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.chip { height:30px; padding:0 14px; border-radius:999px; border:1px solid var(--text); background:transparent; font-size:12px; font-weight:600; cursor:pointer; }
+.chip[aria-pressed="true"] { background:var(--text); color:var(--bg); }
+.legend { display:flex; flex-wrap:wrap; gap:8px; }
+.legend span { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--pos); color:var(--on); }
+.legend.soft span { background:color-mix(in srgb, var(--pos) 20%, var(--surface)); color:color-mix(in srgb, var(--pos) 75%, var(--text)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--pos) 45%, var(--surface)); }
+.grid { background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+table { width:100%; border-collapse:collapse; table-layout:fixed; }
+th, td { border-bottom:1px solid var(--line); padding:6px; vertical-align:top; }
+th { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); text-align:center; height:40px; vertical-align:middle; }
+th:first-child, td:first-child { width:170px; text-align:left; }
+td + td, th + th { border-left:1px solid var(--line); }
+.who b { display:block; font-size:14px; } .who small { color:var(--muted); font-size:12px; }
+/* The shift. Option A: the whole shift is the position's colour. */
+.shift { display:block; width:100%; border:0; border-radius:8px; padding:6px 8px; text-align:left; line-height:1.3; background:var(--pos); color:var(--on); }
+.shift b { display:block; font-size:13px; } .shift small { display:block; font-size:11px; opacity:.9; }
+/* A draft (not published yet): the colour as an outline, so you can still tell drafts apart. */
+.shift.draft { background:var(--surface); color:var(--text); box-shadow:inset 0 0 0 2px var(--pos); }
+.shift.draft small { color:var(--muted); opacity:1; }
+/* Option B: the whole shift in a soft tint of the colour, letters in the colour. */
+.soft .shift { background:color-mix(in srgb, var(--pos) 22%, var(--surface)); color:color-mix(in srgb, var(--pos) 70%, var(--text)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--pos) 45%, var(--surface)); }
+.soft .shift.draft { background:var(--surface); box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--pos) 70%, var(--surface)); }
+.phone { display:none; }
+@media (max-width:720px) { .grid { display:none; } .phone { display:grid; gap:8px; } }
+.prow { display:flex; justify-content:space-between; align-items:center; gap:14px; min-height:56px; padding:8px 16px; border-radius:12px; background:var(--pos); color:var(--on); }
+.prow b { font-size:15px; } .prow span { text-align:right; font-size:13px; font-weight:700; } .prow small { display:block; font-weight:400; opacity:.9; font-size:12px; }
+.soft .prow { background:color-mix(in srgb, var(--pos) 22%, var(--surface)); color:color-mix(in srgb, var(--pos) 70%, var(--text)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--pos) 45%, var(--surface)); }
+.prow.draft { background:var(--surface); color:var(--text); box-shadow:inset 0 0 0 2px var(--pos); }
+.theme { position:fixed; right:12px; bottom:12px; height:30px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-size:12px; font-weight:600; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="note">
+    <h2>Mockup · Horario con el color del puesto</h2>
+    <ol>
+      <li>Cada turno se pinta <b>entero</b> con el color de su puesto (Mesero azul, Bartender rojo, Host morado…). El color va con el puesto del turno, no con la persona: si un mesero hace bar el viernes, ese turno sale rojo.</li>
+      <li>Hay dos formas para comparar: <b>A · color fuerte</b> (letras blancas) y <b>B · color suave</b> (letras del mismo color). Cambia con los chips de arriba.</li>
+      <li>Los <b>borradores</b> (sin publicar) quedan con el borde del color y el fondo blanco, para que se vea qué falta publicar.</li>
+      <li>Hoy hay colores repetidos: Runner y Cocinero de preparación son verdes, Server Assistant y Sushiman son teal. Propongo darles uno propio (verde lima y celeste), como se ve aquí.</li>
+    </ol>
+    <p style="margin:8px 0 0"><b>Para Gaby:</b> esto resuelve el punto abierto de "cada puesto con su propio color" en las reglas de diseño. ¿A o B?</p>
+  </div>
+
+  <h1>Horario</h1>
+  <div class="bar">
+    <button class="chip" aria-pressed="true" id="optA" onclick="pick('a')">A · Color fuerte</button>
+    <button class="chip" aria-pressed="false" id="optB" onclick="pick('b')">B · Color suave</button>
+  </div>
+  <div id="view">
+    <div class="legend" id="legend" style="margin-bottom:14px"></div>
+    <div class="grid"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
+    <div class="phone" id="phone"></div>
+  </div>
+</div>
+<button class="theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Claro / oscuro</button>
+<script>
+const COLORS = {Mesero:"blue", "Server Assistant":"teal", Bartender:"red", Host:"purple", Runner:"green", "Chef ejecutivo":"brown", "Sous chef":"orange", "Cocinero de línea":"yellow", "Cocinero de preparación":"lime2", Sushiman:"cyan"};
+const DAYS = ["Lun 14","Mar 15","Mié 16","Jue 17","Vie 18","Sáb 19","Dom 20"];
+const P = [
+  ["Ben Ortiz","Mesero","25h",["11a–4p","11a–4p","11a–4p","11a–4p","11a–4p",null,null]],
+  ["Daniel Reyes","Mesero","36h",["4:30p–10:30p","4:30p–10:30p","4:30p–10:30p",null,"4:30p–10:30p|Bartender","4:30p–10:30p|Bartender","4:30p–10:30p"]],
+  ["Carlos Díaz","Server Assistant","30h",["5p–11p","5p–11p",null,"5p–11p","5p–11p","5p–11p*",null]],
+  ["Nina Patel","Bartender","38h",["4p–12a","4p–12a",null,"4p–12a","4p–12a","4p–12a",null]],
+  ["Ana Silva","Host","28h",[null,"5p–10p","5p–10p","5p–10p","5p–10p*","5p–11p",null]],
+  ["Leo Méndez","Runner","24h",["5p–11p",null,"5p–11p","5p–11p",null,"5p–11p",null]],
+  ["María Gil","Sous chef","45h",["2p–11p","2p–11p","2p–11p",null,"2p–11p","2p–11p",null]],
+  ["Tomás Vega","Cocinero de línea","40h",["3p–11p",null,"3p–11p","3p–11p","3p–11p","3p–11p",null]],
+  ["Rosa Lima","Cocinero de preparación","32h",["9a–5p","9a–5p","9a–5p","9a–5p",null,null,null]],
+  ["Kenji Sato","Sushiman","40h",[null,"4p–12a","4p–12a","4p–12a","4p–12a","4p–12a",null]],
+];
+function cell(text, role) {
+  if (!text) return "";
+  let [time, other] = text.split("|"); const draft = time.endsWith("*"); time = time.replace("*", "");
+  const r = other || role;
+  return `<span class="shift c-${COLORS[r]}${draft ? " draft" : ""}"><b>${time}</b><small>${r}${draft ? " · borrador" : ""}</small></span>`;
+}
+document.getElementById("legend").innerHTML = Object.entries(COLORS).map(([r, c]) => `<span class="c-${c}">${r}</span>`).join("");
+document.getElementById("head").innerHTML = `<th>Equipo</th>` + DAYS.map(d => `<th>${d}</th>`).join("");
+document.getElementById("body").innerHTML = P.map(([n, r, h, s]) => `<tr><td class="who"><b>${n}</b><small>${r} · ${h}</small></td>${s.map(x => `<td>${cell(x, r)}</td>`).join("")}</tr>`).join("");
+document.getElementById("phone").innerHTML = `<b style="margin:0 0 4px">lun, 14 dic</b>` + P.filter(p => p[3][0]).map(([n, r, , s]) => { const [t, o] = s[0].split("|"); const role = o || r; return `<div class="prow c-${COLORS[role]}"><b>${n}</b><span>${t.replace("*","")}<small>${role}</small></span></div>`; }).join("");
+function pick(o) { document.getElementById("view").className = o === "b" ? "soft" : ""; document.getElementById("legend").className = "legend" + (o === "b" ? " soft" : ""); optA.setAttribute("aria-pressed", o === "a"); optB.setAttribute("aria-pressed", o === "b"); }
+</script>
+</body></html>
