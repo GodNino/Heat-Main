@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event quote</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego: Events › Quote (print it, or email it to the client). Not the app. Tokens and sizes from DESIGN_RULES.md. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button, input, textarea { font:inherit; color:inherit; }
+.wrap { max-width:1180px; margin:0 auto; padding:20px 16px 100px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; margin-bottom:20px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ul, .note ol { margin:0 0 8px; padding-left:18px; } .note li { margin:0 0 4px; }
+.note p { margin:8px 0 4px; font-weight:700; }
+.back { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 12px 0 8px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-size:12px; font-weight:600; cursor:pointer; }
+.eyebrow { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:14px 0 4px; }
+h1 { font-size:24px; font-weight:700; margin:0; display:flex; align-items:center; gap:8px; }
+.sub { color:var(--muted); font-size:13px; margin:4px 0 0; }
+.info { width:22px; height:22px; border-radius:50%; border:1px solid var(--line); font-size:12px; display:inline-flex; align-items:center; justify-content:center; color:var(--muted); font-style:italic; }
+.grid { display:grid; gap:14px; margin-top:20px; }
+@media (min-width:960px) { .grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; } .paper-col { position:sticky; top:14px; } }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; display:grid; gap:12px; }
+.chip-label { display:inline-flex; align-self:start; justify-self:start; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+label { display:grid; gap:4px; font-size:13px; font-weight:600; }
+label small { font-weight:400; color:var(--muted); font-size:12px; }
+input, textarea { font-weight:400; height:44px; border:1px solid var(--line); border-radius:999px; background:var(--bg); padding:0 16px; font-size:16px; width:100%; min-width:0; }
+textarea { height:auto; min-height:96px; border-radius:14px; padding:12px 16px; resize:vertical; line-height:1.4; }
+.two { display:grid; gap:12px; grid-template-columns:1fr 1fr; }
+.lines { display:grid; gap:8px; }
+.line { display:grid; grid-template-columns:minmax(0,1fr) 64px 96px 30px; gap:8px; align-items:center; }
+.line input { padding:0 12px; }
+.line .x { width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--surface); cursor:pointer; color:var(--muted); }
+.line-head { display:grid; grid-template-columns:minmax(0,1fr) 64px 96px 30px; gap:8px; font-size:12px; color:var(--muted); }
+.add { justify-self:start; font-size:13px; font-weight:600; color:var(--main); background:none; border:0; padding:0; cursor:pointer; }
+.totals { border-top:1px solid var(--line); padding-top:12px; display:grid; gap:6px; font-size:13px; }
+.totals div { display:flex; justify-content:space-between; gap:14px; }
+.totals .big { font-size:16px; font-weight:700; }
+.totals .muted { color:var(--muted); }
+.pct { display:flex; align-items:center; gap:8px; }
+.pct input { width:80px; padding:0 12px; }
+.sent { font-size:13px; color:var(--muted); display:grid; gap:4px; }
+.sent b { color:var(--text); font-weight:600; }
+/* The paper: what the client gets. Paper stays white in both themes, like a printed page. */
+.paper { background:#fff; color:#101828; border:1px solid var(--line); border-radius:6px; padding:28px; box-shadow:0 10px 30px rgba(16,24,40,.08); font-size:12px; }
+.paper .top { display:flex; justify-content:space-between; gap:14px; border-bottom:2px solid #101828; padding-bottom:12px; }
+.paper .brand { font-size:18px; font-weight:700; }
+.paper .meta { text-align:right; color:#5D6B82; font-size:11px; line-height:1.5; }
+.paper h3 { font-size:16px; margin:16px 0 4px; }
+.paper .facts { display:grid; grid-template-columns:repeat(2,1fr); gap:6px 14px; margin:8px 0 14px; }
+.paper .facts span { color:#5D6B82; display:block; font-size:10px; text-transform:uppercase; letter-spacing:.06em; font-weight:700; }
+.paper .menu { border-top:1px solid #DFE5EE; padding-top:8px; margin-bottom:12px; }
+.paper .menu p { margin:2px 0; }
+.paper .menu b { font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:#5D6B82; display:block; margin-top:6px; }
+.paper table { width:100%; border-collapse:collapse; margin-top:4px; }
+.paper th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:#5D6B82; border-bottom:1px solid #DFE5EE; padding:6px 0; }
+.paper td { padding:6px 0; border-bottom:1px solid #DFE5EE; }
+.paper .r { text-align:right; }
+.paper .sum td { border:0; padding:3px 0; }
+.paper .sum .total td { font-weight:700; font-size:14px; border-top:2px solid #101828; padding-top:8px; }
+.paper .terms { margin-top:14px; color:#5D6B82; white-space:pre-line; }
+.paper .sign { margin-top:20px; display:grid; grid-template-columns:1fr 1fr; gap:20px; color:#5D6B82; font-size:10px; }
+.paper .sign i { display:block; border-top:1px solid #101828; margin-top:28px; padding-top:4px; font-style:normal; }
+.bar { position:fixed; left:0; right:0; bottom:0; background:var(--surface); border-top:1px solid var(--line); padding:12px 16px; display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+.bar .hint { margin-right:auto; font-size:12px; color:var(--muted); align-self:center; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; position:relative; }
+.btn::after { content:""; position:absolute; inset:-7px -2px; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.modal-back { position:fixed; inset:0; background:rgba(16,24,40,.45); display:none; z-index:10; }
+.modal { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:min(440px, calc(100vw - 32px)); max-height:86vh; overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; display:none; z-index:11; gap:12px; }
+.show { display:grid !important; }
+.modal h2 { font-size:20px; margin:0; }
+.modal .row { display:flex; justify-content:flex-end; gap:8px; }
+.attach { display:flex; align-items:center; gap:8px; font-size:13px; border:1px solid var(--line); border-radius:12px; padding:8px 12px; }
+.attach span { font-family:"IBM Plex Mono", monospace; font-size:11px; color:var(--muted); margin-left:auto; }
+.pill { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); background:var(--pass); color:#fff; padding:10px 18px; border-radius:999px; font-size:14px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .3s; z-index:20; text-align:center; max-width:calc(100vw - 32px); }
+.pill.on { opacity:1; }
+.email { border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:13px; }
+.email .hd { padding:12px 16px; border-bottom:1px solid var(--line); display:grid; gap:2px; color:var(--muted); font-size:12px; }
+.email .hd b { color:var(--text); }
+.email .bd { padding:16px; display:grid; gap:10px; }
+.email .bd p { margin:0; }
+.theme { position:fixed; right:12px; bottom:64px; z-index:5; }
+@media (max-width:520px) { .two { grid-template-columns:1fr; } .line, .line-head { grid-template-columns:minmax(0,1fr) 52px 80px 30px; } .paper { padding:16px; } .paper .facts { grid-template-columns:1fr; } }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="note">
+    <h2>Mockup · Presupuesto del evento</h2>
+    <ul>
+      <li>En el evento, el manager toca <b>Quote</b>. Llena el email del cliente y los precios. A la derecha (abajo en el teléfono) ve el documento tal como lo recibirá el cliente.</li>
+      <li><b>Download PDF</b> lo baja para imprimir. <b>Send by email</b> (el único botón azul) abre una ventana para revisar y enviar, con el PDF adjunto.</li>
+      <li>Sale como "Osaka Miami vía HEAT" (como las invitaciones). <b>Si el cliente responde, la respuesta te llega a tu email</b>.</li>
+      <li>Abajo queda quién lo recibió y cuándo, para no mandarlo dos veces sin saber.</li>
+      <li>El menú, los invitados, la fecha, el salón, el mínimo de consumo y el depósito salen solos del evento. Las alergias y el equipo no aparecen en el presupuesto.</li>
+    </ul>
+    <p>Preguntas antes de construirlo:</p>
+    <ol>
+      <li>¿Los precios van en líneas como aquí (menú por persona, paquete de bar, salón…) o solo un precio por persona?</li>
+      <li>¿Qué impuesto usamos? Aquí puse 7% (Miami-Dade), editable.</li>
+      <li>¿El cargo de servicio (20%) va sobre el subtotal, y el impuesto sobre todo?</li>
+      <li>¿El texto de condiciones lo escribe cada restaurante una vez en ajustes y sale en todos los presupuestos?</li>
+    </ol>
+  </div>
+
+  <button class="back">‹ Brickell Partners holiday dinner</button>
+  <p class="eyebrow">Events</p>
+  <h1>Quote <span class="info" title="Prices and terms for the client. The team never sees this.">i</span></h1>
+  <p class="sub">Only managers see this. The team keeps seeing the BEO without prices.</p>
+
+  <div class="grid">
+    <div style="display:grid; gap:14px">
+      <section class="card">
+        <span class="chip-label">Client</span>
+        <div class="two">
+          <label>Name<input id="c-name" value="Laura Klein"></label>
+          <label>Email<input id="c-mail" type="email" value="laura@brickellpartners.com"></label>
+        </div>
+        <div class="two">
+          <label>Company <small>Optional</small><input id="c-co" value="Brickell Partners"></label>
+          <label>Valid until<input id="c-until" type="date" value="2026-12-21"></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <span class="chip-label">Prices</span>
+        <div class="line-head"><span>What</span><span>Qty</span><span>Price</span><span></span></div>
+        <div class="lines" id="lines"></div>
+        <button class="add" id="add">+ Add a line</button>
+        <div class="two">
+          <label>Service charge<span class="pct"><input id="svc" inputmode="decimal" value="20">%</span></label>
+          <label>Sales tax<span class="pct"><input id="tax" inputmode="decimal" value="7">%</span></label>
+        </div>
+        <div class="totals" id="totals"></div>
+      </section>
+
+      <section class="card">
+        <span class="chip-label">Message and terms</span>
+        <label>Note for the client<textarea id="msg">Thank you for choosing Osaka for your holiday dinner. Below is the menu and pricing we talked about. Let me know if you'd like to change anything.</textarea></label>
+        <label>Terms <small>Saved for every quote</small><textarea id="terms">A deposit of $1,500 holds the date. Final guest count is due 72 hours before the event. Cancellations within 7 days are not refunded. Prices do not include valet.</textarea></label>
+      </section>
+
+      <section class="card">
+        <span class="chip-label">Sent</span>
+        <div class="sent" id="sent"><span>Not sent yet.</span></div>
+      </section>
+    </div>
+
+    <div class="paper-col">
+      <div class="paper" id="paper"></div>
+    </div>
+  </div>
+</div>
+
+<div class="bar">
+  <span class="hint">Changes here only change the quote.</span>
+  <button class="btn" id="dl">⤓ Download PDF</button>
+  <button class="btn primary" id="send">Send by email</button>
+</div>
+
+<div class="modal-back" id="mb"></div>
+<div class="modal" id="modal" role="dialog" aria-label="Send the quote">
+  <h2>Send the quote</h2>
+  <label>To<input id="m-to"></label>
+  <label>Subject<input id="m-subj"></label>
+  <div class="email">
+    <div class="hd"><span>From <b>Osaka Miami vía HEAT</b></span><span>Replies go to <b>diego@osaka.test</b></span></div>
+    <div class="bd" id="m-body"></div>
+  </div>
+  <div class="attach">📄 <b id="m-file"></b><span>PDF</span></div>
+  <div class="row"><button class="btn" id="m-cancel">Cancel</button><button class="btn primary" id="m-send">Send</button></div>
+</div>
+<div class="pill" id="pill"></div>
+<button class="btn theme" id="theme">Light / Dark</button>
+
+<script>
+const lines = [
+  {what:"Holiday dinner menu · per guest", qty:24, price:95},
+  {what:"Bar package · 3 hours · per guest", qty:24, price:45},
+  {what:"Private room", qty:1, price:0},
+];
+const menu = [["Passed bites", ["Hamachi crudo", "Wagyu gyoza", "Shrimp tempura"]], ["Family style", ["Chef's sushi platter", "Miso black cod", "Robata skewers"]], ["Dessert", ["Mochi trio"]]];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => "$" + n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+let sent = [];
+
+function drawLines() {
+  $("lines").innerHTML = lines.map((l, i) => `<div class="line"><input data-i="${i}" data-k="what" value="${esc(l.what)}" aria-label="What"><input data-i="${i}" data-k="qty" inputmode="numeric" value="${l.qty}" aria-label="Quantity"><input data-i="${i}" data-k="price" inputmode="decimal" value="${l.price}" aria-label="Price"><button class="x" data-del="${i}" aria-label="Remove line">×</button></div>`).join("");
+}
+function sums() {
+  const sub = lines.reduce((t, l) => t + (+l.qty || 0) * (+l.price || 0), 0);
+  const svc = sub * (+$("svc").value || 0) / 100;
+  const tax = (sub + svc) * (+$("tax").value || 0) / 100;
+  return {sub, svc, tax, total: sub + svc + tax};
+}
+function draw() {
+  const s = sums();
+  $("totals").innerHTML = `<div><span>Subtotal</span><span>${fmt(s.sub)}</span></div><div><span>Service charge ${$("svc").value}%</span><span>${fmt(s.svc)}</span></div><div><span>Sales tax ${$("tax").value}%</span><span>${fmt(s.tax)}</span></div><div class="big"><span>Total</span><span>${fmt(s.total)}</span></div><div class="muted"><span>Deposit to hold the date</span><span>$1,500.00</span></div><div class="muted"><span>Minimum spend</span><span>$4,500.00</span></div>`;
+  const until = new Date($("c-until").value + "T12:00").toLocaleDateString("en-US", {month:"long", day:"numeric", year:"numeric"});
+  $("paper").innerHTML = `<div class="top"><div><div class="brand">Osaka Miami</div><div style="color:#5D6B82;font-size:11px">1300 Brickell Bay Dr · Miami, FL · (305) 555-0100</div></div><div class="meta"><b style="color:#101828;font-size:13px">Event quote</b><br>Dec 14, 2026<br>Valid until ${until}</div></div>
+    <h3>Brickell Partners holiday dinner</h3>
+    <div class="facts"><div><span>For</span>${esc($("c-name").value)}${$("c-co").value ? " · " + esc($("c-co").value) : ""}</div><div><span>Date</span>Friday, December 18 · 7:00 – 10:00 PM</div><div><span>Guests</span>24</div><div><span>Room</span>Private room · passed bites, then seated family style</div></div>
+    <p style="margin:0 0 12px">${esc($("msg").value)}</p>
+    <div class="menu">${menu.map(([c, d]) => `<b>${c}</b><p>${d.join(" · ")}</p>`).join("")}</div>
+    <table><thead><tr><th>What</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead><tbody>${lines.map(l => `<tr><td>${esc(l.what)}</td><td class="r">${l.qty}</td><td class="r">${fmt(+l.price || 0)}</td><td class="r">${fmt((+l.qty || 0) * (+l.price || 0))}</td></tr>`).join("")}</tbody></table>
+    <table class="sum"><tbody><tr><td>Subtotal</td><td class="r">${fmt(s.sub)}</td></tr><tr><td>Service charge ${$("svc").value}%</td><td class="r">${fmt(s.svc)}</td></tr><tr><td>Sales tax ${$("tax").value}%</td><td class="r">${fmt(s.tax)}</td></tr><tr class="total"><td>Total</td><td class="r">${fmt(s.total)}</td></tr><tr><td>Deposit to hold the date</td><td class="r">$1,500.00</td></tr><tr><td>Minimum spend</td><td class="r">$4,500.00</td></tr></tbody></table>
+    <div class="terms">${esc($("terms").value)}</div>
+    <div class="sign"><div><i>Client signature and date</i></div><div><i>Osaka Miami · Diego</i></div></div>`;
+  $("sent").innerHTML = sent.length ? sent.map(x => `<span>Sent to <b>${esc(x.to)}</b> · ${x.at} · ${fmt(x.total)}</span>`).join("") : "<span>Not sent yet.</span>";
+}
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.i !== undefined) lines[+t.dataset.i][t.dataset.k] = t.dataset.k === "what" ? t.value : t.value.replace(/[^\d.]/g, "");
+  draw();
+});
+document.addEventListener("click", e => {
+  const d = e.target.closest("[data-del]");
+  if (d) { lines.splice(+d.dataset.del, 1); drawLines(); draw(); }
+});
+$("add").onclick = () => { lines.push({what:"", qty:1, price:0}); drawLines(); draw(); document.querySelector(`[data-i="${lines.length - 1}"]`).focus(); };
+const toast = m => { $("pill").textContent = m; $("pill").classList.add("on"); setTimeout(() => $("pill").classList.remove("on"), 3000); };
+$("dl").onclick = () => toast("✓ quote-brickell-partners-holiday-dinner.pdf downloaded");
+const show = on => { $("mb").classList.toggle("show", on); $("modal").classList.toggle("show", on); };
+$("send").onclick = () => {
+  $("m-to").value = $("c-mail").value;
+  $("m-subj").value = "Your event quote from Osaka Miami · Dec 18";
+  $("m-body").innerHTML = `<p>Hi ${esc($("c-name").value.split(" ")[0])},</p><p>${esc($("msg").value)}</p><p><b>Total: ${fmt(sums().total)}</b> · valid until ${new Date($("c-until").value + "T12:00").toLocaleDateString("en-US", {month:"long", day:"numeric"})}. The full quote is attached.</p><p>Diego · Osaka Miami</p>`;
+  $("m-file").textContent = "quote-brickell-partners-holiday-dinner.pdf";
+  show(true);
+};
+$("m-cancel").onclick = $("mb").onclick = () => show(false);
+$("m-send").onclick = () => {
+  sent.unshift({to: $("m-to").value, at: "Today, 3:40 PM", total: sums().total});
+  show(false); draw(); toast(`✓ Sent to ${$("m-to").value}. Replies come to your email.`);
+};
+$("theme").onclick = () => { const r = document.documentElement; const dark = r.dataset.theme === "dark" || (!r.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches); r.dataset.theme = dark ? "light" : "dark"; };
+drawLines(); draw();
+</script>
+</body></html>

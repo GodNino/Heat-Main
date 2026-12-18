@@ -5670,3 +5670,50 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root .swk-has-row b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 :root:root:root:root:root:root:root:root .swk-remove { gap:4px; color:var(--c-fail); }
 :root:root:root:root:root:root:root:root .swk-job.dim.has-pick { opacity:1; }
+
+/* Events › Quote (088; mockup docs/mockups/eventos-presupuesto.html): the editor on the left, the paper the client
+   gets on the right (below it on a phone), and the centered Send window. The paper stays white in both themes,
+   like a printed page, so it uses the light token values on purpose. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root .evq-grid { display:grid; gap:14px; grid-template-columns:minmax(0, 1fr); margin-top:14px; }
+@media (min-width: 960px) { :root:root:root:root:root:root:root .evq-grid { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); align-items:start; }
+  :root:root:root:root:root:root:root .evq-paper-col { position:sticky; top:14px; } }
+:root:root:root:root:root:root:root .evq-two { display:grid; gap:14px; grid-template-columns:minmax(0, 1fr); }
+@media (min-width: 560px) { :root:root:root:root:root:root:root .evq-two { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); } }
+:root:root:root:root:root:root:root .evq-lines { display:grid; gap:14px; }
+:root:root:root:root:root:root:root .evq-line { display:grid; gap:8px; padding-top:14px; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root .evq-line:first-child { padding-top:0; border-top:0; }
+:root:root:root:root:root:root:root .evq-line-top { display:flex; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root .evq-line-top input { flex:1; min-width:0; }
+:root:root:root:root:root:root:root .evq-x { flex:none; display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; border:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-muted); cursor:pointer; position:relative; }
+:root:root:root:root:root:root:root .evq-x::after { content:""; position:absolute; inset:-7px; }
+:root:root:root:root:root:root:root .evq-line-bottom { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; }
+:root:root:root:root:root:root:root .evq-small { display:grid; gap:4px; width:96px; font-size:12px; color:var(--c-muted); margin:0; }
+:root:root:root:root:root:root:root .evq-small input { padding:0 12px; min-width:0; width:100%; }
+:root:root:root:root:root:root:root .evq-small input[readonly] { color:var(--c-muted); }
+:root:root:root:root:root:root:root .evq-amount { margin-left:auto; align-self:center; font-size:13px; }
+:root:root:root:root:root:root:root .evq-totals .evq-total { font-size:16px; font-weight:700; }
+:root:root:root:root:root:root:root .evq-paper-col { display:grid; gap:14px; min-width:0; }
+:root:root:root:root:root:root:root .evq-paper { background:#FFFFFF; color:#101828; border:1px solid var(--c-line-5); border-radius:6px; padding:20px; font-size:12px; min-width:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root .evq-paper-top { display:flex; justify-content:space-between; gap:14px; border-bottom:2px solid #101828; padding-bottom:8px; }
+:root:root:root:root:root:root:root .evq-paper-top b { font-size:16px; }
+:root:root:root:root:root:root:root .evq-paper-top span, :root:root:root:root:root:root:root .evq-paper-meta { color:#5D6B82; font-size:11px; }
+:root:root:root:root:root:root:root .evq-paper h3 { font-size:16px; font-weight:700; margin:14px 0 4px; }
+:root:root:root:root:root:root:root .evq-paper p { margin:0 0 4px; }
+:root:root:root:root:root:root:root .evq-paper-note { margin-top:8px !important; white-space:pre-line; }
+:root:root:root:root:root:root:root .evq-paper table { width:100%; border-collapse:collapse; margin-top:14px; }
+:root:root:root:root:root:root:root .evq-paper th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:#5D6B82; border-bottom:1px solid #DFE5EE; padding:6px 0; }
+:root:root:root:root:root:root:root .evq-paper td { padding:6px 0; border-bottom:1px solid #DFE5EE; vertical-align:top; }
+:root:root:root:root:root:root:root .evq-paper .r { text-align:right; padding-left:8px; white-space:nowrap; }
+:root:root:root:root:root:root:root .evq-paper-sums { display:grid; gap:4px; margin:8px 0 8px auto; max-width:260px; }
+:root:root:root:root:root:root:root .evq-paper-sums div { display:flex; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root .evq-paper-sums .evq-paper-total { font-weight:700; font-size:14px; border-top:2px solid #101828; padding-top:6px; }
+:root:root:root:root:root:root:root .evq-paper-terms { margin-top:14px !important; color:#5D6B82; white-space:pre-line; }
+:root:root:root:root:root:root:root .evq-back { position:fixed; inset:0; background:rgba(16,24,40,.45); z-index:60; }
+:root:root:root:root:root:root:root .evq-modal { position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); z-index:61; width:min(440px, calc(100vw - 32px)); max-height:86vh; overflow:auto;
+  display:grid; gap:14px; padding:16px; background:var(--c-surface); border:1px solid var(--c-line-5); border-radius:16px; }
+:root:root:root:root:root:root:root .evq-modal h2 { margin:0; font-size:20px; font-weight:700; }
+:root:root:root:root:root:root:root .evq-modal .field { margin-bottom:0; }
+:root:root:root:root:root:root:root .evq-email { display:grid; gap:4px; padding:14px 16px; border:1px solid var(--c-line-5); border-radius:14px; font-size:13px; }
+:root:root:root:root:root:root:root .evq-email p { margin:0; }
+:root:root:root:root:root:root:root .evq-attach { display:flex; align-items:center; gap:8px; min-height:36px; padding:0 14px; border:1px solid var(--c-line-5); border-radius:14px; font-family:"IBM Plex Mono", monospace; font-size:11px; color:var(--c-muted); overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root .evq-modal-row { justify-content:flex-end; }

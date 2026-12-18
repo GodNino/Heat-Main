@@ -17,6 +17,7 @@ import { DownloadSheet } from "./sheet-download";
 import { eventSheet } from "@/lib/sheets";
 import { eventRole, readSettings } from "@/lib/schedule";
 import { DishPicker } from "./dish-picker";
+import { EventQuote } from "./event-quote";
 
 type Dish = {name: string; qty: number; menu_item_id?: string | null};
 type Course = {course: string; time: string; items: Dish[]};
@@ -82,6 +83,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
   const [canTrackSent, setCanTrackSent] = useState(true);
   const [showPast, setShowPast] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [quoting, setQuoting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -216,7 +218,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
     setMessage("Confirmed. Thanks!"); await loadDetail(e.id);
   }
   const startEdit = (next: Draft, id: string) => { setDraft(next); setEditingId(id); setTell(true); setOpenGroups([]); setError(""); setMessage(""); window.scrollTo(0, 0); };
-  const backToList = () => { setOpenId(""); setSheet("full"); setConfirmDelete(false); setError(""); setMessage(""); };
+  const backToList = () => { setOpenId(""); setQuoting(false); setSheet("full"); setConfirmDelete(false); setError(""); setMessage(""); };
 
   if (!events) return <section className="mx-auto max-w-5xl"><p className="muted" role="status">Loading…</p></section>;
 
@@ -354,6 +356,10 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
   }
 
   // ── One event ──
+  if (open && quoting && canManage) {
+    return <EventQuote event={open} restaurantId={restaurantId} restaurantName={restaurantName} contact={open.contact} pay={pay}
+      onBack={() => { setQuoting(false); window.scrollTo(0, 0); }} />;
+  }
   if (open) {
     const mine = confirms.find(c => c.user_id === userId);
     const onIt = open.staff.includes(userId);
@@ -376,7 +382,8 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
       <div className="ev-chips" role="group" aria-label="Sheet"><button type="button" className="ev-chip" aria-pressed={!kitchen} onClick={() => setSheet("full")}>Full BEO</button><button type="button" className="ev-chip" aria-pressed={kitchen} onClick={() => setSheet("kitchen")}>Kitchen sheet</button></div>
       <DownloadSheet variant="button" buttonLabel="Print" busyLabel="Preparing the sheet" label={kitchen ? "Download the kitchen sheet to print" : "Download the BEO to print"} build={print} />
       {canManage
-        ? <button type="button" className="btn secondary" onClick={() => startEdit(toDraft(open, pay), open.id)}>Edit</button>
+        ? <><button type="button" className="btn secondary" onClick={() => { setQuoting(true); setError(""); setMessage(""); window.scrollTo(0, 0); }}>Quote</button>
+          <button type="button" className="btn secondary" onClick={() => startEdit(toDraft(open, pay), open.id)}>Edit</button></>
         : open.status !== "cancelled" && (!mine || mine.version < open.version) && <button type="button" className="btn" onClick={() => void confirmRead(open)}>Confirm I read it</button>}
     </div>;
     return <section className="mx-auto max-w-5xl ev">

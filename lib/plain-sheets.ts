@@ -568,6 +568,110 @@ export function plainEventSheet(input: EventSheetInput, header: SheetHeader): Ui
   return sheet.finish(`${input.name} - ${input.kitchen ? 'Kitchen sheet' : 'BEO'}`);
 }
 
+export type QuoteSheetInput = {
+  name: string;
+  /** "Friday, December 18". */
+  day: string;
+  /** "7:00 PM – 10:00 PM". */
+  time: string;
+  guests: number;
+  room: string;
+  serviceStyle: string;
+  menu: { course: string; dishes: string[] }[];
+  client: string;
+  company: string;
+  /** "December 21, 2026", or "". */
+  validUntil: string;
+  note: string;
+  lines: { what: string; qty: number; price: string; amount: string }[];
+  /** Label and amount, in order: subtotal, service charge, tax. */
+  sums: { label: string; amount: string }[];
+  total: string;
+  /** Deposit and minimum spend from the event's payment, when set. */
+  extras: { label: string; amount: string }[];
+  terms: string;
+  signer: string;
+};
+
+/**
+ * The quote a client gets for a private event (088): the event, the menu, the prices and the terms, with lines to
+ * sign. Unlike the BEO this one carries money; only managers can make it. No allergies and no team.
+ */
+export function plainQuoteSheet(input: QuoteSheetInput, header: SheetHeader): Uint8Array {
+  const sheet = new PlainSheet(header, `${input.name} / Event quote`);
+  sheet.title(input.name, [input.day, input.time].filter(Boolean).join(' / '));
+  sheet.y += 10;
+  sheet.glance([
+    { label: 'For', value: input.client },
+    { label: 'Guests', value: input.guests ? String(input.guests) : '' },
+    { label: 'Valid until', value: input.validUntil },
+  ]);
+  if (input.client && measure(input.client, 'bold', CELL) > WIDTH / 3 - 14) { sheet.y += 6; sheet.labelled('For', input.client); }
+  sheet.y += 8;
+  sheet.labelled('Company', input.company);
+  sheet.labelled('Room', input.room);
+  sheet.labelled('Service', input.serviceStyle);
+  if (input.note.trim()) {
+    sheet.y += 6;
+    for (const paragraph of input.note.trim().split(/\r?\n/)) sheet.body(paragraph);
+  }
+
+  if (input.menu.some(c => c.dishes.length)) {
+    sheet.section('Menu');
+    for (const course of input.menu) {
+      if (!course.dishes.length) continue;
+      sheet.need(LEAD * 2);
+      sheet.body(course.course || 'Course', 'bold');
+      sheet.body(course.dishes.join(' / '));
+      sheet.y += 4;
+    }
+  }
+
+  // Prices: what, how many, the price each and the amount, right-aligned.
+  sheet.section('Prices');
+  const right = LEFT + WIDTH, priceAt = right - 92, qtyAt = right - 176, nameWidth = WIDTH - 200;
+  sheet.need(LEAD + 6);
+  sheet.put('WHAT', LEFT, sheet.y, 'bold', 7.5, MUTED, 0.7);
+  sheet.putRight('QTY', qtyAt, sheet.y, 'bold', 7.5, MUTED);
+  sheet.putRight('PRICE', priceAt, sheet.y, 'bold', 7.5, MUTED);
+  sheet.putRight('AMOUNT', right, sheet.y, 'bold', 7.5, MUTED);
+  sheet.y += LEAD - 2;
+  sheet.hair(sheet.y, HAIR);
+  sheet.y += 4;
+  for (const line of input.lines) {
+    const rows = wrap(line.what || '-', 'regular', SIZE, nameWidth);
+    sheet.need(rows.length * LEAD + 4);
+    rows.forEach((row, i) => sheet.put(row, LEFT, sheet.y + i * LEAD, 'regular', SIZE));
+    sheet.putRight(String(line.qty), qtyAt, sheet.y, 'regular', SIZE);
+    sheet.putRight(line.price, priceAt, sheet.y, 'regular', SIZE);
+    sheet.putRight(line.amount, right, sheet.y, 'regular', SIZE);
+    sheet.y += rows.length * LEAD;
+    sheet.hair(sheet.y, HAIR);
+    sheet.y += 4;
+  }
+  sheet.y += 4;
+  const sumRow = (label: string, amount: string, weight: Weight = 'regular', size = SIZE) => {
+    sheet.need(LEAD + 2);
+    sheet.put(label, LEFT + WIDTH / 2, sheet.y, weight, size);
+    sheet.putRight(amount, right, sheet.y, weight, size);
+    sheet.y += size + 4;
+  };
+  for (const row of input.sums) sumRow(row.label, row.amount);
+  sheet.need(LEAD + 10);
+  sheet.hair(sheet.y + 1, BLACK, LEFT + WIDTH / 2, WIDTH / 2, 1);
+  sheet.y += 6;
+  sumRow('Total', input.total, 'bold', 13);
+  for (const row of input.extras) sumRow(row.label, row.amount);
+
+  if (input.terms.trim()) {
+    sheet.section('Terms');
+    for (const paragraph of input.terms.trim().split(/\r?\n/)) sheet.body(paragraph, 'regular', MUTED);
+  }
+  sheet.y += 20;
+  sheet.signLines('Client signature and date', input.signer);
+  return sheet.finish(`${input.name} - Event quote`);
+}
+
 /* --------------------------------------------------------------- pre-shift -- */
 
 export function plainPreshiftSheet(input: PreshiftInput, date: string, header: SheetHeader): Uint8Array {
