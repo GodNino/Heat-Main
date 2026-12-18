@@ -812,7 +812,7 @@ const PHRASES: Record<string, string> = {
   "The week starts on": "La semana empieza el", "Position colours": "Colores por puesto", "Use suggested colours": "Usar colores sugeridos",
   "A shift takes the colour of its position, so someone who bartends on Friday shows red that day.": "Cada turno toma el color de su puesto: si alguien hace de bartender el viernes, ese día se ve rojo.",
   "No colour": "Sin color", "Blue": "Azul", "Red": "Rojo", "Green": "Verde", "Orange": "Naranja", "Purple": "Morado", "Pink": "Rosa",
-  "Teal": "Turquesa", "Yellow": "Amarillo", "Brown": "Café", "Gray": "Gris",
+  "Teal": "Turquesa", "Yellow": "Amarillo", "Brown": "Café", "Gray": "Gris", "Lime": "Verde lima", "Sky": "Celeste",
   "After": "Después de", "hours a week": "horas a la semana", "hours in a day": "horas en un día",
   "Also count overtime by the day": "Contar también horas extra por día", "Weekly overtime hours": "Horas extra por semana", "Daily overtime hours": "Horas extra por día",
   "Quick shifts": "Turnos rápidos", "Offered when you add a shift. The first one is what a new shift starts with.": "Aparecen al agregar un turno. El primero es el horario con el que empieza un turno nuevo.",

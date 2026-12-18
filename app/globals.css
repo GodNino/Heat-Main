@@ -5746,3 +5746,28 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .evw-time { display:grid; gap:8px; align-content:start; }
 :root:root:root:root:root:root:root .evw-step { display:flex; align-items:center; gap:8px; }
 :root:root:root:root:root:root:root .evw-step output { min-width:96px; text-align:center; font-size:16px; font-weight:700; }
+
+/* Schedule: every shift is filled with its position's colour, white letters on it (Diego, Dec 18: option A in
+   docs/mockups/horario-colores-rol.html). Drafts keep a white fill with a ring of the colour, so what is not
+   published yet still shows. Two new colours so no two usual positions share one: lime (Prep Cook) and sky (Sushi
+   Chef). The same values in light and dark. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .pos-blue { --pos:#2E74D0; --pos-on:#fff; } :root:root:root:root:root:root:root:root:root .pos-teal { --pos:#0E8C80; --pos-on:#fff; } :root:root:root:root:root:root:root:root:root .pos-red { --pos:#C93838; --pos-on:#fff; }
+:root:root:root:root:root:root:root:root:root .pos-purple { --pos:#8247D1; --pos-on:#fff; } :root:root:root:root:root:root:root:root:root .pos-green { --pos:#2D8F4E; --pos-on:#fff; } :root:root:root:root:root:root:root:root:root .pos-brown { --pos:#8C531D; --pos-on:#fff; }
+:root:root:root:root:root:root:root:root:root .pos-orange { --pos:#D9620F; --pos-on:#fff; } :root:root:root:root:root:root:root:root:root .pos-yellow { --pos:#E3B21A; --pos-on:#1A1405; } :root:root:root:root:root:root:root:root:root .pos-pink { --pos:#C93F78; --pos-on:#fff; }
+:root:root:root:root:root:root:root:root:root .pos-gray { --pos:#667085; --pos-on:#fff; } :root:root:root:root:root:root:root:root:root .pos-lime { --pos:#5E8F12; --pos-on:#fff; } :root:root:root:root:root:root:root:root:root .pos-cyan { --pos:#0B83A8; --pos-on:#fff; }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos { background:var(--pos); border:1px solid var(--pos); color:var(--pos-on); opacity:1; }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos b, :root:root:root:root:root:root:root:root:root .sched-shift.pos small, :root:root:root:root:root:root:root:root:root .sched-shift.pos .sched-warn { color:var(--pos-on) !important; }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos small { opacity:.9; }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos:not(:disabled):hover { border-color:var(--pos); filter:brightness(1.08); }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos.draft, :root:root:root:root:root:root:root:root:root .sched-shift.pos.oncall-waiting { background:var(--c-surface); border:2px solid var(--pos); color:var(--c-text); filter:none; }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos.oncall-waiting { border-style:dashed; }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos.draft b, :root:root:root:root:root:root:root:root:root .sched-shift.pos.oncall-waiting b { color:var(--c-text) !important; }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos.draft small, :root:root:root:root:root:root:root:root:root .sched-shift.pos.oncall-waiting small { color:var(--c-muted) !important; opacity:1; }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos.warn { box-shadow:0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-fail); }
+:root:root:root:root:root:root:root:root:root .sched-shift.pos.draft .sched-warn, :root:root:root:root:root:root:root:root:root .sched-shift.pos.oncall-waiting .sched-warn { color:var(--c-fail) !important; }
+:root:root:root:root:root:root:root:root:root .sched-ghost.pos { background:var(--pos); color:var(--pos-on); }
+:root:root:root:root:root:root:root:root:root .sched-dayrow.pos:not(.draft) { background:var(--pos); border-color:var(--pos); color:var(--pos-on); }
+:root:root:root:root:root:root:root:root:root .sched-dayrow.pos:not(.draft) * { color:var(--pos-on) !important; }
+:root:root:root:root:root:root:root:root:root .sched-dayrow.pos:not(.draft) .sched-avatar { background:rgba(255,255,255,.22); border-color:transparent; }
+:root:root:root:root:root:root:root:root:root .sched-dayrow.pos.draft { border:2px solid var(--pos); }
+:root:root:root:root:root:root:root:root:root .swatch.pos-lime, :root:root:root:root:root:root:root:root:root .swatch.pos-cyan { background:var(--pos); }
