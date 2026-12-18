@@ -1179,22 +1179,31 @@ function changeLong(c: ShiftChange, me: string) {
 }
 
 // One change, the same way everywhere: what, when, who, and where it stands.
+// The date first, in a small calendar tile like My shifts, then who and what, and the state in colour
+// (mockup docs/mockups/horario-mejoras.html): waiting is cobalt, approved green, not approved red.
+const STATUS_TONE: Record<ShiftChange["status"], string> = {open: "wait", asked: "wait", pending: "wait", approved: "ok", denied: "no", declined: "no", cancelled: "off"};
+function DateTile({iso, month}: {iso: string; month?: boolean}) {
+  const day = new Date(iso);
+  return <span className="sched-tile" aria-hidden="true"><small>{month ? day.toLocaleDateString("en-US", {month: "short"}) : day.toLocaleDateString("en-US", {weekday: "short"})}</small><b>{day.getDate()}</b></span>;
+}
 function ChangeCard({change, children}: {change: ShiftChange; children?: React.ReactNode}) {
+  const who = change.requester_name || "Team member";
+  const title = change.kind === "release" ? `${who} released a shift` : change.kind === "swap" ? `${who} ⇄ ${change.taker_name || "Team member"}` : `${who} → ${change.taker_name || "Team member"}`;
   return <li className={`panel sched-change-card ${change.status}`}>
-    <span className="min-w-0 flex-1">
-      <span className="flex flex-wrap items-center gap-2">
-        <b>{KIND_TEXT[change.kind]}</b>
-        <span className="sched-change-status">{STATUS_WORDS[change.status]}</span>
-        {change.other_area && <span className="sched-change-status other">Other area</span>}
+    <DateTile iso={change.shift_starts} />
+    <span className="sched-change-body">
+      <b className="sched-change-title">{title}</b>
+      <span className="sched-change-when">{`${KIND_TEXT[change.kind]} · ${shiftLabel({starts_at: change.shift_starts, ends_at: change.shift_ends})} · ${change.shift_position}`}</span>
+      {change.kind === "swap" && change.swap_starts && change.swap_ends && <span className="sched-change-when"><ArrowLeftRight size={12} aria-hidden="true" className="mr-1 inline" />{`${when(change.swap_starts, change.swap_ends)} · ${change.swap_position}`}</span>}
+      {change.note && <span className="sched-change-note">{`“${change.note}”`}</span>}
+      <span className="sched-change-tags">
+        <span className={`sched-status ${STATUS_TONE[change.status]}`}>{change.status === "approved" ? <Check size={12} aria-hidden="true" /> : change.status === "denied" || change.status === "declined" ? <X size={12} aria-hidden="true" /> : null}{STATUS_WORDS[change.status]}</span>
+        {change.other_area && <span className="sched-status off">Other area</span>}
       </span>
-      <span className="mt-1 block text-sm">{`${when(change.shift_starts, change.shift_ends)} · ${change.shift_position}`}</span>
-      {change.kind === "swap" && change.swap_starts && change.swap_ends && <span className="block text-sm"><ArrowLeftRight size={12} aria-hidden="true" className="mr-1 inline" />{`${when(change.swap_starts, change.swap_ends)} · ${change.swap_position}`}</span>}
-      <small className="muted mt-1 block">{`Asked by ${change.requester_name || "Team member"}`}{change.taker_id ? ` · ${change.kind === "swap" ? `Swaps with ${change.taker_name || "Team member"}` : `Covering: ${change.taker_name || "Team member"}`}` : ""}</small>
-      {change.note && <small className="muted block">{`“${change.note}”`}</small>}
       {isLive(change) && change.taker_overtime && change.taker_name !== undefined && <small className="sched-overtime"><AlertTriangle size={12} aria-hidden="true" />{`If approved, ${change.taker_name || "they"} will have ${formatHours(Number(change.taker_hours))} that week: overtime`}</small>}
       {isLive(change) && change.requester_overtime && <small className="sched-overtime"><AlertTriangle size={12} aria-hidden="true" />{`If approved, ${change.requester_name || "they"} will have ${formatHours(Number(change.requester_hours))} that week: overtime`}</small>}
+      {children && <span className="sched-change-acts">{children}</span>}
     </span>
-    {children && <span className="flex shrink-0 flex-wrap gap-2">{children}</span>}
   </li>;
 }
 
@@ -1459,17 +1468,17 @@ function ChangeRequests({changes, reload, setMessage}: {changes: ShiftChange[]; 
   const waiting = changes.filter(c => c.status === "pending");
   const withTeam = changes.filter(c => c.status === "open" || c.status === "asked");
   const done = changes.filter(c => !isLive(c));
-  return <div className="max-w-3xl">
+  return <div className="max-w-3xl sched-reqs">
     {error && <p role="alert" className="notice bad mb-4">{error}</p>}
-    <p className="eyebrow muted mb-2">Waiting for you</p>
-    {waiting.length ? <ul className="mb-6 space-y-2">{waiting.map(c => <ChangeCard key={c.id} change={c}>
+    <span className="section-chip">{waiting.length ? `Waiting for you · ${waiting.length}` : "Waiting for you"}</span>
+    {waiting.length ? <ul className="sched-change-list">{waiting.map(c => <ChangeCard key={c.id} change={c}>
       <button type="button" className="btn" disabled={!!busy} onClick={() => void decide(c, true)}>Approve</button>
       <button type="button" className="btn secondary" disabled={!!busy} onClick={() => void decide(c, false)}>Deny</button>
-    </ChangeCard>)}</ul> : <p className="panel mb-6 p-5 muted">No shift changes waiting.</p>}
-    {withTeam.length > 0 && <><p className="eyebrow muted mb-2">Still with the team</p>
-      <ul className="mb-6 space-y-2">{withTeam.map(c => <ChangeCard key={c.id} change={c} />)}</ul></>}
-    {done.length > 0 && <><p className="eyebrow muted mb-2">Last two weeks</p>
-      <ul className="space-y-2">{done.map(c => <ChangeCard key={c.id} change={c} />)}</ul></>}
+    </ChangeCard>)}</ul> : <p className="panel sched-empty muted">No shift changes waiting.</p>}
+    {withTeam.length > 0 && <><span className="section-chip">{`Still with the team · ${withTeam.length}`}</span>
+      <ul className="sched-change-list">{withTeam.map(c => <ChangeCard key={c.id} change={c} />)}</ul></>}
+    {done.length > 0 && <><span className="section-chip">Last two weeks</span>
+      <ul className="sched-change-list">{done.map(c => <ChangeCard key={c.id} change={c} />)}</ul></>}
   </div>;
 }
 

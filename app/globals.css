@@ -5870,3 +5870,29 @@ span.dash-name { text-decoration:none; }
   :root:root:root:root:root:root:root:root:root .sd-empty { margin:0; padding:16px; font-size:13px; }
   :root:root:root:root:root:root:root:root:root .sd-add { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; border:0; border-top:1px solid var(--c-line-5); background:var(--c-surface); color:var(--c-heat); font-size:13px; font-weight:600; }
 }
+
+/* Shift change cards (Requests and My shifts; mockup docs/mockups/horario-mejoras.html): the shift's date in a small
+   calendar tile, then who and what, the note, and the state in colour: waiting cobalt, approved green, not approved
+   red. Requests groups them under section chips. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .sched-reqs { display:grid; gap:14px; justify-items:start; }
+:root:root:root:root:root:root:root:root:root .sched-reqs > * { width:100%; }
+:root:root:root:root:root:root:root:root:root .sched-reqs > .section-chip { width:auto; margin:0; }
+:root:root:root:root:root:root:root:root:root .sched-change-list { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+:root:root:root:root:root:root:root:root:root .sched-empty { margin:0; padding:16px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root .sched-change-card { display:grid; grid-template-columns:52px minmax(0, 1fr); align-items:start; gap:12px; padding:14px 16px; opacity:1; }
+:root:root:root:root:root:root:root:root:root .sched-change-card.denied, :root:root:root:root:root:root:root:root:root .sched-change-card.declined, :root:root:root:root:root:root:root:root:root .sched-change-card.cancelled { opacity:1; }
+:root:root:root:root:root:root:root:root:root .sched-tile { display:grid; justify-items:center; width:52px; padding:6px 0; border:1px solid var(--c-line-5); border-radius:12px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .sched-tile small { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .sched-tile b { font-size:18px; line-height:1.1; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root .sched-change-body { display:grid; gap:2px; min-width:0; }
+:root:root:root:root:root:root:root:root:root .sched-change-title { font-size:14px; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .sched-change-when { font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .sched-change-note { margin-top:4px; padding-left:10px; border-left:2px solid var(--c-line-5); font-size:13px; color:var(--c-text); overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root .sched-change-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+:root:root:root:root:root:root:root:root:root .sched-status { display:inline-flex; align-items:center; gap:4px; min-height:22px; padding:2px 8px; border:1px solid transparent; border-radius:999px; font-size:11px; font-weight:700; line-height:1.2; }
+:root:root:root:root:root:root:root:root:root .sched-status.wait { background:color-mix(in srgb, var(--c-heat) 12%, transparent); color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .sched-status.ok { border-color:var(--c-pass); color:var(--c-pass); }
+:root:root:root:root:root:root:root:root:root .sched-status.no { border-color:var(--c-fail); color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root .sched-status.off { border-color:var(--c-line-5); color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .sched-change-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+:root:root:root:root:root:root:root:root:root .sched-change-body .sched-overtime { margin-top:4px; }

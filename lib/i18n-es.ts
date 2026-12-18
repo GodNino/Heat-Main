@@ -1706,6 +1706,9 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^That's ([\d.]+) hours\. Check AM and PM: a training can be at most 12 hours\.$/, m => `Son ${m[1]} horas. Revisa AM y PM: un training puede durar como máximo 12 horas.`],
   [/^(.+?) · (Everyone|Front of house|Kitchen|\d+ (?:person|people))( · .+)?$/, m => `${m[1]} · ${({"Everyone": "Todos", "Front of house": "Salón", "Kitchen": "Cocina"} as Record<string, string>)[m[2]] ?? m[2].replace(/(\d+) (?:person|people)/, (_, n) => `${n} ${n === "1" ? "persona" : "personas"}`)}${m[3] ?? ""}`],
   [/^(.+) · Day off$/, m => `${m[1]} · Día libre`],
+  [/^(Waiting for you|Still with the team) · (\d+)$/, m => `${m[1] === "Waiting for you" ? "Esperando tu respuesta" : "Todavía con el equipo"} · ${m[2]}`],
+  [/^(Released|Offered|Swap) · (.+)$/, m => `${({Released: "Liberado", Offered: "Ofrecido", Swap: "Cambio"} as Record<string, string>)[m[1]]} · ${m[2]}`],
+  [/^(.+) released a shift$/, m => `${m[1]} liberó un turno`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.
