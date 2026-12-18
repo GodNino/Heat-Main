@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistente que hace cosas</title>
+<meta name="claude:search" content="Mockup for a restaurant app: the managers' AI assistant proposes an action (a team training shift for the front of house) as a card, and the manager confirms it with one tap.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego. Not the app. Tokens from DESIGN_RULES. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; --soft:#EEF2FB; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+button, input { font:inherit; color:inherit; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note ol, .note ul { margin:0; padding-left:18px; } .note li { margin:0 0 6px; } .note p { margin:8px 0 0; }
+.group { display:grid; gap:14px; } .group > h2 { margin:0; font-size:20px; } .group > p { margin:-8px 0 0; font-size:14px; color:var(--muted); }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); } }
+@media (min-width:1200px) { .screens { grid-template-columns:repeat(3, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; } .shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; background:var(--bg); border:1px solid var(--line); border-radius:22px; padding:16px; display:flex; flex-direction:column; gap:14px; }
+.title { margin:0; font-size:24px; font-weight:700; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; cursor:pointer; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.muted { color:var(--muted); }
+
+/* Chat */
+.bubble { max-width:88%; padding:10px 14px; border-radius:16px; font-size:14px; }
+.bubble.me { align-self:flex-end; background:var(--text); color:var(--bg); border-bottom-right-radius:6px; }
+.bubble.ai { align-self:flex-start; background:var(--surface); border:1px solid var(--line); border-bottom-left-radius:6px; }
+.input { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; margin-top:auto; }
+.field { width:100%; height:44px; border:1px solid var(--line); background:var(--surface); border-radius:22px; padding:0 16px; font-size:16px; color:var(--muted); display:flex; align-items:center; }
+
+/* The new part: an action card. */
+.act { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; display:grid; gap:12px; }
+.eyebrow { margin:0; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--main); }
+.act h4 { margin:0; font-size:18px; }
+.facts { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 12px; margin:0; font-size:13px; }
+.facts dt { font-weight:700; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.05em; padding-top:2px; }
+.facts dd { margin:0; }
+.people { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+.pchip { display:inline-flex; align-items:center; height:24px; padding:0 8px; border-radius:999px; border:1px solid var(--line); font-size:12px; }
+.pchip.out { text-decoration:line-through; color:var(--muted); }
+.warn { border-top:1px solid var(--line); padding-top:12px; display:grid; gap:6px; font-size:13px; }
+.warn p { margin:0; display:grid; grid-template-columns:18px minmax(0,1fr); gap:6px; }
+.warn .i { width:18px; height:18px; border-radius:999px; display:grid; place-items:center; font-size:11px; font-weight:700; margin-top:1px; }
+.warn .i.ok { background:var(--pass); color:var(--surface); }
+.warn .i.al { background:var(--fail); color:var(--surface); }
+.acts { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.acts small { font-size:12px; color:var(--muted); flex-basis:100%; }
+.done { display:flex; gap:8px; align-items:center; color:var(--pass); font-size:13px; font-weight:600; margin:0; }
+.opt { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; width:max-content; }
+.q { display:grid; gap:6px; font-size:14px; } .q b { font-size:13px; }
+</style></head>
+<body><div class="wrap">
+
+<div class="note">
+  <h2>Lo que pidió Diego</h2>
+  <p style="margin:0">Que el asistente sea la mano derecha del manager y pueda hacer cosas en la app. Ejemplo: <b>"hazme un shift de entrenamiento para todo el FOH el jueves a la 1 pm"</b>.</p>
+  <p><b>Propuesta:</b> el asistente entiende el pedido, busca a la gente y los choques, y te muestra una <b>tarjeta con la acción ya armada</b>. Tú tocas <b>Confirmar</b> y se crea igual que si lo hicieras desde Horario, con tus permisos. Nada cambia sin tu toque.</p>
+  <p>La misma tarjeta sirve después para avisos, aprobar días libres, cambios de turno, mensajes y turnos.</p>
+</div>
+
+<section class="group">
+  <h2>Teléfono · Asistente</h2>
+  <p>Jueves = 24 de diciembre (hoy es viernes 18).</p>
+  <div class="screens">
+
+    <div class="shot"><h3>1 · Le pides y te propone</h3><p>Como no dijiste cuánto dura, pone 2 horas y lo dice. "Cambiar algo" te deja corregirle en el chat.</p>
+      <div class="phone">
+        <p class="title">Asistente</p>
+        <p class="bubble me">Hazme un shift de entrenamiento para todo el FOH el jueves a la 1 pm</p>
+        <p class="bubble ai">Te preparé el entrenamiento para el jueves 24. Puse 2 horas porque no me dijiste cuánto dura. Revísalo y confirma abajo.</p>
+        <section class="act">
+          <p class="eyebrow">Propuesta · Entrenamiento de equipo</p>
+          <h4>Entrenamiento FOH</h4>
+          <dl class="facts">
+            <dt>Cuándo</dt><dd>Jueves 24 dic · 1:00 – 3:00 pm</dd>
+            <dt>Para</dt><dd>Todo el FOH · 12 personas
+              <div class="people"><span class="pchip">Nina</span><span class="pchip">Marco</span><span class="pchip">Lucía</span><span class="pchip">Andrés</span><span class="pchip">Sofía</span><span class="pchip out">Carla</span><span class="pchip">+6</span></div></dd>
+            <dt>Horas</dt><dd>Pagas · 2 h por persona</dd>
+            <dt>Equipo</dt><dd>Se publica y les llega una notificación</dd>
+          </dl>
+          <div class="warn">
+            <p><span class="i al">!</span><span>Es <b>Nochebuena</b>. Carla tiene ese día libre aprobado: la dejé fuera.</span></p>
+            <p><span class="i al">!</span><span>Marco pasaría a <b>41 h</b> esa semana (límite 40).</span></p>
+            <p><span class="i ok">✓</span><span>No choca con ningún turno: el primero empieza a las 4 pm.</span></p>
+          </div>
+          <div class="acts">
+            <button class="btn primary">Confirmar</button>
+            <button class="btn">Cambiar algo</button>
+            <button class="btn">Cancelar</button>
+            <small>Nada cambia hasta que confirmes.</small>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="shot"><h3>2 · Le corriges</h3><p>Escribes el cambio y la tarjeta se actualiza. La anterior queda marcada como reemplazada.</p>
+      <div class="phone">
+        <p class="bubble me">Que sea de 1 a 2:30 y en el comedor</p>
+        <p class="bubble ai">Listo, lo cambié a 1:30 h en el comedor. Con eso Marco queda en 40.5 h.</p>
+        <section class="act">
+          <p class="eyebrow">Propuesta · Entrenamiento de equipo</p>
+          <h4>Entrenamiento FOH</h4>
+          <dl class="facts">
+            <dt>Cuándo</dt><dd>Jueves 24 dic · 1:00 – 2:30 pm</dd>
+            <dt>Dónde</dt><dd>Comedor</dd>
+            <dt>Para</dt><dd>Todo el FOH · 12 personas</dd>
+            <dt>Horas</dt><dd>Pagas · 1.5 h por persona</dd>
+          </dl>
+          <div class="warn">
+            <p><span class="i al">!</span><span>Marco pasaría a <b>40.5 h</b> esa semana.</span></p>
+          </div>
+          <div class="acts">
+            <button class="btn primary">Confirmar</button>
+            <button class="btn">Cambiar algo</button>
+            <button class="btn">Cancelar</button>
+          </div>
+        </section>
+        <div class="input"><span class="field">Escribe aquí…</span><button class="btn">Enviar</button></div>
+      </div>
+    </div>
+
+    <div class="shot"><h3>3 · Confirmado</h3><p>Se crea en el horario con tu sesión y tus permisos, como si lo hicieras tú.</p>
+      <div class="phone">
+        <section class="act">
+          <p class="eyebrow">Entrenamiento de equipo</p>
+          <h4>Entrenamiento FOH</h4>
+          <dl class="facts">
+            <dt>Cuándo</dt><dd>Jueves 24 dic · 1:00 – 2:30 pm</dd>
+            <dt>Para</dt><dd>Todo el FOH · 12 personas</dd>
+          </dl>
+          <p class="done">✓ Creado y publicado. Le llegó al equipo.</p>
+          <div class="acts"><button class="btn">Ver en el horario</button></div>
+        </section>
+        <p class="bubble ai">Hecho. ¿Quieres que también mande un aviso al grupo recordando el entrenamiento?</p>
+        <div class="input"><span class="field">Escribe aquí…</span><button class="btn primary">Enviar</button></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<div class="note">
+  <h2>Para decidir (Diego y Gaby)</h2>
+  <ol>
+    <li><b>¿Publicar al confirmar, o dejarlo como borrador?</b> Propuesta: publicar, y decirlo en la tarjeta ("Se publica y les llega una notificación").</li>
+    <li><b>Si no dices la duración:</b> poner 2 horas y avisarlo (como arriba), o preguntarte antes.</li>
+    <li><b>Gente con el día libre aprobado:</b> dejarla fuera y avisarlo (como arriba).</li>
+    <li><b>Qué acciones van en la primera etapa:</b> entrenamientos, avisos, aprobar días libres / cambios / disponibilidad, mensajes privados.</li>
+  </ol>
+</div>
+
+</div></body></html>
