@@ -117,7 +117,7 @@ export function improveSystem() {
 
 The manager wrote a question and wants it clearer. Rewrite it so a new server understands it at a glance: one idea, plain words, no trick wording.
 - Keep the fact the manager is testing and keep their right answer right. Don't add facts that are neither in their question nor on the card.
-- Tidy the answer choices the same way: 2 to 6 choices, exactly one right, wrong ones believable and the same length and style.
+- Tidy the answer choices the same way: 2 to 6 choices, exactly one right, wrong ones believable and the same length and style. If the manager hasn't written the choices yet, return their empty choices unchanged.
 - basis: copy, word for word, the words on the card that prove the right answer. Leave it empty if the card doesn't mention this fact.
 - conflict: if the card says something different from the manager's right answer, say what the card says in one short sentence. Otherwise leave it empty.`;
 }
@@ -168,18 +168,21 @@ export const WRONG_SCHEMA = {
 
 // A manager's rewritten question: the same checks as a drafted one, except that the quote may be empty
 // (the manager may test something the card doesn't say) and up to 6 choices are allowed.
-export function checkImproved(raw: unknown, cardText: string) {
+// When the manager hasn't written the answers yet, only the question is reworded and their answers stay.
+export function checkImproved(raw: unknown, cardText: string, sent: {options: string[]; correct: number} = {options: [], correct: -1}) {
   if (!raw || typeof raw !== "object") return null;
   const q = raw as Record<string, unknown>;
-  const prompt = text(q.prompt, 2000), topic = text(q.topic, 100);
-  if (!prompt || !topic || !Array.isArray(q.options)) return null;
-  const options = q.options.map(option => text(option, 4000));
-  if (options.length < 2 || options.length > 6 || options.some(option => !option)) return null;
-  if (typeof q.correct !== "number" || !Number.isInteger(q.correct) || q.correct < 0 || q.correct >= options.length) return null;
+  const prompt = text(q.prompt, 2000), topic = text(q.topic, 100) ?? "";
+  if (!prompt) return null;
+  let options = (Array.isArray(q.options) ? q.options : []).map(option => text(option, 4000));
+  let correct = q.correct;
+  const usable = options.length >= 2 && options.length <= 6 && options.every(Boolean)
+    && typeof correct === "number" && Number.isInteger(correct) && correct >= 0 && correct < options.length;
+  if (!usable || sent.options.filter(option => option.trim()).length < 2) { options = sent.options; correct = sent.correct; }
   const basis = typeof q.basis === "string" && onCard(q.basis, cardText) ? q.basis.trim() : "";
   const explanation = typeof q.explanation === "string" ? q.explanation.trim().slice(0, 2000) : "";
   const conflict = typeof q.conflict === "string" ? q.conflict.trim().slice(0, 300) : "";
-  return {prompt, topic, options: options as string[], correct: q.correct, explanation, basis, conflict};
+  return {prompt, topic, options: options as string[], correct: correct as number, explanation, basis, conflict};
 }
 
 export function checkWrong(raw: unknown, have: readonly string[]) {

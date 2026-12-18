@@ -65,10 +65,36 @@ test("an improved question keeps the manager's question even when the card doesn
   const q = checkImproved({prompt: "Which plate?", topic: "Serving", options: ["Slate", "Bowl"], correct: 0, explanation: "", basis: "not on this card", conflict: ""}, text)!;
   assert.equal(q.basis, "");
   assert.equal(checkImproved({...q, basis: "chilled slate"}, text)!.basis, "chilled slate");
-  assert.equal(checkImproved({...q, correct: 5}, text), null);
+  const sent = {options: ["Slate", "Bowl"], correct: 0};
+  assert.deepEqual(checkImproved({...q, correct: 5}, text, sent)!.options, ["Slate", "Bowl"], "a broken answer list keeps the manager's");
+  const empty = checkImproved({...q, options: ["", ""]}, text, {options: ["", "", ""], correct: -1})!;
+  assert.equal(empty.prompt, "Which plate?");
+  assert.deepEqual(empty.options, ["", "", ""], "no answers yet: only the question is reworded");
+  assert.equal(checkImproved({...q, prompt: " "}, text), null);
 });
 
 test("wrong choices skip the ones already written and stop at three", () => {
   assert.deepEqual(checkWrong({wrong: ["Salmon", "tuna", "Eel", "Cod", "Bass"]}, ["Yellowtail", "Tuna"]), ["Salmon", "Eel", "Cod"]);
   assert.deepEqual(checkWrong({}, []), []);
+});
+
+import { aiCount, editableQuestions, forSaving, managerPrompts, withAiQuestions, type BankQuiz } from "../lib/quiz-bank.ts";
+const alg = {prompt: "Allergens?", topic: "Allergen notes", options: ["Fish", "None"], correct: 0};
+const q = (prompt: string, source?: string) => ({prompt, topic: "Ingredients", options: ["a", "b"], correct: 0, ...(source ? {source} : {})});
+
+test("automatic questions show as Auto and become the manager's own once saved", () => {
+  const auto: BankQuiz = {version: "v", custom: false, questions: [alg, q("Auto one")]};
+  assert.deepEqual(editableQuestions(auto).map(x => x.source), ["auto"]);
+  assert.equal(forSaving(editableQuestions(auto))[0].source, undefined);
+  assert.deepEqual(managerPrompts(auto), []);
+  assert.equal(aiCount(auto), 0);
+});
+
+test("publishing the AI's questions replaces its earlier ones and the automatic ones, and keeps the manager's", () => {
+  const custom: BankQuiz = {version: "v", custom: true, questions: [alg, q("Mine", "manager"), q("Old AI", "ai"), q("Kept edit")]};
+  assert.deepEqual(withAiQuestions(custom, [q("New AI")]).map(x => [x.prompt, x.source]), [["Mine", "manager"], ["Kept edit", undefined], ["New AI", "ai"]]);
+  assert.deepEqual(managerPrompts(custom), ["Mine", "Kept edit"]);
+  assert.equal(aiCount(custom), 1);
+  const auto: BankQuiz = {version: "v", custom: false, questions: [alg, q("Auto one")]};
+  assert.deepEqual(withAiQuestions(auto, [q("New AI")]).map(x => x.prompt), ["New AI"]);
 });

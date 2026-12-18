@@ -107,7 +107,7 @@ export async function POST(request: Request) {
     if (action === "improve") {
       const draft = JSON.stringify({prompt, topic: typeof q.topic === "string" ? q.topic : "", options, correct, explanation: typeof q.explanation === "string" ? q.explanation : ""});
       const raw = await ask(client, improveSystem(), cardMessage(cardText, `<question>\n${draft}\n</question>\n\nRewrite this question.`), IMPROVE_SCHEMA, "low");
-      const question = checkImproved(raw, cardText);
+      const question = checkImproved(raw, cardText, {options, correct});
       if (!question) return Response.json({error: "The AI's version didn't work. Try again."}, {status: 502});
       return Response.json({question});
     }
