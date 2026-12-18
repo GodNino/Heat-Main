@@ -53,9 +53,13 @@ function usePractice(restaurantId: string, userId: string) {
 
 // The coach's line in a chat bubble: **bold** shows as bold (the tutor writes it, and the stars used to
 // show as they are). Nothing else is read as formatting.
+// The coach's **bold** shows as bold and *italics* (a scene in a role-play) as italics; a lone star left
+// over is dropped, so no stars ever show.
 function Rich({text}: {text: string}) {
-  const parts = text.split(/\*\*([^*\n]+)\*\*/g);
-  return <>{parts.map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>;
+  const parts = text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g);
+  return <>{parts.map((part, i) => part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong>
+    : part.startsWith("*") && part.endsWith("*") && part.length > 2 ? <em key={i}>{part.slice(1, -1)}</em>
+    : part.replace(/\*+/g, ""))}</>;
 }
 
 type Step = {kind: "card"; q: RoundQuestion; again?: boolean} | {kind: "guest"; g: GuestQuestion};
