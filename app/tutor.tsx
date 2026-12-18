@@ -176,6 +176,29 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
   }, []);
   const waiting = busy && turns.at(-1)?.role === "user";
 
+  // On a phone, the conversation fills the space under the top bar and the page behind it can't move, like
+  // the team Chat: it follows the visible screen, so the answer box sits right on the keyboard (Gaby, Dec 18).
+  const chatting = turns.length > 0 && !round;
+  useEffect(() => {
+    const root = document.documentElement, vv = window.visualViewport;
+    if (!chatting || !window.matchMedia("(max-width: 760px)").matches) return;
+    const fit = () => {
+      const offset = vv?.offsetTop ?? 0, visible = vv?.height ?? window.innerHeight;
+      const head = document.querySelector(".app-header")?.getBoundingClientRect().bottom ?? 0;
+      const top = Math.max(head, offset, 0);
+      root.style.setProperty("--tr-top", `${top}px`);
+      root.style.setProperty("--tr-height", `${Math.max(240, offset + visible - top)}px`);
+      end.current?.scrollIntoView({block: "end"});
+    };
+    fit();
+    root.classList.add("tr-phone-open");
+    vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit); window.addEventListener("resize", fit);
+    return () => {
+      vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); window.removeEventListener("resize", fit);
+      root.classList.remove("tr-phone-open"); root.style.removeProperty("--tr-top"); root.style.removeProperty("--tr-height");
+    };
+  }, [chatting]);
+
   // A new round: the screen picks the cards, the coach writes the questions.
   async function startRound(cardIds: string[]) {
     if (!cardIds.length || !supabase) return;
@@ -275,7 +298,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
     </div>}
   </section>;
 
-  return <section className="tutor mx-auto max-w-2xl">
+  return <section className={`tutor mx-auto max-w-2xl${chatting ? " tr-chatting" : ""}`}>
     {card && <button type="button" className="btn secondary mb-4" onClick={card.onBack}><ArrowLeft size={16} /><span data-no-translate>{card.name}</span></button>}
     {turns.length > 0 ? <div className="tr-chat-head">
       <button type="button" className="tr-icon" aria-label="Back to the Tutor" disabled={busy} onClick={() => {setTurns([]); setError("");}}><ArrowLeft size={16} /></button>

@@ -6473,3 +6473,15 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root .tr-tip-label { display:block; margin-bottom:4px; color:var(--c-pass); }
 :root:root:root:root:root:root:root:root:root:root .tr-replies { display:flex; flex-wrap:wrap; gap:8px; }
 :root:root:root:root:root:root:root:root:root:root .tr-replies button { display:inline-flex; align-items:center; height:30px; padding:0 12px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-size:12px; font-weight:600; }
+
+/* Coach chat on a phone, like the team Chat (Gaby, Dec 18): the conversation fills the space under the top bar
+   and the page behind it can't move; the answer box stays at the bottom, right on the keyboard, and the
+   messages scroll above it. A computer is unchanged. To undo, revert the commit that added this block. */
+@media (max-width: 760px) {
+  html.tr-phone-open, html.tr-phone-open body { overflow:hidden; overscroll-behavior:none; }
+  :root:root:root:root:root:root:root:root:root:root.tr-phone-open .tutor.tr-chatting { position:fixed; left:0; right:0; top:var(--tr-top, 64px); height:var(--tr-height, calc(100dvh - 64px)); z-index:20; display:flex; flex-direction:column; max-width:none; margin:0; padding:14px 16px 0; background:var(--c-bg); }
+  :root:root:root:root:root:root:root:root:root:root.tr-phone-open .tutor.tr-chatting > * { flex:none; }
+  :root:root:root:root:root:root:root:root:root:root.tr-phone-open .tutor.tr-chatting > .tr-chat { flex:1; min-height:0; }
+  :root:root:root:root:root:root:root:root:root:root.tr-phone-open .tr-chatting .tutor-chat { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  :root:root:root:root:root:root:root:root:root:root.tr-phone-open .tr-chatting .tutor-input { position:static; padding-bottom:max(14px, env(safe-area-inset-bottom, 0px)); }
+}
