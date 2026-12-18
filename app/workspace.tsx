@@ -1623,7 +1623,7 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
         anything else A to Z, and people without a position last. A to Z inside each group. */}
     {teamGroups(shown, unplaced).map(group => { const open = !!needle || !closedGroups.has(group.key); return <div key={group.key} className={open ? "tm-group" : "tm-group closed"}>
     <button type="button" className="tm-group-head" aria-expanded={open} aria-controls={`tm-group-${group.key.replace(/\W+/g, "-")}`} disabled={!!needle} onClick={() => toggleGroup(group.key)}>
-      <span className="section-chip tm-group-chip"><span>{group.label}</span><span>{` · ${group.rows.length}`}</span></span>
+      <span className="section-chip tm-group-chip"><span>{group.label}</span><span>{`\u00a0· ${group.rows.length}`}</span></span>
       <ChevronDown size={18} className="tm-group-chev" aria-hidden="true" />
     </button>
     {open && <div id={`tm-group-${group.key.replace(/\W+/g, "-")}`} className="panel mp-card tm-card"><ul className="mp-list">{group.rows.map(row => { const late = overdue.get(row.user_id) ?? 0; return <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
