@@ -5,8 +5,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, GraduationCap, Hand, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { DayPill } from "@/app/day-pill";
-import { dayRange } from "@/lib/day-words";
+import { DayRangeCalendar, daysBetween } from "./day-range-calendar";
 import {
   KIND_LABEL, KIND_LETTER, positionColor, positionRank, ON_CALL_READY, countedHours, onCallText, type OnCallStatus, PALETTE, POSITIONS, SHIFT_KINDS, SHIFT_TYPES_READY, SUGGESTED_COLORS, WARNING_TEXT, WEEKDAYS, addDays, allWarnings, atTime, clock, colorFor, copiedWeek, newCopies, dayBlocks, dayKey,
   dayTotals, defaultShift, formatHours, hoursByPerson, initials, isLive, movedShift, positionAfterDrop, kindOf, readSettings, shiftHours, shiftLabel, shiftTimes, shortTime, stepClock, weekDays, weekStart,
@@ -76,26 +75,33 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   const awaitingManager = changes.filter(c => c.status === "pending").length;
   const askedOfMe = changes.filter(c => c.status === "asked" && c.taker_id === userId).length;
   const [pending, setPending] = useState(0);
+  const [askingOff, setAskingOff] = useState(false);
   useEffect(() => {
     if (!canManage) return;
     // The same rule as the list below it: upcoming, not yours, on your side (lib/time-off-waiting.ts).
     void countTimeOffWaiting(supabase!, restaurantId).then(setPending, () => setPending(0));
   }, [canManage, restaurantId, tab, userId]);
-  const tabs: [Tab, string][] = canManage
-    ? [["week", "Build the week"], ["requests", awaitingManager ? `Requests · ${awaitingManager}` : "Requests"], ["timeoff", pending ? `Time off · ${pending}` : "Time off"], ["mine", askedOfMe ? `My shifts · ${askedOfMe}` : "My shifts"], ["availability", "My availability"]]
-    : [["mine", askedOfMe ? `My shifts · ${askedOfMe}` : "My shifts"], ...(settings?.team_sees_all === false ? [] : [["week", "Team"] as [Tab, string]]), ["availability", "Availability"], ["timeoff", "Time off"]];
+  // One line that slides sideways (Dec 2026 mockup docs/mockups/horario-mejoras.html); what's waiting shows as a blue count.
+  const tabs: [Tab, string, number][] = canManage
+    ? [["week", "Build the week", 0], ["requests", "Requests", awaitingManager], ["timeoff", "Time off", pending], ["mine", "My shifts", askedOfMe], ["availability", "My availability", 0]]
+    : [["mine", "My shifts", askedOfMe], ...(settings?.team_sees_all === false ? [] : [["week", "Team", 0] as [Tab, string, number]]), ["availability", "Availability", 0], ["timeoff", "Time off", 0]];
   return <section className="mx-auto w-full">
     <p className="eyebrow muted">{canManage ? "Manager workspace" : "Your schedule"}</p>
     <h1 className="mt-3 mb-5 text-2xl font-semibold">Schedule</h1>
     <div className="category-tabs sched-tabs mb-5" role="group" aria-label="Schedule">
-      {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
+      {tabs.map(([key, label, count]) => <button key={key} type="button" aria-pressed={tab === key} onClick={e => { setTab(key); e.currentTarget.scrollIntoView({block: "nearest", inline: "nearest", behavior: "smooth"}); }}>
+        {label}{count > 0 && <span className="sched-count" aria-label={`${count} waiting`}>{count}</span>}
+      </button>)}
     </div>
     {!settings ? <p className="muted" role="status">Loading the schedule…</p> : <>
     {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
     {tab === "requests" && canManage && <ChangeRequests changes={changes} reload={reloadChanges} setMessage={setMessage} />}
     {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} onOpenChat={onOpenChat} />}
     {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
-    {tab === "timeoff" && (canManage ? <><div className="mb-8"><TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} manager /></div><TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} access={access} settings={settings} /></> : <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} />)}
+    {tab === "timeoff" && (canManage ? <div className="sched-reqs max-w-3xl">
+      <TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={setMessage} access={access} settings={settings} onAsk={() => setAskingOff(true)} />
+      <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} manager asking={askingOff} onClose={() => setAskingOff(false)} />
+    </div> : <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} />)}
     </>}
   </section>;
 }
@@ -523,6 +529,27 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   const today = dayKey(new Date());
 
   return <div>
+    {/* Phones (mockup docs/mockups/horario-mejoras.html): the week, whether it's published and its totals in one card. */}
+    <div className="panel sched-weekcard">
+      <div className="sched-weeknav">
+        <button type="button" className="sched-icon" aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}><ChevronLeft size={17} /></button>
+        <b>{weekHeading(start)}</b>
+        <button type="button" className="sched-icon" aria-label="Next week" onClick={() => setStart(addDays(start, 7))}><ChevronRight size={17} /></button>
+      </div>
+      {dayKey(start) !== dayKey(weekStart(new Date(), settings.week_start)) && <button type="button" className="btn secondary sched-weektoday" onClick={() => setStart(weekStart(new Date(), settings.week_start))}>Back to this week</button>}
+      {canManage && <div className="sched-weekstate">
+        <span>{drafts ? <><i className="sched-dot" aria-hidden="true" />{`${drafts} ${drafts === 1 ? "change" : "changes"} not published`}</> : shifts && shifts.length ? "Published" : "Nothing scheduled yet"}</span>
+        <span className="sched-weekbtns">
+          {drafts > 0 && <button type="button" className="btn" disabled={busy} onClick={publish}>Publish</button>}
+          <button type="button" className="btn secondary" aria-expanded={moreOpen} aria-label="More options" onClick={() => setMoreOpen(open => !open)}><span aria-hidden="true">···</span></button>
+        </span>
+      </div>}
+      <div className="sched-weekstats">
+        <div><b>{working}</b><span>People</span></div>
+        <div><b>{formatHours(total)}</b><span>Hours</span></div>
+        <div><b>{[...hours.values()].filter(h => h > settings.overtime_weekly).length}</b><span>Overtime</span></div>
+      </div>
+    </div>
     <div className="sched-bar">
       <div className="sched-nav">
         <button type="button" className="btn secondary" onClick={() => setStart(weekStart(new Date(), settings.week_start))}>Today</button>
@@ -543,6 +570,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           Show conflicts
           {conflicts > 0 && <em>{conflicts}</em>}
         </label>
+        {shifts && shifts.length > 0 && <span className="sched-phone-only"><DownloadSheet variant="button" buttonLabel="Download" busyLabel="Preparing the schedule" label="Download this week's schedule" question="Which file?" build={downloadWeek}
+          choices={[{key: "xlsx", title: "Excel", hint: "Opens in Excel or Google Sheets, to edit or print."}, {key: "pdf", title: "PDF", hint: "Ready to print and post on the wall."}]} /></span>}
         <button type="button" className="btn secondary" disabled={busy} onClick={openCopy}><Copy size={15} />Copy week</button>
         <button type="button" className="btn secondary" disabled={busy} onClick={() => setTrainingDraft(newTrainingDraft(days.find(d => dayKey(d) >= today) ?? days[0]))}><GraduationCap size={15} />Team training</button>
         {access.all && <button type="button" className="btn secondary sched-gear" aria-label="Schedule settings" title="Schedule settings" onClick={() => setEditingSettings(true)}><Settings size={17} /></button>}
@@ -677,28 +706,42 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           const pick = phoneDay >= 0 ? phoneDay : Math.max(0, days.findIndex(d => dayKey(d) === today));
           const dayList = rows.flatMap(person => (shifts ?? []).filter(s => s.user_id === person.user_id && dayKey(new Date(s.starts_at)) === dayKey(days[pick])).map(shift => ({person, shift})));
           return <>
-            <div className="sched-daypick" role="group" aria-label="Day">{days.map((day, i) => <button key={day.toISOString()} type="button" aria-pressed={i === pick} className={dayKey(day) === today ? "today" : ""} onClick={() => setPhoneDay(i)}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span><b>{day.getDate()}</b></button>)}</div>
+            <div className="sched-daypick" role="group" aria-label="Day">{days.map((day, i) => <button key={day.toISOString()} type="button" aria-pressed={i === pick} className={dayKey(day) === today ? "today" : ""} onClick={() => setPhoneDay(i)}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span><b>{day.getDate()}</b>{canManage && (shifts ?? []).some(s => !s.published && dayKey(new Date(s.starts_at)) === dayKey(day)) && <i className="sched-dot" aria-label="Changes not published" />}</button>)}</div>
             {trainings.filter(t => dayKey(new Date(t.starts_at)) === dayKey(days[pick])).map(t =>
               <button key={t.id} type="button" className={`sched-trn-band ${t.published ? "" : "draft"}`} disabled={!canManage} onClick={() => setTrainingDraft(trainingDraftOf(t))}>
                 <b>{t.title}</b><small>{`${shiftLabel(t)} · ${audienceText(t)}${t.place ? ` · ${t.place}` : ""}`}</small>{!t.published && <small className="sched-trn-draft">Draft</small>}
               </button>)}
             <p className="sched-dayhead"><b>{dayHeading(days[pick])}</b>{dayList.length > 0 && <span className="muted">{formatHours(dayList.reduce((sum, {shift}) => sum + shiftHours(shift), 0))}</span>}</p>
-            {dayList.length ? dayList.map(({person, shift}) => {
+            <div className="sd-list">
+            {dayList.length ? dayList.map(({person, shift}, i) => {
               const warnings = showConflicts ? warningsOf.get(shift.id) ?? [] : [];
-              return <button key={shift.id} type="button" disabled={!mayEdit(shift.position)} onClick={() => { if (!shift.id.startsWith("copy-")) openShift(shift); }} className={`sched-dayrow ${paint(shift.position, settings)} ${shift.published ? "" : "draft"}`}>
-                <span className="sched-avatar" aria-hidden="true">{initials(person.name)}</span>
-                <span className="sched-dayname">{person.name}</span>
-                <span className="sched-daycard">{card(shift, warnings)}</span>
-              </button>;
-            }) : <p className="muted text-sm">No shifts this day.</p>}
+              const kitchen = isKitchen(person.role, settings);
+              const group = splitSides && (i === 0 || isKitchen(dayList[i - 1].person.role, settings) !== kitchen);
+              const groupList = dayList.filter(d => isKitchen(d.person.role, settings) === kitchen);
+              const t = training.get(person.user_id);
+              const live = changing(shift);
+              return <Fragment key={shift.id}>
+                {group && <p className="sd-group"><span>{kitchen ? "Kitchen" : "Front of house"}</span><span>{`${groupList.length} · ${formatHours(groupList.reduce((sum, d) => sum + shiftHours(d.shift), 0))}`}</span></p>}
+                <button type="button" disabled={!mayEdit(shift.position)} onClick={() => { if (!shift.id.startsWith("copy-")) openShift(shift); }} className={`sd-row ${paint(shift.position, settings)} ${shift.published ? "" : "draft"}`}>
+                  <span className="sd-bar" aria-hidden="true" />
+                  <span className="sd-time"><Hours shift={shift} />{kindOf(shift.shift_kind) && <small>{KIND_LABEL[kindOf(shift.shift_kind)!]}</small>}</span>
+                  <span className="sd-who"><b>{person.name}</b><small>{shift.position}{shift.on_call ? ` · ${onCallText(shift)}` : ""}</small></span>
+                  <span className="sd-tags">
+                    {!shift.published && <span className="sd-tag muted">Draft</span>}
+                    {inTraining(t, dayKey(days[pick])) && <span className="sd-tag">Training</span>}
+                    {(hours.get(person.user_id) ?? 0) > settings.overtime_weekly && <span className="sd-tag">Overtime</span>}
+                    {live && <span className="sd-tag"><ArrowLeftRight size={11} aria-hidden="true" />{live.status === "pending" ? "To approve" : "Change"}</span>}
+                    {warnings.length > 0 && <span className="sd-warn" role="img" aria-label={WARNING_TEXT[warnings[0]]} title={WARNING_TEXT[warnings[0]]}><AlertTriangle size={14} aria-hidden="true" /></span>}
+                  </span>
+                </button>
+              </Fragment>;
+            }) : <p className="sd-empty muted">No shifts this day.</p>}
+            {canManage && <button type="button" className="sd-add" onClick={() => { const first = rows[0]; if (first) openNew(first, days[pick]); }} disabled={!rows.length}><Plus size={14} aria-hidden="true" />Add shift</button>}
+            </div>
             {canManage && (() => {
               const away = rows.flatMap(person => dayBlocks(person.user_id, days[pick], unavailable, timeOff).map(block => ({person, block})));
               return away.length > 0 && <div className="sched-dayaway"><p className="eyebrow muted">Away</p>{away.map(({person, block}, i) => <p key={i} className="text-sm"><b>{person.name}</b><span className="muted">{` · ${BLOCK_TEXT[block.kind]}`}</span></p>)}</div>;
             })()}
-            {canManage && <div className="sched-dayadd">
-              <p className="eyebrow muted">Add a shift for</p>
-              <div className="category-tabs">{rows.map(person => <button key={person.user_id} type="button" onClick={() => openNew(person, days[pick])}>{person.name}</button>)}</div>
-            </div>}
           </>;
         })()}
       </div>
@@ -1139,22 +1182,31 @@ function changeLong(c: ShiftChange, me: string) {
 }
 
 // One change, the same way everywhere: what, when, who, and where it stands.
+// The date first, in a small calendar tile like My shifts, then who and what, and the state in colour
+// (mockup docs/mockups/horario-mejoras.html): waiting is cobalt, approved green, not approved red.
+const STATUS_TONE: Record<ShiftChange["status"], string> = {open: "wait", asked: "wait", pending: "wait", approved: "ok", denied: "no", declined: "no", cancelled: "off"};
+function DateTile({iso, month}: {iso: string; month?: boolean}) {
+  const day = new Date(iso);
+  return <span className="sched-tile" aria-hidden="true"><small>{month ? day.toLocaleDateString("en-US", {month: "short"}) : day.toLocaleDateString("en-US", {weekday: "short"})}</small><b>{day.getDate()}</b></span>;
+}
 function ChangeCard({change, children}: {change: ShiftChange; children?: React.ReactNode}) {
+  const who = change.requester_name || "Team member";
+  const title = change.kind === "release" ? `${who} released a shift` : change.kind === "swap" ? `${who} ⇄ ${change.taker_name || "Team member"}` : `${who} → ${change.taker_name || "Team member"}`;
   return <li className={`panel sched-change-card ${change.status}`}>
-    <span className="min-w-0 flex-1">
-      <span className="flex flex-wrap items-center gap-2">
-        <b>{KIND_TEXT[change.kind]}</b>
-        <span className="sched-change-status">{STATUS_WORDS[change.status]}</span>
-        {change.other_area && <span className="sched-change-status other">Other area</span>}
+    <DateTile iso={change.shift_starts} />
+    <span className="sched-change-body">
+      <b className="sched-change-title">{title}</b>
+      <span className="sched-change-when">{`${KIND_TEXT[change.kind]} · ${shiftLabel({starts_at: change.shift_starts, ends_at: change.shift_ends})} · ${change.shift_position}`}</span>
+      {change.kind === "swap" && change.swap_starts && change.swap_ends && <span className="sched-change-when"><ArrowLeftRight size={12} aria-hidden="true" className="mr-1 inline" />{`${when(change.swap_starts, change.swap_ends)} · ${change.swap_position}`}</span>}
+      {change.note && <span className="sched-change-note">{`“${change.note}”`}</span>}
+      <span className="sched-change-tags">
+        <span className={`sched-status ${STATUS_TONE[change.status]}`}>{change.status === "approved" ? <Check size={12} aria-hidden="true" /> : change.status === "denied" || change.status === "declined" ? <X size={12} aria-hidden="true" /> : null}{STATUS_WORDS[change.status]}</span>
+        {change.other_area && <span className="sched-status off">Other area</span>}
       </span>
-      <span className="mt-1 block text-sm">{`${when(change.shift_starts, change.shift_ends)} · ${change.shift_position}`}</span>
-      {change.kind === "swap" && change.swap_starts && change.swap_ends && <span className="block text-sm"><ArrowLeftRight size={12} aria-hidden="true" className="mr-1 inline" />{`${when(change.swap_starts, change.swap_ends)} · ${change.swap_position}`}</span>}
-      <small className="muted mt-1 block">{`Asked by ${change.requester_name || "Team member"}`}{change.taker_id ? ` · ${change.kind === "swap" ? `Swaps with ${change.taker_name || "Team member"}` : `Covering: ${change.taker_name || "Team member"}`}` : ""}</small>
-      {change.note && <small className="muted block">{`“${change.note}”`}</small>}
       {isLive(change) && change.taker_overtime && change.taker_name !== undefined && <small className="sched-overtime"><AlertTriangle size={12} aria-hidden="true" />{`If approved, ${change.taker_name || "they"} will have ${formatHours(Number(change.taker_hours))} that week: overtime`}</small>}
       {isLive(change) && change.requester_overtime && <small className="sched-overtime"><AlertTriangle size={12} aria-hidden="true" />{`If approved, ${change.requester_name || "they"} will have ${formatHours(Number(change.requester_hours))} that week: overtime`}</small>}
+      {children && <span className="sched-change-acts">{children}</span>}
     </span>
-    {children && <span className="flex shrink-0 flex-wrap gap-2">{children}</span>}
   </li>;
 }
 
@@ -1419,17 +1471,17 @@ function ChangeRequests({changes, reload, setMessage}: {changes: ShiftChange[]; 
   const waiting = changes.filter(c => c.status === "pending");
   const withTeam = changes.filter(c => c.status === "open" || c.status === "asked");
   const done = changes.filter(c => !isLive(c));
-  return <div className="max-w-3xl">
+  return <div className="max-w-3xl sched-reqs">
     {error && <p role="alert" className="notice bad mb-4">{error}</p>}
-    <p className="eyebrow muted mb-2">Waiting for you</p>
-    {waiting.length ? <ul className="mb-6 space-y-2">{waiting.map(c => <ChangeCard key={c.id} change={c}>
+    <span className="section-chip">{waiting.length ? `Waiting for you · ${waiting.length}` : "Waiting for you"}</span>
+    {waiting.length ? <ul className="sched-change-list">{waiting.map(c => <ChangeCard key={c.id} change={c}>
       <button type="button" className="btn" disabled={!!busy} onClick={() => void decide(c, true)}>Approve</button>
       <button type="button" className="btn secondary" disabled={!!busy} onClick={() => void decide(c, false)}>Deny</button>
-    </ChangeCard>)}</ul> : <p className="panel mb-6 p-5 muted">No shift changes waiting.</p>}
-    {withTeam.length > 0 && <><p className="eyebrow muted mb-2">Still with the team</p>
-      <ul className="mb-6 space-y-2">{withTeam.map(c => <ChangeCard key={c.id} change={c} />)}</ul></>}
-    {done.length > 0 && <><p className="eyebrow muted mb-2">Last two weeks</p>
-      <ul className="space-y-2">{done.map(c => <ChangeCard key={c.id} change={c} />)}</ul></>}
+    </ChangeCard>)}</ul> : <p className="panel sched-empty muted">No shift changes waiting.</p>}
+    {withTeam.length > 0 && <><span className="section-chip">{`Still with the team · ${withTeam.length}`}</span>
+      <ul className="sched-change-list">{withTeam.map(c => <ChangeCard key={c.id} change={c} />)}</ul></>}
+    {done.length > 0 && <><span className="section-chip">Last two weeks</span>
+      <ul className="sched-change-list">{done.map(c => <ChangeCard key={c.id} change={c} />)}</ul></>}
   </div>;
 }
 
@@ -1536,64 +1588,70 @@ export function MyWeek({restaurantId, userId, onOpen}: {restaurantId: string; us
 }
 
 // ── Availability ─────────────────────────────────────────────────────────────────────────────
+// The week at a glance, one row a day (mockup docs/mockups/horario-mejoras.html); tap a day to change it:
+// Available, Some hours (when you can't work) or All day, with an optional note. Saving replaces that day.
+type AvailDraft = {weekday: number; mode: "free" | "hours" | "all"; from: string; to: string; note: string};
 function Availability({restaurantId, userId, setMessage}: {restaurantId: string; userId: string; setMessage: (text: string) => void}) {
   const [blocks, setBlocks] = useState<Unavailability[] | null>(null);
-  const [weekday, setWeekday] = useState(1);
-  // Hours come first; All day is the option (Gaby, Dec 16).
-  const [allDay, setAllDay] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
-  const [from, setFrom] = useState("09:00");
-  const [to, setTo] = useState("16:00");
+  const [editing, setEditing] = useState<AvailDraft | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
     const {data, error} = await supabase!.from("schedule_unavailability").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).order("weekday");
     if (error) setError(error.message); else setBlocks(data as Unavailability[]);
   }, [restaurantId, userId]);
   useEffect(() => {void load();}, [load]);
-  async function add(event: FormEvent) {
-    event.preventDefault(); setError("");
-    if (!allDay && to <= from) return setError("The end time must be after the start.");
-    const {error} = await supabase!.from("schedule_unavailability").insert({restaurant_id: restaurantId, weekday, starts: allDay ? null : from, ends: allDay ? null : to});
-    if (error) setError(error.message); else { await load(); setMessage("Availability updated"); }
-  }
-  async function remove(id: string) {
-    const {error} = await supabase!.from("schedule_unavailability").delete().eq("id", id);
-    setRemoving(null);
-    if (error) setError(error.message); else { await load(); setMessage("Availability updated"); }
-  }
   const when = (block: Unavailability) => block.starts && block.ends ? `${timeText(block.starts.slice(0, 5))} – ${timeText(block.ends.slice(0, 5))}` : "All day";
   const order = [1, 2, 3, 4, 5, 6, 0];
-  return <div className="panel dash-panel max-w-2xl">
-    <SectionInfo heading="When you can't work">Every week, the same. Your manager sees it while building the schedule. For a one-off day, ask for time off instead.</SectionInfo>
-    {error && <p role="alert" className="notice bad mt-3">{error}</p>}
-    {blocks && (blocks.length ? <ul className="avail-list">{[...blocks].sort((a, b) => order.indexOf(a.weekday) - order.indexOf(b.weekday)).map(block => removing === block.id
-      ? <li key={block.id} className="avail-confirm" role="alert">
-        <p>{`Remove ${WEEKDAYS[block.weekday]} · ${when(block)}? Your manager will see you as available again.`}</p>
-        <span className="avail-actions"><button type="button" className="btn secondary" onClick={() => setRemoving(null)}>Keep</button>
-          <button type="button" className="btn secondary card-admin-danger" onClick={() => void remove(block.id)}>Remove</button></span>
-      </li>
-      : <li key={block.id}>
-        <span className="avail-when"><b>{WEEKDAYS[block.weekday]}</b><small>{` · ${when(block)}`}</small></span>
-        <button type="button" className="btn secondary" aria-label={`Remove ${WEEKDAYS[block.weekday]}`} onClick={() => setRemoving(block.id)}>Remove</button>
-      </li>)}</ul> : <p className="muted mt-3 text-sm">You're available every day.</p>)}
-    <form className="avail-form" onSubmit={add}>
-      <div className="sched-pillfield" role="group" aria-labelledby="avail-day-label">
-        <span id="avail-day-label" className="sched-label">Day</span>
-        <div className="category-tabs">{order.map(d => <button key={d} type="button" aria-label={WEEKDAYS[d]} aria-pressed={weekday === d} onClick={() => setWeekday(d)}>{WEEKDAYS[d].slice(0, 3)}</button>)}</div>
-      </div>
-      <div className="sched-pillfield" role="group" aria-labelledby="avail-hours-label">
-        <span id="avail-hours-label" className="sched-label">Hours you can't work</span>
-        <div className={`avail-times${allDay ? " avail-off" : ""}`} aria-disabled={allDay || undefined}>
-          <TimeStepper label="From" value={from} onChange={setFrom} />
-          <TimeStepper label="To" value={to} onChange={setTo} />
+  const open = (weekday: number) => {
+    const first = (blocks ?? []).find(b => b.weekday === weekday);
+    setError("");
+    setEditing({weekday, mode: !first ? "free" : first.starts && first.ends ? "hours" : "all", from: first?.starts?.slice(0, 5) ?? "09:00", to: first?.ends?.slice(0, 5) ?? "16:00", note: first?.note ?? ""});
+  };
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!editing) return;
+    if (editing.mode === "hours" && editing.to <= editing.from) return setError("The end time must be after the start.");
+    setBusy(true); setError("");
+    const gone = (blocks ?? []).filter(b => b.weekday === editing.weekday).map(b => b.id);
+    const removed = gone.length ? await supabase!.from("schedule_unavailability").delete().in("id", gone) : {error: null};
+    const added = !removed.error && editing.mode !== "free"
+      ? await supabase!.from("schedule_unavailability").insert({restaurant_id: restaurantId, weekday: editing.weekday, starts: editing.mode === "hours" ? editing.from : null, ends: editing.mode === "hours" ? editing.to : null, note: editing.note.trim()})
+      : {error: null};
+    setBusy(false);
+    const problem = removed.error ?? added.error;
+    if (problem) return setError(problem.message);
+    setEditing(null); setMessage("Availability updated"); await load();
+  }
+  return <div className="max-w-2xl sched-reqs">
+    <p className="muted text-sm sched-flat">When you can't work, every week. Your manager sees it while building the schedule. For a one-off day, ask for time off instead.</p>
+    {error && !editing && <p role="alert" className="notice bad">{error}</p>}
+    {blocks ? <ul className="avail-week">{order.map(d => {
+      const mine = blocks.filter(b => b.weekday === d);
+      return <li key={d}><button type="button" onClick={() => open(d)} aria-label={`Change ${WEEKDAYS[d]}`}>
+        <b className="avail-day">{WEEKDAYS[d].slice(0, 3)}</b>
+        <span className="avail-state">{mine.length ? mine.map(b => <span key={b.id} className="avail-busy">{b.starts && b.ends ? `Can't work ${when(b)}` : "All day"}{b.note && <small>{b.note}</small>}</span>) : <span className="avail-free">Available</span>}</span>
+        <ChevronRight size={16} aria-hidden="true" className="muted" />
+      </button></li>;
+    })}</ul> : <p className="muted" role="status">Loading…</p>}
+    {editing && <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="avail-title">
+      <form className="panel sched-form sched-offform" onSubmit={save}>
+        <div className="flex items-center">
+          <h2 id="avail-title" className="text-lg font-semibold">{WEEKDAYS[editing.weekday]}</h2>
+          <button type="button" className="ml-auto muted" aria-label="Close" onClick={() => setEditing(null)}><X size={18} /></button>
         </div>
-      </div>
-      <div className="sched-pillfield" role="group" aria-labelledby="avail-or-label">
-        <span id="avail-or-label" className="sched-label">Or</span>
-        <div className="category-tabs"><button type="button" aria-pressed={allDay} onClick={() => setAllDay(value => !value)}>All day</button></div>
-      </div>
-      <div><button className="btn">Add</button></div>
-    </form>
+        <div className="category-tabs avail-modes" role="group" aria-label="This day">
+          {([["free", "Available"], ["hours", "Some hours"], ["all", "All day"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={editing.mode === key} onClick={() => setEditing({...editing, mode: key})}>{label}</button>)}
+        </div>
+        {editing.mode === "hours" && <div className="sched-when">
+          <TimeStepper label="Can't work from" value={editing.from} onChange={from => setEditing(e => e && {...e, from})} />
+          <TimeStepper label="Until" value={editing.to} onChange={to => setEditing(e => e && {...e, to})} />
+        </div>}
+        {editing.mode !== "free" && <Field label="Note (optional)"><input id="avail-note" maxLength={200} placeholder="e.g. Classes" value={editing.note} onChange={e => setEditing({...editing, note: e.target.value})} /></Field>}
+        {error && <p role="alert" className="notice bad">{error}</p>}
+        <button className="btn sched-wide" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+      </form>
+    </div>}
   </div>;
 }
 
@@ -1601,13 +1659,13 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
 const STATUS_TEXT = {pending: "Waiting for approval", approved: "Approved", denied: "Not approved"} as const;
 
 // manager: a manager asking for their own time off. The wording says who approves it, and the button is plain because Approve on the same screen is the lime one.
-function TimeOffRequests({restaurantId, userId, setMessage, manager = false}: {restaurantId: string; userId: string; setMessage: (text: string) => void; manager?: boolean}) {
+function TimeOffRequests({restaurantId, userId, setMessage, manager = false, asking = false, onClose}: {restaurantId: string; userId: string; setMessage: (text: string) => void; manager?: boolean; asking?: boolean; onClose?: () => void}) {
   const [requests, setRequests] = useState<TimeOff[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const today = dayKey(new Date());
-  // The days are pills with a menu (like Side work), not browser date boxes. Last day is blank for a single day.
-  const [from, setFrom] = useState(today);
+  // Picked on a calendar (mockup docs/mockups/horario-mejoras.html): the first day, then the last (blank for one day).
+  const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const load = useCallback(async () => {
     const {data, error} = await supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).gte("ends_on", today).order("starts_on");
@@ -1618,43 +1676,63 @@ function TimeOffRequests({restaurantId, userId, setMessage, manager = false}: {r
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    if (!from) return setError("Pick the first day on the calendar.");
     const starts = from, ends = to || from;
-    if (ends < starts) return setError("The last day must be on or after the first.");
+    if (daysBetween(starts, ends) > 60) return setError("Time off can be up to 60 days at a time.");
     setBusy(true); setError("");
     const {data: saved, error} = await supabase!.from("time_off_requests").insert({restaurant_id: restaurantId, starts_on: starts, ends_on: ends, note: String(data.get("note") ?? "").trim()}).select("id").single();
     setBusy(false);
     if (error) return setError(error.message.includes("check constraint") ? "Time off can be up to 60 days at a time." : error.message);
     notify("time_off_requested", saved.id as string);
     setMessage(manager ? "Request sent. Another manager or the owner will approve it here." : "Request sent. Your manager will approve it here.");
-    form.reset(); setFrom(today); setTo(""); await load();
+    form.reset(); setFrom(""); setTo(""); onClose?.(); await load();
   }
   async function withdraw(id: string) {
     const {error} = await supabase!.from("time_off_requests").delete().eq("id", id);
     if (error) setError(error.message); else await load();
   }
-  return <div className="max-w-2xl">
-    <form className="panel dash-panel" onSubmit={ask}>
-      <SectionInfo heading="Ask for time off">{manager ? "Another manager or the owner approves it, and the schedule shows it while the week is built." : "Your manager approves it, and the schedule shows it while they build the week."}</SectionInfo>
-      <div className="timeoff-fields mt-3">
-        <div className="field"><label>First day</label><DayPill label="First day" value={from} choices={dayRange(today, 181)} onChange={day => { setFrom(day); if (to && to <= day) setTo(""); }} /></div>
-        <div className="field"><label>Last day (optional)</label><DayPill label="Last day" value={to} blank="Same day" choices={dayRange(dayRange(from, 2)[1], 60)} onChange={setTo} /></div>
-        <Field label="Reason (optional)"><input id="off-note" name="note" maxLength={300} placeholder="e.g. Family wedding" /></Field>
-      </div>
-      {error && <p role="alert" className="notice bad mb-3">{error}</p>}
-      <button className={manager ? "btn secondary" : "btn"} disabled={busy}>{busy ? "Sending…" : "Send request"}</button>
-    </form>
-    {manager && requests && requests.length > 0 && <p className="eyebrow muted mb-2 mt-6">Your requests</p>}
-    {requests && requests.length > 0 && <ul className={manager ? "space-y-2" : "mt-4 space-y-2"}>{requests.map(r => <li key={r.id} className="panel sched-mine">
-      <span className="min-w-0 flex-1">
-        <b className="block">{r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`}</b>
-        <small className="muted">{STATUS_TEXT[r.status]}{r.note ? ` · ${r.note}` : ""}</small>
+  const formBody = <>
+    <DayRangeCalendar from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setError(""); }} />
+    <Field label="Reason (optional)"><input id="off-note" name="note" maxLength={300} placeholder="e.g. Family wedding" /></Field>
+    {error && <p role="alert" className="notice bad">{error}</p>}
+    <button className="btn sched-wide" disabled={busy || !from}>{busy ? "Sending…" : "Send request"}</button>
+  </>;
+  const list = requests && requests.length > 0 && <>
+    <span className="section-chip">{manager ? "Your requests" : "My requests"}</span>
+    <ul className="sched-change-list">{requests.map(r => <li key={r.id} className="panel sched-change-card">
+      <DateTile iso={`${r.starts_on}T12:00:00`} month />
+      <span className="sched-change-body">
+        <b className="sched-change-title">{r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`}</b>
+        <span className="sched-change-when">{daysBetween(r.starts_on, r.ends_on) === 1 ? "1 day" : `${daysBetween(r.starts_on, r.ends_on)} days`}</span>
+        {r.note && <span className="sched-change-note">{`“${r.note}”`}</span>}
+        <span className="sched-change-tags"><span className={`sched-status ${r.status === "approved" ? "ok" : r.status === "denied" ? "no" : "wait"}`}>{r.status === "approved" ? <Check size={12} aria-hidden="true" /> : r.status === "denied" ? <X size={12} aria-hidden="true" /> : null}{STATUS_TEXT[r.status]}</span></span>
+        {r.status === "pending" && <span className="sched-change-acts"><button type="button" className="btn secondary" onClick={() => void withdraw(r.id)}>Withdraw</button></span>}
       </span>
-      {r.status === "pending" && <button type="button" className="btn secondary" onClick={() => void withdraw(r.id)}>Withdraw</button>}
-    </li>)}</ul>}
+    </li>)}</ul>
+  </>;
+  if (manager) return <>
+    {list}
+    {asking && <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="off-title">
+      <form className="panel sched-form sched-offform" onSubmit={ask}>
+        <div className="flex items-center">
+          <h2 id="off-title" className="text-lg font-semibold">Ask for time off</h2>
+          <button type="button" className="ml-auto muted" aria-label="Close" onClick={onClose}><X size={18} /></button>
+        </div>
+        <p className="muted text-sm">Another manager or the owner approves it, and the schedule shows it while the week is built.</p>
+        {formBody}
+      </form>
+    </div>}
+  </>;
+  return <div className="max-w-2xl sched-reqs">
+    <form className="panel sched-offform" onSubmit={ask}>
+      <SectionInfo heading="Ask for time off">Your manager approves it, and the schedule shows it while they build the week.</SectionInfo>
+      {formBody}
+    </form>
+    {list}
   </div>;
 }
 
-function TimeOffDecisions({restaurantId, userId, setMessage, access, settings}: {restaurantId: string; userId: string; setMessage: (text: string) => void; access: ScheduleAccess; settings: ScheduleSettings}) {
+function TimeOffDecisions({restaurantId, userId, setMessage, access, settings, onAsk}: {restaurantId: string; userId: string; setMessage: (text: string) => void; access: ScheduleAccess; settings: ScheduleSettings; onAsk: () => void}) {
   const [requests, setRequests] = useState<TimeOff[] | null>(null);
   const [stale, setStale] = useState<TimeOff[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
@@ -1691,37 +1769,39 @@ function TimeOffDecisions({restaurantId, userId, setMessage, access, settings}: 
   const mine = decidable(requests, who);
   const waiting = splitPending(mine, today).waiting, approved = mine.filter(r => r.status === "approved");
   const unanswered = decidable(stale, who);
-  const row = (r: TimeOff, actions: boolean) => <li key={r.id} className="panel sched-mine">
-    <span className="min-w-0 flex-1">
-      <b className="block">{names.get(r.user_id) ?? "Team member"}</b>
-      <small className="muted">{r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`}{r.note ? ` · ${r.note}` : ""}</small>
+  const days = (r: TimeOff) => daysBetween(r.starts_on, r.ends_on) === 1 ? "1 day" : `${daysBetween(r.starts_on, r.ends_on)} days`;
+  const row = (r: TimeOff, actions: "decide" | "past" | null) => <li key={r.id} className={`panel sched-change-card${actions === "past" ? " sched-past" : ""}`}>
+    <DateTile iso={`${r.starts_on}T12:00:00`} month />
+    <span className="sched-change-body">
+      <b className="sched-change-title">{names.get(r.user_id) ?? "Team member"}</b>
+      <span className="sched-change-when">{`${r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`} · ${days(r)}`}</span>
+      {r.note && <span className="sched-change-note">{`“${r.note}”`}</span>}
+      {!actions && <span className="sched-change-tags"><span className="sched-status ok"><Check size={12} aria-hidden="true" />Approved</span></span>}
+      {actions === "decide" && <span className="sched-change-acts">
+        <button type="button" className="btn" onClick={() => void decide(r.id, true)}>Approve</button>
+        <button type="button" className="btn secondary" onClick={() => void decide(r.id, false)}>Deny</button>
+      </span>}
+      {actions === "past" && <span className="sched-change-acts">
+        <button type="button" className="btn secondary" onClick={() => void decide(r.id, true, true)}>Mark as taken</button>
+        <button type="button" className="btn secondary" onClick={() => void decide(r.id, false, true)}>Dismiss</button>
+      </span>}
     </span>
-    {actions && <span className="flex gap-2">
-      <button type="button" className="btn" onClick={() => void decide(r.id, true)}>Approve</button>
-      <button type="button" className="btn secondary" onClick={() => void decide(r.id, false)}>Deny</button>
-    </span>}
   </li>;
-  return <div className="max-w-3xl">
-    {error && <p role="alert" className="notice bad mb-4">{error}</p>}
-    <p className="eyebrow muted mb-2">Waiting for you</p>
-    {waiting.length ? <ul className="mb-6 space-y-2">{waiting.map(r => row(r, true))}</ul> : <p className="panel mb-6 p-5 muted">No requests waiting.</p>}
-    <p className="eyebrow muted mb-2">Coming up</p>
-    {approved.length ? <ul className="space-y-2">{approved.map(r => row(r, false))}</ul> : <p className="panel p-5 muted">No approved time off coming up.</p>}
+  return <>
+    {error && <p role="alert" className="notice bad">{error}</p>}
+    <div className="sched-reqhead">
+      <span className="section-chip">{waiting.length ? `Waiting for you · ${waiting.length}` : "Waiting for you"}</span>
+      <button type="button" className="btn secondary" onClick={onAsk}><Plus size={14} aria-hidden="true" />Ask for days</button>
+    </div>
+    {waiting.length ? <ul className="sched-change-list">{waiting.map(r => row(r, "decide"))}</ul> : <p className="panel sched-empty muted">No requests waiting.</p>}
+    <span className="section-chip">Coming up</span>
+    {approved.length ? <ul className="sched-change-list">{approved.map(r => row(r, null))}</ul> : <p className="panel sched-empty muted">No approved time off coming up.</p>}
     {unanswered.length > 0 && <>
-      <p className="eyebrow muted mt-8 mb-2">Past, never answered</p>
-      <p className="muted mb-3 text-sm">These days have already gone. Mark each one as taken or dismiss it. The person isn't notified.</p>
-      <ul className="space-y-2">{unanswered.map(r => <li key={r.id} className="panel sched-mine sched-past">
-        <span className="min-w-0 flex-1">
-          <b className="block">{names.get(r.user_id) ?? "Team member"}</b>
-          <small className="muted">{r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`}{r.note ? ` · ${r.note}` : ""}</small>
-        </span>
-        <span className="flex gap-2">
-          <button type="button" className="btn secondary" onClick={() => void decide(r.id, true, true)}>Mark as taken</button>
-          <button type="button" className="btn secondary" onClick={() => void decide(r.id, false, true)}>Dismiss</button>
-        </span>
-      </li>)}</ul>
+      <span className="section-chip">Past, never answered</span>
+      <p className="muted text-sm sched-flat">These days have already gone. Mark each one as taken or dismiss it. The person isn't notified.</p>
+      <ul className="sched-change-list">{unanswered.map(r => row(r, "past"))}</ul>
     </>}
-  </div>;
+  </>;
 }
 
 // ── On Home ──────────────────────────────────────────────────────────────────────────────────────
