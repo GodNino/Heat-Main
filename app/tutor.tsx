@@ -35,6 +35,10 @@ const allergenPrompt = (mode: Mode, library: string) => mode === "teach"
 const restaurantPrompt = (mode: Mode, what: "story" | "standards") => what === "story"
   ? (mode === "ask" ? (es() ? "Pregúntame sobre la historia del restaurante." : "Ask me about the story of the restaurant.") : (es() ? "Enséñame la historia del restaurante." : "Teach me the story of the restaurant."))
   : (mode === "ask" ? (es() ? "Pregúntame sobre nuestros estándares, uno a la vez." : "Quiz me on our standards, one at a time.") : (es() ? "Ayúdame a aprender nuestros estándares, uno a la vez." : "Help me learn our standards, one at a time."));
+// One dish, picked in the Practise selling or Allergens sheet.
+const dishPrompt = (mode: "guest" | "allergens", dish: string, section: string) => mode === "guest"
+  ? (es() ? `Quiero practicar vender "${dish}" (${section}): haz de cliente en mi mesa, déjame describir, recomendar y vender, y luego dime qué haría mi venta aún mejor.` : `I want to practise selling the "${dish}" (${section}): be a guest at my table, let me describe, recommend and sell it, then tell me what would make my sale even better.`)
+  : (es() ? `Pregúntame los alérgenos de "${dish}" (${section}).` : `Quiz me on the allergens of "${dish}" (${section}).`);
 const practiceCard = (name: string) => es() ? `Quiero practicar la ficha "${name}". Hazme preguntas sobre ella.` : `I want to practice the card "${name}". Ask me about it.`;
 const FAILED = "Couldn't reach the tutor. Check your connection and try again.";
 
@@ -165,7 +169,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       if (stopped) setError(stopped);
     } finally { setBusy(false); void reloadPractice(); }
   }
-  const send = (event: FormEvent) => { event.preventDefault(); void ask(draft); };
+  const send = (event?: FormEvent) => { event?.preventDefault(); void ask(draft); };
   // Once per card: the screen is remounted for each card, and the ref keeps a second effect run
   // (React's development double-run) from asking twice.
   useEffect(() => {
@@ -271,7 +275,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       if (event.key === "/") {
         event.preventDefault();
         setSheet(true);
-        window.setTimeout(() => document.querySelector<HTMLInputElement>(".tr-sheet input")?.focus(), 50);
+        window.setTimeout(() => document.querySelector<HTMLTextAreaElement>(".tr-sheet textarea")?.focus(), 50);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -315,20 +319,47 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
     {!turns.length && !off && <TutorHome tutorPlan={tutorPlan} busy={busy} onRound={ids => void startRound(ids)} onAsk={(text, label, about) => void ask(text, label, about)} />}
     {turns.length > 0 && coach}
     {!turns.length && !off && <form className="tutor-input mt-4" onSubmit={send}>
-      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder="Ask the coach anything" onChange={e => setDraft(e.target.value)} />
-      <button type="submit" className="tutor-send" disabled={busy || !draft.trim()} aria-label="Send"><Send size={18} /></button>
+      <AnswerBox value={draft} setValue={setDraft} busy={busy} placeholder="Ask the coach anything" onSend={() => send()} />
     </form>}
   </section>;
 }
 
+// The answer box: grows with what is written, up to 5 lines, then scrolls inside; Return sends (Gaby, Dec 18).
+function AnswerBox({value, setValue, placeholder, busy, onSend}: {value: string; setValue: (v: string) => void; placeholder: string; busy: boolean; onSend: () => void}) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 5 * 22 + 22)}px`;
+  }, [value]);
+  return <>
+    <textarea ref={box} rows={1} aria-label="Your message" maxLength={MAX_CHARS} value={value} placeholder={placeholder} enterKeyHint="send"
+      onChange={e => setValue(e.target.value)}
+      onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy && value.trim()) onSend(); } }} />
+    <button type="submit" className="tutor-send" disabled={busy || !value.trim()} aria-label="Send"><Send size={18} /></button>
+  </>;
+}
+
 // The conversation with the coach: on the Tutor screen, and over a round when 💬 is tapped.
-function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef, hint, onReply, onDone}: {hint?: string; turns: (TutorTurn & {label?: string})[]; waiting: boolean; busy: boolean; draft: string; setDraft: (v: string) => void; send: (e: FormEvent) => void; off: boolean; endRef: React.RefObject<HTMLDivElement | null>; onReply: (text: string, label: string) => void; onDone: () => void}) {
+function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef, hint, onReply, onDone}: {hint?: string; turns: (TutorTurn & {label?: string})[]; waiting: boolean; busy: boolean; draft: string; setDraft: (v: string) => void; send: (e?: FormEvent) => void; off: boolean; endRef: React.RefObject<HTMLDivElement | null>; onReply: (text: string, label: string) => void; onDone: () => void}) {
   const last = turns.at(-1)?.role === "assistant" ? partsOf(turns.at(-1)!.content) : [];
   const coached = last.some(part => part.kind === "tip");
   const guestWaits = !coached && last.some(part => part.kind === "guest");
   const say = (en: string, sp: string) => es() ? sp : en;
+  // Dragging down on the conversation puts the keyboard away, as in Messages (Gaby, Dec 18).
+  const touchY = useRef<number | null>(null);
+  const dragged = (y: number) => {
+    if (touchY.current !== null && y - touchY.current > 12 && document.activeElement instanceof HTMLTextAreaElement) {
+      document.activeElement.blur();
+      touchY.current = null;
+    }
+  };
   return <div className="tr-chat">
-    {turns.length > 0 ? <div className="tutor-chat" aria-live="polite" data-no-translate>
+    {turns.length > 0 ? <div className="tutor-chat" aria-live="polite" data-no-translate
+      onTouchStart={e => { touchY.current = e.touches[0]?.clientY ?? null; }}
+      onTouchMove={e => dragged(e.touches[0]?.clientY ?? 0)}
+      onTouchEnd={() => { touchY.current = null; }}>
       {turns.map((t, i) => t.role === "user" ? <p key={i} className="tutor-bubble user">{t.label ?? t.content}</p>
         : <div key={i} className="tr-said">{partsOf(t.content).map((part, k) => part.kind === "scene" ? <p key={k} className="tr-scene"><Rich text={part.text} /></p>
           : part.kind === "guest" ? <div key={k} className="tr-guest tr-guest-chat"><div className="tr-guest-head"><span className="tr-guest-face" aria-hidden="true"><Smile size={16} /></span><b>{say("Guest", "Cliente")}</b></div><p className="tr-guest-says">{`“${part.text}”`}</p></div>
@@ -344,8 +375,7 @@ function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef, hi
     </div>}
     {turns.length >= MAX_TURNS && <p className="muted text-xs">Long conversation: the tutor now only remembers the most recent messages. Start a new one for a new topic.</p>}
     {!off && <form className="tutor-input" onSubmit={send}>
-      <input type="text" aria-label="Your message" maxLength={MAX_CHARS} value={draft} placeholder={hint ?? (guestWaits ? "Answer the guest" : "Type your answer or question")} onChange={e => setDraft(e.target.value)} />
-      <button type="submit" className="tutor-send" disabled={busy || !draft.trim()} aria-label="Send"><Send size={18} /></button>
+      <AnswerBox value={draft} setValue={setDraft} busy={busy} placeholder={hint ?? (guestWaits ? "Answer the guest" : "Type your answer or question")} onSend={() => send()} />
     </form>}
   </div>;
 }
@@ -463,6 +493,7 @@ function useTutorPlan(restaurantId: string, items: MenuItem[], practice: Practic
     libraries, sectionsOf, plan,
     includesAssigned: plan.ids.some(id => assigned.includes(id) && !passed.has(id)),
     sectionRound: (name: string) => pickRound({order, practice, section: name}).ids,
+    dishesIn: (type: ContentType, section: string) => items.filter(item => contentTypeOf(item) === type && categoryOf(item) === section),
     newIn: (section: string | null) => plan.ids.slice(plan.toFix).every(id => order.find(card => card.id === id)?.category === section),
   };
 }
@@ -479,8 +510,17 @@ function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; bus
   const summary = plan.toFix && fresh ? `${plan.toFix} to fix · ${fresh} new` : plan.toFix ? `${plan.toFix} to fix` : `${plan.ids.length} ${plan.ids.length === 1 ? "card" : "cards"}`;
   const sections = sectionsOf(library);
   const sectionRound = (name: string) => onRound(tutorPlan.sectionRound(name));
+  const [choosing, setChoosing] = useState<"guest" | "allergens" | null>(null);
 
   return <div className="tutor-home mt-5">
+    {choosing && <PracticePicker mode={choosing} tutorPlan={tutorPlan} start={library} onClose={() => setChoosing(null)}
+      onPick={(section, dish) => {
+        setChoosing(null);
+        const title = choosing === "guest" ? "Practise selling" : "Allergens";
+        const sub = dish ? `${section} · ${dish}` : section;
+        const label = `${es() ? (choosing === "guest" ? "Practicar vender" : "Alérgenos") : title}: ${dish ?? section}`;
+        onAsk(dish ? dishPrompt(choosing, dish, section) : choosing === "guest" ? topicPrompt("guest", section) : allergenPrompt("ask", section), label, {title, sub});
+      }} />}
     {plan.ids.length > 0 && <section className="panel tr-lead" aria-label="Your round">
       <div className="tr-lead-row"><span className="tr-coach-face on-main" aria-hidden="true"><GraduationCap size={20} /></span><div>
         <h2 className="tr-lead-title">Your 2-minute round</h2>
@@ -509,12 +549,43 @@ function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; bus
     <section className="tutor-step" aria-label="Talk with the coach">
       <p className="tutor-ask-label">Talk with the coach</p>
       <div className="category-tabs" role="group" aria-label="Talk with the coach">
-        <button type="button" disabled={busy || !sections.length} onClick={() => { const name = plan.theme ?? sections[0]?.name ?? ""; onAsk(topicPrompt("guest", name), es() ? `Practicar vender: ${name}` : `Practise selling the ${name}`, {title: "Practise selling", sub: name}); }}>Practise selling</button>
-        <button type="button" disabled={busy} onClick={() => onAsk(allergenPrompt("ask", labelFor(library).name), es() ? "Alérgenos" : "Allergens", {title: "Allergens", sub: labelFor(library).name})}>Allergens</button>
+        <button type="button" disabled={busy || !sections.length} onClick={() => setChoosing("guest")}>Practise selling</button>
+        <button type="button" disabled={busy} onClick={() => setChoosing("allergens")}>Allergens</button>
         <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "story"), es() ? "Nuestra historia" : "Our story", {title: "Our story"})}>Our story</button>
         <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "standards"), es() ? "Estándares" : "Standards", {title: "Standards"})}>Standards</button>
       </div>
     </section>
+  </div>;
+}
+
+// What to practise selling, or which allergens to be asked about: the menu (Food, Cocktails, Wine & sake),
+// then a section, then the whole section or one dish (Gaby, Dec 18).
+function PracticePicker({mode, tutorPlan, start, onClose, onPick}: {mode: "guest" | "allergens"; tutorPlan: TutorPlan; start: ContentType; onClose: () => void; onPick: (section: string, dish?: string) => void}) {
+  const {labelFor} = useTaxonomy();
+  const [type, setType] = useState<ContentType>(start);
+  const [open, setOpen] = useState<string | null>(null);
+  const sections = tutorPlan.sectionsOf(type);
+  return <div className="tr-sheet-wrap" onClick={onClose}>
+    <div className="tr-sheet tr-picker" role="dialog" aria-modal="true" aria-label={mode === "guest" ? "Practise selling" : "Allergens"} onClick={e => e.stopPropagation()}>
+      <div className="tr-sheet-head"><b>{mode === "guest" ? "Practise selling" : "Allergens"}</b><button type="button" className="tr-icon" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
+      <p className="muted text-sm">{mode === "guest" ? "What do you want to sell?" : "Which allergens do you want to practise?"}</p>
+      {tutorPlan.libraries.length > 1 && <div className="category-tabs" role="group" aria-label="Menu">
+        {tutorPlan.libraries.map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => {setType(t); setOpen(null);}}><span data-no-translate>{labelFor(t).name}</span></button>)}
+      </div>}
+      <div className="panel tr-pick-list">
+        {sections.map(section => <div key={section.name}>
+          <button type="button" className="tr-pick-sec" aria-expanded={open === section.name} onClick={() => setOpen(open === section.name ? null : section.name)}>
+            <span className="font-semibold" data-no-translate>{section.name}</span>
+            <span className="muted text-xs">{`${section.total} ${section.total === 1 ? "dish" : "dishes"}`}</span>
+            <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
+          </button>
+          {open === section.name && <div className="tr-pick-dishes">
+            <button type="button" className="tr-pick-all" onClick={() => onPick(section.name)} data-no-translate>{es() ? `Toda la sección ${section.name}` : `All ${section.name}`}</button>
+            {tutorPlan.dishesIn(type, section.name).map(item => <button key={item.id} type="button" onClick={() => onPick(section.name, item.name)}><span data-no-translate>{item.name}</span></button>)}
+          </div>}
+        </div>)}
+      </div>
+    </div>
   </div>;
 }
 
