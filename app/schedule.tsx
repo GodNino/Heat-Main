@@ -3,7 +3,7 @@
 // person by person, see hours, overtime and conflicts as they go, and publish; the team sees their
 // shifts and their coworkers', and keeps their own availability and time off.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, Hand, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, GraduationCap, Hand, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DayPill } from "@/app/day-pill";
 import { dayRange } from "@/lib/day-words";
@@ -23,6 +23,7 @@ import { DownloadSheet } from "./sheet-download";
 import { Field, SectionInfo } from "./ui";
 import { TrainingTag, useTraining } from "./training";
 import { inTraining } from "@/lib/training";
+import { AUDIENCES, audienceText, invitedPeople, trainingExtraHours, trainingHoursByPerson, type Audience, type TeamTraining } from "@/lib/team-training";
 
 type Person = {user_id: string; name: string; role: string};
 type Tab = "week" | "mine" | "availability" | "timeoff" | "requests";
@@ -167,6 +168,9 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [unavailable, setUnavailable] = useState<Unavailability[]>([]);
   const [timeOff, setTimeOff] = useState<TimeOff[]>([]);
+  // Trainings for the whole team (090). Empty until the database has them, so the schedule never breaks.
+  const [trainings, setTrainings] = useState<TeamTraining[]>([]);
+  const [trainingDraft, setTrainingDraft] = useState<TrainingDraft | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   // The position chips show the team's own positions; "Other" opens the whole list.
   const [otherPosition, setOtherPosition] = useState(false);
@@ -214,11 +218,17 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     setShifts(week.data as Shift[]);
     setUnavailable(blocks.data as Unavailability[]);
     setTimeOff(off.data as TimeOff[]);
+    setTrainings(await loadTrainings(restaurantId, start, end));
   }, [restaurantId, start, end, canManage]);
   useEffect(() => { setShifts(null); void load(); }, [load]);
 
-  const hours = useMemo(() => hoursByPerson(shifts ?? []), [shifts]);
-  const drafts = canManage ? publishable(shifts ?? [], access, side, settings).length : 0;
+  const hours = useMemo(() => {
+    const all = hoursByPerson(shifts ?? []);
+    for (const [uid, extra] of trainingHoursByPerson(trainings, shifts ?? [])) all.set(uid, (all.get(uid) ?? 0) + extra);
+    return all;
+  }, [shifts, trainings]);
+  const trainingDrafts = canManage ? trainings.filter(t => !t.published).length : 0;
+  const drafts = canManage ? publishable(shifts ?? [], access, side, settings).length + trainingDrafts : 0;
   // Team access on one side: the other side's drafts wait for its own tab (or Everyone).
   const otherDrafts = canManage && side !== "all" && publishSide(access, side) !== "all" ? publishable(shifts ?? [], access, side === "foh" ? "boh" : "foh", settings).length : 0;
   // My drafts on the side I don't publish ("Tell the kitchen"), and the other side's drafts on mine.
@@ -367,9 +377,11 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   const publish = () => void act(async () => {
     const result = await supabase!.rpc("publish_schedule", {rid: restaurantId, from_ts: start.toISOString(), to_ts: end.toISOString(), side: publishSide(access, side)});
     if (result.error) throw new Error(result.error.message);
-    const done = result.data as {id: string; shifts: number; people: number};
-    if (done.shifts) notify("schedule_published", done.id);
-    setMessage(done.shifts ? `Published ${done.shifts} ${done.shifts === 1 ? "shift" : "shifts"}. ${done.people} ${done.people === 1 ? "person was" : "people were"} told.` : "Nothing new to publish.");
+    const done = result.data as {id: string; shifts: number; trainings?: number; people: number};
+    const trained = done.trainings ?? 0;
+    if (done.shifts || trained) notify("schedule_published", done.id);
+    const what = [done.shifts ? `${done.shifts} ${done.shifts === 1 ? "shift" : "shifts"}` : "", trained ? `${trained} ${trained === 1 ? "training" : "trainings"}` : ""].filter(Boolean).join(" and ");
+    setMessage(what ? `Published ${what}. ${done.people} ${done.people === 1 ? "person was" : "people were"} told.` : "Nothing new to publish.");
     await load();
   });
 
@@ -505,7 +517,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     return choice === "xlsx" ? scheduleWorkbook(input, {restaurant: restaurantName}) : scheduleSheet(input, {restaurant: restaurantName});
   };
   const conflicts = warningsOf.size;
-  const total = sideShifts.reduce((sum, s) => sum + countedHours(s), 0);
+  const sideTrainingHours = [...trainingHoursByPerson(trainings, shifts ?? [])].reduce((sum, [uid, h]) => sum + (side === "all" || people.some(p => p.user_id === uid && inSide(p)) ? h : 0), 0);
+  const total = sideShifts.reduce((sum, s) => sum + countedHours(s), 0) + sideTrainingHours;
   const working = new Set(sideShifts.map(s => s.user_id)).size;
   const today = dayKey(new Date());
 
@@ -531,6 +544,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           {conflicts > 0 && <em>{conflicts}</em>}
         </label>
         <button type="button" className="btn secondary" disabled={busy} onClick={openCopy}><Copy size={15} />Copy week</button>
+        <button type="button" className="btn secondary" disabled={busy} onClick={() => setTrainingDraft(newTrainingDraft(days.find(d => dayKey(d) >= today) ?? days[0]))}><GraduationCap size={15} />Team training</button>
         {access.all && <button type="button" className="btn secondary sched-gear" aria-label="Schedule settings" title="Schedule settings" onClick={() => setEditingSettings(true)}><Settings size={17} /></button>}
         </div>
         <button type="button" className={drafts ? "btn" : "btn secondary"} disabled={busy || !drafts} onClick={publish}>{drafts ? publishLabel(drafts, publishLabelSide(access, side)) : "Published"}</button>
@@ -583,7 +597,15 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
               <span className={`sched-day ${dayKey(day) === today ? "today" : ""}`}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span> <b>{day.getDate()}</b></span>
             </th>)}
           </tr></thead>
-          <tbody>{rows.length ? rows.map((person, i) => {
+          <tbody>
+          {trainings.length > 0 && <tr className="sched-trn-row">
+            <th scope="row"><span className="sched-trn-corner">Team training</span></th>
+            {days.map(day => <td key={day.toISOString()}>{trainings.filter(t => dayKey(new Date(t.starts_at)) === dayKey(day)).map(t =>
+              <button key={t.id} type="button" className={`sched-trn-band ${t.published ? "" : "draft"}`} disabled={!canManage} onClick={() => setTrainingDraft(trainingDraftOf(t))}>
+                <b>{t.title}</b><small>{`${shiftLabel(t)} · ${audienceText(t)}${t.place ? ` · ${t.place}` : ""}`}</small>{!t.published && <small className="sched-trn-draft">Draft</small>}
+              </button>)}</td>)}
+          </tr>}
+          {rows.length ? rows.map((person, i) => {
             const mine = hours.get(person.user_id) ?? 0;
             const kitchen = isKitchen(person.role, settings);
             const heading = splitSides && (i === 0 || isKitchen(rows[i - 1].role, settings) !== kitchen);
@@ -611,7 +633,14 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                 const blocks = canManage ? dayBlocks(person.user_id, day, unavailable, timeOff) : [];
                 return <td key={key} data-cell={key} className={drag?.target === key ? "drop" : ""}>
                   {blocks.map((block, i) => <span key={i} className={`sched-block ${block.kind}`}><b>{BLOCK_TEXT[block.kind]}</b><small>{block.label}</small></span>)}
-                  {theirs.map(shift => {
+                  {(() => {
+                    // In time order with their shifts: a 3 PM training sits under an 11 AM shift, above a 5 PM one.
+                    const firstShift = theirs[0]?.starts_at ?? "~";
+                    const block = (t: TeamTraining) => <span key={t.id} className={`sched-trn ${t.published ? "" : "draft"}`}><b>{`${shiftLabel(t)} · Training`}</b><small>{theirs.length ? t.title : `${t.title} · Day off`}</small></span>;
+                    const mineToday = trainings.filter(t => t.people.includes(person.user_id) && dayKey(new Date(t.starts_at)) === dayKey(day));
+                    return <>
+                      {mineToday.filter(t => t.starts_at < firstShift).map(block)}
+                      {theirs.map(shift => {
                     const warnings = showConflicts ? warningsOf.get(shift.id) ?? [] : [];
                     return <button key={shift.id} type="button" disabled={!mayEdit(shift.position)}
                       onPointerDown={e => grab(e, shift)} onContextMenu={e => { if (canManage) e.preventDefault(); }}
@@ -621,12 +650,16 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                       {card(shift, warnings)}
                     </button>;
                   })}
+                      {mineToday.filter(t => t.starts_at >= firstShift).map(block)}
+                    </>;
+                  })()}
                   {canManage && <button type="button" className={`sched-add ${theirs.length || blocks.length ? "" : "empty"}`} aria-label={`Add a shift for ${person.name} on ${dayHeading(day)}`} onClick={() => openNew(person, day)}><Plus size={14} /></button>}
                 </td>;
               })}
             </tr>
             </Fragment>;
-          }) : <tr><td colSpan={8} className="muted">Nobody matches that search.</td></tr>}</tbody>
+          }) : <tr><td colSpan={8} className="muted">Nobody matches that search.</td></tr>}
+          </tbody>
           <tfoot><tr>
             <th scope="row">
               <span className="sched-foot-label"><span>Hours</span><b>{formatHours(total)}</b></span>
@@ -645,6 +678,10 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           const dayList = rows.flatMap(person => (shifts ?? []).filter(s => s.user_id === person.user_id && dayKey(new Date(s.starts_at)) === dayKey(days[pick])).map(shift => ({person, shift})));
           return <>
             <div className="sched-daypick" role="group" aria-label="Day">{days.map((day, i) => <button key={day.toISOString()} type="button" aria-pressed={i === pick} className={dayKey(day) === today ? "today" : ""} onClick={() => setPhoneDay(i)}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span><b>{day.getDate()}</b></button>)}</div>
+            {trainings.filter(t => dayKey(new Date(t.starts_at)) === dayKey(days[pick])).map(t =>
+              <button key={t.id} type="button" className={`sched-trn-band ${t.published ? "" : "draft"}`} disabled={!canManage} onClick={() => setTrainingDraft(trainingDraftOf(t))}>
+                <b>{t.title}</b><small>{`${shiftLabel(t)} · ${audienceText(t)}${t.place ? ` · ${t.place}` : ""}`}</small>{!t.published && <small className="sched-trn-draft">Draft</small>}
+              </button>)}
             <p className="sched-dayhead"><b>{dayHeading(days[pick])}</b>{dayList.length > 0 && <span className="muted">{formatHours(dayList.reduce((sum, {shift}) => sum + shiftHours(shift), 0))}</span>}</p>
             {dayList.length ? dayList.map(({person, shift}) => {
               const warnings = showConflicts ? warningsOf.get(shift.id) ?? [] : [];
@@ -782,8 +819,92 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
         </fieldset>
       </form>
     </div>}
+    {trainingDraft && <TrainingSheet restaurantId={restaurantId} draft={trainingDraft} setDraft={setTrainingDraft} days={days} team={people} settings={settings} positions={positions}
+      onDone={async message => { setTrainingDraft(null); setMessage(message); await load(); }} />}
     {editingSettings && access.all && <SettingsSheet restaurantId={restaurantId} settings={settings} positions={positions} missing={settingsMissing}
       onClose={() => setEditingSettings(false)} onSaved={saved => {onSettings(saved);setEditingSettings(false);setMessage("Schedule settings saved.");}} />}
+  </div>;
+}
+
+// ── Team training (090): one training for everyone, a side, some positions or some people ──────
+type TrainingDraft = {id?: string; title: string; place: string; note: string; day: string; start: string; end: string; audience: Audience; positions: string[]; people: string[]; was: string[]};
+const newTrainingDraft = (day: Date): TrainingDraft => ({title: "", place: "", note: "", day: dayKey(day), start: "15:00", end: "16:00", audience: "everyone", positions: [], people: [], was: []});
+const trainingDraftOf = (t: TeamTraining): TrainingDraft => ({id: t.id, title: t.title, place: t.place, note: t.note, day: dayKey(new Date(t.starts_at)), start: clock(new Date(t.starts_at)), end: clock(new Date(t.ends_at)), audience: t.audience, positions: t.positions, people: t.people, was: t.people});
+type TrainingRow = Omit<TeamTraining, "people"> & {schedule_training_people?: {user_id: string}[]};
+const readTrainings = (rows: TrainingRow[] | null) => (rows ?? []).map(({schedule_training_people: who, ...t}) => ({...t, people: (who ?? []).map(p => p.user_id)}));
+async function loadTrainings(restaurantId: string, from: Date, to: Date): Promise<TeamTraining[]> {
+  const {data, error} = await supabase!.from("schedule_trainings").select("*, schedule_training_people(user_id)").eq("restaurant_id", restaurantId)
+    .gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()).order("starts_at");
+  return error ? [] : readTrainings(data as TrainingRow[]);
+}
+
+function TrainingSheet({restaurantId, draft, setDraft, days, team, settings, positions, onDone}: {restaurantId: string; draft: TrainingDraft; setDraft: (draft: TrainingDraft | null) => void; days: Date[]; team: Person[]; settings: ScheduleSettings; positions: string[]; onDone: (message: string) => Promise<void>}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const set = (change: Partial<TrainingDraft>) => setDraft({...draft, ...change});
+  const invited = invitedPeople(draft.audience, team, settings, draft.positions, draft.people);
+  const [y, m, d] = draft.day.split("-").map(Number);
+  const {from, to} = shiftTimes(new Date(y, m - 1, d), draft.start, draft.end);
+  const length = Math.round((to.getTime() - from.getTime()) / 36e5 * 100) / 100;
+  const toggle = (list: string[], item: string) => list.includes(item) ? list.filter(x => x !== item) : [...list, item];
+  async function run(work: () => Promise<string>) {
+    setBusy(true); setError("");
+    try { await onDone(await work()); } catch (e) { setError(e instanceof Error && /schedule_training/.test(e.message) ? "Team trainings need database update 090." : e instanceof Error ? e.message : "That didn't save. Try again."); }
+    finally { setBusy(false); }
+  }
+  const save = (event: FormEvent) => { event.preventDefault(); void run(async () => {
+    const row = {restaurant_id: restaurantId, title: draft.title.trim(), place: draft.place.trim(), note: draft.note.trim(), audience: draft.audience, positions: draft.audience === "positions" ? draft.positions : [], starts_at: from.toISOString(), ends_at: to.toISOString()};
+    const saved = draft.id ? await supabase!.from("schedule_trainings").update(row).eq("id", draft.id).select("id").single() : await supabase!.from("schedule_trainings").insert(row).select("id").single();
+    if (saved.error) throw new Error(saved.error.message);
+    const id = (saved.data as {id: string}).id;
+    const before = draft.was;
+    const gone = before.filter(uid => !invited.includes(uid));
+    const added = invited.filter(uid => !before.includes(uid));
+    if (gone.length) { const r = await supabase!.from("schedule_training_people").delete().eq("training_id", id).in("user_id", gone); if (r.error) throw new Error(r.error.message); }
+    if (added.length) { const r = await supabase!.from("schedule_training_people").insert(added.map(user_id => ({training_id: id, user_id}))); if (r.error) throw new Error(r.error.message); }
+    return draft.id ? "Training saved. Publish to tell the team." : "Training added. Publish to tell the team.";
+  }); };
+  const remove = () => void run(async () => {
+    const r = await supabase!.from("schedule_trainings").delete().eq("id", draft.id!);
+    if (r.error) throw new Error(r.error.message);
+    return "Training deleted.";
+  });
+  return <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="training-title">
+    <form className="panel sched-form" onSubmit={save}>
+      <div className="mb-3 flex items-center">
+        <h2 id="training-title" className="text-lg font-semibold">Team training</h2>
+        <button type="button" className="ml-auto muted" aria-label="Close" onClick={() => setDraft(null)}><X size={18} /></button>
+      </div>
+      {error && <p role="alert" className="notice bad mb-4 text-sm">{error}</p>}
+      <fieldset disabled={busy}>
+        <Field label="What it is"><input id="training-what" required maxLength={80} placeholder="Allergen training" value={draft.title} onChange={e => set({title: e.target.value})} /></Field>
+        <div className="sched-when">
+          <PillField label="Day" htmlFor="training-day" text={dayText(draft.day)} icon={<ChevronDown size={14} aria-hidden="true" />}>
+            <select id="training-day" required value={draft.day} onChange={e => set({day: e.target.value})}>{[...new Set([...days.map(dayKey), draft.day])].sort().map(key => <option key={key} value={key}>{dayText(key)}</option>)}</select>
+          </PillField>
+          <TimeStepper label="Starts" value={draft.start} onChange={start => set({start})} />
+          <TimeStepper label="Ends" value={draft.end} onChange={end => set({end})} />
+        </div>
+        <Field label="Where (optional)"><input id="training-where" maxLength={60} placeholder="Dining room" value={draft.place} onChange={e => set({place: e.target.value})} /></Field>
+        <div className="sched-pillfield" role="group" aria-labelledby="training-who-label">
+          <span id="training-who-label" className="sched-label">Who goes</span>
+          <div className="category-tabs">{AUDIENCES.map(([key, label]) => <button key={key} type="button" aria-pressed={draft.audience === key} onClick={() => set({audience: key})}>{label}</button>)}</div>
+          {draft.audience === "positions" && <div className="category-tabs" role="group" aria-label="Positions">{positions.filter(job => team.some(p => p.role.trim().toLowerCase() === job.toLowerCase())).map(job =>
+            <button key={job} type="button" aria-pressed={draft.positions.includes(job)} onClick={() => set({positions: toggle(draft.positions, job)})}>{job}</button>)}</div>}
+          {draft.audience === "people" && <div className="category-tabs" role="group" aria-label="People">{[...team].sort((a, b) => a.name.localeCompare(b.name)).map(p =>
+            <button key={p.user_id} type="button" aria-pressed={draft.people.includes(p.user_id)} onClick={() => set({people: toggle(draft.people, p.user_id)})}>{p.name}</button>)}</div>}
+          <p className="muted sched-hint">{invited.length === 1 ? "1 person. Paid hours: they count toward the week." : `${invited.length} people. Paid hours: they count toward the week.`}</p>
+        </div>
+        <Field label="Note (optional)"><textarea id="training-note" maxLength={300} rows={2} placeholder="Bring your allergen card." value={draft.note} onChange={e => set({note: e.target.value})} /></Field>
+        {length > 12
+          ? <p role="alert" className="notice bad text-xs">{`That's ${length} hours. Check AM and PM: a training can be at most 12 hours.`}</p>
+          : <p className="muted text-xs">{`${length} ${length === 1 ? "hour" : "hours"}.`}</p>}
+        <div className="sched-actions">
+          <button className="btn" disabled={length > 12 || !invited.length || !draft.title.trim()}>{draft.id ? "Save changes" : "Add training"}</button>
+          {draft.id && <button type="button" className="btn secondary" onClick={remove}>Delete training</button>}
+        </div>
+      </fieldset>
+    </form>
   </div>;
 }
 
@@ -1040,6 +1161,7 @@ function ChangeCard({change, children}: {change: ShiftChange; children?: React.R
 function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMessage, onOpenChat}: {restaurantId: string; userId: string; settings: ScheduleSettings; changes: ShiftChange[]; reloadChanges: () => Promise<void>; setMessage: (text: string) => void; onOpenChat?: () => void}) {
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [changingShift, setChangingShift] = useState<Shift | null>(null);
+  const [myTrainings, setMyTrainings] = useState<TeamTraining[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const loadShifts = useCallback(async () => {
@@ -1047,6 +1169,10 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
     const {data} = await supabase!.from("schedule_shifts").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("published", true)
       .gte("starts_at", from.toISOString()).lt("starts_at", addDays(from, 28).toISOString()).order("starts_at");
     setShifts((data ?? []) as Shift[]);
+    // Published team trainings I'm invited to (090).
+    const mine = await supabase!.from("schedule_trainings").select("*, schedule_training_people!inner(user_id)").eq("restaurant_id", restaurantId).eq("published", true)
+      .eq("schedule_training_people.user_id", userId).gte("starts_at", from.toISOString()).lt("starts_at", addDays(from, 28).toISOString()).order("starts_at");
+    setMyTrainings(mine.error ? [] : readTrainings(mine.data as TrainingRow[]));
   }, [restaurantId, userId]);
   useEffect(() => { void loadShifts(); }, [loadShifts]);
   async function act(id: string, call: PromiseLike<{error: {message: string} | null}>, done: string, event?: PushEvent) {
@@ -1067,17 +1193,20 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
   const pastMine = mine.filter(c => !isLive(c));
   const liveOn = (shift: Shift) => changes.find(c => isLive(c) && (c.shift_id === shift.id || c.swap_shift_id === shift.id));
   if (!shifts) return <p className="muted" role="status">Loading your shifts…</p>;
-  const weeks: {key: number; label: string; shifts: Shift[]}[] = [];
-  for (const shift of shifts) {
-    const key = weekStart(new Date(shift.starts_at), settings.week_start).getTime();
+  const weeks: {key: number; label: string; shifts: Shift[]; trainings: TeamTraining[]}[] = [];
+  const weekOf = (startsAt: string) => {
+    const key = weekStart(new Date(startsAt), settings.week_start).getTime();
     let week = weeks.find(w => w.key === key);
     if (!week) {
       // Named by their dates: Osaka's schedule week starts on Thursday, so "Next week" could mean tomorrow.
-      week = {key, label: `${dayHeading(new Date(key))} – ${dayHeading(addDays(new Date(key), 6))}`, shifts: []};
+      week = {key, label: `${dayHeading(new Date(key))} – ${dayHeading(addDays(new Date(key), 6))}`, shifts: [], trainings: []};
       weeks.push(week);
     }
-    week.shifts.push(shift);
-  }
+    return week;
+  };
+  for (const shift of shifts) weekOf(shift.starts_at).shifts.push(shift);
+  for (const training of myTrainings) weekOf(training.starts_at).trainings.push(training);
+  weeks.sort((a, b) => a.key - b.key);
 
   return <div>
     {error && <p role="alert" className="notice bad mb-4">{error}</p>}
@@ -1101,12 +1230,27 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
       </ChangeCard>)}</ul>
     </section>}
 
-    {!shifts.length ? <p className="panel p-5 muted">No shifts in the next four weeks yet. Your manager publishes the schedule here.</p> : <>
+    {!shifts.length && !myTrainings.length ? <p className="panel p-5 muted">No shifts in the next four weeks yet. Your manager publishes the schedule here.</p> : <>
       {/* One white list per week, like a calendar (Gaby, Dec 16): day, time and role, and a small ••• for
           changes. Today is highlighted; shifts too close to change get one line under the list. */}
       {weeks.map(week => <section key={week.key} className="ms-week">
-        <p className="ms-week-head"><b>{week.label}</b><span>{`${week.shifts.length === 1 ? "1 shift" : `${week.shifts.length} shifts`} · ${formatHours(week.shifts.reduce((sum, s) => sum + countedHours(s), 0))}`}</span></p>
-        <ul className="ms-list">{week.shifts.map(shift => {
+        <p className="ms-week-head"><b>{week.label}</b><span>{`${week.shifts.length === 1 ? "1 shift" : `${week.shifts.length} shifts`}${week.trainings.length ? ` · ${week.trainings.length === 1 ? "1 training" : `${week.trainings.length} trainings`}` : ""} · ${formatHours(week.shifts.reduce((sum, s) => sum + countedHours(s), 0) + week.trainings.reduce((sum, t) => sum + trainingExtraHours(t, week.shifts), 0))}`}</span></p>
+        <ul className="ms-list">{[...week.shifts.map(shift => ({at: shift.starts_at, shift})), ...week.trainings.map(training => ({at: training.starts_at, training}))].sort((a, b) => a.at.localeCompare(b.at)).map(item => {
+          if ("training" in item) {
+            const t = item.training;
+            const start = new Date(t.starts_at);
+            const today = start.toDateString() === new Date().toDateString();
+            return <li key={t.id} className={`ms-row ms-trn${today ? " ms-now" : ""}`}>
+              <span className="ms-day" aria-label={dayHeading(start)}><small>{start.toLocaleDateString("en-US", {weekday: "short"})}</small><b>{start.getDate()}</b></span>
+              <span className="ms-info">
+                <b>{`${shiftLabel(t)} · ${formatHours(shiftHours(t))}`}</b>
+                <small>{`Training · ${t.title}${t.place ? ` · ${t.place}` : ""}`}</small>
+                {t.note && <small>{t.note}</small>}
+              </span>
+              {today && <span className="ms-today">Today</span>}
+            </li>;
+          }
+          const shift = item.shift;
           const live = liveOn(shift);
           const open = changeWindowOpen(shift.starts_at, settings.change_cutoff_hours);
           const start = new Date(shift.starts_at);

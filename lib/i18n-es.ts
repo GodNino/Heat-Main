@@ -1062,6 +1062,12 @@ const PHRASES: Record<string, string> = {
   "Save the quote first, then send it.": "Guarda el presupuesto primero y luego envíalo.",
   "The email service didn't accept it. Try again in a minute, or download the PDF instead.": "El servicio de email no lo aceptó. Inténtalo en un minuto o descarga el PDF.",
   "Total": "Total",
+  "Team training": "Training del equipo", "What it is": "Qué es", "Where (optional)": "Dónde (opcional)", "Who goes": "Quién va",
+  "Pick positions": "Elegir puestos", "Add training": "Agregar training", "Delete training": "Borrar training",
+  "Allergen training": "Training de alérgenos", "Dining room": "Salón", "Bring your allergen card.": "Traigan su carta de alérgenos.",
+  "Training saved. Publish to tell the team.": "Training guardado. Publica para avisarle al equipo.",
+  "Training added. Publish to tell the team.": "Training agregado. Publica para avisarle al equipo.",
+  "Training deleted.": "Training borrado.", "Team trainings need database update 090.": "El training del equipo necesita la actualización 090 de la base de datos.",
 };
 
 // Allergens and dietary words: managers type these, and they're the same words in any kitchen,
@@ -1695,6 +1701,11 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Training · until (.+)$/, m => `Training · hasta ${translateCore(m[1]) ?? m[1]}`],
   [/^Training · day (\d+) of (\d+)$/, m => `Training · día ${m[1]} de ${m[2]}`],
   [/^Training · starts (.+)$/, m => `Training · empieza ${translateCore(m[1]) ?? m[1]}`],
+  [/^Published (?:(\d+) shifts? and )?(\d+) trainings?\. (\d+) (?:person was|people were) told\.$/, m => `${!m[1] && m[2] === "1" ? "Se publicó" : "Se publicaron"} ${m[1] ? `${m[1]} ${m[1] === "1" ? "turno" : "turnos"} y ` : ""}${m[2]} ${m[2] === "1" ? "training" : "trainings"}. Se avisó a ${m[3]} ${m[3] === "1" ? "persona" : "personas"}.`],
+  [/^(\d+) (?:person|people)\. Paid hours: they count toward the week\.$/, m => `${m[1]} ${m[1] === "1" ? "persona" : "personas"}. Horas pagadas: cuentan en la semana.`],
+  [/^That's ([\d.]+) hours\. Check AM and PM: a training can be at most 12 hours\.$/, m => `Son ${m[1]} horas. Revisa AM y PM: un training puede durar como máximo 12 horas.`],
+  [/^(.+?) · (Everyone|Front of house|Kitchen|\d+ (?:person|people))( · .+)?$/, m => `${m[1]} · ${({"Everyone": "Todos", "Front of house": "Salón", "Kitchen": "Cocina"} as Record<string, string>)[m[2]] ?? m[2].replace(/(\d+) (?:person|people)/, (_, n) => `${n} ${n === "1" ? "persona" : "personas"}`)}${m[3] ?? ""}`],
+  [/^(.+) · Day off$/, m => `${m[1]} · Día libre`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.
