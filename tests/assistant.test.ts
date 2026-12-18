@@ -63,6 +63,6 @@ test("the instructions carry today, the overtime limit and the confirm-first rul
   assert.match(text, /assistant of Nino, a manager at Osaka - Miami/);
   assert.match(text, /Today is Tuesday 2026-11-03/);
   assert.match(text, /more than 40 hours in a week\./);
-  assert.match(text, /It does NOT assign anything/);
+  assert.match(text, /does NOT do anything: the manager sees a card and taps Confirm/);
   assert.match(text, /never guess numbers/);
 });
