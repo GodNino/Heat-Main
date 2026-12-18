@@ -6281,3 +6281,4 @@ html.qz-open { overflow:hidden; }
    and the Accept / Not accepted buttons never break onto two lines. To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root .avail-decide .sched-change-card { grid-template-columns:minmax(0, 1fr); }
 :root:root:root:root:root:root:root:root:root .avail-decide .sched-change-acts .btn { white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root .avail-decide { margin-bottom:0; }
