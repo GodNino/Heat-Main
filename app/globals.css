@@ -5923,3 +5923,11 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .avail-busy { font-weight:600; }
 :root:root:root:root:root:root:root:root:root .avail-busy small { display:block; font-weight:400; font-size:12px; color:var(--c-muted); overflow-wrap:anywhere; }
 :root:root:root:root:root:root:root:root:root .avail-modes { flex-wrap:wrap; overflow:visible; padding-bottom:0; }
+
+/* Calendars (Events and Time off): a picked day keeps its cobalt fill under the pointer (the hover colour hid its
+   number), and the month reads "Diciembre de 2026", not "Diciembre De 2026". To undo, revert the commit that added
+   this block. */
+:root:root:root:root:root:root:root:root:root .evw-day.evw-on:hover:not(:disabled) { background:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .drc .evw-day.drc-mid:hover:not(:disabled) { background:color-mix(in srgb, var(--c-heat) 14%, transparent); }
+:root:root:root:root:root:root:root:root:root .evw-head b { display:inline-block; text-transform:none; }
+:root:root:root:root:root:root:root:root:root .evw-head b::first-letter { text-transform:uppercase; }
