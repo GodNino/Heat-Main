@@ -106,6 +106,7 @@ import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, ty
 type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files";
 import { supabase } from "@/lib/supabase";
 import { useNotificationLinks, type NotificationLink } from "./notification-link";
+import { TeamNotices } from "./team-notices";
 import {
   expandCrossContamination,
   listFromText,
@@ -1931,6 +1932,7 @@ function Workspace({
     // v2 (docs/mockups/manager-today.html): what needs you first, then your own shift, the day in numbers,
     // and the day itself beside the event and last night. Getting started waits at the bottom.
     return <div className="today">
+      <TeamNotices key={`notices-${rid}`} restaurantId={rid} userId={user.id} canPost={canPostNotices} setMessage={setMessage} />
       {can("preshift") && <BeforeShiftCard key={`before-${rid}`} restaurantId={rid} onOpen={openNeed} onOpenSchedule={() => openSchedule("week")} />}
       {(can("team") || can("preshift") || can("library") || canSchedule) && <NeedsYou key={`needs-${rid}`} restaurantId={rid} canPreshift={can("preshift")} canSchedule={canSchedule} canTeam={can("team")} canReports={canReports} onOpen={openNeed} withBeforeShift={can("preshift")} />}
       <MyWeek key={`week-${rid}`} restaurantId={rid} userId={user.id} onOpen={() => openSchedule("mine")} />
@@ -2061,6 +2063,8 @@ function Workspace({
   // Access is per person, not a rank: holding an area means "can change things here".
   // The owner holds every area and has no stored access to take away.
   const [access, setAccess] = useState<string[]>([]);
+  // Important notices (092): the owner or anyone with a manager access, the same people who send chat notices.
+  const canPostNotices = !employeeView && (isOwner || access.length > 0);
   useEffect(() => {
     if (!supabase || !restaurant || isOwner) {setAccess([]); return;}
     let live = true;
@@ -2777,7 +2781,7 @@ function Workspace({
             </section>;
           })() : view === "home" ? (
               <section>
-                {!isManager ? <EmployeeHome key={restaurant.id} onOpenPage={openReading} waiting={<><ShiftChangesWaiting key={`waiting-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => openSchedule("mine")} setMessage={setMessage} /></>} schedule={<NotificationSwitch variant="card" />} onSchedule={() => openSchedule("mine")} onEvents={() => navigate("events")} onProgress={() => navigate("progress")} onChecklists={() => navigate("checklists")} restaurantId={restaurant.id} canDownloadBoard={can("preshift")} restaurantName={restaurant.name} onFocusQuiz={item => {navigate("library", "All", contentTypeOf(item));setDetailItem(item);setQuizEditing(false);setQuizItem(item);}} onBoardItem={item => {navigate("library", "All", contentTypeOf(item));setCameFrom({view: "home", label: "Pre-shift board"});openCard(item);}} user={user} items={items} progress={quizProgress} loading={itemsLoading || progressLoading} error={progressError || error} onRetry={() => {void loadItems();void loadProgress();}} onStudy={(item, mode) => {if(item && mode === "list"){setStudyType(CONTENT_TYPES.find(type => items.some(other => contentTypeOf(other) === type && !takenIds.has(other.id))) ?? "food");navigate("tostudy");return;}navigate("library", item ? categoryOf(item) : "All", item ? contentTypeOf(item) : "food");setHideTaken(false);if(item)setQuery(item.name);}} /> : null}
+                {!isManager ? <EmployeeHome key={restaurant.id} notices={<TeamNotices key={`notices-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} canPost={canPostNotices} setMessage={setMessage} />} onOpenPage={openReading} waiting={<><ShiftChangesWaiting key={`waiting-${restaurant.id}`} restaurantId={restaurant.id} userId={user.id} onOpen={() => openSchedule("mine")} setMessage={setMessage} /></>} schedule={<NotificationSwitch variant="card" />} onSchedule={() => openSchedule("mine")} onEvents={() => navigate("events")} onProgress={() => navigate("progress")} onChecklists={() => navigate("checklists")} restaurantId={restaurant.id} canDownloadBoard={can("preshift")} restaurantName={restaurant.name} onFocusQuiz={item => {navigate("library", "All", contentTypeOf(item));setDetailItem(item);setQuizEditing(false);setQuizItem(item);}} onBoardItem={item => {navigate("library", "All", contentTypeOf(item));setCameFrom({view: "home", label: "Pre-shift board"});openCard(item);}} user={user} items={items} progress={quizProgress} loading={itemsLoading || progressLoading} error={progressError || error} onRetry={() => {void loadItems();void loadProgress();}} onStudy={(item, mode) => {if(item && mode === "list"){setStudyType(CONTENT_TYPES.find(type => items.some(other => contentTypeOf(other) === type && !takenIds.has(other.id))) ?? "food");navigate("tostudy");return;}navigate("library", item ? categoryOf(item) : "All", item ? contentTypeOf(item) : "food");setHideTaken(false);if(item)setQuery(item.name);}} /> : null}
               </section>
             ) : view === "allergy" ? <AllergyView key={restaurant.id} items={items} loading={itemsLoading} refresh={loadItems} shift={shiftFlags} restaurantName={restaurant.name} memory={allergyPick} onMemory={setAllergyPick} onOpen={item => {allergyScroll.current = window.scrollY; setContentType(contentTypeOf(item)); setCameFrom({view: "allergy", label: "Allergy"}); openCard(item);}} /> : <>
                 {/* The switch below already says which library you are in, in coral.
