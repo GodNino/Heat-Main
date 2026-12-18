@@ -8,7 +8,11 @@ import type { CardFieldRow } from "./card-fields.ts";
 import type { ContentType } from "./categories.ts";
 import { itemText } from "./tutor.ts";
 
-export const QUIZ_AI_MODEL = "claude-opus-5-5";
+// Which model does each job (Diego, Dec 18: Haiku for most, Sonnet for the specific jobs, no Opus).
+// Writing a whole quiz from the card needs the most care, so it uses Sonnet; rewording one question
+// and suggesting wrong answers are small jobs for Haiku.
+export const QUIZ_AI_MODELS = {generate: "claude-sonnet-5-5", improve: "claude-haiku-5-5", wrong: "claude-haiku-5-5"} as const;
+export type QuizAiAction = keyof typeof QUIZ_AI_MODELS;
 export const MAX_AI_QUESTIONS = 12;
 
 // What quiz_ai_card (migration 093) returns.
