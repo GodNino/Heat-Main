@@ -5771,3 +5771,28 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root:root:root .sched-dayrow.pos:not(.draft) .sched-avatar { background:rgba(255,255,255,.22); border-color:transparent; }
 :root:root:root:root:root:root:root:root:root .sched-dayrow.pos.draft { border:2px solid var(--pos); }
 :root:root:root:root:root:root:root:root:root .swatch.pos-lime, :root:root:root:root:root:root:root:root:root .swatch.pos-cyan { background:var(--pos); }
+
+/* New hires in training (089; mockup docs/mockups/training-nuevo-hire.html): a small dark-outlined Training tag by
+   the name (Schedule, Team, Tonight), a Training pill on each shift of those days, and the Training card on the
+   person page. Training is a state, not a colour. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .trn-tag { display:inline-flex; align-items:center; align-self:flex-start; height:22px; padding:0 8px; border:1px solid var(--c-text); border-radius:999px; color:var(--c-text); font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root .sched-who .trn-tag { margin-top:4px; max-width:100%; height:auto; min-height:22px; padding:2px 8px; white-space:normal; line-height:1.3; }
+:root:root:root:root:root:root:root:root:root .tm-name + .trn-tag, :root:root:root:root:root:root:root:root:root .tn-card-who .trn-tag { margin-left:8px; align-self:center; }
+:root:root:root:root:root:root:root:root:root .sched-shift .trn-pill, :root:root:root:root:root:root:root:root:root .sched-dayrow .trn-pill { display:inline-block !important; width:auto !important; margin-top:3px; padding:0 6px; border-radius:999px; background:rgba(255,255,255,.25); font-size:10px !important; font-weight:700; letter-spacing:.04em; text-transform:uppercase; opacity:1 !important; }
+:root:root:root:root:root:root:root:root:root .sched-shift.draft .trn-pill, :root:root:root:root:root:root:root:root:root .sched-shift:not(.pos) .trn-pill { background:var(--c-text); color:var(--c-bg) !important; }
+:root:root:root:root:root:root:root:root:root .fs-chip .trn-chip { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+:root:root:root:root:root:root:root:root:root .trn-card { display:grid; gap:14px; padding:16px; margin-bottom:20px; }
+:root:root:root:root:root:root:root:root:root .trn-card.trn-off { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root:root:root .trn-line { margin:0; font-size:13px; }
+:root:root:root:root:root:root:root:root:root .trn-head { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root .trn-head .trn-tag { height:26px; font-size:11px; padding:0 10px; }
+:root:root:root:root:root:root:root:root:root .trn-bar { display:block; height:8px; border-radius:999px; background:var(--c-line-5); overflow:hidden; }
+:root:root:root:root:root:root:root:root:root .trn-bar i { display:block; height:100%; border-radius:999px; background:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root .trn-rows { display:grid; }
+:root:root:root:root:root:root:root:root:root .trn-rows div { display:flex; justify-content:space-between; align-items:center; gap:14px; min-height:36px; border-top:1px solid var(--c-line-5); font-size:13px; }
+:root:root:root:root:root:root:root:root:root .trn-rows div:first-child { border-top:0; }
+:root:root:root:root:root:root:root:root:root .trn-rows span { color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root .trn-two { display:grid; gap:14px; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
+:root:root:root:root:root:root:root:root:root .trn-field { display:grid; gap:4px; font-size:13px; font-weight:600; margin:0; }
+:root:root:root:root:root:root:root:root:root .trn-field input { min-width:0; width:100%; }
+:root:root:root:root:root:root:root:root:root .trn-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }

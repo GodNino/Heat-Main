@@ -1,5 +1,7 @@
 "use client";
 import { learningStatus } from '@/lib/learning';
+import { TrainingCard, TrainingTag, useTraining } from "./training";
+import type { Training } from "@/lib/training";
 
 import {
   createContext,
@@ -1519,6 +1521,8 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   const [teamQuery, setTeamQuery] = useState("");
   // Members whose position nobody has chosen yet (042): asked for here instead of assumed to be Server.
   const [unplaced, setUnplaced] = useState<Set<string>>(new Set());
+  // New hires in training (089).
+  const {training, reload: reloadTraining} = useTraining(restaurantId);
   const [overdue, setOverdue] = useState<Map<string, number>>(new Map());
   // Assigned study not done yet, per person: "All passed" only shows when there is none.
   const [openStudy, setOpenStudy] = useState<Map<string, number>>(new Map());
@@ -1570,7 +1574,7 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   const member = members.find(row => row.user_id === learnerId);
   if (loading || itemsLoading) return <p role="status" className="muted py-8">Loading team progress…</p>;
   if (error) return <section className="panel my-6 p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadRoster()}>Try again</button></section>;
-  if (member) return <TeamMemberDetail key={member.user_id} restaurantId={restaurantId} restaurantName={restaurantName} member={member} needsPosition={unplaced.has(member.user_id)} items={items} busy={busy} action={action} setMessage={setMessage} onBack={() => openMember(null)} onReload={loadRoster} onRemoved={async () => {openMember(null);await loadRoster();}} onOpenItem={onOpenItem} access={member.is_owner ? ACCESS_AREAS.map(area => area.key) : (accessRows[member.user_id] || [])} myAccess={myAccess} meId={meId} />;
+  if (member) return <TeamMemberDetail key={member.user_id} training={training.get(member.user_id)} reloadTraining={reloadTraining} restaurantId={restaurantId} restaurantName={restaurantName} member={member} needsPosition={unplaced.has(member.user_id)} items={items} busy={busy} action={action} setMessage={setMessage} onBack={() => openMember(null)} onReload={loadRoster} onRemoved={async () => {openMember(null);await loadRoster();}} onOpenItem={onOpenItem} access={member.is_owner ? ACCESS_AREAS.map(area => area.key) : (accessRows[member.user_id] || [])} myAccess={myAccess} meId={meId} />;
   const needle = teamQuery.trim().toLowerCase();
   const shown = needle ? members.filter(row => row.name.toLowerCase().includes(needle) || row.role.toLowerCase().includes(needle)) : members;
   // One card of rows (Dec 2026, mockups/team-list-colour.html): owner first, then A to Z; name over position,
@@ -1579,12 +1583,13 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
     {!!shown.length && <div className="panel mp-card tm-card"><ul className="mp-list">{shown.map(row => { const late = overdue.get(row.user_id) ?? 0; return <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
       <span className="ts-av" aria-hidden="true" data-no-translate>{row.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span>
       <span className="mp-text tm-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
+      <TrainingTag t={training.get(row.user_id)} />
       {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : row.items_taken > 0 && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : null}
       <ChevronRight size={16} className="muted" aria-hidden="true" />
     </button></li>; })}</ul></div>}
     {!!members.length && !shown.length && <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}</section>;
 }
-function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition = false, items, busy, action, setMessage, onBack, onReload, onRemoved, onOpenItem, access, myAccess, meId}: {restaurantId: string; restaurantName: string; member: TeamMember; needsPosition?: boolean; items: MenuItem[]; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onBack: () => void; onReload: () => Promise<void>; onRemoved: () => Promise<void>; onOpenItem: (item: MenuItem) => void; access: string[]; myAccess: string[]; meId: string}) {
+function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantName, member, needsPosition = false, items, busy, action, setMessage, onBack, onReload, onRemoved, onOpenItem, access, myAccess, meId}: {training: Training | undefined; reloadTraining: () => Promise<void>; restaurantId: string; restaurantName: string; member: TeamMember; needsPosition?: boolean; items: MenuItem[]; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onBack: () => void; onReload: () => Promise<void>; onRemoved: () => Promise<void>; onOpenItem: (item: MenuItem) => void; access: string[]; myAccess: string[]; meId: string}) {
   const {namesFor, labelFor, rank} = useTaxonomy();
   const [name, setName] = useState(member.name);
   // Name & role and Can change start closed, so what this person studies is the first thing you see.
@@ -1686,6 +1691,7 @@ function TeamMemberDetail({restaurantId, restaurantName, member, needsPosition =
   return <section className="mt-7">
     <div className="mb-5 flex items-center justify-between gap-3"><button className="btn secondary" disabled={busy} onClick={onBack}><ArrowLeft size={16} />Team</button>{!loading && !error && <DownloadSheet variant="button" buttonLabel="Summary" label="Download employee training summary" build={async () => employeeSheet({name: member.name, role: member.role, owner: member.is_owner, access: ACCESS_AREAS.filter(area => access.includes(area.key)).map(area => area.label), items, results: attempts, assignments}, {restaurant: restaurantName})} />}</div>
     <div className="mb-5 flex items-start gap-3"><span className="ts-av pp-av" aria-hidden="true" data-no-translate>{member.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span><div className="min-w-0"><h2 className="text-xl font-semibold break-words">{member.name}</h2><p className="muted mt-1 text-sm">{[needsPosition ? "No position yet" : member.role, member.is_owner ? "Owner" : "", member.last_attempt_at ? `Last quiz ${teamLastActive(member.last_attempt_at).toLowerCase()}` : "No quizzes yet"].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && <span aria-hidden="true"> · </span>}<span>{part}</span></span>)}</p>{email && <p className="muted mt-1 text-sm">Signs in with <span className="break-all font-semibold" style={{color: "var(--c-text)"}}>{email}</span></p>}</div></div>
+    {!member.is_owner && <TrainingCard restaurantId={restaurantId} userId={member.user_id} t={training} reload={reloadTraining} busy={busy} action={action} setMessage={setMessage} />}
     {loading ? <p role="status" className="muted py-8">Loading member details…</p> : error ? <div className="panel p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadDetail()}>Try again</button></div> : <>
       <section className="panel mp-card ad-assigned pp-assigned" aria-label="Assigned study">
         <div className="mp-head"><h2>Assigned study</h2>{assignmentsLate + readingsLate > 0 && <span className="mp-tag late">{`${assignmentsLate + readingsLate} overdue`}</span>}</div>
