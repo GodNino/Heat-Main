@@ -6282,3 +6282,14 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .avail-decide .sched-change-card { grid-template-columns:minmax(0, 1fr); }
 :root:root:root:root:root:root:root:root:root .avail-decide .sched-change-acts .btn { white-space:nowrap; }
 :root:root:root:root:root:root:root:root:root .avail-decide { margin-bottom:0; }
+
+/* Team: each position group folds away with a tap on its name (Diego, Dec 18). The whole row is the tap area
+   (44 px), the arrow turns when the group is closed. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root .tm-group-head { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:44px; margin:0 0 8px; padding:0; border:0; background:none; color:var(--c-muted); cursor:pointer; text-align:left; }
+:root:root:root:root:root:root:root:root:root .tm-group-head:disabled { cursor:default; }
+:root:root:root:root:root:root:root:root:root .tm-group-head .tm-group-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root .tm-group-chev { flex:none; transition:transform .15s ease; }
+:root:root:root:root:root:root:root:root:root .tm-group.closed .tm-group-chev { transform:rotate(-90deg); }
+:root:root:root:root:root:root:root:root:root .tm-group.closed .tm-group-head { margin-bottom:0; }
+:root:root:root:root:root:root:root:root:root .tm-group-head:disabled .tm-group-chev { opacity:0; }
+:root:root:root:root:root:root:root:root:root .tm-group.closed + .tm-group { margin-top:0; }
