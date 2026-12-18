@@ -12,6 +12,7 @@ import { CONTENT_TYPES, categoryOf, contentTypeOf, type ContentType } from "@/li
 import { MAX_CHARS, MAX_TURNS, toReview, type PracticeRow, type TutorTurn } from "@/lib/tutor";
 import { pickRound, streakDays, type RoundCard, type RoundQuestion } from "@/lib/tutor-round";
 import { guestQuestion, type GuestQuestion } from "@/lib/tutor-guest";
+import { partsOf } from "@/lib/tutor-chat";
 import type { ProgressRow } from "./quiz";
 import { studyState, type MyAssignment } from "./my-progress";
 import { Notice, ScreenHeader } from "./ui";
@@ -64,30 +65,6 @@ function Rich({text}: {text: string}) {
   return <>{parts.map((part, i) => part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong>
     : part.startsWith("*") && part.endsWith("*") && part.length > 2 ? <em key={i}>{part.slice(1, -1)}</em>
     : part.replace(/\*+/g, ""))}</>;
-}
-
-// A coach reply split into its parts: in a role-play the coach starts lines with Scene:, Guest: and
-// Tip: (Escena:, Cliente:, Consejo: in Spanish), and each part gets its own look.
-type Part = {kind: "coach" | "scene" | "guest" | "tip"; text: string};
-const label = (words: string) => new RegExp(`^(?:\\*\\*(?:${words})(?::\\*\\*|\\*\\*:)|(?:${words}):)\\s*`, "i");
-const LABELS: [Part["kind"], RegExp][] = [["scene", label("scene|escena")], ["guest", label("guest|cliente|huésped")], ["tip", label("tip|consejo")]];
-function partsOf(text: string): Part[] {
-  const parts: Part[] = [];
-  for (const raw of text.split("\n")) {
-    const line = raw.trim();
-    const found = LABELS.find(([, re]) => re.test(line));
-    if (found) {
-      const said = line.replace(found[1], "");
-      const body = (found[0] === "scene" ? said.replace(/^[*(\s]+|[*)\s]+$/g, "") : found[0] === "guest" ? said.replace(/^[*"“\s]+|[*"”\s]+$/g, "") : said).trim();
-      if (body) parts.push({kind: found[0], text: body});
-      continue;
-    }
-    const last = parts.at(-1);
-    if (!line) { if (last?.kind === "coach") last.text += "\n"; continue; }
-    if (last?.kind === "coach") last.text = `${last.text.trimEnd()}${last.text.endsWith("\n") ? "\n\n" : " "}${line}`;
-    else parts.push({kind: "coach", text: line});
-  }
-  return parts.map(part => ({...part, text: part.text.trim()})).filter(part => part.text);
 }
 
 type Step = {kind: "card"; q: RoundQuestion; again?: boolean} | {kind: "guest"; g: GuestQuestion};
