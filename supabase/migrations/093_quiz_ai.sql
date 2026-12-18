@@ -158,14 +158,21 @@ begin
   return public.quiz_session_view(s);
 end $$;
 
--- What a dish's quiz looks like before starting: the bank without answers, and how many one attempt takes.
+-- What a dish's quiz looks like before starting: the bank without answers, how many one attempt takes,
+-- and for the start screen how many tries this person used, how many they have, and whether one is open.
 create or replace function public.get_menu_quiz(mid uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare quiz jsonb;
+declare quiz jsonb; used integer; extra integer; open boolean;
 begin
   if auth.uid() is null then raise exception 'Sign in first'; end if;
   quiz := public.build_menu_quiz(mid);
+  select coalesce(p.extra, 0) into extra from public.quiz_permissions p where p.menu_item_id = mid and p.user_id = auth.uid();
+  select (select count(*) from public.quiz_sessions where menu_item_id = mid and user_id = auth.uid())
+    + (select count(*) from public.quiz_attempts where menu_item_id = mid and user_id = auth.uid() and session_id is null) into used;
+  select exists(select 1 from public.quiz_sessions where menu_item_id = mid and user_id = auth.uid() and not completed
+    and version = quiz->>'version') into open;
   return jsonb_build_object('version', quiz->>'version', 'pick', quiz->'pick',
+    'used', used, 'allowed', 3 + coalesce(extra, 0), 'open', open,
     'questions', (select jsonb_agg(value - 'correct' - 'explanation' - 'basis' order by n) from jsonb_array_elements(quiz->'questions') with ordinality t(value, n)));
 end $$;
 
