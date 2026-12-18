@@ -1062,6 +1062,8 @@ const PHRASES: Record<string, string> = {
   "Save the quote first, then send it.": "Guarda el presupuesto primero y luego envíalo.",
   "The email service didn't accept it. Try again in a minute, or download the PDF instead.": "El servicio de email no lo aceptó. Inténtalo en un minuto o descarga el PDF.",
   "Total": "Total",
+  "Some hours": "Algunas horas", "Available": "Disponible", "Can't work from": "No puedo desde", "Until": "Hasta", "e.g. Classes": "ej. Clases",
+  "When you can't work, every week. Your manager sees it while building the schedule. For a one-off day, ask for time off instead.": "Cuándo no puedes trabajar, cada semana. Tu manager lo ve al armar el horario. Para un día suelto, pide días libres.",
   "My requests": "Mis pedidos", "Ask for days": "Pedir días", "1 day": "1 día", "Pick the first day on the calendar.": "Elige el primer día en el calendario.",
   "Tap the first day, then the last.": "Toca el primer día y luego el último.",
   "Team training": "Training del equipo", "What it is": "Qué es", "Where (optional)": "Dónde (opcional)", "Who goes": "Quién va",
@@ -1713,6 +1715,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(Waiting for you|Still with the team) · (\d+)$/, m => `${m[1] === "Waiting for you" ? "Esperando tu respuesta" : "Todavía con el equipo"} · ${m[2]}`],
   [/^(Released|Offered|Swap) · (.+)$/, m => `${({Released: "Liberado", Offered: "Ofrecido", Swap: "Cambio"} as Record<string, string>)[m[1]]} · ${m[2]}`],
   [/^(.+) released a shift$/, m => `${m[1]} liberó un turno`],
+  [/^Can't work (.+)$/, m => `No puedo ${m[1]}`],
+  [/^Change (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/, m => `Cambiar ${translateCore(m[1]) ?? m[1]}`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.

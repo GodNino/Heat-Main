@@ -1588,64 +1588,70 @@ export function MyWeek({restaurantId, userId, onOpen}: {restaurantId: string; us
 }
 
 // ── Availability ─────────────────────────────────────────────────────────────────────────────
+// The week at a glance, one row a day (mockup docs/mockups/horario-mejoras.html); tap a day to change it:
+// Available, Some hours (when you can't work) or All day, with an optional note. Saving replaces that day.
+type AvailDraft = {weekday: number; mode: "free" | "hours" | "all"; from: string; to: string; note: string};
 function Availability({restaurantId, userId, setMessage}: {restaurantId: string; userId: string; setMessage: (text: string) => void}) {
   const [blocks, setBlocks] = useState<Unavailability[] | null>(null);
-  const [weekday, setWeekday] = useState(1);
-  // Hours come first; All day is the option (Gaby, Dec 16).
-  const [allDay, setAllDay] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
-  const [from, setFrom] = useState("09:00");
-  const [to, setTo] = useState("16:00");
+  const [editing, setEditing] = useState<AvailDraft | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
     const {data, error} = await supabase!.from("schedule_unavailability").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).order("weekday");
     if (error) setError(error.message); else setBlocks(data as Unavailability[]);
   }, [restaurantId, userId]);
   useEffect(() => {void load();}, [load]);
-  async function add(event: FormEvent) {
-    event.preventDefault(); setError("");
-    if (!allDay && to <= from) return setError("The end time must be after the start.");
-    const {error} = await supabase!.from("schedule_unavailability").insert({restaurant_id: restaurantId, weekday, starts: allDay ? null : from, ends: allDay ? null : to});
-    if (error) setError(error.message); else { await load(); setMessage("Availability updated"); }
-  }
-  async function remove(id: string) {
-    const {error} = await supabase!.from("schedule_unavailability").delete().eq("id", id);
-    setRemoving(null);
-    if (error) setError(error.message); else { await load(); setMessage("Availability updated"); }
-  }
   const when = (block: Unavailability) => block.starts && block.ends ? `${timeText(block.starts.slice(0, 5))} – ${timeText(block.ends.slice(0, 5))}` : "All day";
   const order = [1, 2, 3, 4, 5, 6, 0];
-  return <div className="panel dash-panel max-w-2xl">
-    <SectionInfo heading="When you can't work">Every week, the same. Your manager sees it while building the schedule. For a one-off day, ask for time off instead.</SectionInfo>
-    {error && <p role="alert" className="notice bad mt-3">{error}</p>}
-    {blocks && (blocks.length ? <ul className="avail-list">{[...blocks].sort((a, b) => order.indexOf(a.weekday) - order.indexOf(b.weekday)).map(block => removing === block.id
-      ? <li key={block.id} className="avail-confirm" role="alert">
-        <p>{`Remove ${WEEKDAYS[block.weekday]} · ${when(block)}? Your manager will see you as available again.`}</p>
-        <span className="avail-actions"><button type="button" className="btn secondary" onClick={() => setRemoving(null)}>Keep</button>
-          <button type="button" className="btn secondary card-admin-danger" onClick={() => void remove(block.id)}>Remove</button></span>
-      </li>
-      : <li key={block.id}>
-        <span className="avail-when"><b>{WEEKDAYS[block.weekday]}</b><small>{` · ${when(block)}`}</small></span>
-        <button type="button" className="btn secondary" aria-label={`Remove ${WEEKDAYS[block.weekday]}`} onClick={() => setRemoving(block.id)}>Remove</button>
-      </li>)}</ul> : <p className="muted mt-3 text-sm">You're available every day.</p>)}
-    <form className="avail-form" onSubmit={add}>
-      <div className="sched-pillfield" role="group" aria-labelledby="avail-day-label">
-        <span id="avail-day-label" className="sched-label">Day</span>
-        <div className="category-tabs">{order.map(d => <button key={d} type="button" aria-label={WEEKDAYS[d]} aria-pressed={weekday === d} onClick={() => setWeekday(d)}>{WEEKDAYS[d].slice(0, 3)}</button>)}</div>
-      </div>
-      <div className="sched-pillfield" role="group" aria-labelledby="avail-hours-label">
-        <span id="avail-hours-label" className="sched-label">Hours you can't work</span>
-        <div className={`avail-times${allDay ? " avail-off" : ""}`} aria-disabled={allDay || undefined}>
-          <TimeStepper label="From" value={from} onChange={setFrom} />
-          <TimeStepper label="To" value={to} onChange={setTo} />
+  const open = (weekday: number) => {
+    const first = (blocks ?? []).find(b => b.weekday === weekday);
+    setError("");
+    setEditing({weekday, mode: !first ? "free" : first.starts && first.ends ? "hours" : "all", from: first?.starts?.slice(0, 5) ?? "09:00", to: first?.ends?.slice(0, 5) ?? "16:00", note: first?.note ?? ""});
+  };
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!editing) return;
+    if (editing.mode === "hours" && editing.to <= editing.from) return setError("The end time must be after the start.");
+    setBusy(true); setError("");
+    const gone = (blocks ?? []).filter(b => b.weekday === editing.weekday).map(b => b.id);
+    const removed = gone.length ? await supabase!.from("schedule_unavailability").delete().in("id", gone) : {error: null};
+    const added = !removed.error && editing.mode !== "free"
+      ? await supabase!.from("schedule_unavailability").insert({restaurant_id: restaurantId, weekday: editing.weekday, starts: editing.mode === "hours" ? editing.from : null, ends: editing.mode === "hours" ? editing.to : null, note: editing.note.trim()})
+      : {error: null};
+    setBusy(false);
+    const problem = removed.error ?? added.error;
+    if (problem) return setError(problem.message);
+    setEditing(null); setMessage("Availability updated"); await load();
+  }
+  return <div className="max-w-2xl sched-reqs">
+    <p className="muted text-sm sched-flat">When you can't work, every week. Your manager sees it while building the schedule. For a one-off day, ask for time off instead.</p>
+    {error && !editing && <p role="alert" className="notice bad">{error}</p>}
+    {blocks ? <ul className="avail-week">{order.map(d => {
+      const mine = blocks.filter(b => b.weekday === d);
+      return <li key={d}><button type="button" onClick={() => open(d)} aria-label={`Change ${WEEKDAYS[d]}`}>
+        <b className="avail-day">{WEEKDAYS[d].slice(0, 3)}</b>
+        <span className="avail-state">{mine.length ? mine.map(b => <span key={b.id} className="avail-busy">{b.starts && b.ends ? `Can't work ${when(b)}` : "All day"}{b.note && <small>{b.note}</small>}</span>) : <span className="avail-free">Available</span>}</span>
+        <ChevronRight size={16} aria-hidden="true" className="muted" />
+      </button></li>;
+    })}</ul> : <p className="muted" role="status">Loading…</p>}
+    {editing && <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="avail-title">
+      <form className="panel sched-form sched-offform" onSubmit={save}>
+        <div className="flex items-center">
+          <h2 id="avail-title" className="text-lg font-semibold">{WEEKDAYS[editing.weekday]}</h2>
+          <button type="button" className="ml-auto muted" aria-label="Close" onClick={() => setEditing(null)}><X size={18} /></button>
         </div>
-      </div>
-      <div className="sched-pillfield" role="group" aria-labelledby="avail-or-label">
-        <span id="avail-or-label" className="sched-label">Or</span>
-        <div className="category-tabs"><button type="button" aria-pressed={allDay} onClick={() => setAllDay(value => !value)}>All day</button></div>
-      </div>
-      <div><button className="btn">Add</button></div>
-    </form>
+        <div className="category-tabs avail-modes" role="group" aria-label="This day">
+          {([["free", "Available"], ["hours", "Some hours"], ["all", "All day"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={editing.mode === key} onClick={() => setEditing({...editing, mode: key})}>{label}</button>)}
+        </div>
+        {editing.mode === "hours" && <div className="sched-when">
+          <TimeStepper label="Can't work from" value={editing.from} onChange={from => setEditing(e => e && {...e, from})} />
+          <TimeStepper label="Until" value={editing.to} onChange={to => setEditing(e => e && {...e, to})} />
+        </div>}
+        {editing.mode !== "free" && <Field label="Note (optional)"><input id="avail-note" maxLength={200} placeholder="e.g. Classes" value={editing.note} onChange={e => setEditing({...editing, note: e.target.value})} /></Field>}
+        {error && <p role="alert" className="notice bad">{error}</p>}
+        <button className="btn sched-wide" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+      </form>
+    </div>}
   </div>;
 }
 
