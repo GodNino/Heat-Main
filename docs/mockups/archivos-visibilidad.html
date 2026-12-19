@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quién ve cada carpeta</title>
+<meta name="claude:search" content="Mockup for a restaurant app: managers choose who sees each folder and each file (managers only or the whole team).">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego. Not the app. Tokens from DESIGN_RULES. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; --soft:#EEF2FB; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note p { margin:8px 0 0; } .note ul { margin:8px 0 0; padding-left:18px; } .note li { margin:0 0 6px; }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); } }
+@media (min-width:1220px) { .screens { grid-template-columns:repeat(3, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; } .shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; background:var(--bg); border:1px solid var(--line); border-radius:22px; overflow:hidden; display:grid; align-content:start; gap:14px; padding:16px; min-height:600px; position:relative; }
+.top { display:flex; align-items:center; gap:8px; }
+.eyebrow { margin:0; font:600 11px "IBM Plex Mono", monospace; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+h1 { margin:2px 0 0; font-size:24px; line-height:1.2; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font:600 12px "IBM Plex Sans", sans-serif; border:1px solid var(--line); background:var(--surface); color:var(--text); display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.top .btn:last-child { margin-left:auto; }
+.chip-sec { justify-self:start; height:26px; padding:0 10px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; display:inline-flex; align-items:center; }
+.folders { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.folder { display:grid; gap:4px; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+.folder b { font-size:14px; } .folder small { font-size:12px; color:var(--muted); }
+.who { justify-self:start; display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:600; border:1px solid var(--line); color:var(--muted); background:var(--bg); }
+.who.team { color:var(--text); border-color:var(--text); }
+.who svg { width:12px; height:12px; }
+.card { display:grid; gap:12px; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+.card > b { font-size:13px; }
+.card p { margin:0; font-size:13px; color:var(--muted); }
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.chip.on { background:var(--text); color:var(--bg); border-color:var(--text); }
+.chip svg { width:13px; height:13px; }
+.list { display:grid; border:1px solid var(--line); border-radius:14px; background:var(--surface); overflow:hidden; }
+.row { display:grid; grid-template-columns:38px minmax(0,1fr); gap:10px; align-items:center; padding:12px 14px; border-bottom:1px solid var(--line); }
+.row:last-child { border-bottom:0; }
+.type { height:26px; border-radius:6px; display:grid; place-items:center; font:600 10px "IBM Plex Mono", monospace; background:var(--soft); color:var(--muted); }
+.row b { display:block; font-size:14px; } .row small { display:block; font-size:12px; color:var(--muted); }
+.row .who { margin-top:4px; }
+.input { height:44px; border:1px solid var(--line); border-radius:22px; padding:0 16px; display:flex; align-items:center; font-size:16px; background:var(--surface); }
+.lbl { margin:0 0 6px; font-size:13px; font-weight:700; }
+.pill { position:absolute; left:50%; top:58%; transform:translateX(-50%); display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 16px; border-radius:999px; background:var(--pass); color:var(--surface); font-size:13px; font-weight:600; white-space:nowrap; box-shadow:0 6px 20px rgba(0,0,0,.18); }
+.opts { display:grid; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.opt { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:36px; padding:8px 12px; border-bottom:1px solid var(--line); font-size:13px; }
+.opt:last-child { border-bottom:0; } .opt small { display:block; color:var(--muted); font-size:12px; }
+.tick { color:var(--main); font-weight:700; }
+.dim { opacity:.45; }
+</style></head><body><div class="wrap">
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="team" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.6c2.6 0 4.7 1.7 5.5 4.9"/></symbol>
+  <symbol id="area" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"/></symbol>
+</defs></svg>
+
+<div class="note">
+  <h2>Lo que pidió Diego</h2>
+  <p style="margin:0">Poder elegir si una carpeta la ve <b>solo managers</b> o <b>todo el staff</b> (por ejemplo, una carpeta con las recetas nuevas de tragos para el equipo), y elegirlo también <b>archivo por archivo</b>.</p>
+  <p><b>Lo que ya existe:</b> HEAT ya lo guarda así. Hoy está escondido detrás del botón "Compartir", dentro de cada carpeta y de cada archivo, y en tu restaurante las 7 carpetas están en "Solo managers". <b>No hace falta cambiar la base de datos</b>, solo la pantalla.</p>
+  <p><b>Propuesta:</b></p>
+  <ul>
+    <li>Cada carpeta muestra <b>quién la ve</b> con una etiqueta: <b>Solo managers</b> (candado) o <b>Todo el equipo</b>.</li>
+    <li>Dentro de la carpeta, arriba, <b>"¿Quién ve esta carpeta?"</b> con dos opciones a la vista: <b>Solo managers</b> · <b>Todo el equipo</b>. Un toque y se guarda. "Solo un área…" abre Bar, Cocina o Salón para los casos especiales.</li>
+    <li>En cada archivo: <b>Como la carpeta</b> · <b>Solo managers</b> · <b>Todo el equipo</b>. Así una carpeta del equipo puede tener un archivo solo para managers (por ejemplo, costos), o al revés.</li>
+    <li>Un archivo que <b>no sigue a su carpeta</b> lleva su propia etiqueta en la lista, para que se note.</li>
+    <li>Al <b>crear una carpeta</b> se elige quién la ve desde el principio.</li>
+    <li>El equipo no ve nada de esto: solo ve lo que se compartió con ellos.</li>
+  </ul>
+</div>
+
+<div class="screens">
+  <div class="shot"><h3>1 · Archivos (manager)</h3><p>Cada carpeta dice quién la ve.</p>
+    <div class="phone">
+      <div class="top"><div><p class="eyebrow">Managers</p><h1>Archivos</h1></div><span class="btn primary">Subir</span></div>
+      <div class="input" style="color:var(--muted)">Buscar archivos</div>
+      <div class="top"><span class="chip-sec">Carpetas</span><span class="btn">+ Nueva carpeta</span></div>
+      <div class="folders">
+        <div class="folder"><b>Recetas de bar</b><small>6 archivos</small><span class="who team"><svg><use href="#team"/></svg>Todo el equipo</span></div>
+        <div class="folder"><b>Recetas de cocina</b><small>4 archivos</small><span class="who team"><svg><use href="#area"/></svg>Cocina</span></div>
+        <div class="folder"><b>Manuales y entrenamiento</b><small>3 archivos</small><span class="who team"><svg><use href="#team"/></svg>Todo el equipo</span></div>
+        <div class="folder"><b>Proveedores</b><small>8 archivos</small><span class="who"><svg><use href="#lock"/></svg>Solo managers</span></div>
+        <div class="folder"><b>Eventos</b><small>2 archivos</small><span class="who"><svg><use href="#lock"/></svg>Solo managers</span></div>
+        <div class="folder"><b>Contratos y permisos</b><small>5 archivos</small><span class="who"><svg><use href="#lock"/></svg>Solo managers</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot"><h3>2 · Dentro de la carpeta</h3><p>Se elige con un toque, arriba. Sale el aviso verde "Guardado".</p>
+    <div class="phone">
+      <div class="top"><span class="btn">‹ Atrás</span><span class="btn primary">Subir</span></div>
+      <div><p class="eyebrow">Archivos</p><h1>Recetas de bar</h1></div>
+      <div class="card">
+        <b>¿Quién ve esta carpeta?</b>
+        <div class="chips"><span class="chip"><svg><use href="#lock"/></svg>Solo managers</span><span class="chip on"><svg><use href="#team"/></svg>Todo el equipo</span><span class="chip">Solo un área…</span></div>
+        <p>Todo lo que hay adentro, y lo que subas después. Los managers siempre la ven.</p>
+      </div>
+      <div class="list">
+        <div class="row"><span class="type">PDF</span><span><b>Tragos de invierno 2026</b><small>Diego · 18 dic</small></span></div>
+        <div class="row"><span class="type">PDF</span><span><b>Yuzu spritz, paso a paso</b><small>Nina · 12 dic</small></span></div>
+        <div class="row"><span class="type">XLS</span><span><b>Costos de los tragos</b><small>Diego · 2 dic</small><span class="who"><svg><use href="#lock"/></svg>Solo managers</span></span></div>
+      </div>
+      <span class="pill">✓ Guardado</span>
+    </div>
+  </div>
+
+  <div class="shot"><h3>3 · Solo un área…</h3><p>Para los casos especiales, lo que ya existe hoy: Bar, Cocina o Salón, uno o varios.</p>
+    <div class="phone">
+      <div class="top"><span class="btn">‹ Atrás</span></div>
+      <div><p class="eyebrow">Archivos</p><h1>Recetas de cocina</h1></div>
+      <div class="card">
+        <b>¿Quién ve esta carpeta?</b>
+        <div class="chips"><span class="chip"><svg><use href="#lock"/></svg>Solo managers</span><span class="chip"><svg><use href="#team"/></svg>Todo el equipo</span><span class="chip on">Solo un área…</span></div>
+        <div class="opts">
+          <div class="opt"><span><b>Bar</b><small>Bartenders y barbacks</small></span><span class="tick"></span></div>
+          <div class="opt"><span><b>Cocina</b><small>Todos en la cocina</small></span><span class="tick">✓</span></div>
+          <div class="opt"><span><b>Salón</b><small>Meseros, S.A., hosts, runners, bar</small></span><span class="tick"></span></div>
+        </div>
+        <p>Los managers siempre la ven.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot"><h3>4 · Un archivo</h3><p>Por defecto sigue a su carpeta; se puede cambiar solo ese.</p>
+    <div class="phone">
+      <div class="top"><span class="btn">‹ Atrás</span></div>
+      <div><p class="eyebrow">Recetas de bar</p><h1>Costos de los tragos</h1></div>
+      <div class="card" style="min-height:150px;place-items:center"><p>Vista previa del archivo</p></div>
+      <div class="card">
+        <b>¿Quién ve este archivo?</b>
+        <div class="chips"><span class="chip">Como la carpeta · Todo el equipo</span><span class="chip on"><svg><use href="#lock"/></svg>Solo managers</span><span class="chip"><svg><use href="#team"/></svg>Todo el equipo</span><span class="chip">Solo un área…</span></div>
+        <p>Solo este archivo. La carpeta sigue igual.</p>
+      </div>
+      <div class="chips"><span class="btn">Descargar</span><span class="btn">Reemplazar</span><span class="btn">Carpeta: Recetas de bar</span><span class="btn">Eliminar</span></div>
+    </div>
+  </div>
+
+  <div class="shot"><h3>5 · Nueva carpeta</h3><p>Se elige quién la ve al crearla.</p>
+    <div class="phone">
+      <div><p class="eyebrow">Managers</p><h1>Archivos</h1></div>
+      <div class="card">
+        <div><p class="lbl">Nombre de la carpeta</p><div class="input">Especiales 2027</div></div>
+        <div><p class="lbl">¿Quién la ve?</p><div class="chips"><span class="chip on"><svg><use href="#lock"/></svg>Solo managers</span><span class="chip"><svg><use href="#team"/></svg>Todo el equipo</span><span class="chip">Solo un área…</span></div></div>
+        <div class="chips"><span class="btn primary">Crear</span><span class="btn">Cancelar</span></div>
+      </div>
+      <div class="folders dim">
+        <div class="folder"><b>Recetas de bar</b><small>6 archivos</small><span class="who team"><svg><use href="#team"/></svg>Todo el equipo</span></div>
+        <div class="folder"><b>Proveedores</b><small>8 archivos</small><span class="who"><svg><use href="#lock"/></svg>Solo managers</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot"><h3>6 · Lo que ve un mesero</h3><p>Solo lo compartido. "Costos de los tragos" no aparece. No ve etiquetas ni opciones.</p>
+    <div class="phone">
+      <div><p class="eyebrow">Compartido contigo</p><h1>Archivos</h1></div>
+      <div class="input" style="color:var(--muted)">Buscar archivos</div>
+      <span class="chip-sec">Carpetas</span>
+      <div class="folders">
+        <div class="folder"><b>Recetas de bar</b><small>2 archivos</small></div>
+        <div class="folder"><b>Manuales y entrenamiento</b><small>3 archivos</small></div>
+      </div>
+      <div class="list">
+        <div class="row"><span class="type">PDF</span><span><b>Tragos de invierno 2026</b><small>Recetas de bar · 18 dic</small></span></div>
+        <div class="row"><span class="type">PDF</span><span><b>Yuzu spritz, paso a paso</b><small>Recetas de bar · 12 dic</small></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div></body></html>

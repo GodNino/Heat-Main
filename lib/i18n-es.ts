@@ -6,6 +6,14 @@
 // already uses in English stays as it is: 86, CC, QUIZ ME.
 
 const PHRASES: Record<string, string> = {
+  // Files, who sees each folder and file (Dec 2026).
+  "Whole team": "Todo el equipo", "Just an area…": "Solo un área…", "Like the folder": "Como la carpeta",
+  "Who sees this folder?": "¿Quién ve esta carpeta?", "Who sees this file?": "¿Quién ve este archivo?", "Who sees it?": "¿Quién la ve?",
+  "Everything inside, and what you upload later. Managers always see it.": "Todo lo que hay adentro, y lo que subas después. Los managers siempre la ven.",
+  "Only this file. The folder stays the same. Managers always see it.": "Solo este archivo. La carpeta sigue igual. Los managers siempre lo ven.",
+  "You can change it later inside the folder.": "Puedes cambiarlo después dentro de la carpeta.",
+  "You can change it for this file after uploading. HEAT reads the text so it can be found by search.": "Puedes cambiarlo para este archivo después de subirlo. HEAT lee el texto para que se pueda encontrar al buscar.",
+  "Couldn't save who sees it. Check your connection and try again.": "No se pudo guardar quién lo ve. Revisa tu conexión e inténtalo de nuevo.",
   // Chat, cover and swap requests as cards (098, Dec 2026).
   "Cover a shift": "Cubrir turno", "The shift": "El turno", "Your shift": "Tu turno", "You work": "Trabajas", "You give": "Entregas",
   "I'll work it": "Lo trabajo", "Swap shifts": "Cambiar turnos", "The manager approves it after.": "Después lo aprueba el manager.",
@@ -1978,6 +1986,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(.+) said no$/, m => m[1] === "You" ? "Dijiste que no" : `${m[1]} dijo que no`],
   [/^Cancelled by (.+)$/, m => `Cancelado por ${m[1]}`],
   [/^With this you'd have (.+) that week: overtime$/, m => `Con este cambio llegas a ${m[1]} esa semana: horas extra`],
+  // Files, who sees it (Dec 2026): "Managers only", "Whole team" or areas like "Bar · Kitchen".
+  [/^Who sees it: (.+?)( and managers)?, like the folder\.$/, m => `Quién lo ve: ${m[1].split(" · ").map(x => ({"Managers only": "solo managers", "Whole team": "todo el equipo", "Bar": "Barra", "Kitchen": "Cocina", "Front of house": "Salón"} as Record<string, string>)[x] ?? x).join(" · ")}${m[2] ? " y los managers" : ""}, como la carpeta.`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.
