@@ -6707,3 +6707,16 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .tc-req-status.ok i { background:var(--c-pass); color:var(--c-surface); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .tc-req-status.off { color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .tc-req-status.off i { border:1px solid var(--c-line-5); }
+
+/* Files, who sees each folder and each file (docs/mockups/archivos-visibilidad.html): a "Who sees this?" card
+   with Managers only / Whole team / Just an area chips, and a small tag with a lock or people icon.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root .files-who { display:grid; gap:12px; padding:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .files-who > b { font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .files-who > p { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .files-who .files-chips button { display:inline-flex; align-items:center; gap:6px; border-color:var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .files-who .files-chips button[aria-pressed="true"] { border-color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .files-who .files-chips button:disabled { cursor:default; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .files-who .files-option { min-height:36px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .files-share { gap:5px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .files-new { display:grid; gap:14px; }
