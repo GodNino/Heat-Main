@@ -6549,3 +6549,7 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root .tr-coach-options b { display:block; font-size:13px; font-weight:600; }
 :root:root:root:root:root:root:root:root:root:root .tr-coach-options small { display:block; font-size:11px; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root:root .tr-opt-ico { display:grid; place-items:center; flex:none; width:30px; height:30px; border-radius:999px; background:var(--c-bg); color:var(--c-text); }
+
+/* Side work board (Gaby, Dec 19): on a picked person's chip (dark) the Closes tag was dark on dark and
+   vanished. It now reads in the chip's light text colour. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .swk-mate[aria-pressed="true"] .tn-closer { color:var(--c-bg); border-color:color-mix(in srgb, var(--c-bg) 45%, transparent); }
