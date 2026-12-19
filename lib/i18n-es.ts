@@ -971,6 +971,7 @@ const PHRASES: Record<string, string> = {
   "What do you want to sell?": "¿Qué quieres vender?", "Which allergens do you want to practise?": "¿Qué alérgenos quieres practicar?",
   "Got it right": "Bien", "Missed it": "Fallaste", "Quiz passed": "Quiz aprobado", "Not practised yet": "Sin practicar", "Not practised": "Sin practicar",
   "Practise this section": "Practicar esta sección", "Shows your last practice of each dish. The quiz is what counts.": "Muestra tu última práctica de cada plato. Lo que cuenta es el quiz.",
+  "Sell to a guest": "Véndele a un cliente", "A dish or a section": "Un plato o una sección", "How we serve": "Cómo servimos",
   "A guest asks": "Un cliente pregunta", "What do you say?": "¿Qué le dices?", "Perfect.": "Perfecto.",
   "Yes, it should be fine.": "Sí, debería estar bien.", "I don't think so, but I'm not sure.": "Creo que no, pero no estoy seguro.",
   "Say what's in it, whether it can be removed, and always confirm with the kitchen.": "Di qué tiene, si se puede quitar, y confirma siempre con la cocina.",

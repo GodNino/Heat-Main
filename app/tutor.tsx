@@ -5,7 +5,7 @@
 // went is remembered (tutor_practice, migration 057): rounds start with what the person missed, and
 // TutorProgress shows it on My progress. None of it is a quiz score: the quiz is what counts.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, ChevronRight, Flame, GraduationCap, MessageCircle, Pin, Play, Send, Smile, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronRight, Flame, GraduationCap, Handshake, ListChecks, MessageCircle, Pin, Play, Send, ShieldCheck, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { MenuItem } from "@/lib/menu";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, type ContentType } from "@/lib/categories";
@@ -511,6 +511,17 @@ function TutorHome({tutorPlan, busy, onRound, onAsk, onSection}: {tutorPlan: Tut
       <button type="button" className="btn tr-go" disabled={busy} onClick={() => onRound(plan.ids)}>Continue<Play size={13} aria-hidden="true" /></button>
     </section>}
 
+    {/* The ways to talk with the coach sit right under the round, as buttons (Gaby, Dec 19). */}
+    <section className="tutor-step" aria-label="Talk with the coach">
+      <p className="tutor-ask-label">Talk with the coach</p>
+      <div className="tr-coach-options">
+        <button type="button" disabled={busy || !sections.length} onClick={() => setChoosing("guest")}><span className="tr-opt-ico" aria-hidden="true"><Handshake size={16} /></span><span><b>Practise selling</b><small>Sell to a guest</small></span></button>
+        <button type="button" disabled={busy} onClick={() => setChoosing("allergens")}><span className="tr-opt-ico" aria-hidden="true"><ShieldCheck size={16} /></span><span><b>Allergens</b><small>A dish or a section</small></span></button>
+        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "story"), es() ? "Nuestra historia" : "Our story", {title: "Our story"})}><span className="tr-opt-ico" aria-hidden="true"><BookOpen size={16} /></span><span><b>Our story</b><small>The restaurant</small></span></button>
+        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "standards"), es() ? "Estándares" : "Standards", {title: "Standards"})}><span className="tr-opt-ico" aria-hidden="true"><ListChecks size={16} /></span><span><b>Standards</b><small>How we serve</small></span></button>
+      </div>
+    </section>
+
     <section className="tutor-step" aria-label="Pick a section">
       <p className="section-chip">Or pick a section</p>
       {libraries.length > 1 && <div className="category-tabs" role="group" aria-label="Menu">
@@ -527,15 +538,6 @@ function TutorHome({tutorPlan, busy, onRound, onAsk, onSection}: {tutorPlan: Tut
       </div>}
     </section>
 
-    <section className="tutor-step" aria-label="Talk with the coach">
-      <p className="tutor-ask-label">Talk with the coach</p>
-      <div className="category-tabs" role="group" aria-label="Talk with the coach">
-        <button type="button" disabled={busy || !sections.length} onClick={() => setChoosing("guest")}>Practise selling</button>
-        <button type="button" disabled={busy} onClick={() => setChoosing("allergens")}>Allergens</button>
-        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "story"), es() ? "Nuestra historia" : "Our story", {title: "Our story"})}>Our story</button>
-        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "standards"), es() ? "Estándares" : "Standards", {title: "Standards"})}>Standards</button>
-      </div>
-    </section>
   </div>;
 }
 
