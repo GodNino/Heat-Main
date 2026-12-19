@@ -1,6 +1,6 @@
 "use client";
 // The Binder (mockup docs/mockups/paginas-al-dia.html, Dec 2026): Our story, Standards and the Glossary in one
-// place, named after the restaurant ("Osaka Binder"). One menu entry, chips to move between the parts, and a
+// place, called the Binder (it was named after the restaurant, "Osaka Binder", until Gaby asked, Dec 19). One menu entry, chips to move between the parts, and a
 // home with what was assigned to read, the three parts, and one search across all of them.
 import { BadgeCheck, BookOpen, ChevronRight, Languages, Search } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -13,8 +13,8 @@ type Topic = {id: string; title: string; body: string; section: string};
 type Sop = {id: string; name: string; why: string; steps: string[]; section: string};
 type Reading = {kind: "standard" | "story"; ref_id: string; read_at: string | null};
 
-// "Osaka - Miami" → "Osaka Binder". The first word of the restaurant's name.
-export const binderName = (restaurant: string) => `${(restaurant.trim().split(/[\s\-–·|,]+/)[0] || "HEAT")} Binder`;
+// Just "Binder": a restaurant's first word only reads well for some names (Gaby, Dec 19).
+export const binderName = () => "Binder";
 
 // The title, the (i) and the chips, the same on every part of the Binder.
 export function BinderBar({restaurantName, part, counts, onPart, info, action}: {
@@ -25,7 +25,7 @@ export function BinderBar({restaurantName, part, counts, onPart, info, action}: 
   return <div className="binder-bar">
     <p className="eyebrow muted">Menu &amp; training</p>
     <div className="binder-title">
-      <h1 className="text-2xl font-semibold tracking-tight" data-no-translate>{binderName(restaurantName)}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight" data-no-translate>{binderName()}</h1>
       <button type="button" className="count-info-btn" aria-label="What is this screen for?" title="What is this screen for?" aria-expanded={infoOpen} onClick={() => setInfoOpen(v => !v)}><span className="count-info-i" aria-hidden="true">i</span></button>
       <span className="binder-grow" />
       {action}

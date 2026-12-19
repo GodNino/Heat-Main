@@ -196,7 +196,7 @@ export function CardFieldInputs({part = "shipped", restaurantId, contentType, ro
         <h2 className="eyebrow muted">Extra fields</h2>
         <InfoButton open={help} onClick={() => setHelp(open => !open)} />
       </div>
-      {!adding && <button type="button" className="btn" style={{minHeight: 28, padding: "2px 12px", fontSize: 13, width: "auto", flexShrink: 0}} disabled={busy} onClick={() => { setError(""); setAdding(true); }}>+ Add a field</button>}
+      {!adding && <button type="button" className="btn secondary" style={{width: "auto", flexShrink: 0}} disabled={busy} onClick={() => { setError(""); setAdding(true); }}>+ Add a field</button>}
     </div>
     {help && <p className="count-info-text">Add your own boxes, like “Pairs with” or “Smoke method”. They appear on every {nounOf(contentType)}, for all {many}. A box left empty never shows or prints.</p>}
     <Notice text={error} error />

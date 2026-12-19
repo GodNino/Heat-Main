@@ -6553,3 +6553,37 @@ html.qz-open { overflow:hidden; }
 /* Side work board (Gaby, Dec 19): on a picked person's chip (dark) the Closes tag was dark on dark and
    vanished. It now reads in the chip's light text colour. To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root .swk-mate[aria-pressed="true"] .tn-closer { color:var(--c-bg); border-color:color-mix(in srgb, var(--c-bg) 45%, transparent); }
+
+/* Design check (Gaby, Dec 19): one cobalt button per screen. The selected Food / Cocktails / Wine & Sake
+   (and every other two- or three-way switch) is dark with light letters, like a selected chip, instead
+   of cobalt. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .library-switch button[aria-pressed="true"] { background:var(--c-text) !important; color:var(--c-bg) !important; box-shadow:none; }
+
+/* Design check (Gaby, Dec 19): sizes from the design rules. Schedule: day names 12 px (were 10), Position
+   and Add shift 30 px buttons (were 44). Shift editor: its drop-downs are 44 px fields with 16 px text (were
+   28 px pills) and its close is a 30 px round button (was an 18 px icon). Allergy: choice rows 36 px / 13 px
+   (were 37 / 14). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .sched-daypick button > span:first-child { font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root .sched-find .sched-viewby-btn { height:30px; padding:0 12px; font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root .sd-add { min-height:30px; height:30px; width:fit-content; margin:8px auto; padding:0 14px; border:1px solid var(--c-line-5); border-radius:999px; font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root .sched-sheet .sched-pill:has(> select) { height:44px; padding:0 16px; font-size:16px; }
+:root:root:root:root:root:root:root:root:root:root .sched-sheet button[aria-label="Close"] { display:inline-grid; place-items:center; width:30px; height:30px; min-height:30px; padding:0; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root .sched-sheet button[aria-label="Close"] svg { width:14px; height:14px; }
+:root:root:root:root:root:root:root:root:root:root button.allergy-choice { min-height:36px; font-size:13px; }
+
+/* Design check (Gaby, Dec 19): spacing only 14 / 16 / 20. A section name or search with its own 8 px margin
+   inside a 14 px gap made 22 px; a page header's 14 px margin inside a 14 px gap made 28. To undo, revert
+   the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .tutor-step > .section-chip,
+:root:root:root:root:root:root:root:root:root:root .binder-home > .binder-search,
+:root:root:root:root:root:root:root:root:root:root .binder-home > .section-chip,
+:root:root:root:root:root:root:root:root:root:root .files > .files-search { margin-bottom:0; }
+:root:root:root:root:root:root:root:root:root:root .files > .mb-5,
+:root:root:root:root:root:root:root:root:root:root .ev > .mb-5 { margin-bottom:6px; }
+:root:root:root:root:root:root:root:root:root:root .mp > .panel.my-6 { margin:20px 0; }
+:root:root:root:root:root:root:root:root:root:root .report-form > .panel.dash-panel:not(.report-box) { padding:16px; }
+:root:root:root:root:root:root:root:root:root:root .binder-book { padding:16px; }
+
+/* Design check (Gaby, Dec 19): My progress, everything done: a cobalt check in a circle instead of the
+   party emoji. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .mp-cheer { display:grid; place-items:center; width:40px; height:40px; margin:0 auto 6px; border-radius:999px; background:var(--lime); color:var(--ink); font-size:0; }
