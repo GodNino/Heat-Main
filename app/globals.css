@@ -6587,3 +6587,9 @@ html.qz-open { overflow:hidden; }
 /* Design check (Gaby, Dec 19): My progress, everything done: a cobalt check in a circle instead of the
    party emoji. To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root .mp-cheer { display:grid; place-items:center; width:40px; height:40px; margin:0 auto 6px; border-radius:999px; background:var(--lime); color:var(--ink); font-size:0; }
+
+/* Allergy (Gaby, Dec 19, option B of allergy-picked-subtle.html): a ticked allergen is no longer filled with
+   lime. It keeps the white button, gets a bolder edge and a small lime dot before the name. To undo, revert
+   the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root button.allergy-choice.selected { gap:7px; background:var(--c-surface); color:var(--c-text) !important; border:2.5px solid var(--c-text); box-shadow:none; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root button.allergy-choice.selected::before { content:""; flex:none; width:8px; height:8px; border-radius:999px; background:var(--lime); border:1px solid color-mix(in srgb, var(--c-text) 22%, transparent); }
