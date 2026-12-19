@@ -6593,3 +6593,33 @@ html.qz-open { overflow:hidden; }
    the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root button.allergy-choice.selected { gap:7px; background:var(--c-surface); color:var(--c-text) !important; border:2.5px solid var(--c-text); box-shadow:none; font-weight:700; }
 :root:root:root:root:root:root:root:root:root:root button.allergy-choice.selected::before { content:""; flex:none; width:8px; height:8px; border-radius:999px; background:var(--lime); border:1px solid color-mix(in srgb, var(--c-text) 22%, transparent); }
+
+/* Settings → Edit dashboard (Gaby, Dec 19; mockups/dashboard-edit.html): one row per Today card with a drag
+   handle, up/down arrows and a show switch (the same switch as Events). A centred column on a computer.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .arrange { display:flex; flex-direction:column; gap:14px; max-width:640px; margin:0 auto; }
+:root:root:root:root:root:root:root:root:root:root .arrange h1 { margin:0; }
+:root:root:root:root:root:root:root:root:root:root .arrange-top { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root .arrange-top .eyebrow { margin:0; }
+:root:root:root:root:root:root:root:root:root:root .arrange-pin { display:flex; align-items:center; gap:8px; margin:0; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root .arrange-pin > span { display:grid; place-items:center; flex:none; width:22px; height:22px; border-radius:999px; background:var(--c-bg); border:1px solid var(--c-line-5); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root .arrange-list { margin:0; padding:0; list-style:none; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); overflow:hidden; }
+:root:root:root:root:root:root:root:root:root:root .arrange-row { display:flex; align-items:center; gap:8px; min-height:56px; padding:0 16px 0 4px; border-top:1px solid var(--c-line-5); background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root .arrange-row:first-child { border-top:0; }
+:root:root:root:root:root:root:root:root:root:root .arrange-row.lifted { position:relative; z-index:1; outline:2px solid var(--lime); outline-offset:-2px; border-radius:12px; box-shadow:0 10px 24px color-mix(in srgb, var(--c-text) 18%, transparent); }
+:root:root:root:root:root:root:root:root:root:root .arrange-grip { display:grid; place-items:center; flex:none; width:36px; height:44px; padding:0; border:0; background:transparent; color:var(--c-muted); cursor:grab; touch-action:none; }
+:root:root:root:root:root:root:root:root:root:root .arrange-row.lifted .arrange-grip { cursor:grabbing; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root .arrange-name { flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root .arrange-name b { display:block; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root .arrange-name small { display:block; font-size:12px; color:var(--c-muted); line-height:1.35; }
+:root:root:root:root:root:root:root:root:root:root .arrange-row.off .arrange-name b { color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root .arrange-arrows { display:flex; gap:6px; flex:none; }
+:root:root:root:root:root:root:root:root:root:root .arrange-arrows .tr-icon:disabled { opacity:.35; }
+:root:root:root:root:root:root:root:root:root:root .arrange-switch { position:relative; flex:none; width:34px; height:44px; padding:0; border:0; background:transparent; }
+:root:root:root:root:root:root:root:root:root:root .arrange-switch span { position:absolute; left:0; top:12px; width:34px; height:20px; border-radius:999px; background:var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root .arrange-switch span::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root .arrange-switch[aria-checked="true"] span { background:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root .arrange-switch[aria-checked="true"] span::after { left:17px; }
+:root:root:root:root:root:root:root:root:root:root .arrange-foot { display:flex; justify-content:space-between; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root .arrange-error { margin:0; color:var(--c-fail); font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root .arrange > p.muted:last-child { margin:0; font-size:13px; }

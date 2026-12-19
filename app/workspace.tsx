@@ -5,6 +5,7 @@ import type { Training } from "@/lib/training";
 
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -80,6 +81,8 @@ import { useStudyPages } from "./study-pages";
 import { Tutor, TutorProgress } from "./tutor";
 import { Assistant } from "./assistant";
 import { Locations, setUpLibraries, type Organization } from "./locations";
+import { ArrangeToday, useTodayLayout } from "./dashboard-arrange";
+import { shownCards, type TodayCardKey } from "@/lib/dashboard-layout";
 import { BrandDashboard, ManagerDashboard } from "./dashboards";
 import { Tour, tourSeen, tourSteps } from "./tour";
 import { ShiftReports } from "./shift-report";
@@ -102,7 +105,7 @@ import { type AttentionTarget } from "./home-cards";
 import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, type NeedTarget } from "./manager-today";
 
 // Every screen the workspace can show. Named once: it used to be spelled out in two places.
-type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files" | "binder";
+type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files" | "binder" | "dashboard-edit";
 import { supabase } from "@/lib/supabase";
 import { useNotificationLinks, type NotificationLink } from "./notification-link";
 import { TeamNotices } from "./team-notices";
@@ -1888,6 +1891,8 @@ function Workspace({
   const [libraryExpanded, setLibraryExpanded] = useState(false);
   // Settings in the side menu, opened by hand (it also shows open on its own pages).
   const [settingsExpanded, setSettingsExpanded] = useState(false);
+  // The manager's own order of the Today tab's cards (Settings → Edit dashboard, 097).
+  const {layout: todayLayout} = useTodayLayout(user.id);
   const [hideTaken, setHideTaken] = useState(false);
   const [studyType, setStudyType] = useState<ContentType>("food");
   const [shiftFlags, setShiftFlags] = useState<Record<string, ShiftBoardEntry>>({});
@@ -2001,29 +2006,36 @@ function Workspace({
     const canReports = can("preshift") || can("team");
     // v2 (docs/mockups/manager-today.html): what needs you first, then your own shift, the day in numbers,
     // and the day itself beside the event and last night. Getting started waits at the bottom.
+    const cards: Record<TodayCardKey, ReactNode> = {
+      messages: <NewMessages key={`messages-${rid}`} restaurantId={rid} userId={user.id} onOpen={openChat} />,
+      before: can("preshift") ? <BeforeShiftCard key={`before-${rid}`} restaurantId={rid} onOpen={openNeed} onOpenSchedule={() => openSchedule("week")} /> : null,
+      week: <MyWeek key={`week-${rid}`} restaurantId={rid} userId={user.id} onOpen={() => openSchedule("mine")} />,
+      figures: (can("preshift") || can("team") || canSchedule) ? <TodayFigures key={`figures-${rid}`} restaurantId={rid} canReports={canReports} /> : null,
+      event: <EventTodayCard key={`event-${rid}`} restaurantId={rid} onOpen={() => navigate("events")} />,
+      more: <>
+      {/* Calmer Today (mockups/dashboard-before-service.html): the timeline, who's working, the posted pre-shift,
+            last night and recent quizzes wait under one fold. */}
+        <details className="dash-fold">
+          <summary><span><b>More about today</b><small>Timeline · team · last night</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+          <div className="today-columns">
+            <div className="today-col">
+              <TodayPlan key={`plan-${rid}`} restaurantId={rid} items={items} onOpenSchedule={() => openSchedule("week")} />
+              {can("preshift") && <PostedPreShiftCard key={`posted-${rid}`} restaurantId={rid} items={items} restaurantName={restaurant.name} />}
+            </div>
+            <div className="today-col">
+              {canReports && <LastNightCard key={`night-${rid}`} restaurantId={rid} onOpen={openPastReports} />}
+              {can("team") && !itemsLoading && <RecentCompletions key={`recent-${rid}`} restaurantId={rid} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} />}
+            </div>
+          </div>
+        </details>
+      </>,
+    };
     return <div className="today">
       <TeamNotices key={`notices-${rid}`} restaurantId={rid} userId={user.id} canPost={canPostNotices} setMessage={setMessage} />
-      <NewMessages key={`messages-${rid}`} restaurantId={rid} userId={user.id} onOpen={openChat} />
-      {can("preshift") && <BeforeShiftCard key={`before-${rid}`} restaurantId={rid} onOpen={openNeed} onOpenSchedule={() => openSchedule("week")} />}
       {(can("team") || can("preshift") || can("library") || canSchedule) && <NeedsYou key={`needs-${rid}`} restaurantId={rid} canPreshift={can("preshift")} canSchedule={canSchedule} canTeam={can("team")} canReports={canReports} onOpen={openNeed} withBeforeShift={can("preshift")} />}
-      <MyWeek key={`week-${rid}`} restaurantId={rid} userId={user.id} onOpen={() => openSchedule("mine")} />
-      {(can("preshift") || can("team") || canSchedule) && <TodayFigures key={`figures-${rid}`} restaurantId={rid} canReports={canReports} />}
-      <EventTodayCard key={`event-${rid}`} restaurantId={rid} onOpen={() => navigate("events")} />
-      {/* Calmer Today (mockups/dashboard-before-service.html): the timeline, who's working, the posted pre-shift,
-          last night and recent quizzes wait under one fold. */}
-      <details className="dash-fold">
-        <summary><span><b>More about today</b><small>Timeline · team · last night</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
-        <div className="today-columns">
-          <div className="today-col">
-            <TodayPlan key={`plan-${rid}`} restaurantId={rid} items={items} onOpenSchedule={() => openSchedule("week")} />
-            {can("preshift") && <PostedPreShiftCard key={`posted-${rid}`} restaurantId={rid} items={items} restaurantName={restaurant.name} />}
-          </div>
-          <div className="today-col">
-            {canReports && <LastNightCard key={`night-${rid}`} restaurantId={rid} onOpen={openPastReports} />}
-            {can("team") && !itemsLoading && <RecentCompletions key={`recent-${rid}`} restaurantId={rid} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} />}
-          </div>
-        </div>
-      </details>
+      {/* Notices and Needs you (urgent reports) stay on top; the rest follow the manager's own order
+          (Settings → Edit dashboard, Gaby Dec 19). An employee always sees the usual order. */}
+      {(isManager ? shownCards(todayLayout) : (["messages", "before", "week", "figures", "event", "more"] as TodayCardKey[])).map(key => <Fragment key={key}>{cards[key]}</Fragment>)}
       {itemsLoading ? <p role="status" className="muted py-10">Loading your library…</p> : <>
         {!can("preshift") && <>
           <h2 className="text-xl font-semibold">Explore your menu</h2>
@@ -2555,11 +2567,13 @@ function Workspace({
           {(() => {
             const canCreate = !user.is_anonymous && !employeeView && restaurants.some((r) => r.owner_id === user.id);
             const here = (v: string) => view === v && !adding && !editing && !creating;
-            const settingsOpen = settingsExpanded || here("library-settings") || here("locations") || creating || employeeView;
+            const settingsOpen = settingsExpanded || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView;
             return <nav aria-label="Settings" className="mt-4 space-y-2">
-              <button type="button" className={`nav-item ${here("library-settings") || here("locations") || creating || employeeView ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><span aria-hidden="true">{settingsOpen ? "⌃" : "⌄"}</span></button>
+              <button type="button" className={`nav-item ${here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><span aria-hidden="true">{settingsOpen ? "⌃" : "⌄"}</span></button>
               <div id="settings-options" hidden={!settingsOpen} className="ml-5 space-y-1 border-l border-line pl-3">
                 {can("library") && <button type="button" className={`category-nav ${here("library-settings") ? "active" : ""}`} aria-current={here("library-settings") ? "page" : undefined} onClick={() => navigate("library-settings")}>Library settings</button>}
+                {/* Settings → Edit dashboard (Gaby, Dec 19): each manager orders their own Today tab. */}
+                {isManager && <button type="button" className={`category-nav ${here("dashboard-edit") ? "active" : ""}`} aria-current={here("dashboard-edit") ? "page" : undefined} onClick={() => navigate("dashboard-edit")}>Edit dashboard</button>}
                 {can("library") && <button type="button" className={`category-nav ${here("locations") ? "active" : ""}`} aria-current={here("locations") ? "page" : undefined} onClick={() => navigate("locations")}>Locations</button>}
                 {/* Owners only, and never while previewing as a server: a server can't create a restaurant. */}
                 {canCreate && <button type="button" className={`category-nav ${creating ? "active" : ""}`} onClick={() => { setCreating(true); setNavOpen(false); setAdding(false); setEditing(undefined); }}>Create restaurant</button>}
@@ -2752,7 +2766,7 @@ function Workspace({
               setMessage(`${item.name} was deleted.`);
             })}/></div></div>}</section>
           ) : (
-            restaurant && (view === "preshift" ? (can("preshift") ? <PreShiftManager key={restaurant.id} restaurant={restaurant} items={items} itemsLoading={itemsLoading} refreshItems={loadItems} startEditing={preshiftEdit} /> : null) : view === "library-settings" ? (can("library") ? <LibrarySettings key={restaurant.id} restaurantId={restaurant.id} taxonomy={taxonomy} items={items} onChanged={loadTaxonomy} onItemsChanged={loadItems} onOpenQuiz={id => {const dish = items.find(one => one.id === id); if (dish) {setQuizEditing(true); setQuizItem(dish); window.scrollTo(0, 0);}}} /> : null) : (view === "dashboard" || (view === "home" && isManager)) ? ((can("team") || isManager) ? <section className="mx-auto max-w-4xl">
+            restaurant && (view === "preshift" ? (can("preshift") ? <PreShiftManager key={restaurant.id} restaurant={restaurant} items={items} itemsLoading={itemsLoading} refreshItems={loadItems} startEditing={preshiftEdit} /> : null) : view === "dashboard-edit" ? (isManager ? <ArrangeToday userId={user.id} onDone={() => {navigate("dashboard"); window.scrollTo(0, 0);}} setMessage={setMessage} /> : null): view === "library-settings" ? (can("library") ? <LibrarySettings key={restaurant.id} restaurantId={restaurant.id} taxonomy={taxonomy} items={items} onChanged={loadTaxonomy} onItemsChanged={loadItems} onOpenQuiz={id => {const dish = items.find(one => one.id === id); if (dish) {setQuizEditing(true); setQuizItem(dish); window.scrollTo(0, 0);}}} /> : null) : (view === "dashboard" || (view === "home" && isManager)) ? ((can("team") || isManager) ? <section className="mx-auto max-w-4xl">
               <PageEyebrow>Dashboard</PageEyebrow>
               <h1 className="mt-3 mb-5 text-2xl font-semibold">{dashboardScope === "brand" && brand ? brand.name : restaurant.name}</h1>
               {/* The brand's owner can step back from one location to all of them. */}
