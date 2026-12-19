@@ -20,6 +20,7 @@ import { HeatLogo, HeatIcon } from "./heat-logo";
 import type { User } from "@supabase/supabase-js";
 import {
   ChevronDown,
+  ChevronsLeft,
   Settings,
   RotateCcw,
   ChevronRight,
@@ -1865,6 +1866,18 @@ function Workspace({
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
+  // On a computer or tablet the side menu can be hidden, so a page like the week's schedule gets the whole width
+  // (docs/mockups/menu-escondible.html). ☰ brings it back. Remembered on this device. Phones are unchanged.
+  const [navHidden, setNavHidden] = useState(false);
+  useEffect(() => { try { setNavHidden(localStorage.getItem("heat-nav-hidden") === "1"); } catch { /* private mode */ } }, []);
+  const hideNav = (hide: boolean) => {
+    setNavHidden(hide);
+    try { localStorage.setItem("heat-nav-hidden", hide ? "1" : "0"); } catch { /* private mode */ }
+    // Keep the keyboard where the next step is: ☰ after hiding, the Hide button after showing.
+    window.requestAnimationFrame(() => (document.querySelector(hide ? ".nav-toggle" : ".nav-hide") as HTMLElement | null)?.focus());
+  };
+  // The side menu sits beside the page (not the phone's drawer): wide screens, except a phone turned sideways.
+  const besideMenu = () => window.matchMedia("(min-width: 768px)").matches && !window.matchMedia("(orientation: landscape) and (max-height: 520px)").matches;
   // The side menu sticks to the top of the screen, so it's one screen tall. Until the header and the
   // demo banner have scrolled away it starts lower down, so it gives up exactly that much height and
   // its last links stay on screen instead of hanging below the bottom edge.
@@ -2360,11 +2373,11 @@ function Workspace({
     <GlossaryContext.Provider value={glossary}>
     <TaxonomyContext.Provider value={taxonomy}>
     <CardRowsContext.Provider value={cards.rows}>
-    <div className="min-h-screen">
+    <div className={`min-h-screen${navHidden ? " nav-hidden" : ""}`}>
       <header className="app-header border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-3 px-4 py-3 md:px-9">
           <div className="flex min-w-0 items-center gap-3">
-            <button className="nav-toggle rounded-lg p-2 hover:bg-raised md:hidden" aria-label="Toggle navigation" aria-expanded={navOpen} aria-controls="workspace-navigation" onClick={event => {const header = event.currentTarget.closest("header"); if (header) document.documentElement.style.setProperty("--header-h", `${Math.round(header.getBoundingClientRect().bottom)}px`); setNavOpen(!navOpen);}}><Menu size={22} /></button>
+            <button className="nav-toggle rounded-lg p-2 hover:bg-raised md:hidden" aria-label="Toggle navigation" aria-expanded={navHidden ? false : navOpen} aria-controls="workspace-navigation" onClick={event => {if (navHidden && besideMenu()) { hideNav(false); return; } const header = event.currentTarget.closest("header"); if (header) document.documentElement.style.setProperty("--header-h", `${Math.round(header.getBoundingClientRect().bottom)}px`); setNavOpen(!navOpen);}}><Menu size={22} /></button>
             {restaurant && !isManager ? <div className="flex min-w-0 items-center gap-3"><button type="button" className="header-home" aria-label="Go to Home" onClick={() => navigate("home")}><HeatIcon /></button><div className="header-who"><p className="text-sm font-semibold" data-no-translate>{learnerName}</p><p className="muted text-xs" data-no-translate>{restaurant.name}</p></div></div> : <button type="button" className="header-home" aria-label="Go to Home" onClick={() => navigate("home")}><Brand /></button>}
           </div>
           <div className="app-header-actions flex items-center gap-2">
@@ -2492,7 +2505,8 @@ function Workspace({
       </div>}
       <div className="workspace-shell mx-auto grid max-w-[1920px] md:grid-cols-[225px_1fr]">
         <aside id="workspace-navigation" ref={attachSideNav} className={`mobile-drawer ${navOpen ? "block" : "hidden"} border-b border-line bg-surface p-5 md:sticky md:top-0 md:block md:h-screen md:self-start md:overflow-y-auto md:border-r md:border-b-0 md:p-6`}>
-          <p className="eyebrow muted mb-3">Workspace</p>
+          <div className="nav-top mb-3"><p className="eyebrow muted">Workspace</p>
+            <button type="button" className="btn secondary nav-hide" aria-label="Hide the menu" onClick={() => hideNav(true)}><ChevronsLeft size={14} aria-hidden="true" />Hide</button></div>
           {restaurants.length > 0 && (
             <>
               <label htmlFor="restaurant-select" className="sr-only">
