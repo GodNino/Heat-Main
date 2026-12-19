@@ -4,7 +4,7 @@
 // manager asked for (with due dates), what to review, and every section with a bar that opens to its dishes.
 // The Home card and the card after a quiz use the same summary.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, ChevronDown, ChevronRight, FileText } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronRight, FileText } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
 import { contentTypeOf, CONTENT_TYPES, categoryOf, type ContentType } from "@/lib/categories";
 import { supabase } from "@/lib/supabase";
@@ -125,7 +125,7 @@ export function AssignedStudy({restaurantId, items, progress, onOpen, onOpenPage
     if (page) return <section className="panel mp-card"><div className="mp-head"><h2>From your manager</h2><span className="mp-tag ok">{`All done · ${total} of ${total}`}</span></div></section>;
     if (cheered) return null;
     return <section className="panel mp-card mp-done" aria-label="Study assignments">
-      <p className="mp-cheer" aria-hidden="true">🎉</p>
+      <p className="mp-cheer" aria-hidden="true"><Check size={20} strokeWidth={3} /></p>
       <h2>All done!</h2>
       <p className="muted text-sm">{onlyDishes ? `You finished the ${total === 1 ? "dish" : `${total} dishes`} your manager asked for.` : "You finished everything your manager asked for."}</p>
       <button type="button" className="btn secondary" onClick={() => { try { window.localStorage.setItem(key, "1"); } catch { /* private mode */ } setCheered(true); }}>Close</button>
