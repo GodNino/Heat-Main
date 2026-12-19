@@ -6,6 +6,8 @@
 // already uses in English stays as it is: 86, CC, QUIZ ME.
 
 const PHRASES: Record<string, string> = {
+  // Side menu that hides on a computer (Dec 2026).
+  "Hide the menu": "Ocultar el menú",
   // Files, who sees each folder and file (Dec 2026).
   "Whole team": "Todo el equipo", "Just an area…": "Solo un área…", "Like the folder": "Como la carpeta",
   "Who sees this folder?": "¿Quién ve esta carpeta?", "Who sees this file?": "¿Quién ve este archivo?", "Who sees it?": "¿Quién la ve?",

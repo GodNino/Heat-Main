@@ -6720,3 +6720,20 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .files-who .files-option { min-height:36px; font-size:13px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .files-share { gap:5px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root .files-new { display:grid; gap:14px; }
+
+/* Side menu that hides on a computer or tablet (docs/mockups/menu-escondible.html): a Hide button at the top of
+   the menu; hidden, the page takes the whole width and ☰ in the header brings the menu back. Phones (and a phone
+   turned sideways) keep their drawer as before. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-top .eyebrow { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-hide { display:none; gap:4px; flex:none; }
+@media (min-width: 768px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .nav-hide { display:inline-flex; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .nav-hidden .workspace-shell { grid-template-columns:minmax(0,1fr); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .nav-hidden #workspace-navigation { display:none; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .nav-hidden .nav-toggle { display:inline-flex; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 768px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .nav-hide { display:none; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root .nav-hidden #workspace-navigation:not(.hidden) { display:block; }
+}
