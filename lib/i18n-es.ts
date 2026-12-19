@@ -6,6 +6,13 @@
 // already uses in English stays as it is: 86, CC, QUIZ ME.
 
 const PHRASES: Record<string, string> = {
+  // Chat, cover and swap requests as cards (098, Dec 2026).
+  "Cover a shift": "Cubrir turno", "The shift": "El turno", "Your shift": "Tu turno", "You work": "Trabajas", "You give": "Entregas",
+  "I'll work it": "Lo trabajo", "Swap shifts": "Cambiar turnos", "The manager approves it after.": "Después lo aprueba el manager.",
+  "You don't owe a shift back. The manager approves it after.": "No le debes un turno a cambio. Después lo aprueba el manager.",
+  "Approved · It's on the schedule": "Aprobado · Ya está en el horario", "Not approved by the manager": "El manager no lo aprobó",
+  "You cancelled it": "Lo cancelaste", "Request: cover a shift": "Solicitud: cubrir turno", "Request: swap shifts": "Solicitud: cambiar turnos",
+  "This request is no longer on the schedule.": "Esta solicitud ya no está en el horario.",
   // ── Navigation and shared ──
   "Home": "Inicio", "Dashboard": "Panel", "Content library": "Biblioteca", "Allergy": "Alergias", "Pre-shift": "Pre-turno",
   "Checklists": "Checklists", "Team": "Equipo", "Words": "Palabras", "Standards": "Estándares", "My progress": "Mi progreso",
@@ -1962,6 +1969,15 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(\d+) jobs · not sent$/, m => `${m[1]} tareas · sin enviar`],
   [/^Was due at (\d{1,2}:\d{2})$/, m => `Era para las ${m[1]}`],
   [/^Send (.+) a message$/, m => `Enviarle un mensaje a ${m[1]}`],
+  // Chat, cover and swap requests as cards (098, Dec 2026).
+  [/^(.+) asks you to cover a shift$/, m => `${m[1]} te pide que cubras su turno`],
+  [/^(.+) wants to swap shifts with you$/, m => `${m[1]} te propone cambiar turnos`],
+  [/^You asked (.+) to cover your shift$/, m => `Le pediste a ${m[1]} que cubra tu turno`],
+  [/^You asked (.+) to swap shifts$/, m => `Le propusiste a ${m[1]} cambiar turnos`],
+  [/^(.+) said yes · Waiting for the manager$/, m => m[1] === "You" ? "Aceptaste · Falta que el manager lo apruebe" : `${m[1]} aceptó · Falta que el manager lo apruebe`],
+  [/^(.+) said no$/, m => m[1] === "You" ? "Dijiste que no" : `${m[1]} dijo que no`],
+  [/^Cancelled by (.+)$/, m => `Cancelado por ${m[1]}`],
+  [/^With this you'd have (.+) that week: overtime$/, m => `Con este cambio llegas a ${m[1]} esa semana: horas extra`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.

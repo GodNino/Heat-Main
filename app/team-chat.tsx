@@ -12,8 +12,11 @@ import { supabase } from "@/lib/supabase";
 import { shrinkPhoto } from "./photos";
 import { notify } from "./notifications";
 import { Notice } from "./ui";
+import { RequestCard, requestPreview } from "./chat-request";
+import { useLiveTable } from "./live";
+import type { ShiftChange } from "@/lib/schedule";
 
-type Msg = {id: string; channel: string; user_id: string; kind: "text" | "photo" | "voice"; body: string; media_path: string | null; duration_s: number | null; is_notice: boolean; pinned: boolean; created_at: string};
+type Msg = {id: string; channel: string; user_id: string; kind: "text" | "photo" | "voice" | "request"; change_id?: string | null; body: string; media_path: string | null; duration_s: number | null; is_notice: boolean; pinned: boolean; created_at: string};
 type Overview = {channel: string; last_at: string | null; last_user: string | null; last_kind: string | null; last_body: string | null; unread: number};
 type Person = {user_id: string; name: string; role: string};
 type Group = {id: string; channel: string; name: string; auto_side: string | null};
@@ -36,7 +39,8 @@ export function groupShort(channel: string, name: string): string {
   if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
   return words.slice(0, 3).map(w => w[0]).join("").toUpperCase();
 }
-const COLS = "id, channel, user_id, kind, body, media_path, duration_s, is_notice, pinned, created_at";
+// Every column: change_id (a request card, 098) comes along once that update is in, and nothing breaks before it.
+const COLS = "*";
 export const dmKey = (a: string, b: string) => `dm:${[a, b].sort().join(":")}`;
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, {weekday: "long", month: "short", day: "numeric"});
@@ -121,6 +125,29 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
   const list = useRef<HTMLDivElement>(null);
   const openRef = useRef<string | null>(null);
   openRef.current = open;
+  // The cover and swap requests the open chat's cards show (098), by id, and the one being answered.
+  const [changes, setChanges] = useState<Record<string, ShiftChange>>({});
+  const [answering, setAnswering] = useState<string | null>(null);
+  const hasRequests = msgs.some(m => m.kind === "request");
+  const loadChanges = useCallback(async () => {
+    if (!supabase) return;
+    const {data, error} = await supabase.rpc("shift_change_list", {rid: restaurantId});
+    if (!error) setChanges(Object.fromEntries(((data ?? []) as ShiftChange[]).map(c => [c.id, c])));
+  }, [restaurantId]);
+  useEffect(() => { if (hasRequests) void loadChanges(); }, [hasRequests, loadChanges]);
+  // A card changes on its own when the request is answered, approved or cancelled (Realtime, 098; or the minute poll).
+  const requestsOpen = useRef(false);
+  requestsOpen.current = hasRequests;
+  useLiveTable("shift_changes", restaurantId, () => { if (requestsOpen.current) void loadChanges(); });
+  async function answerRequest(change: ShiftChange, call: "answer" | "cancel", accept = false) {
+    if (!supabase) return;
+    setAnswering(change.id); setError("");
+    const res = call === "answer" ? await supabase.rpc("answer_shift_change", {change: change.id, accept}) : await supabase.rpc("cancel_shift_change", {change: change.id});
+    setAnswering(null);
+    if (res.error) { setError(res.error.message); return; }
+    if (call === "answer") notify(accept ? "shift_change_pending" : "shift_change_declined", change.id);
+    await loadChanges();
+  }
 
   const explain = (e: unknown) => {
     const text = e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e);
@@ -198,6 +225,9 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
   }, [msgs, pinned, links]);
 
   useEffect(() => { list.current?.scrollTo({top: list.current.scrollHeight}); }, [msgs.length, open]);
+  // Request cards grow once their request loads; stay at the bottom then, unless the person scrolled up to read.
+  const atBottom = useRef(true);
+  useEffect(() => { if (atBottom.current) list.current?.scrollTo({top: list.current.scrollHeight}); }, [changes]);
 
   async function post(fields: Partial<Msg>) {
     if (!supabase || !open) return;
@@ -395,7 +425,7 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
   const rank = (ch: string) => { const i = ORDER.indexOf(ch); return i < 0 ? ORDER.length : i; };
   const groups = overview.filter(o => !o.channel.startsWith("dm:")).sort((a, b) => rank(a.channel) - rank(b.channel) || title(a.channel).localeCompare(title(b.channel)));
   const dms = overview.filter(o => o.channel.startsWith("dm:")).sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? ""));
-  const preview = (o: Overview) => !o.last_at ? "No messages yet" : `${o.last_user === userId ? "You" : nameOf(o.last_user)}: ${o.last_kind === "photo" ? "Photo" : o.last_kind === "voice" ? "Voice note" : o.last_body ?? ""}`;
+  const preview = (o: Overview) => !o.last_at ? "No messages yet" : `${o.last_user === userId ? "You" : nameOf(o.last_user)}: ${o.last_kind === "photo" ? "Photo" : o.last_kind === "voice" ? "Voice note" : o.last_kind === "request" ? requestPreview(o.last_body) : o.last_body ?? ""}`;
   const others = useMemo(() => people.filter(p => p.user_id !== userId && (!query.trim() || `${p.name} ${p.role}`.toLowerCase().includes(query.trim().toLowerCase()))), [people, userId, query]);
   // Your own messages; in a direct message, any message (it's between the two of you, 065); a manager, any in a group chat.
   const canAct = (m: Msg) => m.user_id === userId || m.channel.startsWith("dm:") || (isManager && !m.channel.startsWith("dm:"));
@@ -407,6 +437,9 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
   </button>;
 
   let lastDay = "";
+  // Only the newest request still waiting on you gets the cobalt button (one primary per screen).
+  const newestAsked = [...msgs].reverse().map(m => m.kind === "request" && m.change_id ? changes[m.change_id] : undefined)
+    .find(c => c && c.status === "asked" && c.taker_id === userId)?.id;
   return <section className={`tc${open || picking || editing ? " opened" : ""}`} aria-label="Team chat">
     <aside className="tc-list" aria-label="Chats">
       <div className="tc-list-head"><h1>Chat</h1>
@@ -452,11 +485,23 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
           <button type="button" className="btn secondary card-admin-danger" onClick={() => void clearConversation(open)}><Trash2 size={13} aria-hidden="true" />Delete for me</button></span>
       </div>}
       {pinned.length > 0 && <div className="tc-pins">{pinned.slice(0, 3).map(p => <p key={p.id}><Pin size={13} aria-hidden="true" /><span data-no-translate>{p.kind === "text" ? p.body : p.kind === "photo" ? (p.body || "Photo") : "Voice note"}</span></p>)}</div>}
-      <div className="tc-msgs" ref={list} aria-live="polite">
+      <div className="tc-msgs" ref={list} aria-live="polite" onScroll={e => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         {!msgs.length && <p className="tc-empty">No messages yet. Say hello.</p>}
         {msgs.map(m => {
           const day = dayOf(m.created_at), showDay = day !== lastDay; lastDay = day;
           const mine = m.user_id === userId, url = m.media_path ? links[m.media_path] : "";
+          // A request card (098): the request itself, answered or cancelled right here.
+          if (m.kind === "request") {
+            const change = m.change_id ? changes[m.change_id] : undefined;
+            return <div key={m.id}>
+              {showDay && <p className="tc-day" data-no-translate><span>{day}</span></p>}
+              <div className={`tc-msg tc-msg-req${mine ? " me" : ""}`}>
+                {!mine && <span className="tc-av" aria-hidden="true" data-no-translate>{nameOf(m.user_id).trim()[0]?.toUpperCase()}</span>}
+                <RequestCard kind={m.body} change={change} mine={mine} time={clock(m.created_at)} busy={answering === change?.id} primary={!!change && change.id === newestAsked}
+                  onAnswer={accept => change && void answerRequest(change, "answer", accept)} onCancel={() => change && void answerRequest(change, "cancel")} />
+              </div>
+            </div>;
+          }
           return <div key={m.id}>
             {showDay && <p className="tc-day" data-no-translate><span>{day}</span></p>}
             <div className={`tc-msg${mine ? " me" : ""}`}>
@@ -536,7 +581,7 @@ export function NewMessages({restaurantId, userId, onOpen}: {restaurantId: strin
     <ul className="nm-list">
       {rows.slice(0, 3).map(o => { const name = nameOf(o.channel); return <li key={o.channel}><button type="button" onClick={() => onOpen(o.channel)}>
         <span className="nm-av" aria-hidden="true">{initials(name)}</span>
-        <span className="nm-text"><b>{name}</b><small>{o.last_kind === "photo" ? "Photo" : o.last_kind === "voice" ? "Voice note" : o.last_body ?? ""}</small></span>
+        <span className="nm-text"><b>{name}</b><small>{o.last_kind === "photo" ? "Photo" : o.last_kind === "voice" ? "Voice note" : o.last_kind === "request" ? requestPreview(o.last_body) : o.last_body ?? ""}</small></span>
         <span className="nm-meta"><small>{when(o.last_at!)}</small><span className="nm-dot" aria-label={o.unread === 1 ? "1 unread" : `${o.unread} unread`}>{o.unread}</span></span>
       </button></li>; })}
       {rows.length > 3 && <li><button type="button" className="nm-more" onClick={() => onOpen()}>See all in Chat<span aria-hidden="true"> ›</span></button></li>}
