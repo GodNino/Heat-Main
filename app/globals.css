@@ -6538,3 +6538,14 @@ html.qz-open { overflow:hidden; }
 /* The Tutor home's chip rows wrap onto a second line instead of running past the right edge of a phone. */
 :root:root:root:root:root:root:root:root:root:root .tutor-home .category-tabs { flex-wrap:wrap; overflow:visible; padding-bottom:0; }
 :root:root:root:root:root:root:root:root:root:root .tr-section .tr-result-bar { width:100%; }
+
+/* Tutor home, talk with the coach (Gaby, Dec 19): right under the 2-minute round, four buttons with a line
+   icon and what each one does; two per row on a phone, one row on a computer. To undo, revert the commit
+   that added this block. */
+:root:root:root:root:root:root:root:root:root:root .tr-coach-options { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+@media (min-width:760px) { :root:root:root:root:root:root:root:root:root:root .tr-coach-options { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+:root:root:root:root:root:root:root:root:root:root .tr-coach-options button { display:flex; align-items:center; gap:10px; min-height:52px; padding:8px 12px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-surface); color:var(--c-text); text-align:left; }
+:root:root:root:root:root:root:root:root:root:root .tr-coach-options button:disabled { opacity:.5; }
+:root:root:root:root:root:root:root:root:root:root .tr-coach-options b { display:block; font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root .tr-coach-options small { display:block; font-size:11px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root .tr-opt-ico { display:grid; place-items:center; flex:none; width:30px; height:30px; border-radius:999px; background:var(--c-bg); color:var(--c-text); }
