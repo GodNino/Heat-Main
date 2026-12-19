@@ -9,7 +9,7 @@ import { ArrowLeft, Check, ChevronRight, Flame, GraduationCap, MessageCircle, Pi
 import { supabase } from "@/lib/supabase";
 import type { MenuItem } from "@/lib/menu";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, type ContentType } from "@/lib/categories";
-import { MAX_CHARS, MAX_TURNS, toReview, type PracticeRow, type TutorTurn } from "@/lib/tutor";
+import { MAX_CHARS, MAX_TURNS, lastResults, toReview, type PracticeRow, type TutorTurn } from "@/lib/tutor";
 import { pickRound, streakDays, type RoundCard, type RoundQuestion } from "@/lib/tutor-round";
 import { guestQuestion, type GuestQuestion } from "@/lib/tutor-guest";
 import { partsOf } from "@/lib/tutor-chat";
@@ -87,7 +87,7 @@ type Round = {
 // coach writes (app/api/tutor/round), and the coach to talk to at any time. Practice never counts as
 // passing; the end of a round sends the person to the real quiz when a dish is ready.
 // Opened from a card ("Practice with the tutor"), it talks about that card straight away.
-export function Tutor({restaurantId, restaurantName, userId, items, card, progress, onQuiz}: {restaurantId: string; restaurantName: string; userId: string; items: MenuItem[]; card?: {name: string; onBack: () => void}; progress: ProgressRow[]; onQuiz: (item: MenuItem) => void}) {
+export function Tutor({restaurantId, restaurantName, userId, items, card, progress, onQuiz, onOpen}: {restaurantId: string; restaurantName: string; userId: string; items: MenuItem[]; card?: {name: string; onBack: () => void}; progress: ProgressRow[]; onQuiz: (item: MenuItem) => void; onOpen: (item: MenuItem) => void}) {
   const [turns, setTurns] = useState<(TutorTurn & {label?: string})[]>([]);
   // What the conversation is about, for its header: "Practise selling · Ceviches".
   const [topic, setTopic] = useState<{title: string; sub?: string}>({title: "Coach"});
@@ -98,6 +98,8 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
   const [practice, reloadPractice] = usePractice(restaurantId, userId);
   const [round, setRound] = useState<Round | null>(null);
   const [sheet, setSheet] = useState(false);
+  // A section opened from the Tutor home: its dishes and how the person did on each (Gaby, Dec 18).
+  const [openSection, setOpenSection] = useState<{type: ContentType; name: string} | null>(null);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({block: "end", behavior: "smooth"}); }, [turns, busy]);
   const started = useRef(false);
@@ -285,7 +287,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       <button type="button" className="tr-icon" aria-label="Back to the Tutor" disabled={busy} onClick={() => {setTurns([]); setError("");}}><ArrowLeft size={16} /></button>
       <span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span>
       <span className="tr-chat-title"><b>{topic.title}</b>{topic.sub && <small data-no-translate>{topic.sub}</small>}</span>
-    </div> : <ScreenHeader
+    </div> : openSection ? null : <ScreenHeader
       eyebrow={restaurantName}
       title="Tutor"
       info="Practise in 2 minutes: the coach asks, you tap, and it remembers what you missed. Practice never counts as passing: the quiz does. Allergens: it only repeats what the cards say; when in doubt, ask the chef or a manager."
@@ -293,9 +295,11 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
     />}
     {off && <p className="panel mt-4 p-4 text-sm">The tutor isn’t switched on yet. The app’s owner needs to add the tutor’s key (ANTHROPIC_API_KEY) in Vercel.</p>}
     <Notice text={error} error />
-    {!turns.length && !off && <TutorHome tutorPlan={tutorPlan} busy={busy} onRound={ids => void startRound(ids)} onAsk={(text, label, about) => void ask(text, label, about)} />}
+    {!turns.length && !off && openSection && <SectionView section={openSection} tutorPlan={tutorPlan} practice={practice ?? []} progress={progress} busy={busy}
+      onBack={() => { setOpenSection(null); window.scrollTo(0, 0); }} onRound={ids => void startRound(ids)} onOpen={onOpen} />}
+    {!turns.length && !off && !openSection && <TutorHome tutorPlan={tutorPlan} busy={busy} onSection={(type, name) => { setOpenSection({type, name}); window.scrollTo(0, 0); }} onRound={ids => void startRound(ids)} onAsk={(text, label, about) => void ask(text, label, about)} />}
     {turns.length > 0 && coach}
-    {!turns.length && !off && <form className="tutor-input mt-4" onSubmit={send}>
+    {!turns.length && !off && !openSection && <form className="tutor-input mt-4" onSubmit={send}>
       <AnswerBox value={draft} setValue={setDraft} busy={busy} placeholder="Ask the coach anything" onSend={() => send()} />
     </form>}
   </section>;
@@ -450,13 +454,14 @@ function useTutorPlan(restaurantId: string, items: MenuItem[], practice: Practic
   const assigned = useAssigned(restaurantId);
   const libraries = CONTENT_TYPES.filter(type => items.some(item => contentTypeOf(item) === type));
   const practised = new Set(practice.map(row => row.menu_item_id));
+  const last = lastResults(practice);
   const passed = new Set(items.filter(item => studyState(item, progress) === "passed").map(item => item.id));
   // Sections that have cards, in the restaurant's order; any it hasn't placed come after, A to Z.
   const sectionsOf = (type: ContentType) => {
-    const counts = new Map<string, {total: number; done: number}>();
+    const counts = new Map<string, {total: number; done: number; right: number}>();
     for (const item of items.filter(i => contentTypeOf(i) === type)) {
-      const name = categoryOf(item), had = counts.get(name) ?? {total: 0, done: 0};
-      counts.set(name, {total: had.total + 1, done: had.done + (practised.has(item.id) ? 1 : 0)});
+      const name = categoryOf(item), had = counts.get(name) ?? {total: 0, done: 0, right: 0};
+      counts.set(name, {total: had.total + 1, done: had.done + (practised.has(item.id) ? 1 : 0), right: had.right + (last.get(item.id)?.last.result === "correct" ? 1 : 0)});
     }
     const order = namesFor(type).filter(name => counts.has(name));
     const rest = [...counts.keys()].filter(name => !order.includes(name)).sort((a, b) => a.localeCompare(b));
@@ -476,7 +481,7 @@ function useTutorPlan(restaurantId: string, items: MenuItem[], practice: Practic
 }
 type TutorPlan = ReturnType<typeof useTutorPlan>;
 
-function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; busy: boolean; onRound: (ids: string[]) => void; onAsk: (text: string, label?: string, about?: {title: string; sub?: string}) => void}) {
+function TutorHome({tutorPlan, busy, onRound, onAsk, onSection}: {tutorPlan: TutorPlan; busy: boolean; onSection: (type: ContentType, name: string) => void; onRound: (ids: string[]) => void; onAsk: (text: string, label?: string, about?: {title: string; sub?: string}) => void}) {
   const {labelFor} = useTaxonomy();
   const {libraries, sectionsOf, plan, includesAssigned} = tutorPlan;
   const [picked, setPicked] = useState<ContentType | null>(null);
@@ -486,7 +491,6 @@ function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; bus
   const oneSection = tutorPlan.newIn(plan.theme);
   const summary = plan.toFix && fresh ? `${plan.toFix} to fix · ${fresh} new` : plan.toFix ? `${plan.toFix} to fix` : `${plan.ids.length} ${plan.ids.length === 1 ? "card" : "cards"}`;
   const sections = sectionsOf(library);
-  const sectionRound = (name: string) => onRound(tutorPlan.sectionRound(name));
   const [choosing, setChoosing] = useState<"guest" | "allergens" | null>(null);
 
   return <div className="tutor-home mt-5">
@@ -513,10 +517,10 @@ function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; bus
         {libraries.map(type => <button key={type} type="button" aria-pressed={library === type} onClick={() => setPicked(type)}><span data-no-translate>{labelFor(type).name}</span></button>)}
       </div>}
       {sections.length > 0 && <div className="panel tutor-topics">
-        {sections.map(section => <button key={section.name} type="button" className="tutor-topic" disabled={busy} onClick={() => sectionRound(section.name)}>
+        {sections.map(section => <button key={section.name} type="button" className="tutor-topic" disabled={busy} onClick={() => onSection(library, section.name)}>
           <span className="tutor-topic-body">
-            <span className="tutor-topic-line"><span className="font-semibold" data-no-translate>{section.name}</span><span className="muted text-xs">{section.done === section.total ? "All practised" : `${section.done} of ${section.total} practised`}</span></span>
-            <span className="tutor-bar" aria-hidden="true"><span className={section.done === section.total ? "full" : ""} style={{width: `${Math.round(100 * section.done / section.total)}%`}} /></span>
+            <span className="tutor-topic-line"><span className="font-semibold" data-no-translate>{section.name}</span><span className="muted text-xs">{section.done === 0 ? "Not practised" : `${section.done} of ${section.total}`}</span></span>
+            <ResultBar right={section.right} review={section.done - section.right} total={section.total} />
           </span>
           <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
         </button>)}
@@ -533,6 +537,56 @@ function TutorHome({tutorPlan, busy, onRound, onAsk}: {tutorPlan: TutorPlan; bus
       </div>
     </section>
   </div>;
+}
+
+// A section's bar: green for right, red for missed or partly right, grey for not practised yet.
+function ResultBar({right, review, total}: {right: number; review: number; total: number}) {
+  const pct = (n: number) => `${total ? Math.round(100 * n / total) : 0}%`;
+  return <span className="tutor-bar tr-result-bar" aria-hidden="true"><span className="ok" style={{width: pct(right)}} /><span className="no" style={{width: pct(review)}} /></span>;
+}
+
+const ago = (iso: string) => {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86400000);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+};
+
+// A section's page: how it is going, one button to practise it, and every dish with how the person did
+// the last time they practised it, and whether they passed its quiz (Gaby, Dec 18).
+function SectionView({section, tutorPlan, practice, progress, busy, onBack, onRound, onOpen}: {section: {type: ContentType; name: string}; tutorPlan: TutorPlan; practice: PracticeRow[]; progress: ProgressRow[]; busy: boolean; onBack: () => void; onRound: (ids: string[]) => void; onOpen: (item: MenuItem) => void}) {
+  const {labelFor} = useTaxonomy();
+  const dishes = tutorPlan.dishesIn(section.type, section.name);
+  const last = lastResults(practice);
+  const right = dishes.filter(item => last.get(item.id)?.last.result === "correct").length;
+  const review = dishes.filter(item => { const r = last.get(item.id)?.last.result; return r && r !== "correct"; }).length;
+  const fresh = dishes.length - right - review;
+  return <section className="tr-section mt-4" aria-label={section.name}>
+    <div className="tr-section-top"><button type="button" className="tr-icon" aria-label="Back to the Tutor" onClick={onBack}><ArrowLeft size={16} /></button><span className="eyebrow muted"><span data-no-translate>{`Tutor · ${labelFor(section.type).name}`}</span></span></div>
+    <h2 className="tr-section-title" data-no-translate>{section.name}</h2>
+    <div className="tr-section-sum">
+      {right > 0 && <span className="tr-pill ok"><Check size={13} aria-hidden="true" />{`${right} right`}</span>}
+      {review > 0 && <span className="tr-pill no"><X size={13} aria-hidden="true" />{`${review} to review`}</span>}
+      {fresh > 0 && <span className="tr-pill">{`${fresh} not practised yet`}</span>}
+    </div>
+    <ResultBar right={right} review={review} total={dishes.length} />
+    <button type="button" className="btn tr-section-go" disabled={busy || !dishes.length} onClick={() => onRound(tutorPlan.sectionRound(section.name))}>Practise this section<Play size={13} aria-hidden="true" /></button>
+    <div className="panel tr-dishes">
+      {dishes.map(item => {
+        const r = last.get(item.id)?.last;
+        const kind = !r ? "new" : r.result === "correct" ? "ok" : r.result === "partly" ? "part" : "no";
+        const passed = studyState(item, progress) === "passed";
+        return <button key={item.id} type="button" className="tr-dish" onClick={() => onOpen(item)}>
+          <span className={`tr-dish-ico ${kind}`} aria-hidden="true">{kind === "ok" ? <Check size={14} /> : kind === "no" ? <X size={14} /> : kind === "part" ? "~" : null}</span>
+          <span className="tr-dish-what">
+            <b data-no-translate>{item.name}</b>
+            <small className={kind}>{!r ? "Not practised yet" : r.result === "correct" ? "Got it right" : r.result === "partly" ? "Partly right" : "Missed it"}{r?.missed && kind !== "ok" ? <>: <span data-no-translate>{r.missed}</span></> : null}{r ? ` · ${ago(r.created_at)}` : ""}</small>
+          </span>
+          {passed && <span className="tr-tag-pass">Quiz passed</span>}
+          <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
+        </button>;
+      })}
+    </div>
+    <p className="muted text-xs">Shows your last practice of each dish. The quiz is what counts.</p>
+  </section>;
 }
 
 // What to practise selling, or which allergens to be asked about: the menu (Food, Cocktails, Wine & sake),

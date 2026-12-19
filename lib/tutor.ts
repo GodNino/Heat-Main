@@ -89,7 +89,7 @@ export function knowledge(input: {restaurant: string; items: TutorItem[]; cardRo
 }
 
 // Per card, the newest result first: what the person last did on it and how many times they practised.
-function lastResults(rows: readonly PracticeRow[]) {
+export function lastResults(rows: readonly PracticeRow[]) {
   const byCard = new Map<string, {last: PracticeRow; times: number}>();
   for (const row of [...rows].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))) {
     const had = byCard.get(row.menu_item_id);
