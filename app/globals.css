@@ -6737,3 +6737,8 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .nav-hide { display:none; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root .nav-hidden #workspace-navigation:not(.hidden) { display:block; }
 }
+
+/* Homepage tour, desktop: show the picture only once, on the right.
+   The phone copy under each stop was meant to hide at 900 px and up, but a later rule showed it again.
+   To undo, revert the commit that added this block. */
+@media (min-width: 900px) { :root:root:root:root:root:root:root:root:root:root:root:root:root .lp2-stop-visual { display:none; } }

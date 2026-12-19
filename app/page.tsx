@@ -2,7 +2,7 @@
 // Same colours, type and pieces as the app, so moving from here into it feels like one product.
 // Every picture on this page is the app's own screens drawn in HTML, not a screenshot: they stay
 // sharp, follow light and dark, and translate with the rest of the page.
-import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarOff, Check, FileText, Globe, Languages, ListChecks, MapPin, MessageCircle, Play, Search, Store, Users } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarOff, Check, FileText, Globe, GraduationCap, Languages, LayoutDashboard, ListChecks, MapPin, MessageCircle, Play, Search, Store, Users } from "lucide-react";
 import { HeatLogo } from "./heat-logo";
 import { AuthForward } from "./auth-forward";
 import { LanguageSwitch } from "./language";
@@ -17,29 +17,31 @@ const FACTS = [
 ];
 
 // What a restaurant puts away when it runs on HEAT.
-const REPLACES = ["WhatsApp group", "Menu binder", "Side work whiteboard", "Schedule app", "Swaps by text", "Paper shift report", "Shared Drive folder", "Printed BEOs", "Corkboard photo of the month"];
+const REPLACES = ["WhatsApp group", "Menu binder", "Side work whiteboard", "Schedule app", "Swaps by text", "Paper shift report", "Shared Drive folder", "Printed BEOs", "Event quotes in Word", "Corkboard notices"];
 
 const ROLE_VIEWS: Role[] = [
-  {key: "owner", label: "Owner or GM", line: "Know how last night went before you get to the restaurant.", who: "Owners and GMs", items: ["Labor and sales for the week, every location side by side", "Urgent reports reach your phone the moment they're sent", "Ask the assistant what the reports keep saying"]},
-  {key: "floor", label: "Floor manager", line: "Pre-shift, side work and sections are out before 5.", who: "Floor managers", items: ["Build the front of house and publish it to every phone", "Send tonight's side work and sections in a few taps", "Approve swaps with the hours in front of you"]},
+  {key: "owner", label: "Owner or GM", line: "Know how last night went before you get to the restaurant.", who: "Owners and GMs", items: ["Labor and sales for the week, every location side by side", "Urgent reports reach your phone the moment they're sent", "Ask the assistant to post a notice or set up a training"]},
+  {key: "floor", label: "Floor manager", line: "Pre-shift, side work and sections are out before 5.", who: "Floor managers", items: ["Build the front of house and publish it to every phone", "Send side work and sections, then watch them live", "Approve swaps with the hours in front of you"]},
   {key: "chef", label: "Chef", line: "The line's schedule and the 86 list stay in your hands.", who: "Head chefs and sous chefs", items: ["Build the kitchen schedule on your own", "86 what's out and the floor sees it right away", "A kitchen chat, separate from the floor"]},
-  {key: "team", label: "Server or bartender", line: "Study the new menu on the bus, not in the binder.", who: "Servers, bartenders and cooks", items: ["Your shifts, side work and section on your phone", "A tutor that helps you study and sell", "Release or swap a shift without a single text"]},
+  {key: "team", label: "Server or bartender", line: "Study the new menu on the bus, not in the binder.", who: "Servers, bartenders and cooks", items: ["Your shifts, side work and section on your phone", "A coach that helps you study and sell", "Ask a coworker to cover or swap, right in the chat"]},
 ];
 
 const MORE = [
-  {icon: CalendarOff, title: "Time off and on-call", text: "Time-off requests, weekly availability and on-call shifts, approved where the schedule is built."},
+  {icon: CalendarOff, title: "Time off and availability", text: "Time-off requests, blocked days nobody can ask off, availability a manager approves, and on-call shifts."},
+  {icon: GraduationCap, title: "Training on the schedule", text: "New hires show as in training for their first weeks, and a training for the whole team goes on the week as paid hours."},
   {icon: Languages, title: "Words to know", text: "How to say it and what it means, for every term a guest might ask about."},
   {icon: Store, title: "Standards and story", text: "Your service standards and the story of the house, written once and read by everyone."},
   {icon: FileText, title: "Printable sheets", text: "Dish cards, allergy sheets, the pre-shift and the week's schedule, as clean PDFs."},
   {icon: Users, title: "Access per person", text: "Decide who can change the menu, the pre-shift, the team, or each side of the schedule."},
-  {icon: Bell, title: "Phone notifications", text: "Schedules, offered shifts, approvals, time off and urgent reports, as they happen."},
+  {icon: Bell, title: "Phone notifications", text: "Schedules, offered shifts, approvals, study reminders and urgent reports, as they happen. Tap one and it opens right there."},
+  {icon: LayoutDashboard, title: "Your own dashboard", text: "Each manager picks and orders the cards on their Today page, and important notices sit on everyone's."},
   {icon: Globe, title: "English and Spanish", text: "Every screen in either language, one tap away. What you write stays as you wrote it."},
   {icon: MapPin, title: "Every location", text: "Each location keeps its own menu, team and schedule; open a new one and bring over only the dishes it shares."},
 ];
 
 // The team section: chat and invitations.
 const TEAM = [
-  {icon: MessageCircle, title: "Team chat", text: "Floor, kitchen and bar each have their chat, plus direct messages, photos and voice notes. A notice reaches every phone.",
+  {icon: MessageCircle, title: "Team chat", text: "Floor, kitchen and bar each have their chat, plus direct messages, photos and voice notes. Cover and swap requests arrive right in the private chat.",
     visual: <div className="lp-chat"><p className="lp-bubble ai">86 black cod for tonight.</p><p className="lp-bubble me">Got it, telling the floor.</p></div>},
   {icon: Users, title: "Invite by email", text: "Type their email and position. They get a HEAT email in English or Spanish and join with one tap.",
     visual: <div className="lp-row"><span><b>Lucía</b> · Bartender</span><span className="muted">Sent today</span></div>},
@@ -52,8 +54,10 @@ const FAQ = [
   ["Is the allergy check a guarantee?", "No, and it never pretends to be. It shows what to avoid and what to confirm, based on what your restaurant recorded. The kitchen always has the last word."],
   ["We have more than one location.", "Each location gets its own workspace, team and schedule under your brand. The owner moves between them and compares them side by side."],
   ["Is the AI tutor safe with allergens?", "It only repeats what your cards say, and when a card doesn't say, it tells them to ask the kitchen. It teaches the craft too, from describing a dish to classic cocktails and selling, but your menu and your standards always win."],
-  ["What can the manager assistant see?", "Only what that manager's access lets them see in the app: the schedule, the team's study and the shift reports. It never changes anything until the manager confirms."],
-  ["Who can see our files?", "Only managers, until a manager shares a folder or a single file with the bar, the kitchen, the floor or everyone. Files stay in your restaurant's private storage."],
+  ["What can the manager assistant do?", "It sees only what that manager's access lets them see: the schedule, the team's study and the shift reports. It can also do the work, like adding a training to the schedule, posting a notice or answering a request, but nothing changes until the manager confirms."],
+  ["Can the AI write the quiz questions?", "Yes. Managers write their own, with AI help, or let the AI write them from the dish cards. It only uses what the card says, and a manager reviews them before the team sees them."],
+  ["How do shift swaps work?", "Anyone can ask a coworker to cover their shift or swap, even someone who's off that day. The request arrives in their private chat, they answer there, and a manager approves it with the hours in front of them."],
+  ["Who can see our files?", "Only managers, until a manager chooses who sees a folder or a single file: the whole team, or just the bar, the kitchen or the floor. Files stay in your restaurant's private storage."],
   ["Do we still need a WhatsApp group?", "No. The floor, the kitchen and the bar each have their own chat, managers can send a notice that reaches every phone, and messages clear after 30 days so old talk doesn't pile up."],
   ["How long should a dish video be?", "Short is best: one or two minutes of the chef explaining the dish. It plays on the dish card, right after the photo."],
   ["Can I see it before adding my own menu?", "Open the demo kitchen: the real app with a sample menu, team and week of shifts, no account needed. Then start a 14-day trial with your own, no card."],
@@ -127,16 +131,16 @@ export default function Landing() {
             <h2 className="site-heading lp-big">Everything the shift needs, on one phone.</h2>
           </div>
           <div id="schedule" className="reveal"><ProductTour stops={[
-            {title: "Know the menu", text: "Your team learns the menu on their phones, not in the binder.", points: ["Every dish, cocktail and wine on a card, in your menu's own sections", "Quizzes write and grade themselves", "Assign what to study and see who's done it"], visual: <MenuVisual />},
+            {title: "Know the menu", text: "Your team learns the menu on their phones, not in the binder.", points: ["Every dish, cocktail and wine on a card, in your menu's own sections", "Quiz questions by your managers, or by AI from your own cards", "Assign what to study, remind who's behind, see who's done it"], visual: <MenuVisual />},
             {title: "Allergy check", text: "Answer the allergy question with the whole menu in front of you.", points: ["See what to avoid and what to confirm, by menu section", "Cross-contamination flagged dish by dish", "It never calls a dish safe"], visual: <AllergyVisual />},
-            {title: "Schedule", text: "Build the week in minutes. Publish it to every phone.", points: ["Overtime and time off flagged before you publish", "Swaps reach only people who can cover them", "Floor and kitchen each build their own side"], visual: <ScheduleVisual />},
-            {title: "Side work and sections", text: "Tonight's side work and sections, in a few taps.", points: ["Tap a name, then a job", "Draw the sections on your own floor map", "Each person sees theirs on their phone"], visual: <SideworkVisual />},
+            {title: "Schedule", text: "Build the week in minutes. Publish it to every phone.", points: ["Overtime, time off and blocked days flagged before you publish", "Covers and swaps asked in the private chat, approved by a manager", "New hires in training and team trainings, right on the week"], visual: <ScheduleVisual />},
+            {title: "Side work and sections", text: "Tonight's side work and sections, in a few taps.", points: ["Tap a name, then a job", "Draw the sections on your own floor map", "See live who works each section and how their side work is going"], visual: <SideworkVisual />},
             {title: "Pre-shift", text: "Tonight's board, on the phone of everyone working tonight.", points: ["The 86 list, the dishes to push and a note", "Sent only to who's on today's schedule"], visual: <PreshiftVisual />},
-            {title: "Private events", text: "The whole BEO on every phone working the event.", points: ["Menu by course, timeline, bar, setup and staff in one place", "Guest allergies seat by seat, with the plan for each", "When the count or the menu changes, the team sees what changed and confirms"], visual: <EventVisual />},
-            {title: "Team chat", text: "The floor, the kitchen and the bar, each with their own chat.", points: ["Direct messages, photos and voice notes", "A notice reaches every phone", "Messages clear after 30 days"], visual: <ChatVisual />},
-            {title: "Files", text: "Specs, price lists, BEOs and manuals, in folders.", points: ["Only managers by default; share a folder or a single file", "Search finds words inside PDFs, Word and Excel", "Word and Excel open right in HEAT"], visual: <FilesVisual />},
+            {title: "Private events", text: "The whole BEO on every phone working the event.", points: ["Menu by course, timeline, bar, setup and staff in one place", "Guest allergies seat by seat, with the plan for each", "A quote for the client, as a PDF by email"], visual: <EventVisual />},
+            {title: "Team chat", text: "The floor, the kitchen and the bar, each with their own chat.", points: ["Direct messages, photos and voice notes", "Important notices on everyone's dashboard", "Cover and swap requests answered right in the chat"], visual: <ChatVisual />},
+            {title: "Files", text: "Specs, price lists, BEOs and manuals, in folders.", points: ["Choose who sees each folder and each file: managers or the whole team", "Search finds words inside PDFs, Word and Excel", "Word and Excel open right in HEAT"], visual: <FilesVisual />},
             {title: "End of shift", text: "Know how the night went, even when you weren't there.", points: ["Covers, sales, issues and what to order", "Urgent reports reach the owners right away"], visual: <DashboardVisual />},
-            {title: "Manager assistant", text: "Ask your restaurant a question. Get the answer from your own data.", points: ["Who's close to overtime, who needs to study", "This week's reports in a few lines", "Nothing changes until you confirm"], visual: <AssistantVisual />},
+            {title: "Manager assistant", text: "Ask your restaurant a question, or ask it to do the work.", points: ["Who's close to overtime, who needs to study", "“Add a training for the floor Thursday at 1” and it's on the schedule", "Nothing changes until you confirm"], visual: <AssistantVisual />},
           ]} /></div>
         </div>
       </section>
@@ -147,11 +151,11 @@ export default function Landing() {
           <div className="reveal">
             <p className="lp-kicker"><span className="lp-dot" aria-hidden="true" />AI tutor</p>
             <h2 className="lp2-spot-title">A tutor that studies with every server, <span className="lp-lime">before every shift.</span></h2>
-            <p className="lp2-spot-text">It quizzes, corrects and practises selling, using only your own menu cards. When a card doesn't say, it tells them to ask the kitchen.</p>
+            <p className="lp2-spot-text">A coach in two-minute rounds: it quizzes, plays the guest and practises selling, using only your own menu cards. When a card doesn't say, it tells them to ask the kitchen.</p>
             <dl className="lp2-spot-facts">
-              <div><dt>Quiz me</dt><dd>Questions from your menu, graded on the spot</dd></div>
-              <div><dt>Sell it</dt><dd>It plays the guest, then coaches the pitch</dd></div>
-              <div><dt>Remembers</dt><dd>Starts next time where each person missed</dd></div>
+              <div><dt>2-minute round</dt><dd>Quick questions from your menu, graded on the spot</dd></div>
+              <div><dt>The guest</dt><dd>A guest asks, allergy and all, then it coaches the answer</dd></div>
+              <div><dt>Each dish</dt><dd>See how you're doing dish by dish, and start where you missed</dd></div>
             </dl>
           </div>
           <div className="reveal" aria-hidden="true"><TutorVisual /></div>
@@ -360,8 +364,8 @@ function AssistantVisual() {
       </div>
     </div>
     <div className="lp-card lp-card-offset">
-      <p className="lp-card-eyebrow">Proposal · Give study</p>
-      <p className="lp-card-text"><b>Ceviches</b> to Leo and Mia: they missed the sesame allergen.</p>
+      <p className="lp-card-eyebrow">Proposal · Training</p>
+      <p className="lp-card-text"><b>Wine training</b><br /><span>Thursday 1–2 PM · the floor, 15 people</span></p>
       <div className="lp-pills"><span className="on">Confirm</span><span>Cancel</span></div>
     </div>
   </div>;
@@ -452,6 +456,7 @@ function ChatVisual() {
         <p className="lp-bubble ai">86 black cod for tonight.</p>
         <p className="lp-bubble me">Got it, telling the floor.</p>
         <p className="lp-bubble ai">Voice note · 0:12</p>
+        <p className="lp-bubble ai"><b>Ana asks you to cover a shift</b><small>Fri · 5p–11p · Server</small></p>
       </div>
       <div className="lp-pills"><span className="on">Kitchen</span><span>Floor</span><span>Bar</span><span>Managers</span></div>
     </div>
@@ -469,7 +474,7 @@ function FilesVisual() {
     </div>
     <div className="lp-card lp-card-offset">
       <p className="lp-card-eyebrow">Folders</p>
-      <div className="lp-row"><span>Bar recipes</span><span className="muted">Bar and managers</span></div>
+      <div className="lp-row"><span>Bar recipes</span><span className="muted">Whole team</span></div>
       <div className="lp-row"><span>Vendors</span><span className="muted">Managers only</span></div>
       <div className="lp-row"><span>Events</span><span className="muted">Front of house</span></div>
     </div>

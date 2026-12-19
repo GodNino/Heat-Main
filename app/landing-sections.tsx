@@ -6,11 +6,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
 const NIGHT = [
-  {time: "2:00 PM", what: "The schedule", today: "Someone asks in the group chat who's working tonight. Nobody answers.", heat: "Everyone already has their shifts on their phone. Changes wait for a manager.", tag: "Schedule"},
-  {time: "4:30 PM", what: "Side work", today: "The same names on the whiteboard as last week.", heat: "Side work and sections sent in a few taps. Each person sees theirs.", tag: "Side work"},
+  {time: "2:00 PM", what: "The schedule", today: "Someone asks in the group chat who's working tonight. Nobody answers.", heat: "Everyone already has their shifts on their phone. A swap is asked and answered in the chat.", tag: "Schedule"},
+  {time: "4:30 PM", what: "Side work", today: "The same names on the whiteboard as last week.", heat: "Side work and sections sent in a few taps. The manager sees live who's where.", tag: "Side work"},
   {time: "5:00 PM", what: "Pre-shift", today: "Half the team hears the 86 list. The other half arrives late.", heat: "Tonight's board on the phone of everyone working today.", tag: "Pre-shift"},
   {time: "7:45 PM", what: "An allergy question", today: "“I think it has no sesame.” The server runs to the kitchen.", heat: "Pick the allergies, see what to avoid and what to confirm.", tag: "Allergies"},
-  {time: "9:30 PM", what: "A new server", today: "Day three, still reading the binder between tables.", heat: "Studied the raw bar with the tutor before the shift.", tag: "AI tutor"},
+  {time: "9:30 PM", what: "A new server", today: "Day three, still reading the binder between tables.", heat: "Did a two-minute round with the coach on the raw bar before the shift.", tag: "AI tutor"},
   {time: "11:30 PM", what: "Close", today: "The night's story leaves with the closing manager.", heat: "A shift report the owners read from home, urgent ones first.", tag: "Report"},
 ];
 
