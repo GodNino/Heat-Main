@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solicitudes en el chat</title>
+<meta name="claude:search" content="Mockup for a restaurant app: a shift cover or swap request arrives as a card in the private chat, answered there.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego. Not the app. Tokens from DESIGN_RULES. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; --soft:#EEF2FB; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note p { margin:8px 0 0; } .note ul { margin:8px 0 0; padding-left:18px; } .note li { margin:0 0 6px; }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); } }
+@media (min-width:1220px) { .screens { grid-template-columns:repeat(3, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; } .shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; background:var(--bg); border:1px solid var(--line); border-radius:22px; overflow:hidden; display:flex; flex-direction:column; }
+.head { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--surface); }
+.back { font-size:18px; color:var(--muted); }
+.av { width:32px; height:32px; flex:none; border-radius:50%; background:var(--soft); display:grid; place-items:center; font-size:12px; font-weight:700; color:var(--muted); }
+.head b { display:block; font-size:15px; } .head small { display:block; font-size:12px; color:var(--muted); }
+.msgs { display:grid; gap:14px; padding:16px; align-content:start; min-height:520px; }
+.msg { display:grid; grid-template-columns:32px minmax(0,1fr); gap:10px; }
+.msg.me { grid-template-columns:minmax(0,1fr); justify-self:end; max-width:88%; }
+.bubble { padding:10px 14px; border:1px solid var(--line); border-radius:16px; background:var(--surface); font-size:14px; }
+.msg.me .bubble { background:var(--text); border-color:var(--text); color:var(--bg); }
+.time { margin:4px 0 0; font:500 11px "IBM Plex Mono", monospace; color:var(--muted); }
+.msg.me .time { color:var(--bg); opacity:.7; }
+.day { justify-self:center; font:500 11px "IBM Plex Mono", monospace; color:var(--muted); }
+/* The request card */
+.req { display:grid; gap:12px; padding:14px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--text); }
+.req.mine { justify-self:end; width:88%; }
+.req-top { display:flex; align-items:center; gap:8px; }
+.chip { height:22px; padding:0 8px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; display:inline-flex; align-items:center; }
+.req-top .time { margin:0 0 0 auto; }
+.req h4 { margin:0; font-size:16px; font-weight:700; line-height:1.3; }
+.shift { display:grid; gap:2px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; }
+.shift small { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.shift b { font-size:14px; } .shift span { font-size:13px; color:var(--muted); }
+.swap { display:grid; gap:8px; }
+.quote { margin:0; padding-left:10px; border-left:3px solid var(--line); font-size:14px; }
+.hint { margin:0; font-size:12px; color:var(--muted); }
+.warn { margin:0; font-size:12px; color:var(--fail); font-weight:600; }
+.btns { display:flex; gap:8px; flex-wrap:wrap; }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); color:var(--text); display:inline-flex; align-items:center; white-space:nowrap; }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.status { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; }
+.status i { width:18px; height:18px; flex:none; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:11px; }
+.wait i { border:2px solid var(--main); }
+.ok { color:var(--pass); } .ok i { background:var(--pass); color:var(--surface); }
+.no { color:var(--muted); } .no i { border:1.5px solid var(--line); }
+.compose { margin-top:auto; display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); background:var(--surface); }
+.input { flex:1; height:44px; border:1px solid var(--line); border-radius:22px; padding:0 16px; display:flex; align-items:center; color:var(--muted); font-size:16px; }
+/* Chat list */
+.list { display:grid; }
+.lrow { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:10px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--surface); }
+.lrow .av { width:40px; height:40px; }
+.lrow b { display:block; font-size:14px; } .lrow small { display:block; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lrow .n { min-width:20px; height:20px; border-radius:999px; background:var(--main); color:var(--on-main); font-size:11px; font-weight:700; display:grid; place-items:center; }
+.label { margin:0; padding:14px 16px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+</style></head><body><div class="wrap">
+
+<div class="note">
+  <h2>Lo que pidió Diego</h2>
+  <p style="margin:0">Cuando alguien pide un cambio o un swap, que a la otra persona le llegue la solicitud en su chat privado, para verla más fácil.</p>
+  <p><b>Propuesta:</b></p>
+  <ul>
+    <li>Cuando Ana le pide a Luis que <b>cubra</b> su turno, o le propone un <b>swap</b>, en el chat privado de los dos aparece una <b>tarjeta de solicitud</b> con el turno (o los dos turnos, si es swap) y la nota que escribió Ana.</li>
+    <li>Luis contesta <b>ahí mismo</b>: "Lo trabajo" / "Hacer el swap" o "No". Es lo mismo que contestar en Horario › Mis turnos; las dos pantallas quedan iguales.</li>
+    <li>La tarjeta se va actualizando sola: <b>esperando su respuesta</b>, <b>falta que el manager apruebe</b>, <b>aprobado</b>, <b>no aprobado</b>, <b>dijo que no</b> o <b>cancelado</b>.</li>
+    <li>Debajo pueden seguir escribiéndose normal ("¡Gracias!"). En la lista de chats sale "Solicitud: cubrir sáb 19".</li>
+    <li>Ana ve la misma tarjeta, de su lado, con <b>Cancelar</b> mientras nadie haya contestado.</li>
+    <li>Turnos <b>soltados para cualquiera</b> (sin una persona elegida) no van al chat: siguen en "Disponibles en tu área".</li>
+  </ul>
+</div>
+
+<div class="screens">
+  <div class="shot"><h3>1 · A Luis le llega el chat</h3><p>En su lista de chats aparece Ana con la solicitud, y la notificación de siempre.</p>
+    <div class="phone">
+      <div class="head"><b style="font-size:20px">Chat</b></div>
+      <div class="list">
+        <p class="label">Grupos</p>
+        <div class="lrow"><span class="av">FOH</span><span><b>FOH</b><small>Ana: ¿Alguien tiene cargador?</small></span><span class="time">4:10 p. m.</span></div>
+        <p class="label">Mensajes directos</p>
+        <div class="lrow"><span class="av">AR</span><span><b>Ana Ruiz</b><small>Solicitud: cubrir sáb 19 · 5:00 – 11:00 p. m.</small></span><span class="n">1</span></div>
+        <div class="lrow"><span class="av">NP</span><span><b>Nina Patel</b><small>Tú: Nos vemos mañana</small></span><span class="time">Ayer</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot"><h3>2 · Luis abre el chat y contesta ahí</h3><p>La tarjeta trae el turno, la nota y los botones. Si con ese turno pasa de 40 h, lo dice.</p>
+    <div class="phone">
+      <div class="head"><span class="back">‹</span><span class="av">AR</span><span><b>Ana Ruiz</b><small>Mensaje directo</small></span></div>
+      <div class="msgs">
+        <span class="day">Hoy</span>
+        <div class="msg"><span class="av">AR</span>
+          <div class="req">
+            <div class="req-top"><span class="chip">Cubrir turno</span><span class="time">4:32 p. m.</span></div>
+            <h4>Ana te pide que trabajes su turno</h4>
+            <div class="shift"><small>Su turno</small><b>Sáb, 19 dic · 5:00 – 11:00 p. m.</b><span>Mesera · FOH</span></div>
+            <p class="quote">Tengo un examen el domingo temprano, ¿me ayudas? 🙏</p>
+            <p class="hint">No le debes un turno a cambio. Después lo aprueba el manager.</p>
+            <div class="btns"><span class="btn primary">Lo trabajo</span><span class="btn">No</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="compose"><span class="input">Escribe un mensaje</span></div>
+    </div>
+  </div>
+
+  <div class="shot"><h3>3 · Luis aceptó</h3><p>La tarjeta cambia sola. Cuando el manager decide, se actualiza otra vez.</p>
+    <div class="phone">
+      <div class="head"><span class="back">‹</span><span class="av">AR</span><span><b>Ana Ruiz</b><small>Mensaje directo</small></span></div>
+      <div class="msgs">
+        <span class="day">Hoy</span>
+        <div class="msg"><span class="av">AR</span>
+          <div class="req">
+            <div class="req-top"><span class="chip">Cubrir turno</span><span class="time">4:32 p. m.</span></div>
+            <h4>Ana te pide que trabajes su turno</h4>
+            <div class="shift"><small>Su turno</small><b>Sáb, 19 dic · 5:00 – 11:00 p. m.</b><span>Mesera · FOH</span></div>
+            <p class="quote">Tengo un examen el domingo temprano, ¿me ayudas? 🙏</p>
+            <p class="status wait"><i></i>Aceptaste · Falta que el manager lo apruebe</p>
+          </div>
+        </div>
+        <div class="msg me"><div class="bubble">¡Claro! Suerte en el examen<p class="time">4:35 p. m.</p></div></div>
+        <div class="msg"><span class="av">AR</span><div class="bubble">¡Gracias, te debo una! 🙌<p class="time">4:36 p. m.</p></div></div>
+      </div>
+      <div class="compose"><span class="input">Escribe un mensaje</span></div>
+    </div>
+  </div>
+
+  <div class="shot"><h3>4 · Un swap</h3><p>Se ven los dos turnos: el que tomas y el que das a cambio.</p>
+    <div class="phone">
+      <div class="head"><span class="back">‹</span><span class="av">NP</span><span><b>Nina Patel</b><small>Mensaje directo</small></span></div>
+      <div class="msgs">
+        <span class="day">Hoy</span>
+        <div class="msg"><span class="av">NP</span>
+          <div class="req">
+            <div class="req-top"><span class="chip">Swap</span><span class="time">11:02 a. m.</span></div>
+            <h4>Nina te propone cambiar turnos</h4>
+            <div class="swap">
+              <div class="shift"><small>Tú trabajas el suyo</small><b>Jue, 24 dic · 5:00 – 11:00 p. m.</b><span>Mesera · FOH</span></div>
+              <div class="shift"><small>Ella trabaja el tuyo</small><b>Sáb, 26 dic · 11:00 a. m. – 4:00 p. m.</b><span>Mesero · FOH</span></div>
+            </div>
+            <p class="warn">Con este cambio llegas a 42 h esa semana.</p>
+            <div class="btns"><span class="btn primary">Hacer el swap</span><span class="btn">No</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="compose"><span class="input">Escribe un mensaje</span></div>
+    </div>
+  </div>
+
+  <div class="shot"><h3>5 · Lo que ve quien pidió</h3><p>Ana ve la misma tarjeta de su lado. Puede cancelar mientras Luis no haya contestado.</p>
+    <div class="phone">
+      <div class="head"><span class="back">‹</span><span class="av">LP</span><span><b>Luis Pérez</b><small>Mensaje directo</small></span></div>
+      <div class="msgs">
+        <span class="day">Hoy</span>
+        <div class="req mine">
+          <div class="req-top"><span class="chip">Cubrir turno</span><span class="time">4:32 p. m.</span></div>
+          <h4>Le pediste a Luis que trabaje tu turno</h4>
+          <div class="shift"><small>Tu turno</small><b>Sáb, 19 dic · 5:00 – 11:00 p. m.</b><span>Mesera · FOH</span></div>
+          <p class="quote">Tengo un examen el domingo temprano, ¿me ayudas? 🙏</p>
+          <p class="status wait"><i></i>Esperando su respuesta</p>
+          <div class="btns"><span class="btn">Cancelar</span></div>
+        </div>
+      </div>
+      <div class="compose"><span class="input">Escribe un mensaje</span></div>
+    </div>
+  </div>
+
+  <div class="shot"><h3>6 · Al final</h3><p>Aprobado en verde. Si no se aprueba, dice que no, o se cancela, queda en gris con el motivo.</p>
+    <div class="phone">
+      <div class="head"><span class="back">‹</span><span class="av">AR</span><span><b>Ana Ruiz</b><small>Mensaje directo</small></span></div>
+      <div class="msgs">
+        <span class="day">Hoy</span>
+        <div class="msg"><span class="av">AR</span>
+          <div class="req">
+            <div class="req-top"><span class="chip">Cubrir turno</span><span class="time">4:32 p. m.</span></div>
+            <h4>Ana te pide que trabajes su turno</h4>
+            <div class="shift"><small>Su turno</small><b>Sáb, 19 dic · 5:00 – 11:00 p. m.</b><span>Mesera · FOH</span></div>
+            <p class="status ok"><i>✓</i>Aprobado · Ya está en tu horario</p>
+          </div>
+        </div>
+        <div class="msg"><span class="av">NP</span>
+          <div class="req">
+            <div class="req-top"><span class="chip">Swap</span><span class="time">11:02 a. m.</span></div>
+            <h4>Nina te propone cambiar turnos</h4>
+            <p class="status no"><i></i>Cancelado por Nina</p>
+          </div>
+        </div>
+      </div>
+      <div class="compose"><span class="input">Escribe un mensaje</span></div>
+    </div>
+  </div>
+</div>
+
+</div></body></html>
