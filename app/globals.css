@@ -6553,3 +6553,8 @@ html.qz-open { overflow:hidden; }
 /* Side work board (Gaby, Dec 19): on a picked person's chip (dark) the Closes tag was dark on dark and
    vanished. It now reads in the chip's light text colour. To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root .swk-mate[aria-pressed="true"] .tn-closer { color:var(--c-bg); border-color:color-mix(in srgb, var(--c-bg) 45%, transparent); }
+
+/* Design check (Gaby, Dec 19): one cobalt button per screen. The selected Food / Cocktails / Wine & Sake
+   (and every other two- or three-way switch) is dark with light letters, like a selected chip, instead
+   of cobalt. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .library-switch button[aria-pressed="true"] { background:var(--c-text) !important; color:var(--c-bg) !important; box-shadow:none; }
