@@ -15,20 +15,21 @@
 import { TrainingTag, useTraining } from "./training";
 import { inTraining } from "@/lib/training";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Copy, Minus, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
+import { Check, Copy, MessageCircle, Minus, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { SideworkBoard } from "./sidework-board";
 import { isKitchen } from "@/lib/schedule";
 import { untilText } from "@/lib/sidework-times";
 import { closers, isServer, roleOf, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
-import { byTableNumber, PHASES, sectionTone } from "@/lib/tonight-team";
+import { byTableNumber, firstName, freeTablesText, PHASES, progressOf, sectionTone, tagText } from "@/lib/tonight-team";
+import { useLiveTable } from "./live";
 import { localDate, type FloorRow } from "./floor-plan";
 import { DownloadSheet } from "./sheet-download";
 import { photoLinks, shrinkPhoto } from "./photos";
 import { notify } from "./notifications";
 import { printDate, sectionsSheet, sideworkSheet } from "@/lib/sheets";
-import { PHASE_TITLES, clockOf, ownTime, phaseTime } from "@/lib/sidework-times";
+import { PHASE_TITLES, clockOf, dueAt, isLate, ownTime, phaseTime } from "@/lib/sidework-times";
 
 // Shapes: r round, s square, w long (a booth or a long table), c a seat at a counter; and two things on the
 // floor that aren't tables, bar and host (the host stand), drawn for reference and never in a section.
@@ -159,7 +160,7 @@ export type TonightSidework = {
   send: () => Promise<boolean>;
 };
 
-export function FloorSections({restaurantId, day, service, people, roles = {}, onOpenSchedule, toolbar, sidework, view: shownView, onView}: {restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; toolbar?: ReactNode; sidework?: TonightSidework; view?: "sidework" | "sections"; onView?: (v: "sidework" | "sections") => void}) {
+export function FloorSections({restaurantId, day, service, people, roles = {}, onOpenSchedule, onMessage, toolbar, sidework, view: shownView, onView}: {restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; onMessage?: (userId: string) => void; toolbar?: ReactNode; sidework?: TonightSidework; view?: "sidework" | "sections"; onView?: (v: "sidework" | "sections") => void}) {
   // New hires in training (089): a tag by their name tonight.
   const {training} = useTraining(restaurantId);
   const [layout, setLayout] = useState<FloorLayout | null>(null);
@@ -188,6 +189,21 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const [menu, setMenu] = useState<string | null>(null);
   // The section whose Delete was tapped once: it asks again before anything is deleted.
   const [confirming, setConfirming] = useState<number | null>(null);
+  // The section opened in Tonight's summary under the map: its tables stand out on the map, the rest fade.
+  const [focus, setFocus] = useState<number | null>(null);
+  // For "late" in the summary: the time, moved on every 30 seconds.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 30000); return () => window.clearInterval(t); }, []);
+  // A phone: the whole floor is small there, so the tags on the map use bigger letters (as the table numbers do).
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia("(max-width: 700px)");
+    const on = () => setNarrow(q.matches);
+    on(); q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, []);
+  // When this screen last saved the sections: a live refresh right after it could bring back the rows from before.
+  const lastSave = useRef(0);
   const more = useRef<HTMLDetailsElement>(null);
   // Zoom: a step of ZOOMS (FIT = the whole floor at the card's width; below it the floor shrinks and sits centred). Zoomed in, the map grows taller (up to 60% of the screen, never
   // shorter than the whole floor) and scrolls both ways: drag with a mouse or a finger, pinch, or Ctrl + scroll. A small overview shows the part in view.
@@ -316,6 +332,17 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     finally { setLoading(false); }
   }, [restaurantId, day, service]);
   useEffect(() => { void load(); }, [load]);
+  // Live (096): another manager's change to tonight's sections shows here on its own. Only the sections and
+  // whether they were sent are read again; what's open on this screen stays open.
+  const refreshPlan = useCallback(async () => {
+    if (!supabase || Date.now() - lastSave.current < 3000) return;
+    const plan = await supabase.from("floor_plans").select("rows, posted_at").eq("restaurant_id", restaurantId).eq("service_date", day).eq("service", service).maybeSingle();
+    if (plan.error || Date.now() - lastSave.current < 3000) return;
+    const next = fromRows(((plan.data as {rows: FloorRow[]} | null)?.rows ?? []).filter(r => r.tables || !/^\d+$/.test(r.section)));
+    setSections(was => JSON.stringify(was) === JSON.stringify(next) ? was : next);
+    setPostedAt((plan.data as {posted_at?: string | null} | null)?.posted_at ?? null);
+  }, [restaurantId, day, service]);
+  const live = useLiveTable("floor_plans", restaurantId, () => void refreshPlan());
   // An open + menu closes on a tap anywhere else, or on Escape.
   useEffect(() => {
     if (!menu) return;
@@ -360,9 +387,11 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     setSections(next);
     if (!supabase || !layout) return;
     setError(""); setSaved("");
+    lastSave.current = Date.now();
     const {data: who} = await supabase.auth.getUser();
     const rows = toRows(layout, next);
     const res = await supabase.from("floor_plans").upsert({restaurant_id: restaurantId, service_date: day, service, rows, updated_by: who.user?.id, updated_at: new Date().toISOString()}, {onConflict: "restaurant_id,service_date,service"});
+    lastSave.current = Date.now();
     if (res.error) setError(explain(res.error)); else setSaved(postedAt ? "Saved. The team sees the change in My shift." : "Saved. The team sees it once you send it.");
   }
 
@@ -371,6 +400,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     if (!supabase || !layout) return false;
     const {data: who} = await supabase.auth.getUser();
     const now = new Date().toISOString();
+    lastSave.current = Date.now();
     const res = await supabase.from("floor_plans").upsert({restaurant_id: restaurantId, service_date: day, service, rows: toRows(layout, sections), posted_at: now, updated_by: who.user?.id, updated_at: now}, {onConflict: "restaurant_id,service_date,service"}).select("id").single();
     if (res.error) { setError(/posted_at|42703/.test(res.error.message) ? "Sending sections needs database update 059." : explain(res.error)); return false; }
     setPostedAt(now);
@@ -415,7 +445,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   const pickedServer = selected?.startsWith("srv-") ? servers.find(p => `srv-${p.user_id}` === selected) ?? null : null;
   const pickedSA = selected?.startsWith("sa-") ? [...sas, ...runners].find(p => `sa-${p.user_id}` === selected) ?? null : null;
   const nameOf = (p: {name: string}) => p.name || "Team member";
-  const choose = (key: string) => { setDrawing(new Set()); setSaved(""); setConfirming(null); setChanging(false); setPostOthers(false); setSelected(x => x === key ? null : key); };
+  const choose = (key: string) => { setFocus(null); setDrawing(new Set()); setSaved(""); setConfirming(null); setChanging(false); setPostOthers(false); setSelected(x => x === key ? null : key); };
 
   // A free table goes into the section being drawn. A table already in a section can't be picked again:
   // tapping it opens its section instead (delete that section to draw its tables again). The bar and the host
@@ -424,6 +454,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     setSaved("");
     const t = layout?.tables.find(x => x.id === id);
     if (!t || isFixture(t)) return;
+    setFocus(null);
     const own = sectionOf(id);
     if (own) { setDrawing(new Set()); setChanging(false); setConfirming(null); setSelected(x => x === String(own.n) ? null : String(own.n)); return; }
     setDrawing(d => { const next = new Set(d); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -689,6 +720,111 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     {layout && <span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span>}
   </div>;
 
+  // The tags on the map (the printed sheet places its tags the same way).
+  const tags = (() => {
+    if (!layout) return [];
+    const placed: [number, number, number, number][] = [];
+    const f = narrow ? 24 : 17, h = Math.round(f * 1.9);
+    return onMap.map(s => ({s, ts: s.tables.map(id => layout.tables.find(t => t.id === id)).filter((t): t is Table => !!t)})).filter(x => x.ts.length).map(({s, ts}) => {
+      const text = tagText(s.n, s.server ? s.server.name || "Team member" : null, s.sas.map(x => x.name));
+      const w = Math.round(text.length * f * 0.6 + f * 1.6);
+      const others = layout.tables.filter(t => !s.tables.includes(t.id) && !isFixture(t));
+      const [x, y] = placeTag(layout, ts, w, placed, others);
+      placed.push([x - w / 2 - 4, y - h / 2 - 4, x + w / 2 + 4, y + h / 2 + 4]);
+      return {n: s.n, text, x, y, w, h, f};
+    });
+  })();
+
+  // Tonight's summary beside the map (under it on a phone): what's left to sort out, then each section with its
+  // server, S.A.s, tables and how their side work is going; tap one to see each person's jobs. Then the S.A.s and
+  // who they help. It stays up to date on its own (096).
+  const today = day === localDate();
+  const phaseName = (phase: Phase) => PHASE_TITLES.find(([x]) => x === phase)?.[1] ?? "";
+  const jobsOfPerson = (id: string) => !sidework ? [] : sidework.given(id).map(j => {
+    const h = sidework.holders(j.key).find(x => x.user_id === id);
+    const done = !!h?.done;
+    return {...j, done, stepsDone: h?.stepsDone ?? 0, steps: sidework.cards.find(c => c.key === j.key)?.steps ?? 0,
+      late: sidework.sent && isLate(j.phase, done, sidework.opens, now, today, j.dueBy)};
+  });
+  type PersonJob = ReturnType<typeof jobsOfPerson>[number];
+  const crewOf = (s: Section) => [...(s.server ? [{id: s.server.id, name: s.server.name, role: "Server"}] : []), ...s.sas.map(h => ({id: h.id, name: h.name, role: "S.A."}))];
+  const whenOf = (j: PersonJob): string[] => {
+    if (j.late) { const due = dueAt(sidework?.opens ?? null, j.dueBy); return due === null ? ["Late"] : [`Was due at ${clockOf(due)}`]; }
+    if (!j.done && j.stepsDone) return [phaseName(j.phase), j.steps ? `${j.stepsDone} of ${j.steps} steps` : "Started"];
+    return [phaseName(j.phase), j.done ? "" : ownTime(j.phase, sidework?.opens ?? null, j.dueBy)].filter(Boolean);
+  };
+  const progressView = (jobs: PersonJob[]) => {
+    const p = progressOf(jobs);
+    if (!sidework) return null;
+    if (!p.total) return <span className="tn-sum-prog muted">No side work</span>;
+    if (!sidework.sent) return <span className="tn-sum-prog muted">{p.total === 1 ? "1 job · not sent" : `${p.total} jobs · not sent`}</span>;
+    const all = p.done === p.total;
+    return <span className={`tn-sum-prog${p.late ? " late" : all ? " ok" : ""}`}>
+      <span>{p.late ? `${p.done} of ${p.total} · late` : `${p.done} of ${p.total}`}</span>
+      <span className="tn-meter" aria-hidden="true"><i style={{width: `${(p.done / p.total) * 100}%`}} /></span></span>;
+  };
+  const changeSection = (s: Section) => {
+    setFocus(null); setDrawing(new Set()); setConfirming(null); setSelected(String(s.n)); setChanging(true);
+    window.setTimeout(() => document.querySelector(".tn-card")?.scrollIntoView({block: "nearest", behavior: "smooth"}), 60);
+  };
+  const noServer = onMap.filter(s => !s.server);
+  const freeLabels = layout ? layout.tables.filter(t => !isFixture(t) && !sectionOf(t.id)).map(t => t.label || t.group || "").filter(Boolean).sort(byTableNumber) : [];
+  const summary = onMap.length > 0 && <aside className="tn-sum" aria-label="Sections tonight">
+    {(noServer.length > 0 || freeLabels.length > 0) && <div className="tn-sum-alerts">
+      {noServer.map(s => <button key={s.n} type="button" className="tn-sum-alert" onClick={() => changeSection(s)}>
+        <span className="tn-sum-x" aria-hidden="true">!</span><span>{`Section ${s.n} has no server. Tap to pick one.`}</span></button>)}
+      {freeLabels.length > 0 && <p className="tn-sum-alert"><span className="tn-sum-x" aria-hidden="true">!</span>
+        <span>{freeLabels.length > 6 ? `${freeLabels.length} tables aren't in any section.` : freeTablesText(freeLabels)}</span></p>}
+    </div>}
+    <div className="tn-sum-head"><p className="section-chip">Sections tonight</p><span className="tn-space" />
+      {live ? <span className="tn-live"><i aria-hidden="true" /><span>Live</span></span> : sidework && <span className="muted text-xs">Side work done</span>}</div>
+    <ul className="tn-sum-rows">
+      {onMap.slice().sort((a, b) => a.n - b.n).map(s => {
+        const open = focus === s.n, crew = crewOf(s);
+        const jobs = crew.flatMap(p => jobsOfPerson(p.id));
+        return <li key={s.n} className={`tn-sum-row${open ? " open" : ""}`}>
+          <button type="button" className="tn-sum-btn" aria-expanded={open} onClick={() => { setSelected(null); setChanging(false); setConfirming(null); setDrawing(new Set()); setFocus(open ? null : s.n); }}>
+            <span className={`tn-n tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>
+            <span className="tn-sum-who">
+              <span className="tn-sum-name">{s.server ? <b data-no-translate>{nameOf(s.server)}</b> : <b>Pick-up</b>}{s.server && closerTag(s.server.id)}
+                {s.sas.length ? <span className="tn-sum-sa muted" data-no-translate>{`+ ${s.sas.map(h => firstName(h.name) || "Team member").join(", ")}`}</span> : <span className="tn-sum-sa muted">No S.A.</span>}</span>
+              <small className="tn-sum-tables" data-no-translate>{tablesOf(s).split(", ").join(" · ")}</small>
+            </span>
+            {progressView(jobs)}
+          </button>
+          {open && <div className="tn-sum-detail">
+            {crew.map(p => { const mine = jobsOfPerson(p.id), pr = progressOf(mine);
+              return <div key={p.id} className="tn-sum-person">
+                <div className="tn-sum-phead"><span><b data-no-translate>{p.name || "Team member"}</b>{" · "}<span>{p.role}</span></span>
+                  {sidework?.sent && pr.total > 0 && <span className={pr.late ? "late" : pr.done === pr.total ? "ok" : ""}>{`${pr.done} of ${pr.total}`}</span>}</div>
+                {mine.length ? mine.map(j => <div key={j.key} className="tn-sum-job">
+                  <span className={`tn-sum-dot${j.done ? " done" : j.late ? " late" : j.stepsDone ? " half" : ""}`} aria-hidden="true">{j.done && <Check size={11} />}</span>
+                  <span className="tn-sum-title" data-no-translate>{j.title}</span>
+                  <span className={`tn-sum-when${j.late ? " late" : ""}`}>{whenOf(j).map((w, i) => <span key={i}>{i ? " · " : ""}{w}</span>)}</span>
+                </div>) : <p className="muted text-sm">No side work yet</p>}
+              </div>; })}
+            {!crew.length && <p className="muted text-sm">Nobody works this section yet.</p>}
+            <div className="fs-actions">
+              <button type="button" className="btn secondary" onClick={() => changeSection(s)}><Pencil size={14} aria-hidden="true" />Change who works it</button>
+              {onMessage && s.server && <button type="button" className="btn secondary" onClick={() => onMessage(s.server!.id)}><MessageCircle size={14} aria-hidden="true" />
+                {`Send ${firstName(s.server.name) || "Team member"} a message`}</button>}
+            </div>
+          </div>}
+        </li>;
+      })}
+    </ul>
+    {sas.length > 0 && <>
+      <div className="tn-sum-head"><p className="section-chip">Assistants (S.A.)</p></div>
+      <ul className="tn-sum-sas">
+        {sas.map(p => { const c = covers(p.user_id);
+          return <li key={p.user_id}><b data-no-translate>{nameOf(p)}</b>
+            {c.length ? c.map(x => isPost(x) ? <span key={keyOf(x)} className="tn-sum-pill">{x.name}</span>
+              : <span key={keyOf(x)} className={`tn-sum-pill tone-${sectionTone(x.n)}`} data-no-translate>{`${x.n} · ${x.server ? firstName(x.server.name) || "Team member" : "Pick-up"}`}</span>)
+              : <span className="muted text-sm">No section yet</span>}</li>; })}
+      </ul>
+    </>}
+  </aside>;
+
   const map = <section className={`swb-card fs-map tn-map${zoom > FIT ? " tn-zoomed" : ""}`} aria-label="Floor map">
     {layout ? <>
       <div className="swb-card-head"><p className="section-chip">Floor</p>
@@ -709,7 +845,8 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
             {layout.tables.map(t => {
               const own = sectionOf(t.id);
               // A table in a section wears its section's colour; the open section is drawn darker.
-              const cls = drawing.has(t.id) ? " drawing" : own ? ` in tone-${sectionTone(own.n)}${selected === String(own.n) ? " sel" : ""}` : isFixture(t) ? "" : " free";
+              const cls = (drawing.has(t.id) ? " drawing" : own ? ` in tone-${sectionTone(own.n)}${selected === String(own.n) || focus === own.n ? " sel" : ""}` : isFixture(t) ? "" : " free")
+                + (focus !== null && own?.n !== focus ? " fs-dim" : "");
               return <g key={t.id} className={`fs-table${cls}`} role="button" tabIndex={0} aria-label={`Table ${t.label || t.group || t.id}`} aria-pressed={drawing.has(t.id)}
                 onClick={() => tapTable(t.id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapTable(t.id); } }}>
                 {/* A bigger, invisible tap area, used on a phone where the whole floor is small. */}
@@ -720,6 +857,10 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
                   return <g className="fs-badge" data-no-translate><circle cx={t.x + w * c} cy={t.y - h * c} r={10} /><text x={t.x + w * c} y={t.y - h * c}>{own.n}</text></g>; })()}
               </g>;
             })}
+            {/* Each section's tag: its number, the server and the S.A.s, in the free spot nearest its tables. */}
+            {!drawing.size && tags.map(g => <g key={g.n} className={`tn-tag tone-${sectionTone(g.n)}${focus !== null && focus !== g.n ? " fs-dim" : ""}`} aria-hidden="true" data-no-translate>
+              <rect x={g.x - g.w / 2} y={g.y - g.h / 2} width={g.w} height={g.h} rx={g.h / 2} />
+              <text x={g.x} y={g.y} style={{fontSize: `${g.f}px`}}>{g.text}</text></g>)}
           </svg>
         </div>
         {/* Zoomed in: the whole floor in small, with the part in view outlined. */}
@@ -782,7 +923,7 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
         <button type="button" className="btn secondary" onClick={() => void copySidework()}><Copy size={14} aria-hidden="true" />{`Copy last ${weekdayName}`}</button>
       </>}
     </div>
-    {showSidework ? swGrid : <div className="tn-grid tn-solo">{map}</div>}
+    {showSidework ? swGrid : <div className={`tn-grid tn-solo${summary ? " tn-with-sum" : ""}`}>{map}{summary}</div>}
     {status.map(line => <p key={line} className="muted mt-3 text-xs">{line}</p>)}
   </div>;
 }

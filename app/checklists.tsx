@@ -37,7 +37,7 @@ const WHEN: Array<[Phase | "", string]> = [["opening", "Before service"], ["duri
 const whoText = (row: Job) => [row.role === "sa" ? "S.A.s" : "Servers", row.days?.length ? row.days.map(d => WEEKDAYS[d]).join(" ") : "Every day",
   row.phase === "opening" && minutesOf(row.due_by) !== null ? `by ${clockOf(minutesOf(row.due_by)!)}` : "", row.steps.length > 1 ? `${row.steps.length} steps` : ""].filter(Boolean).join(" · ");
 
-export function Checklists({restaurantId, canManage, onOpenSchedule}: {restaurantId: string; canManage: boolean; onOpenSchedule?: () => void}) {
+export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}: {restaurantId: string; canManage: boolean; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
   const [tab, setTab] = useState<Tab>("tonight");
   // Setup's running side work lists, and the one open in its editor (a list, or "new").
   const [lists, setLists] = useState<SideworkList[]>([]);
@@ -167,7 +167,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule}: {restauran
       {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} style={{fontWeight: 700, border: "1.5px solid var(--edge)"}} onClick={() => {setTab(key); setError(""); setMessage("");}}>{label}</button>)}
     </div>}
     <div><Notice text={error} error /><Notice text={message} /></div>
-    {tab === "tonight" && <Tonight restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} />}
+    {tab === "tonight" && <Tonight restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} onMessage={onMessage} />}
     {tab === "today" && <Today restaurantId={restaurantId} jobs={rows} onOpenSaved={() => setTab("setup")} onSavedJobsChanged={() => void load()} onDeep={setDeep} />}
     {tab === "history" && <History restaurantId={restaurantId} />}
     {tab === "setup" && editingList && <SideworkLists restaurantId={restaurantId} lists={lists} initial={editingList} onBack={() => {setEditingList(null); void load();}} />}

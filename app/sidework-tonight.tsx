@@ -18,6 +18,7 @@ import { closers, peopleIn, roleOf, weekdayOf, type Phase, type Role, type Ruled
 import { DayPill } from "./day-pill";
 import { FloorSections, type TonightJob, type TonightSidework } from "./floor-sections";
 import { notify } from "./notifications";
+import { useLiveTable } from "./live";
 
 type Sent = {id: string; title: string; user_id: string | null; phase: Phase; done_at: string | null; job_id: string | null; steps_done: number[]; removed_at?: string | null};
 // One person on one job: saved (key is its row id) or only on this screen (key starts with "draft-").
@@ -28,7 +29,7 @@ type Card = {key: string; title: string; phase: Phase; jobId: string | null; run
 const JOB_COLUMNS = "id, name, group_name, steps, sort_order, phase, role, who, days, due_by";
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
 
-export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; onOpenSchedule?: () => void}) {
+export function Tonight({restaurantId, onOpenSchedule, onMessage}: {restaurantId: string; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
   const [day, setDay] = useState(localDate);
   const [service, setService] = useState<string>(defaultService);
   // Once the manager taps a service chip, the screen stops picking one for them.
@@ -107,6 +108,25 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
     finally { setLoading(false); }
   }, [restaurantId, day, service]);
   useEffect(() => { void load(); }, [load]);
+  // Live (096): when someone ticks a job on their phone, or another manager gives or takes one, only the saved
+  // jobs are read again, so what this manager is giving out (not sent yet) stays as it is.
+  const draftNow = useRef(draft);
+  useEffect(() => { draftNow.current = draft; });
+  const refreshSent = useCallback(async () => {
+    if (!supabase || loading) return;
+    const shift = await supabase.from("checklist_shifts").select("id, posted_at").eq("restaurant_id", restaurantId).eq("shift_date", day).eq("label", service).maybeSingle();
+    const row = shift.data as {id: string; posted_at: string | null} | null;
+    if (shift.error || !row || (row.id !== shiftId && draftNow.current.length)) return;
+    const a = await supabase.from("checklist_assignments").select("id, title, user_id, phase, done_at, job_id, steps_done, removed_at").eq("shift_id", row.id).not("phase", "is", null).order("sort_order");
+    if (a.error) return;
+    const given = (a.data ?? []) as Sent[];
+    const kept = given.filter(g => !g.removed_at);
+    setShiftId(row.id);
+    setSent(now => JSON.stringify(now) === JSON.stringify(kept) ? now : kept);
+    setSentAt(given.length ? row.posted_at : null);
+    setAnySent(given.length > 0);
+  }, [restaurantId, day, service, shiftId, loading]);
+  useLiveTable("checklist_assignments", restaurantId, () => void refreshSent());
   useEffect(() => {
     if (!supabase) return;
     let live = true;
@@ -344,7 +364,7 @@ export function Tonight({restaurantId, onOpenSchedule}: {restaurantId: string; o
   return <div className="tonight mt-4">
     <Notice text={error} error />
     {loading ? <><div className="tn-bar">{toolbar}</div><p className="muted py-6" role="status">Loading tonight…</p></>
-      : <FloorSections restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} toolbar={toolbar} sidework={sidework} view={view} onView={setView} />}
+      : <FloorSections restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} onMessage={onMessage} toolbar={toolbar} sidework={sidework} view={view} onView={setView} />}
     {!loading && unruled > 0 && <p className="muted mt-3 text-xs">{`${unruled} ${unruled === 1 ? "job has" : "jobs have"} no time of the shift yet, so ${unruled === 1 ? "it isn't" : "they aren't"} on the board (Setup)`}</p>}
   </div>;
 }

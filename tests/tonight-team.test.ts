@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byTableNumber, jobsByPhase, jobsLine, sectionTone, SECTION_TONES } from "../lib/tonight-team.ts";
+import { byTableNumber, freeTablesText, jobsByPhase, jobsLine, progressOf, sectionTone, SECTION_TONES, tagText } from "../lib/tonight-team.ts";
 
 test("each section gets its own colour, and section 8 starts the colours again", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(sectionTone), [1, 2, 3, 4, 5, 6, 7]);
@@ -24,4 +24,23 @@ test("side work under a name is grouped by part of the shift, in shift order", (
   assert.equal(jobsLine(jobs), "Opening: Ice buckets, Lemons · During the shift: Coffee station · Closing: Polish glasses");
   assert.equal(jobsLine([{phase: "closing", title: "Mop"}]), "Closing: Mop", "parts with nothing are left out");
   assert.equal(jobsLine([]), "");
+});
+
+test("a section's tag on the map: number, server's first name, then each S.A.", () => {
+  assert.equal(tagText(1, "Ana Ruiz", ["Luis Pérez"]), "1 · Ana + Luis");
+  assert.equal(tagText(4, null, []), "4 · Pick-up");
+  assert.equal(tagText(2, "Carlos", ["Luis Pérez", "Sam"]), "2 · Carlos + Luis + Sam");
+  assert.equal(tagText(3, " ", []), "3 · Team member");
+});
+
+test("a section's side work: done, in all, late", () => {
+  assert.deepEqual(progressOf([{done: true, late: false}, {done: false, late: true}, {done: false, late: false}]), {done: 1, total: 3, late: 1});
+  assert.deepEqual(progressOf([]), {done: 0, total: 0, late: 0});
+});
+
+test("tables in no section, in words", () => {
+  assert.equal(freeTablesText([]), "");
+  assert.equal(freeTablesText(["51"]), "Table 51 isn't in any section.");
+  assert.equal(freeTablesText(["51", "52"]), "Tables 51 and 52 aren't in any section.");
+  assert.equal(freeTablesText(["50", "51", "52"]), "Tables 50, 51 and 52 aren't in any section.");
 });
