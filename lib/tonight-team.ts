@@ -27,3 +27,23 @@ export function jobsByPhase(jobs: {phase: Phase; title: string}[]) {
 
 /** The same in one line, for the printed sheet and tests: "Opening: Ice buckets · During the shift: Coffee station". */
 export const jobsLine = (jobs: {phase: Phase; title: string}[]) => jobsByPhase(jobs).map(p => `${p.label}: ${p.titles.join(", ")}`).join(" · ");
+
+/** The first name, for the short labels on the map ("Ana Ruiz" → "Ana"). */
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+
+/** A section's tag on the map: "1 · Ana + Luis", "4 · Pick-up", "2 · Carlos + Luis + Sam". */
+export function tagText(n: number, server: string | null, sas: string[]) {
+  return [`${n} · ${server ? firstName(server) || "Team member" : "Pick-up"}`, ...sas.map(s => firstName(s) || "Team member")].join(" + ");
+}
+
+/** How a section's side work is going: jobs done, jobs in all, and how many are late. */
+export function progressOf(jobs: {done: boolean; late: boolean}[]) {
+  return {done: jobs.filter(j => j.done).length, total: jobs.length, late: jobs.filter(j => j.late).length};
+}
+
+/** The line about tables in no section: "Table 51 isn't in any section." / "Tables 51 and 52 aren't in any section." */
+export function freeTablesText(labels: string[]) {
+  if (!labels.length) return "";
+  if (labels.length === 1) return `Table ${labels[0]} isn't in any section.`;
+  return `Tables ${labels.slice(0, -1).join(", ")} and ${labels.at(-1)} aren't in any section.`;
+}

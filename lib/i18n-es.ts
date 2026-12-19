@@ -1053,6 +1053,9 @@ const PHRASES: Record<string, string> = {
   "Leave it empty for half an hour before the doors open, or pick a time: 5:00, 5:30, 5:45…": "Déjalo vacío para media hora antes de abrir, o elige una hora: 5:00, 5:30, 5:45…",
   "Due half an hour before the doors open, or at the time you set on the job.": "Para media hora antes de abrir, o a la hora que pongas en la tarea.",
   "Before service": "Antes del servicio", "During service": "Durante el servicio", "After close": "Después del cierre", "During": "Durante",
+  // Tonight, Sections live (Dec 2026).
+  "Sections tonight": "Secciones de hoy", "Live": "En vivo", "Side work done": "Side work hecho", "Assistants (S.A.)": "Asistentes (S.A.)",
+  "No side work": "Sin side work", "Nobody works this section yet.": "Nadie trabaja esta sección todavía.", "Change who works it": "Cambiar quién la trabaja",
   "By hand": "A mano", "Edit job": "Editar tarea", "Late": "Tarde", "Started": "Empezada", "By job": "Por tarea",
   "Give to…": "Dar a…", "No jobs for this part yet.": "Todavía no hay tareas para esta parte.", "Nobody on tonight can do this job.": "Nadie de hoy puede hacer esta tarea.",
   "Give it to": "Dársela a", "Add the job": "Agregar la tarea", "Nobody has it": "Nadie la tiene", "Side work is out": "El side work ya salió",
@@ -1949,6 +1952,16 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Proposal · (.+)$/, m => `Propuesta · ${translateCore(m[1]) ?? m[1]}`],
   [/^Confirm all \((\d+)\)$/, m => `Confirmar todo (${m[1]})`],
   [/^Done: (\d+) things$/, m => `Listo: ${m[1]} cosas`],
+  // Tonight, Sections live (Dec 2026).
+  [/^Section (\d+) has no server\. Tap to pick one\.$/, m => `La sección ${m[1]} no tiene mesero. Tócala para elegir uno.`],
+  [/^Table (.+) isn't in any section\.$/, m => `La mesa ${m[1]} no está en ninguna sección.`],
+  [/^Tables (.+) and (.+) aren't in any section\.$/, m => `Las mesas ${m[1]} y ${m[2]} no están en ninguna sección.`],
+  [/^(\d+) tables aren't in any section\.$/, m => `${m[1]} mesas no están en ninguna sección.`],
+  [/^(\d+) of (\d+) · late$/, m => `${m[1]} de ${m[2]} · tarde`],
+  [/^1 job · not sent$/, () => "1 tarea · sin enviar"],
+  [/^(\d+) jobs · not sent$/, m => `${m[1]} tareas · sin enviar`],
+  [/^Was due at (\d{1,2}:\d{2})$/, m => `Era para las ${m[1]}`],
+  [/^Send (.+) a message$/, m => `Enviarle un mensaje a ${m[1]}`],
   // Last, so the more exact Remove patterns above win.
   [/^Remove (.+)$/, m => `Quitar ${m[1]}`],
   // A dish's delete confirmation (the dish name varies). Last, so any more specific rule wins.

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secciones en vivo</title>
+<meta name="claude:search" content="Mockup for a restaurant app: a live summary under the floor map of who works each section, which S.A. helps which server, and how their side work is going.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego. Not the app. Tokens from DESIGN_RULES and the section colours in globals.css. */
+:root { --main:#2F5BEA; --on-main:#fff; --bg:#F5F7FA; --surface:#FFFFFF; --line:#DFE5EE; --text:#101828; --muted:#5D6B82; --pass:#1E7A46; --fail:#B5301C; --soft:#EEF2FB; --dark:#101828; --on-dark:#fff;
+  --s1f:#EEEDFE; --s1l:#534AB7; --s1i:#3C3489; --s2f:#E1F5EE; --s2l:#0F6E56; --s2i:#085041; --s3f:#FAECE7; --s3l:#993C1D; --s3i:#712B13; --s4f:#E6F1FB; --s4l:#185FA5; --s4i:#0C447C; --free:#EEF1F5; --freel:#C3CBD8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; --dark:#EEF2F8; --on-dark:#0C111C;
+  --s1f:#26215C; --s1l:#AFA9EC; --s1i:#CECBF6; --s2f:#04342C; --s2l:#5DCAA5; --s2i:#9FE1CB; --s3f:#4A1B0C; --s3l:#F0997B; --s3i:#F5C4B3; --s4f:#042C53; --s4l:#85B7EB; --s4i:#B5D4F4; --free:#1A2130; --freel:#3A4558; } }
+:root[data-theme="dark"] { --main:#6E8EFF; --on-main:#0C111C; --bg:#0C111C; --surface:#131A28; --line:#283246; --text:#EEF2F8; --muted:#98A3B8; --pass:#5CCB8A; --fail:#FF6A52; --soft:#1A2338; --dark:#EEF2F8; --on-dark:#0C111C;
+  --s1f:#26215C; --s1l:#AFA9EC; --s1i:#CECBF6; --s2f:#04342C; --s2l:#5DCAA5; --s2i:#9FE1CB; --s3f:#4A1B0C; --s3l:#F0997B; --s3i:#F5C4B3; --s4f:#042C53; --s4l:#85B7EB; --s4i:#B5D4F4; --free:#1A2130; --freel:#3A4558; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+.wrap { max-width:1240px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:20px; }
+.note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--main); border-radius:12px; padding:16px; font-size:14px; }
+.note h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; color:var(--main); }
+.note p { margin:8px 0 0; } .note ul { margin:8px 0 0; padding-left:18px; } .note li { margin:0 0 6px; }
+.screens { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:820px) { .screens { grid-template-columns:repeat(2, minmax(0,375px)); } }
+.shot { display:grid; gap:8px; align-content:start; } .shot > h3 { margin:0; font-size:14px; } .shot > p { margin:0; font-size:13px; color:var(--muted); }
+.phone { width:100%; max-width:375px; background:var(--bg); border:1px solid var(--line); border-radius:22px; padding:16px; display:flex; flex-direction:column; gap:14px; }
+.desk { background:var(--bg); border:1px solid var(--line); border-radius:16px; padding:20px; display:grid; gap:14px; }
+.desk-grid { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:900px) { .desk-grid { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); } }
+.bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.chip { height:30px; padding:0 12px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; white-space:nowrap; color:var(--text); }
+.chip.on { background:var(--dark); color:var(--on-dark); border-color:var(--dark); }
+.btn { height:30px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; white-space:nowrap; color:var(--text); }
+.btn.primary { background:var(--main); color:var(--on-main); border-color:var(--main); }
+.space { flex:1; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; display:grid; gap:14px; }
+.head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.secchip { height:26px; padding:0 10px; border-radius:999px; background:var(--dark); color:var(--on-dark); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; display:inline-flex; align-items:center; }
+.live { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+.live i { width:8px; height:8px; border-radius:50%; background:var(--pass); }
+svg.map { width:100%; height:auto; display:block; }
+.map rect.t, .map circle.t { stroke-width:1.5; }
+.map text { font:600 16px "IBM Plex Sans", sans-serif; text-anchor:middle; dominant-baseline:central; }
+.map .wall { fill:none; stroke:var(--line); stroke-width:3; }
+.map .fx { fill:var(--surface); stroke:var(--line); } .map .fxt { fill:var(--muted); font-size:11px; }
+.map .tag rect { fill:var(--surface); stroke-width:2; } .map .tag text { font-size:19px; font-weight:700; fill:var(--text); }
+.map .dim { opacity:.28; }
+.t1 { fill:var(--s1f); stroke:var(--s1l); } .i1 { fill:var(--s1i); } .l1 { stroke:var(--s1l); }
+.t2 { fill:var(--s2f); stroke:var(--s2l); } .i2 { fill:var(--s2i); } .l2 { stroke:var(--s2l); }
+.t3 { fill:var(--s3f); stroke:var(--s3l); } .i3 { fill:var(--s3i); } .l3 { stroke:var(--s3l); }
+.t4 { fill:var(--s4f); stroke:var(--s4l); } .i4 { fill:var(--s4i); } .l4 { stroke:var(--s4l); }
+.tf { fill:var(--free); stroke:var(--freel); } .if { fill:var(--muted); }
+.sel { stroke-width:4 !important; }
+/* The summary */
+.alerts { display:grid; gap:8px; }
+.alert { display:flex; gap:8px; align-items:flex-start; font-size:13px; padding:8px 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface); }
+.alert b { color:var(--fail); }
+.x { width:18px; height:18px; flex:none; border-radius:50%; background:var(--fail); color:var(--surface); display:grid; place-items:center; font-size:11px; font-weight:700; margin-top:1px; }
+.rows { display:grid; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); }
+.row { display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:10px; align-items:center; padding:10px 12px; min-height:56px; border-top:1px solid var(--line); }
+.row:first-child { border-top:0; }
+.row.open { box-shadow:inset 3px 0 0 var(--main); }
+.n { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-size:14px; font-weight:700; border:1.5px solid; }
+.n1 { background:var(--s1f); border-color:var(--s1l); color:var(--s1i); } .n2 { background:var(--s2f); border-color:var(--s2l); color:var(--s2i); }
+.n3 { background:var(--s3f); border-color:var(--s3l); color:var(--s3i); } .n4 { background:var(--s4f); border-color:var(--s4l); color:var(--s4i); }
+.who { font-size:13px; } .who b { font-size:14px; } .who .plus { color:var(--muted); }
+.who small { display:block; font-size:12px; color:var(--muted); }
+.mono { font-family:"IBM Plex Mono", monospace; font-size:11px; }
+.prog { display:grid; justify-items:end; gap:4px; font-size:12px; font-weight:600; white-space:nowrap; }
+.meter { width:64px; height:6px; border-radius:999px; background:var(--line); overflow:hidden; } .meter i { display:block; height:100%; background:var(--pass); border-radius:999px; }
+.late { color:var(--fail); } .meter.late i { background:var(--fail); }
+.ok { color:var(--pass); }
+.tagc { font-size:11px; font-weight:600; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:0 6px; margin-left:4px; }
+.detail { grid-column:1 / -1; display:grid; gap:10px; padding:4px 0 2px; }
+.person { display:grid; gap:4px; font-size:13px; }
+.person > div:first-child { display:flex; justify-content:space-between; gap:8px; font-weight:600; }
+.job { display:flex; gap:8px; align-items:center; font-size:13px; min-height:28px; }
+.dot { width:16px; height:16px; flex:none; border-radius:50%; border:1.5px solid var(--line); display:grid; place-items:center; font-size:10px; }
+.dot.done { background:var(--pass); border-color:var(--pass); color:var(--surface); }
+.dot.half { border-color:var(--main); background:linear-gradient(90deg, var(--main) 50%, transparent 50%); }
+.dot.late { border-color:var(--fail); }
+.job .when { margin-left:auto; color:var(--muted); font-size:12px; }
+.job .when.late { color:var(--fail); font-weight:600; }
+.sa-list { display:grid; gap:8px; }
+.sa { display:flex; align-items:center; gap:8px; font-size:13px; flex-wrap:wrap; }
+.sa b { font-size:14px; }
+.pill { display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 8px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid; }
+.p1 { background:var(--s1f); border-color:var(--s1l); color:var(--s1i); } .p2 { background:var(--s2f); border-color:var(--s2l); color:var(--s2i); } .p4 { background:var(--s4f); border-color:var(--s4l); color:var(--s4i); }
+.label { margin:0; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.hint { margin:0; font-size:12px; color:var(--muted); }
+</style></head><body><div class="wrap">
+
+<div class="note">
+  <h2>Lo que pidió Diego</h2>
+  <p style="margin:0">En <b>Hoy › Secciones</b>, ver en vivo quién está en cada sección y qué S.A. trabaja con qué mesero, sin tener que tocar mesa por mesa.</p>
+  <p><b>Propuesta:</b></p>
+  <ul>
+    <li><b>En el mapa</b>, cada sección lleva una etiqueta con su número, el mesero y su S.A. (la misma que ya sale en la hoja impresa).</li>
+    <li><b>Debajo del mapa</b> (al lado en computadora), un <b>resumen de la noche</b>: una fila por sección con el mesero, el S.A., las mesas y cómo va su side work (3 de 5, en rojo si se pasó de la hora).</li>
+    <li>Arriba del resumen, solo si hay algo que resolver: secciones sin mesero, S.A.s sin sección y mesas sin sección.</li>
+    <li>Tocas una fila y se abre: el side work de cada persona, trabajo por trabajo. En el mapa se resalta esa sección y las demás se atenúan.</li>
+    <li><b>S.A.s</b>: una lista corta de con quién trabaja cada S.A. ("Luis · 1 Ana, 2 Carlos").</li>
+    <li><b>En vivo</b>: cuando alguien marca un trabajo en su teléfono, o otro manager cambia una sección, la pantalla se actualiza sola, sin recargar.</li>
+  </ul>
+</div>
+
+<div class="screens">
+  <!-- Phone 1 -->
+  <div class="shot"><h3>1 · Secciones: el mapa y el resumen</h3><p>Antes de abrir y durante el servicio. Cada sección se ve con su gente en el mapa.</p>
+    <div class="phone">
+      <div class="bar"><span class="chip">Hoy, sáb 19</span><span class="chip on">Cena</span><span class="space"></span><span class="chip">Side work</span><span class="chip on">Secciones</span></div>
+      <div class="card">
+        <div class="head"><span class="secchip">Piso</span><span class="space"></span><span class="live"><i></i>En vivo</span></div>
+        <svg class="map" viewBox="0 0 600 380" role="img" aria-label="Mapa con secciones">
+          <path class="wall" d="M10 10 H590 V370 H10 Z" />
+          <rect class="fx" x="420" y="30" width="150" height="34" rx="4" /><text class="fxt" x="495" y="47">BAR</text>
+          <rect class="fx" x="30" y="320" width="70" height="34" rx="4" /><text class="fxt" x="65" y="337">HOST</text>
+          <!-- Section 1 -->
+          <rect class="t t1" x="40" y="40" width="56" height="56" rx="6"/><text class="i1" x="68" y="68">11</text>
+          <rect class="t t1" x="120" y="40" width="56" height="56" rx="6"/><text class="i1" x="148" y="68">12</text>
+          <rect class="t t1" x="40" y="120" width="56" height="56" rx="6"/><text class="i1" x="68" y="148">13</text>
+          <rect class="t t1" x="120" y="120" width="56" height="56" rx="6"/><text class="i1" x="148" y="148">14</text>
+          <!-- Section 2 -->
+          <circle class="t t2" cx="250" cy="68" r="27"/><text class="i2" x="250" y="68">21</text>
+          <circle class="t t2" cx="330" cy="68" r="27"/><text class="i2" x="330" y="68">22</text>
+          <circle class="t t2" cx="250" cy="148" r="27"/><text class="i2" x="250" y="148">23</text>
+          <circle class="t t2" cx="330" cy="148" r="27"/><text class="i2" x="330" y="148">24</text>
+          <!-- Section 3 -->
+          <rect class="t t3" x="160" y="230" width="100" height="54" rx="6"/><text class="i3" x="210" y="257">31</text>
+          <rect class="t t3" x="290" y="230" width="100" height="54" rx="6"/><text class="i3" x="340" y="257">32</text>
+          <!-- Section 4 -->
+          <rect class="t t4" x="440" y="110" width="56" height="56" rx="6"/><text class="i4" x="468" y="138">41</text>
+          <rect class="t t4" x="510" y="110" width="56" height="56" rx="6"/><text class="i4" x="538" y="138">42</text>
+          <rect class="t t4" x="440" y="190" width="56" height="56" rx="6"/><text class="i4" x="468" y="218">43</text>
+          <!-- Free -->
+          <rect class="t tf" x="440" y="280" width="56" height="56" rx="6"/><text class="if" x="468" y="308">51</text>
+          <rect class="t tf" x="510" y="280" width="56" height="56" rx="6"/><text class="if" x="538" y="308">52</text>
+          <!-- Tags -->
+          <g class="tag"><rect class="l1" x="22" y="187" width="172" height="34" rx="17"/><text x="108" y="204">1 · Ana + Luis</text></g>
+          <g class="tag"><rect class="l2" x="204" y="181" width="172" height="34" rx="17"/><text x="290" y="198">2 · Carlos + Luis</text></g>
+          <g class="tag"><rect class="l3" x="190" y="293" width="180" height="34" rx="17"/><text x="280" y="310">3 · Grace + Marta</text></g>
+          <g class="tag"><rect class="l4" x="414" y="69" width="140" height="34" rx="17"/><text x="484" y="86">4 · Pick-up</text></g>
+        </svg>
+      </div>
+      <div class="alerts">
+        <div class="alert"><span class="x">!</span><span><b>Sección 4</b> no tiene mesero. Tócala para elegir uno.</span></div>
+        <div class="alert"><span class="x">!</span><span><b>Mesas 51 y 52</b> no están en ninguna sección.</span></div>
+      </div>
+      <div class="head"><span class="secchip">Esta noche</span><span class="space"></span><span class="hint">Side work hecho</span></div>
+      <div class="rows">
+        <div class="row"><span class="n n1">1</span><span class="who"><b>Ana Ruiz</b> <span class="plus">+ Luis</span><small class="mono">11 · 12 · 13 · 14</small></span><span class="prog ok">5 de 5 ✓<span class="meter"><i style="width:100%"></i></span></span></div>
+        <div class="row"><span class="n n2">2</span><span class="who"><b>Carlos Díaz</b> <span class="plus">+ Luis</span><small class="mono">21 · 22 · 23 · 24</small></span><span class="prog">3 de 5<span class="meter"><i style="width:60%"></i></span></span></div>
+        <div class="row"><span class="n n3">3</span><span class="who"><b>Grace Lee</b><span class="tagc">Cierra</span> <span class="plus">+ Marta</span><small class="mono">31 · 32</small></span><span class="prog late">1 de 4 · tarde<span class="meter late"><i style="width:25%"></i></span></span></div>
+        <div class="row"><span class="n n4">4</span><span class="who"><b>Pick-up</b> <span class="plus">· sin S.A.</span><small class="mono">41 · 42 · 43</small></span><span class="prog">—</span></div>
+      </div>
+      <div class="head"><span class="secchip">Los S.A.</span></div>
+      <div class="sa-list">
+        <div class="sa"><b>Luis Pérez</b><span class="pill p1">1 · Ana</span><span class="pill p2">2 · Carlos</span></div>
+        <div class="sa"><b>Marta Gil</b><span class="pill" style="background:var(--s3f);border-color:var(--s3l);color:var(--s3i)">3 · Grace</span></div>
+        <div class="sa"><b>Tom Wu</b><span class="hint">Sin sección todavía</span></div>
+      </div>
+      <p class="hint">Runners: Hot runner · Sam · Cold runner · nadie todavía</p>
+    </div>
+  </div>
+
+  <!-- Phone 2 -->
+  <div class="shot"><h3>2 · Tocaste la sección 3</h3><p>El mapa resalta la sección 3 y la fila muestra el side work de cada uno. El botón para cambiar quién la trabaja es el mismo de hoy.</p>
+    <div class="phone">
+      <div class="bar"><span class="chip">Hoy, sáb 19</span><span class="chip on">Cena</span><span class="space"></span><span class="chip">Side work</span><span class="chip on">Secciones</span></div>
+      <div class="card">
+        <div class="head"><span class="secchip">Piso</span><span class="space"></span><span class="live"><i></i>En vivo</span></div>
+        <svg class="map" viewBox="0 0 600 380" role="img" aria-label="Mapa con la sección 3 resaltada">
+          <path class="wall" d="M10 10 H590 V370 H10 Z" />
+          <g class="dim">
+          <rect class="fx" x="420" y="30" width="150" height="34" rx="4" /><text class="fxt" x="495" y="47">BAR</text>
+          <rect class="fx" x="30" y="320" width="70" height="34" rx="4" /><text class="fxt" x="65" y="337">HOST</text>
+          <rect class="t t1" x="40" y="40" width="56" height="56" rx="6"/><text class="i1" x="68" y="68">11</text>
+          <rect class="t t1" x="120" y="40" width="56" height="56" rx="6"/><text class="i1" x="148" y="68">12</text>
+          <rect class="t t1" x="40" y="120" width="56" height="56" rx="6"/><text class="i1" x="68" y="148">13</text>
+          <rect class="t t1" x="120" y="120" width="56" height="56" rx="6"/><text class="i1" x="148" y="148">14</text>
+          <circle class="t t2" cx="250" cy="68" r="27"/><text class="i2" x="250" y="68">21</text>
+          <circle class="t t2" cx="330" cy="68" r="27"/><text class="i2" x="330" y="68">22</text>
+          <circle class="t t2" cx="250" cy="148" r="27"/><text class="i2" x="250" y="148">23</text>
+          <circle class="t t2" cx="330" cy="148" r="27"/><text class="i2" x="330" y="148">24</text>
+          <rect class="t t4" x="440" y="110" width="56" height="56" rx="6"/><text class="i4" x="468" y="138">41</text>
+          <rect class="t t4" x="510" y="110" width="56" height="56" rx="6"/><text class="i4" x="538" y="138">42</text>
+          <rect class="t t4" x="440" y="190" width="56" height="56" rx="6"/><text class="i4" x="468" y="218">43</text>
+          <rect class="t tf" x="440" y="280" width="56" height="56" rx="6"/><text class="if" x="468" y="308">51</text>
+          <rect class="t tf" x="510" y="280" width="56" height="56" rx="6"/><text class="if" x="538" y="308">52</text>
+          </g>
+          <rect class="t t3 sel" x="160" y="230" width="100" height="54" rx="6"/><text class="i3" x="210" y="257">31</text>
+          <rect class="t t3 sel" x="290" y="230" width="100" height="54" rx="6"/><text class="i3" x="340" y="257">32</text>
+          <g class="tag"><rect class="l3" x="190" y="293" width="180" height="34" rx="17"/><text x="280" y="310">3 · Grace + Marta</text></g>
+        </svg>
+      </div>
+      <div class="rows">
+        <div class="row open"><span class="n n3">3</span><span class="who"><b>Grace Lee</b><span class="tagc">Cierra</span> <span class="plus">+ Marta</span><small class="mono">31 · 32</small></span><span class="prog late">1 de 4 · tarde<span class="meter late"><i style="width:25%"></i></span></span>
+          <div class="detail">
+            <div class="person"><div><span>Grace Lee · Mesera</span><span class="late">1 de 2</span></div>
+              <div class="job"><span class="dot done">✓</span>Pulir cubiertos<span class="when">Antes del servicio</span></div>
+              <div class="job"><span class="dot late"></span>Llenar salseras<span class="when late">Era para las 5:30</span></div>
+            </div>
+            <div class="person"><div><span>Marta Gil · S.A.</span><span>0 de 2</span></div>
+              <div class="job"><span class="dot half"></span>Estación de café<span class="when">Durante · 1 de 3 pasos</span></div>
+              <div class="job"><span class="dot"></span>Cerrar terraza<span class="when">Al cerrar</span></div>
+            </div>
+            <div class="bar"><span class="btn">Cambiar quién la trabaja</span><span class="btn">Enviar un mensaje a Grace</span></div>
+          </div>
+        </div>
+        <div class="row"><span class="n n1">1</span><span class="who"><b>Ana Ruiz</b> <span class="plus">+ Luis</span><small class="mono">11 · 12 · 13 · 14</small></span><span class="prog ok">5 de 5 ✓<span class="meter"><i style="width:100%"></i></span></span></div>
+        <div class="row"><span class="n n2">2</span><span class="who"><b>Carlos Díaz</b> <span class="plus">+ Luis</span><small class="mono">21 · 22 · 23 · 24</small></span><span class="prog">3 de 5<span class="meter"><i style="width:60%"></i></span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="shot"><h3>3 · En computadora</h3><p>La misma pantalla: el mapa a la izquierda y el resumen al lado, sin tener que bajar.</p>
+  <div class="desk">
+    <div class="bar"><span class="chip">Hoy, sáb 19</span><span class="chip on">Cena</span><span class="space"></span><span class="chip">Side work</span><span class="chip on">Secciones</span><span class="btn">Más</span><span class="btn primary">Enviar al equipo</span></div>
+    <div class="desk-grid">
+      <div class="card">
+        <div class="head"><span class="secchip">Piso</span><span class="space"></span><span class="live"><i></i>En vivo · actualizado hace un momento</span></div>
+        <svg class="map" viewBox="0 0 600 380" role="img" aria-label="Mapa con secciones">
+          <path class="wall" d="M10 10 H590 V370 H10 Z" />
+          <rect class="fx" x="420" y="30" width="150" height="34" rx="4" /><text class="fxt" x="495" y="47">BAR</text>
+          <rect class="fx" x="30" y="320" width="70" height="34" rx="4" /><text class="fxt" x="65" y="337">HOST</text>
+          <rect class="t t1" x="40" y="40" width="56" height="56" rx="6"/><text class="i1" x="68" y="68">11</text>
+          <rect class="t t1" x="120" y="40" width="56" height="56" rx="6"/><text class="i1" x="148" y="68">12</text>
+          <rect class="t t1" x="40" y="120" width="56" height="56" rx="6"/><text class="i1" x="68" y="148">13</text>
+          <rect class="t t1" x="120" y="120" width="56" height="56" rx="6"/><text class="i1" x="148" y="148">14</text>
+          <circle class="t t2" cx="250" cy="68" r="27"/><text class="i2" x="250" y="68">21</text>
+          <circle class="t t2" cx="330" cy="68" r="27"/><text class="i2" x="330" y="68">22</text>
+          <circle class="t t2" cx="250" cy="148" r="27"/><text class="i2" x="250" y="148">23</text>
+          <circle class="t t2" cx="330" cy="148" r="27"/><text class="i2" x="330" y="148">24</text>
+          <rect class="t t3" x="160" y="230" width="100" height="54" rx="6"/><text class="i3" x="210" y="257">31</text>
+          <rect class="t t3" x="290" y="230" width="100" height="54" rx="6"/><text class="i3" x="340" y="257">32</text>
+          <rect class="t t4" x="440" y="110" width="56" height="56" rx="6"/><text class="i4" x="468" y="138">41</text>
+          <rect class="t t4" x="510" y="110" width="56" height="56" rx="6"/><text class="i4" x="538" y="138">42</text>
+          <rect class="t t4" x="440" y="190" width="56" height="56" rx="6"/><text class="i4" x="468" y="218">43</text>
+          <rect class="t tf" x="440" y="280" width="56" height="56" rx="6"/><text class="if" x="468" y="308">51</text>
+          <rect class="t tf" x="510" y="280" width="56" height="56" rx="6"/><text class="if" x="538" y="308">52</text>
+          <g class="tag"><rect class="l1" x="22" y="187" width="172" height="34" rx="17"/><text x="108" y="204">1 · Ana + Luis</text></g>
+          <g class="tag"><rect class="l2" x="204" y="181" width="172" height="34" rx="17"/><text x="290" y="198">2 · Carlos + Luis</text></g>
+          <g class="tag"><rect class="l3" x="190" y="293" width="180" height="34" rx="17"/><text x="280" y="310">3 · Grace + Marta</text></g>
+          <g class="tag"><rect class="l4" x="414" y="69" width="140" height="34" rx="17"/><text x="484" y="86">4 · Pick-up</text></g>
+        </svg>
+      </div>
+      <div style="display:grid;gap:14px;align-content:start">
+        <div class="alerts">
+          <div class="alert"><span class="x">!</span><span><b>Sección 4</b> no tiene mesero. Tócala para elegir uno.</span></div>
+          <div class="alert"><span class="x">!</span><span><b>Mesas 51 y 52</b> no están en ninguna sección.</span></div>
+        </div>
+        <div class="head"><span class="secchip">Esta noche</span><span class="space"></span><span class="hint">Side work hecho</span></div>
+        <div class="rows">
+          <div class="row"><span class="n n1">1</span><span class="who"><b>Ana Ruiz</b> <span class="plus">+ Luis</span><small class="mono">11 · 12 · 13 · 14</small></span><span class="prog ok">5 de 5 ✓<span class="meter"><i style="width:100%"></i></span></span></div>
+          <div class="row"><span class="n n2">2</span><span class="who"><b>Carlos Díaz</b> <span class="plus">+ Luis</span><small class="mono">21 · 22 · 23 · 24</small></span><span class="prog">3 de 5<span class="meter"><i style="width:60%"></i></span></span></div>
+          <div class="row"><span class="n n3">3</span><span class="who"><b>Grace Lee</b><span class="tagc">Cierra</span> <span class="plus">+ Marta</span><small class="mono">31 · 32</small></span><span class="prog late">1 de 4 · tarde<span class="meter late"><i style="width:25%"></i></span></span></div>
+          <div class="row"><span class="n n4">4</span><span class="who"><b>Pick-up</b> <span class="plus">· sin S.A.</span><small class="mono">41 · 42 · 43</small></span><span class="prog">—</span></div>
+        </div>
+        <div class="head"><span class="secchip">Los S.A.</span></div>
+        <div class="sa-list">
+          <div class="sa"><b>Luis Pérez</b><span class="pill p1">1 · Ana</span><span class="pill p2">2 · Carlos</span></div>
+          <div class="sa"><b>Marta Gil</b><span class="pill" style="background:var(--s3f);border-color:var(--s3l);color:var(--s3i)">3 · Grace</span></div>
+          <div class="sa"><b>Tom Wu</b><span class="hint">Sin sección todavía</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div></body></html>
