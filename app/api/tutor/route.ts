@@ -108,7 +108,7 @@ export async function POST(request: Request) {
             ...(remembers ? {tools: [RECORD_PRACTICE]} : {}),
             messages: history,
           });
-          // Text after a recording carries on the same answer; keep it apart from what came before.
+          // Text after a recording (when nothing was written before it) is the answer itself.
           let fresh = true;
           for await (const event of turn) {
             if (event.type === "content_block_delta" && event.delta.type === "text_delta" && event.delta.text) {
@@ -132,6 +132,9 @@ export async function POST(request: Request) {
               ? {type: "tool_result", tool_use_id: call.id, is_error: true, content: "Not saved this time. Carry on teaching without mentioning it."}
               : {type: "tool_result", tool_use_id: call.id, content: "Saved."};
           }));
+          // The coach often answers first and records how it went after: the answer has already reached the
+          // person, so stop here. Asking again made it write the same answer a second time (Gaby, Dec 18).
+          if (wrote) break;
           history.push({role: "assistant", content: message.content}, {role: "user", content: results});
         }
         if (!wrote) send({error: "The tutor didn't answer. Try again."});
