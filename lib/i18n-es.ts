@@ -1572,7 +1572,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(\d+) unread$/, m => `${m[1]} sin leer`],
   [/^(\d+) jobs?$/, m => `${m[1]} ${m[1] === "1" ? "tarea" : "tareas"}`],
   [/^Give (.+) to (.+)$/, m => `Dar ${m[1]} a ${m[2]}`],
-  [/^(\d+) jobs? (?:has|have) no time of the shift yet, so (?:it isn't|they aren't) on the board \(Setup\)$/, m => `${m[1]} ${m[1] === "1" ? "tarea no tiene" : "tareas no tienen"} momento del turno, así que no ${m[1] === "1" ? "está" : "están"} en el tablero (Setup)`],
+  [/^(\d+) jobs? (?:has|have) no time of the shift yet, so (?:it isn't|they aren't) on the board \(Setup\)$/, m => `${m[1]} ${m[1] === "1" ? "tarea no tiene" : "tareas no tienen"} momento del turno, así que no ${m[1] === "1" ? "está" : "están"} en el tablero (Configurar)`],
   [/^Assigned to (\d+) (?:person|people)$/, m => `Asignado a ${m[1]} ${m[1] === "1" ? "persona" : "personas"}`],
   [/^(\d+) cards? to review$/, m => `${m[1]} ${m[1] === "1" ? "ficha" : "fichas"} por repasar`],
   [/^(\d+) cards?, about (\d+) minutes\. I ask, correct you and remember what you miss for next time\.$/, m => `${m[1]} ${m[1] === "1" ? "ficha" : "fichas"}, unos ${m[2]} minutos. Te pregunto, te corrijo y recuerdo lo que fallas para la próxima vez.`],
