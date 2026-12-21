@@ -5,6 +5,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { docxText, xlsxText, MAX_TEXT } from "@/lib/file-text";
+import { claimRequest } from "@/lib/request-limit";
 
 const MODEL = "claude-haiku-5-5";
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -22,7 +23,6 @@ export async function POST(request: Request) {
   if (found.error || !row) return Response.json({error: "That file isn't available to you."}, {status: 403});
   const manager = await db.rpc("files_manager", {rid: row.restaurant_id});
   if (manager.data !== true) return Response.json({error: "Only managers can do this."}, {status: 403});
-
   const download = await db.storage.from("restaurant-files").download(row.path);
   if (download.error || !download.data) return Response.json({error: "The file couldn't be read."}, {status: 502});
   const buf = Buffer.from(await download.data.arrayBuffer());
@@ -34,6 +34,8 @@ export async function POST(request: Request) {
     else if (row.mime === "application/pdf" || (IMAGE_TYPES as readonly string[]).includes(row.mime)) {
       const apiKey = process.env.ANTHROPIC_API_KEY;
       if (!apiKey) return Response.json({read: false, reason: "not_configured"});
+      // Reading with AI costs money: a daily limit per manager, and the same file at most once every 10 minutes (099).
+      if (!await claimRequest(db, "file_text", row.id)) return Response.json({read: false, reason: "limit"});
       if (row.mime === "application/pdf") pages = (buf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length || null;
       const data = buf.toString("base64");
       const source = row.mime === "application/pdf"
