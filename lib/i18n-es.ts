@@ -6,6 +6,12 @@
 // already uses in English stays as it is: 86, CC, QUIZ ME.
 
 const PHRASES: Record<string, string> = {
+  "The demo kitchen can't send emails. Start your own restaurant to invite your team.": "La cocina demo no puede enviar emails. Crea tu propio restaurante para invitar a tu equipo.",
+  "The demo kitchen can't send emails. Start your own restaurant to send quotes.": "La cocina demo no puede enviar emails. Crea tu propio restaurante para enviar cotizaciones.",
+  "A trial restaurant can send 5 quotes a day. Try again tomorrow.": "Un restaurante de prueba puede enviar 5 cotizaciones al día. Inténtalo mañana.",
+  "That access code doesn't work: it's wrong, used or expired. Check it with the person who gave it to you.": "Ese código de acceso no funciona: está mal, ya se usó o venció. Confírmalo con quien te lo dio.",
+  "Too many tries today. Try again tomorrow or ask HEAT for help.": "Demasiados intentos hoy. Prueba mañana o pídele ayuda a HEAT.",
+  "Quantities and prices can't be negative or that large.": "Las cantidades y los precios no pueden ser negativos ni tan grandes.",
   // The homepage, brought up to date (Dec 2026).
   "Event quotes in Word": "Cotizaciones de eventos en Word", "Corkboard notices": "Avisos en el corcho",
   "Ask the assistant to post a notice or set up a training": "Pídele al asistente que publique un aviso o arme un entrenamiento",
@@ -2009,6 +2015,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Question · (.+)$/, m => `Pregunta · ${translateCore(m[1]) ?? m[1]}`],
   [/^Proposal · (.+)$/, m => `Propuesta · ${translateCore(m[1]) ?? m[1]}`],
   [/^Confirm all \((\d+)\)$/, m => `Confirmar todo (${m[1]})`],
+  [/^Confirm all answers \((\d+)\)$/, m => `Confirmar respuestas (${m[1]})`],
   [/^Done: (\d+) things$/, m => `Listo: ${m[1]} cosas`],
   // Tonight, Sections live (Dec 2026).
   [/^Section (\d+) has no server\. Tap to pick one\.$/, m => `La sección ${m[1]} no tiene mesero. Tócala para elegir uno.`],
