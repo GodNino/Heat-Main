@@ -2361,6 +2361,7 @@ function Workspace({
         ? await supabase!.rpc("create_restaurant_with_code", {access_code: code, restaurant_name: name})
         : await supabase!.rpc("start_trial_restaurant", {restaurant_name: name});
       if (result.error) throw new Error(result.error.message);
+      if (!result.data) throw new Error("That access code doesn't work: it's wrong, used or expired. Check it with the person who gave it to you.");
       // Give the new restaurant its own libraries and a starter set of sections to edit.
       await setUpLibraries(result.data as string);
       await loadRestaurants();
