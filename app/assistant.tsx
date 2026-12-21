@@ -47,6 +47,7 @@ const dm = (a: string, b: string) => { const [x, y] = [a, b].sort(); return `dm:
 // What the conversation sends back: each turn's words, plus one line per card and what happened to it.
 const forAssistant = (t: Turn) => ({role: t.role, content: [t.content, ...(t.actions ?? []).map(a => cardSummary(a.card, a.state ?? "waiting"))].filter(Boolean).join("\n\n")});
 // A newer card of the same kind (the same request, for answers) replaces one still waiting.
+const ANSWERS = new Set<string>(["time_off", "shift_change", "availability"]);
 const sameThing = (a: ActionRun, b: ActionRun) => a.kind === b.kind && (!("id" in a) || !("id" in b) || a.id === b.id);
 
 export function Assistant({restaurantId, restaurantName}: {restaurantId: string; restaurantName: string}) {
@@ -186,8 +187,12 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
   }
   const change = () => { setChanging(true); box.current?.focus(); };
   const waitingCards = turns.flatMap((t, ti) => (t.actions ?? []).flatMap((a, ai) => a.state ? [] : [[ti, ai] as [number, number]]));
+  // Confirm all only answers requests that are waiting (approve or decline). Messages, notices, trainings
+  // and study change what people see, so each one is read and confirmed on its own.
+  const answerCards = waitingCards.filter(([ti, ai]) => ANSWERS.has(turns[ti].actions![ai].card.run.kind));
+  const allAtOnce = answerCards.length > 1;
   const waiting = busy && (turns.at(-1)?.role === "user" || !!working);
-  // One cobalt button on screen: one card waiting, its Confirm; several, Confirm all; none, Send.
+  // One cobalt button on screen: several answers waiting, Confirm all; else the first waiting card's Confirm; none, Send.
   const pending = waitingCards.length > 0;
 
   return <section className="assistant mx-auto max-w-2xl">
@@ -227,7 +232,7 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
             {a.card.warnings.map((w, k) => <li key={k} className={w.tone}><span className="assistant-action-mark" aria-hidden="true">{w.tone === "ok" ? <Check size={12} /> : "!"}</span><span data-no-translate>{w.text}</span></li>)}
           </ul>}
           {!a.state ? <div className="assistant-proposal-actions">
-            <button type="button" className={waitingCards.length === 1 ? "btn" : "btn secondary"} disabled={!!confirming || busy} onClick={() => void confirm([[i, ai]])}>{confirming === `${i}:${ai}` ? "Working…" : "Confirm"}</button>
+            <button type="button" className={!allAtOnce && waitingCards[0]?.[0] === i && waitingCards[0]?.[1] === ai ? "btn" : "btn secondary"} disabled={!!confirming || busy} onClick={() => void confirm([[i, ai]])}>{confirming === `${i}:${ai}` ? "Working…" : "Confirm"}</button>
             <button type="button" className="btn secondary" disabled={!!confirming || busy} onClick={change}>Change something</button>
             <button type="button" className="btn secondary" disabled={!!confirming} onClick={() => setAction(i, ai, {state: "cancelled"})}>Cancel</button>
             <span className="muted text-xs">Nothing changes until you confirm.</span>
@@ -236,8 +241,8 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
             : <p className="muted text-sm">{a.state === "replaced" ? "Replaced by the card below. Nothing was changed." : a.state === "failed" ? "It didn't go through. Nothing was changed." : "Cancelled. Nothing was changed."}</p>}
         </section>)}
       </div>)}
-      {waitingCards.length > 1 && !busy && <div className="assistant-confirm-all">
-        <button type="button" className="btn" disabled={!!confirming} onClick={() => void confirm(waitingCards)}>{`Confirm all (${waitingCards.length})`}</button>
+      {allAtOnce && !busy && <div className="assistant-confirm-all">
+        <button type="button" className="btn" disabled={!!confirming} onClick={() => void confirm(answerCards)}>{`Confirm all answers (${answerCards.length})`}</button>
       </div>}
       {waiting && <p className="tutor-bubble assistant muted" role="status">{working || "…"}</p>}
       <div ref={end} />
