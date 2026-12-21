@@ -28,7 +28,12 @@ export async function POST(request: Request) {
   const row = found.data as {token: string; restaurant_id: string; email: string; name: string; role: string; lang: "en" | "es"; accepted_at: string | null; cancelled_at: string | null; expires_at: string} | null;
   if (found.error || !row) return Response.json({error: "That invitation isn't available to you."}, {status: 403});
   if (row.accepted_at || row.cancelled_at || new Date(row.expires_at) <= new Date()) return Response.json({error: "That invitation is no longer open."}, {status: 409});
-  // Never from a demo kitchen; the same person not twice in two minutes; a daily limit (071).
+  // Never from a demo kitchen, even after a visitor signs up (099); the same person not twice in two
+  // minutes; a daily limit (071).
+  const kind = await db.from("restaurants").select("demo_expires_at, is_demo").eq("id", row.restaurant_id).maybeSingle();
+  if (!kind.data || kind.data.demo_expires_at || kind.data.is_demo) {
+    return Response.json({sent: false, configured: true, error: "The demo kitchen can't send emails. Start your own restaurant to invite your team."}, {status: 403});
+  }
   if (!(await claimRequest(db, "invite_email", `${row.restaurant_id}:${row.email}`))) {
     return Response.json({sent: false, configured: true, error: "It was just sent. Wait a couple of minutes before sending it again."}, {status: 429});
   }

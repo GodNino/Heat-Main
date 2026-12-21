@@ -89,7 +89,7 @@ test("no one outside a restaurant can read or change its rows, in any table", as
     `insert into public.chat_messages(restaurant_id,user_id,channel,body) values('${A}','${uid(3)}','foh','hola'),('${A}','${uid(2)}','dm:${uid(2)}:${uid(3)}','secret')`,
     `insert into public.glossary_terms(restaurant_id,created_by,term,means) values('${A}','${uid(1)}','Omakase','chef choice')`,
     `insert into public.access_codes(code,label,created_by) values('ABCD-1234','x','${uid(1)}')`,
-    `insert into public.push_subscriptions(user_id,endpoint,p256dh,auth) values('${uid(3)}','https://push.example/1','k','a')`,
+    `insert into public.push_subscriptions(user_id,endpoint,p256dh,auth) values('${uid(3)}','https://fcm.googleapis.com/fcm/send/1','k','a')`,
     `insert into public.shift_report_recipients(restaurant_id,email,added_by) values('${A}','owner@a.test','${uid(1)}')`,
   ];
   for (const m of manual) await db.exec(m);

@@ -19,7 +19,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { replyLanguage } from "@/lib/reply-language";
 import { createClient } from "@supabase/supabase-js";
 import { claimRequest, LIMIT_MESSAGES } from "@/lib/request-limit";
-import { assistantSystem, checkProposal, checkRange, hoursView, localDay, reportsView, scheduleView, type MenuEntry, type Proposal, type Report, type Shift, type TeamMember } from "@/lib/assistant";
+import { assistantSystem, checkProposal, checkRange, hoursView, said, localDay, reportsView, scheduleView, type MenuEntry, type Proposal, type Report, type Shift, type TeamMember } from "@/lib/assistant";
 import { addDays, checkTraining, datesText, decisionCard, messageCard, noticeCard, studyCard, timeText, trainingCard, weeklyText, whenText, zonedIso, type ActionCard, type CardWarning, type DecisionKind, type Lang } from "@/lib/assistant-actions";
 import { countedHours, isKitchen, readSettings, type Shift as FullShift } from "@/lib/schedule";
 import { invitedPeople, trainingExtraHours, trainingHoursByPerson, type TeamTraining } from "@/lib/team-training";
@@ -168,8 +168,8 @@ export async function POST(request: Request) {
         from: span.from, to: span.to, weekly_overtime_limit: weeklyLimit,
         shifts: scheduleView(inRange, team, timeZone),
         hours_by_person: hoursView(inRange, team, weeklyLimit),
-        time_off_waiting: timeOff.error ? "Not available with your access." : (timeOff.data ?? []).map(t => ({person: nameOf(t.user_id), from: t.starts_on, to: t.ends_on, note: t.note})),
-        shift_changes_waiting: changes.error ? "Not available with your access." : (changes.data ?? []).map(c => ({kind: c.kind, status: c.status, from: nameOf(c.requested_by), to: c.taker_id ? nameOf(c.taker_id) : null, note: c.note})),
+        time_off_waiting: timeOff.error ? "Not available with your access." : (timeOff.data ?? []).map(t => ({person: nameOf(t.user_id), from: t.starts_on, to: t.ends_on, note: said(t.note)})),
+        shift_changes_waiting: changes.error ? "Not available with your access." : (changes.data ?? []).map(c => ({kind: c.kind, status: c.status, from: nameOf(c.requested_by), to: c.taker_id ? nameOf(c.taker_id) : null, note: said(c.note)})),
       })};
     }
     if (name === "get_team_study") {
@@ -186,7 +186,7 @@ export async function POST(request: Request) {
           user_id: r.user_id, name: r.name, role: r.role, quizzes_taken: r.items_taken,
           average_score: r.total_sum ? `${Math.round(100 * r.correct_sum / r.total_sum)}%` : null,
           quizzes_needing_review: r.needs_review, last_quiz: r.last_attempt_at?.slice(0, 10) ?? null,
-          tutor_missed: [...latest.values()].filter(p => p.user_id === r.user_id && p.result !== "correct").slice(0, 10).map(p => ({card: cardName(p.menu_item_id), result: p.result, missed: p.missed})),
+          tutor_missed: [...latest.values()].filter(p => p.user_id === r.user_id && p.result !== "correct").slice(0, 10).map(p => ({card: cardName(p.menu_item_id), result: p.result, missed: said(p.missed)})),
         }))})};
     }
     if (name === "get_person_study") {
@@ -199,7 +199,7 @@ export async function POST(request: Request) {
       if (results.error) return {content: denied(results.error)};
       return {content: JSON.stringify({person: nameOf(id),
         quizzes: ((results.data ?? []) as {item_name: string; correct: number; total: number; created_at: string; needs_review: boolean}[]).map(r => ({card: r.item_name, score: `${r.correct}/${r.total}`, date: r.created_at.slice(0, 10), needs_review: r.needs_review || r.correct / r.total < 0.8})),
-        tutor_practice: (practice.data ?? []).slice(0, 40).map(p => ({card: cardName(p.menu_item_id), result: p.result, missed: p.missed, date: p.created_at.slice(0, 10)})),
+        tutor_practice: (practice.data ?? []).slice(0, 40).map(p => ({card: cardName(p.menu_item_id), result: p.result, missed: said(p.missed), date: p.created_at.slice(0, 10)})),
       })};
     }
     if (name === "get_menu") return {content: JSON.stringify({cards: menu.map(m => ({id: m.id, name: m.name, section: m.category ?? "", library: m.content_type ?? "food"}))})};
@@ -300,9 +300,9 @@ export async function POST(request: Request) {
     type ShiftBit = {starts_at: string; ends_at: string; position: string};
     const one = <T,>(v: T | T[] | null) => Array.isArray(v) ? v[0] ?? null : v;
     return {
-      time_off: timeOff.error ? "Not available with your access." : (timeOff.data ?? []).map(r => ({id: r.id, person: nameOf(r.user_id), from: r.starts_on, to: r.ends_on, note: r.note})),
-      shift_changes: changes.error ? "Not available with your access." : (changes.data ?? []).map(c => { const sh = one(c.shift as ShiftBit | ShiftBit[] | null); return {id: c.id, kind: c.kind, from: nameOf(c.requested_by), to: c.taker_id ? nameOf(c.taker_id) : null, shift: sh ? `${whenText(sh.starts_at, sh.ends_at, timeZone, "en")} (${sh.position})` : null, note: c.note}; }),
-      availability: away.error ? "Not available with your access." : (away.data ?? []).map(a => ({id: a.id, person: nameOf(a.user_id), when: weeklyText(a.weekday, a.starts?.slice(0, 5) ?? null, a.ends?.slice(0, 5) ?? null, "en"), note: a.note})),
+      time_off: timeOff.error ? "Not available with your access." : (timeOff.data ?? []).map(r => ({id: r.id, person: nameOf(r.user_id), from: r.starts_on, to: r.ends_on, note: said(r.note)})),
+      shift_changes: changes.error ? "Not available with your access." : (changes.data ?? []).map(c => { const sh = one(c.shift as ShiftBit | ShiftBit[] | null); return {id: c.id, kind: c.kind, from: nameOf(c.requested_by), to: c.taker_id ? nameOf(c.taker_id) : null, shift: sh ? `${whenText(sh.starts_at, sh.ends_at, timeZone, "en")} (${sh.position})` : null, note: said(c.note)}; }),
+      availability: away.error ? "Not available with your access." : (away.data ?? []).map(a => ({id: a.id, person: nameOf(a.user_id), when: weeklyText(a.weekday, a.starts?.slice(0, 5) ?? null, a.ends?.slice(0, 5) ?? null, "en"), note: said(a.note)})),
     };
   }
 

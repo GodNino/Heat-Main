@@ -37,18 +37,26 @@ export async function POST(request: Request) {
   const event = ev.data as QuoteEvent & {restaurant_id: string};
   const to = quote.client_email.trim();
   if (!isEmail(to)) return Response.json({error: "Add the client's email, then send it."}, {status: 400});
-  // Never from a demo kitchen; not twice in two minutes; a daily limit (088).
+  // Never from a demo kitchen; not twice in two minutes; a daily limit (088). A trial restaurant sends at
+  // most a few a day (099), so a free account can't be used to send mail from our domain.
+  const place = await db.from("restaurants").select("name, trial_ends_at, demo_expires_at, is_demo").eq("id", event.restaurant_id).maybeSingle();
+  const account = place.data as {name?: string; trial_ends_at?: string | null; demo_expires_at?: string | null; is_demo?: boolean} | null;
+  if (!account || account.demo_expires_at || account.is_demo) {
+    return Response.json({sent: false, configured: true, error: "The demo kitchen can't send emails. Start your own restaurant to send quotes."}, {status: 403});
+  }
   if (!(await claimRequest(db, "quote_email", eventId))) {
     return Response.json({sent: false, configured: true, error: "It was just sent. Wait a couple of minutes before sending it again."}, {status: 429});
   }
+  if (account.trial_ends_at && !(await claimRequest(db, "trial_email", eventId))) {
+    return Response.json({sent: false, configured: true, error: "A trial restaurant can send 5 quotes a day. Try again tomorrow."}, {status: 429});
+  }
 
-  const [place, profile, payment, settings] = await Promise.all([
-    db.from("restaurants").select("name").eq("id", event.restaurant_id).maybeSingle(),
+  const [profile, payment, settings] = await Promise.all([
     db.from("member_profiles").select("display_name").eq("restaurant_id", event.restaurant_id).eq("user_id", me.id).maybeSingle(),
     db.from("event_payments").select("minimum_spend, deposit").eq("event_id", eventId).maybeSingle(),
     db.from("schedule_settings").select("time_zone").eq("restaurant_id", event.restaurant_id).maybeSingle(),
   ]);
-  const restaurant = (place.data?.name as string | undefined) ?? "Your restaurant";
+  const restaurant = account.name ?? "Your restaurant";
   const manager = ((profile.data?.display_name as string | undefined) || me.email?.split("@")[0] || "Your event manager").slice(0, 60);
   const timeZone = (settings.data?.time_zone as string | undefined) || "America/New_York";
   const input = quotePrint(event, quote, payment.data as {minimum_spend: number | null; deposit: number | null} | null, restaurant, timeZone);

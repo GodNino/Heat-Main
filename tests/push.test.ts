@@ -45,8 +45,8 @@ test("notifications go to the right people, and only on a manager's say-so", asy
 
     // A device is saved for its owner only, and turning it on again updates it.
     await asUser(3);
-    await db.query("select public.save_push_subscription('https://push.example/abc','key','auth','es')");
-    await db.query("select public.save_push_subscription('https://push.example/abc','key2','auth2','en')");
+    await db.query("select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc','key','auth','es')");
+    await db.query("select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc','key2','auth2','en')");
     assert.deepEqual((await db.query<{lang: string; p256dh: string}>("select lang,p256dh from public.push_subscriptions")).rows, [{lang: "en", p256dh: "key2"}]);
     await asUser(4);
     assert.equal((await db.query("select * from public.push_subscriptions")).rows.length, 0, "nobody sees another person's devices");
