@@ -7,6 +7,16 @@ import { useEffect, useRef, useState } from "react";
 
 const MAX_ROWS = 500, MAX_COLS = 40;
 
+// A Word file can carry any link, including "javascript:" ones that would run code on our site when tapped.
+// Only web, email and in-document links stay; web links open in a new tab.
+export function safeLinks(root: HTMLElement) {
+  for (const a of Array.from(root.querySelectorAll("a[href]"))) {
+    const href = a.getAttribute("href") ?? "";
+    if (/^https?:\/\//i.test(href)) { a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener noreferrer"); }
+    else if (!/^(mailto:|#)/i.test(href)) a.removeAttribute("href");
+  }
+}
+
 export function DocxPreview({url}: {url: string}) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -19,6 +29,7 @@ export function DocxPreview({url}: {url: string}) {
         if (!live || !box.current) return;
         box.current.innerHTML = "";
         await renderAsync(blob, box.current, box.current, {inWrapper: true, ignoreWidth: false, ignoreHeight: true, breakPages: true, experimental: false, useBase64URL: true});
+        if (box.current) safeLinks(box.current);
         if (live) setState("ready");
       } catch { if (live) setState("failed"); }
     })();
