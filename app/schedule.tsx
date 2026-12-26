@@ -3,6 +3,7 @@
 // person by person, see hours, overtime and conflicts as they go, and publish; the team sees their
 // shifts and their coworkers', and keeps their own availability and time off.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
+import { TimePill } from "./day-pill";
 import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, GraduationCap, Hand, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { blocksIn, DayRangeCalendar, daysBetween, type DayBlock } from "./day-range-calendar";
@@ -1083,7 +1084,7 @@ function SettingsSheet({restaurantId, settings, positions, missing, onClose, onS
               {rule.on && <>
                 <div className="svc-days" role="group" aria-label={name}>{[1, 2, 3, 4, 5, 6, 0].map(d => <button key={d} type="button" className="word-chip" aria-pressed={rule.days.includes(d)} onClick={() => tapDay(name, d)}>{SHORT_DAYS[d]}</button>)}</div>
                 {moved?.to === name && <p className="svc-moved">{`${WEEKDAYS[moved.day]} moved from ${moved.from} to ${name}. A day has one daytime service.`}</p>}
-                <label className="set-inline svc-time"><span>Opens at</span><input type="time" step={900} required value={rule.opens} onChange={e => setForm(f => ({...f, services: {...f.services!, [name]: {...f.services![name], opens: e.target.value}}}))} /></label>
+                <label className="set-inline svc-time"><span>Opens at</span><TimePill label={`${name} opens at`} value={rule.opens} onChange={opens => setForm(f => ({...f, services: {...f.services!, [name]: {...f.services![name], opens}}}))} /></label>
               </>}
             </div>; })}
             <div className="svc-week">
@@ -1109,8 +1110,8 @@ function SettingsSheet({restaurantId, settings, positions, missing, onClose, onS
           {SHIFT_KINDS.map(kind => { const hours = form.shift_kind_hours[kind]; return <div key={kind} className="set-preset set-kind">
             <b>{KIND_LABEL[kind]}</b>
             {hours ? <>
-              <input aria-label={`${KIND_LABEL[kind]} starts`} type="time" step={900} required value={hours.start} onChange={e => setKind(kind, {...hours, start: e.target.value})} />
-              <input aria-label={`${KIND_LABEL[kind]} ends`} type="time" step={900} required value={hours.end} onChange={e => setKind(kind, {...hours, end: e.target.value})} />
+              <TimePill label={`${KIND_LABEL[kind]} starts`} value={hours.start} onChange={start => setKind(kind, {...hours, start})} />
+              <TimePill label={`${KIND_LABEL[kind]} ends`} value={hours.end} onChange={end => setKind(kind, {...hours, end})} />
               <button type="button" className="muted" aria-label={`Remove the hours of ${KIND_LABEL[kind]}`} onClick={() => setKind(kind, null)}><X size={16} /></button>
             </> : <button type="button" className="btn secondary set-kind-add" onClick={() => setKind(kind, USUAL[kind])}><Plus size={15} />Set usual hours</button>}
           </div>; })}
@@ -1121,8 +1122,8 @@ function SettingsSheet({restaurantId, settings, positions, missing, onClose, onS
           <p className="muted mb-2 text-xs">Offered when you add a shift. The first one is what a new shift starts with.</p>
           {form.shift_presets.map((preset, i) => <div key={i} className="set-preset">
             <input aria-label="Quick shift name" maxLength={30} placeholder="Dinner" value={preset.name} onChange={e => setPreset(i, {name: e.target.value})} />
-            <input aria-label="Starts" type="time" step={900} required value={preset.start} onChange={e => setPreset(i, {start: e.target.value})} />
-            <input aria-label="Ends" type="time" step={900} required value={preset.end} onChange={e => setPreset(i, {end: e.target.value})} />
+            <TimePill label="Starts" value={preset.start} onChange={start => setPreset(i, {start})} />
+            <TimePill label="Ends" value={preset.end} onChange={end => setPreset(i, {end})} />
             <button type="button" className="muted" aria-label={`Remove quick shift ${preset.name}`.trim()} onClick={() => setForm({...form, shift_presets: form.shift_presets.filter((_, j) => j !== i)})}><X size={16} /></button>
           </div>)}
           {form.shift_presets.length < 12 && <button type="button" className="btn secondary mt-1" onClick={() => setForm({...form, shift_presets: [...form.shift_presets, {name: "", start: "17:00", end: "23:00"}]})}><Plus size={15} />Add a quick shift</button>}

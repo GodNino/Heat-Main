@@ -5,6 +5,8 @@
 // Managers see how many have seen it, and can edit or remove it. Up to 3 at a time.
 import { Megaphone, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { DayPill, TimePill } from "./day-pill";
+import { daysAhead } from "@/lib/day-words";
 import { supabase } from "@/lib/supabase";
 import { notify } from "./notifications";
 import { Field } from "./ui";
@@ -137,8 +139,8 @@ export function TeamNotices({restaurantId, userId, canPost, setMessage}: {restau
         <div className="field">
           <label htmlFor="notice-day">Does it have a date? (optional)</label>
           <div className="team-notice-dt">
-            <input id="notice-day" type="date" aria-label="Day" value={draft.day} min={ymd(new Date())} onChange={e => setDraft({...draft, day: e.target.value})} />
-            <input id="notice-time" type="time" aria-label="Time" value={draft.time} onChange={e => setDraft({...draft, time: e.target.value})} />
+            <DayPill id="notice-day" label="Day" value={draft.day} blank="No date" choices={daysAhead(draft.day, 180)} onChange={day => setDraft({...draft, day, time: day ? draft.time : ""})} />
+            <TimePill id="notice-time" label="Time" value={draft.time} blank="No time" onChange={time => setDraft({...draft, time})} />
           </div>
           <p className="muted text-sm">{draft.day ? "It comes off by itself after that day." : "Without a date, it comes off by itself after 7 days."}</p>
         </div>

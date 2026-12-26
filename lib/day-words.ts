@@ -26,3 +26,10 @@ export function dayRange(from: string, count: number) {
 
 /** "November 2026", for the headings in a long list of days. */
 export const monthWords = (day: string) => parse(day).toLocaleDateString("en-US", {month: "long", year: "numeric"});
+
+/** `count` days from `from` (today by default), and the chosen day too if it is outside them. For day pills that
+ * look further ahead than two weeks: due dates, notices, quotes, training (Dec 26). */
+export function daysAhead(chosen: string, count: number, from?: string, now = new Date()) {
+  const days = dayRange(from ?? key(now), count);
+  return chosen && !days.includes(chosen) ? [...days, chosen].sort() : days;
+}

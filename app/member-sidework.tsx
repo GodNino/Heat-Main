@@ -3,6 +3,8 @@
 // No, Until a date, or Always. While it's on, they show in Tonight's "Give to…" with the servers, S.A.s and
 // runners on the nights they work; "Until a date" ends on its own after that day.
 import { useCallback, useEffect, useState } from "react";
+import { DayPill } from "./day-pill";
+import { daysAhead } from "@/lib/day-words";
 import { supabase } from "@/lib/supabase";
 import { localDate } from "./floor-plan";
 import { untilText } from "@/lib/sidework-times";
@@ -60,7 +62,7 @@ export function MemberSideworkPanel({restaurantId, userId, name, position, value
       </div>
       {mode === "until" && <>
         <label className="mt-4 mb-2 block text-sm font-semibold" htmlFor="member-sidework-until">Last day</label>
-        <input id="member-sidework-until" type="date" min={today} value={until} onChange={e => setUntil(e.target.value)} />
+        <DayPill id="member-sidework-until" label="Last day" value={until} blank="Pick a day" choices={daysAhead(until, 120, today)} onChange={setUntil} />
         {until && <p className="muted mt-2 text-xs">{until < today ? "Pick today or a later day." : `From ${dayAfter(until)} ${first} is back to no side work, on their own.`}</p>}
       </>}
       {mode === "always" && <p className="muted mt-3 text-xs">{`${first} shows up in Give to… every night they work, until you change this.`}</p>}

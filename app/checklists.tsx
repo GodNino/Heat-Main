@@ -6,6 +6,7 @@
 // Jobs are the saved list: a name and a few small steps. Today (checklist-today.tsx) gives a job
 // to a person for Lunch or Dinner; History (checklist-history.tsx) keeps the last 7 days.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { TimePill } from "./day-pill";
 import { ArrowLeft, ChevronRight, Plus, Pencil } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice, Field, ScreenHeader } from "./ui";
@@ -128,7 +129,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
             <p className="muted mt-1 text-xs">{draft.phase === "opening" ? "Done before the doors open." : draft.phase === "during" ? "From when the doors open." : draft.phase === "closing" ? "After close." : "Not on Tonight. You give it for a day."}</p>
           </div>
           {draft.phase === "opening" && <div className="field"><label htmlFor="job-due">Due by</label>
-            <div className="job-due"><input id="job-due" type="time" step={300} value={draft.dueBy} onChange={e => setDraft({...draft, dueBy: e.target.value})} />
+            <div className="job-due"><TimePill id="job-due" label="Due by" value={draft.dueBy} blank="No time" step={5} onChange={dueBy => setDraft({...draft, dueBy})} />
               {draft.dueBy && <button type="button" className="btn secondary" onClick={() => setDraft({...draft, dueBy: ""})}>Clear</button>}</div>
             <p className="muted mt-1 text-xs">{draft.dueBy ? `Before service ends at ${clockOf(minutesOf(draft.dueBy)!)} for this job. On a service that opens earlier, it's half an hour before the doors.` : "Leave it empty for half an hour before the doors open, or pick a time: 5:00, 5:30, 5:45…"}</p>
           </div>}

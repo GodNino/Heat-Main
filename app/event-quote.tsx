@@ -5,6 +5,8 @@
 // sales tax are percentages typed here (0 leaves them off); the note and the terms change from event to event.
 // A new quote starts with the client from the event's contact line and the terms of the restaurant's last quote.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DayPill } from "./day-pill";
+import { daysAhead } from "@/lib/day-words";
 import { ArrowLeft, Paperclip, Plus, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { isEmail, money, pct, quoteEmail, quotePrint, quoteTotals, readQuote, startQuote, validLabel, type Quote, type QuoteEvent } from "@/lib/event-quote";
@@ -140,7 +142,7 @@ export function EventQuote({event, restaurantId, restaurantName, contact, pay, o
             <Field label="Name"><input id="evq-name" maxLength={120} value={form.client_name} onChange={e => set({client_name: e.target.value})} placeholder="Laura Klein" /></Field>
             <Field label="Email"><input id="evq-email" type="email" inputMode="email" maxLength={254} value={form.client_email} onChange={e => set({client_email: e.target.value.trim()})} placeholder="laura@company.com" /></Field>
             <Field label="Company"><input id="evq-company" maxLength={120} value={form.company} onChange={e => set({company: e.target.value})} placeholder="Optional" /></Field>
-            <Field label="Valid until"><input id="evq-valid" type="date" value={form.valid_until} onChange={e => set({valid_until: e.target.value})} /></Field>
+            <Field label="Valid until"><DayPill id="evq-valid" label="Valid until" value={form.valid_until} blank="No end date" choices={daysAhead(form.valid_until, 180)} onChange={valid_until => set({valid_until})} /></Field>
           </div>
         </section>
 

@@ -5,6 +5,8 @@
 // name, or the whole team. Anyone who already passed a dish on its current quiz is skipped for it (the
 // database decides), and only people who got something are notified.
 import { useCallback, useEffect, useState } from "react";
+import { DayPill } from "./day-pill";
+import { daysAhead } from "@/lib/day-words";
 import { ArrowLeft, Check, ChevronRight, X } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
 import { supabase } from "@/lib/supabase";
@@ -137,7 +139,7 @@ function WhoSheet({restaurantId, ids, pages, names, onClose, onDone}: {restauran
           {choice("everyone", "The whole team", people.length === 1 ? "1 person" : `${people.length} people`)}
         </div>
         <div className="ts-extras">
-          <label>Due date (optional)<input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>
+          <label>Due date (optional)<DayPill label="Due date (optional)" value={due} blank="No due date" choices={daysAhead(due, 120)} onChange={setDue} /></label>
           <label>Note (optional)<input maxLength={200} value={note} onChange={e => setNote(e.target.value)} /></label>
         </div>
         {due && daysUntil(due) < 0 && <p className="muted text-xs">That day has passed: it will show as overdue.</p>}
