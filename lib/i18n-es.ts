@@ -779,7 +779,7 @@ const PHRASES: Record<string, string> = {
   "Time off can be up to 60 days at a time.": "Puedes pedir hasta 60 días seguidos.", "Request sent. Your manager will approve it here.": "Solicitud enviada. Tu manager la aprueba aquí.",
   "Waiting for you": "Esperando tu respuesta", "No requests waiting.": "No hay solicitudes pendientes.", "Coming up": "Próximos",
   "No approved time off coming up.": "No hay días libres aprobados próximamente.", "Approve": "Aprobar", "Deny": "Rechazar",
-  "Time off approved.": "Día libre aprobado.", "Time off not approved.": "Día libre rechazado.", "Approved by": "Aprobado por", "Team member": "Miembro del equipo",
+  "Time off approved.": "Día libre aprobado.", "Time off not approved.": "Día libre rechazado.", "Approved by": "Aprobado por", "No date": "Sin fecha", "No time": "Sin hora", "No due date": "Sin fecha límite", "No end date": "Sin fecha de fin", "Team member": "Miembro del equipo",
   "Released": "Liberado", "Offered": "Ofrecido", "Swap": "Cambio", "No": "No", "Requests": "Solicitudes", "Cancelled": "Cancelado", "Release": "Liberar",
   // Availability needs a manager's yes (094)
   "When you can't work, every week. For a one-off day, ask for time off instead.": "Cuándo no puedes trabajar, cada semana. Para un día suelto, pide tiempo libre.",

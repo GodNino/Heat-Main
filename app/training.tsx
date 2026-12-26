@@ -2,6 +2,8 @@
 // Who is in training (089; mockup docs/mockups/training-nuevo-hire.html), for the Schedule and Team. One small
 // dark-outlined tag: training is a state, not a colour of its own. Until 089 runs nobody shows as in training.
 import { useCallback, useEffect, useState } from "react";
+import { DayPill } from "./day-pill";
+import { daysAhead } from "@/lib/day-words";
 import { supabase } from "@/lib/supabase";
 import { inTraining, plusDays, trainingDay, type Training } from "@/lib/training";
 
@@ -69,8 +71,8 @@ export function TrainingCard({restaurantId, userId, t, reload, busy, action, set
     {t && <span className="trn-bar" role="progressbar" aria-label="Training" aria-valuemin={0} aria-valuemax={of} aria-valuenow={started ? Math.max(1, day) : 0}><i style={{width: `${started ? Math.min(100, Math.round(Math.max(1, day) / of * 100)) : 0}%`}} /></span>}
     {editing ? <>
       <div className="trn-two">
-        <label className="trn-field"><span>First day</span><input type="date" value={starts} onChange={e => setStarts(e.target.value)} /></label>
-        <label className="trn-field"><span>Goes live</span><input type="date" value={live} min={starts} onChange={e => setLive(e.target.value)} /></label>
+        <label className="trn-field"><span>First day</span><DayPill label="First day" value={starts} choices={daysAhead(starts, 150, today < starts ? undefined : starts)} onChange={setStarts} /></label>
+        <label className="trn-field"><span>Goes live</span><DayPill label="Goes live" value={live} choices={daysAhead(live, 120, starts)} onChange={setLive} /></label>
       </div>
       <div className="trn-actions">
         <button type="button" className="btn secondary" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>

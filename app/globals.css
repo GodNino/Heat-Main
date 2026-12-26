@@ -6755,3 +6755,32 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root .sched-approvedby b { color:var(--c-text); font-weight:600; }
 :root:root:root:root:root:root:root:root:root:root .sched-block.time_off b { display:flex; align-items:center; gap:3px; }
 :root:root:root:root:root:root:root:root:root:root .sched-block.time_off b svg { flex:none; }
+
+/* Dates and hours: one look everywhere (Gaby, Dec 26). Every day pill, time pill, time stepper and the labor
+   date pill is 44px tall with 16px text, the same 1.5px border as the other fields, fully rounded, value on the left,
+   chevron on the right. The browser's own date and time boxes are gone (Safari drew them as grey typing segments).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root .day-pill,
+:root:root:root:root:root:root:root:root:root:root:root .sched-sheet .sched-pill:has(> select),
+:root:root:root:root:root:root:root:root:root:root:root .sched-step,
+:root:root:root:root:root:root:root:root:root:root:root .labor-pill-box,
+:root:root:root:root:root:root:root:root:root:root:root .evw-step {
+  height:44px; min-height:44px; padding:0 16px; border:1.5px solid var(--c-text); border-radius:999px;
+  background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:600; line-height:1.2; margin:0;
+}
+:root:root:root:root:root:root:root:root:root:root:root .day-pill { display:flex; width:100%; min-width:0; max-width:100%; }
+:root:root:root:root:root:root:root:root:root:root:root .day-pill > svg, :root:root:root:root:root:root:root:root:root:root:root .labor-pill-box > svg { flex:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root .day-pill select { min-height:0; height:100%; font-size:16px; }
+/* Steppers: the value in the middle, − and + as 44px-tall taps at each end. */
+:root:root:root:root:root:root:root:root:root:root:root .sched-step { padding:0; }
+:root:root:root:root:root:root:root:root:root:root:root .sched-step > button { width:40px; height:100%; }
+:root:root:root:root:root:root:root:root:root:root:root .evw-step { display:inline-flex; justify-content:space-between; gap:0; padding:0 6px; width:100%; max-width:260px; }
+:root:root:root:root:root:root:root:root:root:root:root .evw-step .evw-round { border:0; background:transparent; }
+:root:root:root:root:root:root:root:root:root:root:root .evw-step output { font-size:16px; font-weight:600; }
+/* Side by side where two go together (notice day and time, voting closes); a menu inside a time row keeps its width. */
+:root:root:root:root:root:root:root:root:root:root:root .team-notice-dt { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root .svc-time .day-pill, :root:root:root:root:root:root:root:root:root:root:root .set-kind .day-pill { width:auto; min-width:130px; }
+:root:root:root:root:root:root:root:root:root:root:root .job-due { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root .job-due .day-pill { width:auto; min-width:150px; }
+:root:root:root:root:root:root:root:root:root:root:root .sched-step > button { width:32px; }
+:root:root:root:root:root:root:root:root:root:root:root .sched-step > span { padding:0; overflow:visible; text-overflow:clip; }

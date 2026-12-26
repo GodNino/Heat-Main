@@ -4,6 +4,8 @@
 // anonymously, never for themselves. Managers close the vote, see the count, and announce it: the
 // winners then show to everyone, with what their teammates wrote. Past months stay below.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DayPill, TimePill } from "./day-pill";
+import { daysAhead } from "@/lib/day-words";
 import { Check } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { isKitchen, KITCHEN_POSITIONS } from "@/lib/schedule";
@@ -195,7 +197,11 @@ export function EmployeeOfMonth({restaurantId, userId, canManage, canVote}: {res
             : n[a.key].length >= MAX ? (setError(`Up to ${MAX} nominees per area.`), n) : {...n, [a.key]: [...n[a.key], p.user_id]}),
         }))}</div> : <p className="muted">No one in this area on the team yet.</p>}
       </div>)}
-      <Field label="Voting closes"><input id="eotm-close" type="datetime-local" value={closes} onChange={e => setCloses(e.target.value)} /></Field>
+      <div className="field"><label htmlFor="eotm-close">Voting closes</label>
+        <div className="team-notice-dt">
+          <DayPill id="eotm-close" label="Voting closes, day" value={closes.slice(0, 10)} choices={daysAhead(closes.slice(0, 10), 120)} onChange={day => setCloses(`${day}T${closes.slice(11, 16) || "23:00"}`)} />
+          <TimePill label="Voting closes, time" value={closes.slice(11, 16)} onChange={time => setCloses(`${closes.slice(0, 10)}T${time}`)} />
+        </div></div>
       <div className="eotm-actions">
         <button type="button" className="btn" disabled={busy || nominees.foh.length < MIN || nominees.boh.length < MIN} onClick={() => void start()}>Publish vote</button>
         <button type="button" className="btn secondary" disabled={busy} onClick={() => setStarting(false)}>Cancel</button>

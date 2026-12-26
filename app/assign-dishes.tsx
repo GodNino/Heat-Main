@@ -5,6 +5,8 @@
 // Each dish has one small tag (Quiz changed, a low score, New, Assigned) instead of a sentence and a button.
 // The list starts on "To review", but every dish on the menu is reachable (New, All, or the search).
 import { useState, type ReactNode } from "react";
+import { DayPill } from "./day-pill";
+import { daysAhead } from "@/lib/day-words";
 import { Check, Search } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
 import { categoryOf, contentTypeOf } from "@/lib/categories";
@@ -141,7 +143,7 @@ export function AssignDishes({items, practiceIds, quizzedIds, scores, assignedId
     </>}
     <div className={`ad-bar${count ? " on" : ""}`}>
       {count > 0 && extras && <div className="ad-extras">
-        <label>Due date (optional)<input type="date" value={due} onChange={event => setDue(event.target.value)} /></label>
+        <label>Due date (optional)<DayPill label="Due date (optional)" value={due} blank="No due date" choices={daysAhead(due, 120)} onChange={setDue} /></label>
         <label>Note (optional)<input maxLength={200} value={note} onChange={event => setNote(event.target.value)} /></label>
       </div>}
       {onNext ? !count ? <p className="muted ad-hint">Tick the dishes your team should study.</p>
