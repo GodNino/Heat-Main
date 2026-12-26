@@ -25,7 +25,7 @@ export type Shift = {
 export type OnCallStatus = "needed" | "released";
 // approved (094): false while it waits for a manager. Older databases leave it out, and then it counts.
 export type Unavailability = {id: string; user_id: string; weekday: number; starts: string | null; ends: string | null; note: string; approved?: boolean};
-export type TimeOff = {id: string; user_id: string; starts_on: string; ends_on: string; note: string; status: "pending" | "approved" | "denied"; created_at?: string};
+export type TimeOff = {id: string; user_id: string; starts_on: string; ends_on: string; note: string; status: "pending" | "approved" | "denied"; created_at?: string; decided_by?: string | null; decided_at?: string | null};
 
 export const OVERTIME_HOURS = 40;
 // The tag a shift can carry (053): when in the day it works.
@@ -149,15 +149,25 @@ export function positionAfterDrop(shiftPosition: string, sameUser: boolean, ownP
 }
 
 // What already fills someone's day before a shift goes in: their weekly unavailability and time off.
-export type DayBlock = {kind: "unavailable" | "time_off" | "time_off_pending"; label: string};
+export type DayBlock = {kind: "unavailable" | "time_off" | "time_off_pending"; label: string; by?: string | null};
 export function dayBlocks(userId: string, day: Date, unavailable: Unavailability[], timeOff: TimeOff[]): DayBlock[] {
   const key = dayKey(day);
   const off = timeOff.filter(t => t.user_id === userId && t.starts_on <= key && t.ends_on >= key && t.status !== "denied");
-  const blocks: DayBlock[] = off.map(t => ({kind: t.status === "approved" ? "time_off" : "time_off_pending", label: "All day"}));
+  const blocks: DayBlock[] = off.map(t => ({kind: t.status === "approved" ? "time_off" : "time_off_pending", label: "All day", ...(t.status === "approved" ? {by: t.decided_by ?? null} : {})}));
   for (const u of unavailable) if (u.user_id === userId && u.weekday === day.getDay()) {
     blocks.push({kind: "unavailable", label: u.starts && u.ends ? `${shortTime(atTime(day, u.starts))}–${shortTime(atTime(day, u.ends))}` : "All day"});
   }
   return blocks;
+}
+
+// Approved time off locks the day (Gaby, Dec 26): no shift can be added, moved or copied onto it.
+// "Asked off" (still waiting) only warns. Returns the approved request covering that day, if any.
+export function approvedOffOn(userId: string, day: string, timeOff: TimeOff[]) {
+  return timeOff.find(t => t.user_id === userId && t.status === "approved" && t.starts_on <= day && t.ends_on >= day);
+}
+// Copies that would land on someone's approved day off are left out.
+export function notOnTimeOff<T extends {user_id: string; starts_at: string}>(rows: T[], timeOff: TimeOff[]) {
+  return rows.filter(r => !approvedOffOn(r.user_id, dayKey(new Date(r.starts_at)), timeOff));
 }
 
 // The footer of each day: hours scheduled and how many people work.
