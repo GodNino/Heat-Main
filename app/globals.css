@@ -6749,6 +6749,13 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root .sched-sheet .sched-when:has(> .sched-pillfield) { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
 :root:root:root:root:root:root:root:root:root:root .sched-sheet .sched-when:has(> .sched-pillfield) > .sched-pillfield:first-child { grid-column:1 / -1; }
 
+/* Time off: who approved it, and the lock on an approved day in Build the week (Gaby, Dec 26).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .sched-approvedby { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root .sched-approvedby b { color:var(--c-text); font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root .sched-block.time_off b { display:flex; align-items:center; gap:3px; }
+:root:root:root:root:root:root:root:root:root:root .sched-block.time_off b svg { flex:none; }
+
 /* Dates and hours: one look everywhere (Gaby, Dec 26). Every day pill, time pill, time stepper and the labor
    date pill is 44px tall with 16px text, the same 1.5px border as the other fields, fully rounded, value on the left,
    chevron on the right. The browser's own date and time boxes are gone (Safari drew them as grey typing segments).

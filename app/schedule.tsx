@@ -4,11 +4,11 @@
 // shifts and their coworkers', and keeps their own availability and time off.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { TimePill } from "./day-pill";
-import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, GraduationCap, Hand, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, GraduationCap, Hand, Lock, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { blocksIn, DayRangeCalendar, daysBetween, type DayBlock } from "./day-range-calendar";
 import {
-  KIND_LABEL, KIND_LETTER, positionColor, positionRank, ON_CALL_READY, countedHours, onCallText, type OnCallStatus, PALETTE, POSITIONS, SHIFT_KINDS, SHIFT_TYPES_READY, SUGGESTED_COLORS, WARNING_TEXT, WEEKDAYS, addDays, allWarnings, atTime, clock, colorFor, copiedWeek, newCopies, dayBlocks, dayKey,
+  KIND_LABEL, KIND_LETTER, positionColor, positionRank, ON_CALL_READY, countedHours, onCallText, type OnCallStatus, PALETTE, POSITIONS, SHIFT_KINDS, SHIFT_TYPES_READY, SUGGESTED_COLORS, WARNING_TEXT, WEEKDAYS, addDays, allWarnings, atTime, clock, colorFor, copiedWeek, newCopies, notOnTimeOff, approvedOffOn, dayBlocks, dayKey,
   dayTotals, defaultShift, formatHours, hoursByPerson, initials, isLive, movedShift, positionAfterDrop, kindOf, readSettings, shiftHours, shiftLabel, shiftTimes, shortTime, stepClock, weekDays, weekStart,
   changeWindowOpen, canSchedule, isKitchen, KITCHEN_POSITIONS, type ScheduleAccess, type ScheduleSettings, type Shift, type ShiftChange, type ShiftKind, type ShiftPreset, type TimeOff, type Unavailability, type Warning,
 } from "@/lib/schedule";
@@ -194,7 +194,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   const [showConflicts, setShowConflicts] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
   // Copy week: what the week before holds and what the week after already has, fetched when it opens.
-  const [copying, setCopying] = useState<{before: Shift[]; after: Shift[]} | null>(null);
+  const [copying, setCopying] = useState<{before: Shift[]; after: Shift[]; offAfter: TimeOff[]} | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
   const [phoneDay, setPhoneDay] = useState(-1);
   const viewRef = useRef<HTMLSpanElement | null>(null);
@@ -327,6 +327,12 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     const own = ownPosition(userId);
     return own && mayEdit(own) ? {position: own, covering: false} : {position: editablePositions[0] ?? own, covering: true};
   }
+  // "Diego io is off on Sat, Dec 26 (approved by Gaby). Pick another day or another person."
+  const nameOf = (id?: string | null) => (id && people.find(p => p.user_id === id)?.name) || "";
+  const offSentence = (userId: string, day: string, off: TimeOff) => {
+    const by = nameOf(off.decided_by);
+    return `${nameOf(userId) || "They"} ${nameOf(userId) ? "is" : "are"} off on ${dayText(day)}${by ? ` (approved by ${by})` : ""}. Pick another day or another person.`;
+  };
   function openNew(person: Person, day: Date) {
     setOtherPosition(false);
     setDraft({user_id: person.user_id, ...forPerson(person.user_id), day: dayKey(day), ...defaultShift(settings), kind: null, was: null, onCall: false, wasOnCall: false, answer: null, wasAnswer: null});
@@ -342,6 +348,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     try { await work(); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong. Please try again."); } finally { setBusy(false); }
   }
   const save = (event: FormEvent) => { event.preventDefault(); if (draft) void act(async () => {
+    const off = approvedOffOn(draft.user_id, draft.day, timeOff);
+    if (off) throw new Error(offSentence(draft.user_id, draft.day, off));
     const [y, m, d] = draft.day.split("-").map(Number);
     const {from, to} = shiftTimes(new Date(y, m - 1, d), draft.start, draft.end);
     // The tag is only sent when it is new or changed, so saving a shift works even before database update 053.
@@ -366,11 +374,12 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   };
   const openCopy = () => void act(async () => {
     setMoreOpen(false);
-    const [before, after] = await Promise.all([weekOf(addDays(start, -7)), weekOf(end)]);
-    setCopying({before, after});
+    const [before, after, offAfter] = await Promise.all([weekOf(addDays(start, -7)), weekOf(end),
+      supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("status", "approved").lte("starts_on", dayKey(addDays(end, 6))).gte("ends_on", dayKey(end))]);
+    setCopying({before, after, offAfter: (offAfter.data ?? []) as TimeOff[]});
   });
-  const bringLastWeek = copying ? newCopies(copiedWeek(copying.before.filter(s => mayPublish(s.position))), shifts ?? []) : [];
-  const sendToNextWeek = copying ? newCopies(copiedWeek((shifts ?? []).filter(s => mayPublish(s.position))), copying.after) : [];
+  const bringLastWeek = copying ? notOnTimeOff(newCopies(copiedWeek(copying.before.filter(s => mayPublish(s.position))), shifts ?? []), timeOff) : [];
+  const sendToNextWeek = copying ? notOnTimeOff(newCopies(copiedWeek((shifts ?? []).filter(s => mayPublish(s.position))), copying.after), copying.offAfter) : [];
   const copyInto = (rows: ReturnType<typeof copiedWeek>, next: boolean) => void act(async () => {
     if (!rows.length) return;
     const result = await supabase!.from("schedule_shifts").insert(rows);
@@ -403,6 +412,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     const [y, m, d] = key.split("-").map(Number);
     const times = movedShift(shift, new Date(y, m - 1, d));
     if (!copy && userId === shift.user_id && times.starts_at === shift.starts_at) return;
+    const off = approvedOffOn(userId, key, timeOff);
+    if (off) { setError(offSentence(userId, key, off)); return; }
     const own = ownPosition(userId);
     const position = positionAfterDrop(shift.position, userId === shift.user_id, own, !!own && mayEdit(own));
     const name = people.find(p => p.user_id === userId)?.name ?? "Team member";
@@ -666,7 +677,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                 const theirs = (shifts ?? []).filter(s => s.user_id === person.user_id && dayKey(new Date(s.starts_at)) === dayKey(day));
                 const blocks = canManage ? dayBlocks(person.user_id, day, unavailable, timeOff) : [];
                 return <td key={key} data-cell={key} className={drag?.target === key ? "drop" : ""}>
-                  {blocks.map((block, i) => <span key={i} className={`sched-block ${block.kind}`}><b>{BLOCK_TEXT[block.kind]}</b><small>{block.label}</small></span>)}
+                  {blocks.map((block, i) => <span key={i} className={`sched-block ${block.kind}`}><b>{block.kind === "time_off" && <Lock size={11} aria-hidden="true" />}{BLOCK_TEXT[block.kind]}</b><small>{block.kind === "time_off" && nameOf(block.by) ? `Approved by ${nameOf(block.by)}` : block.label}</small></span>)}
                   {(() => {
                     // In time order with their shifts: a 3 PM training sits under an 11 AM shift, above a 5 PM one.
                     const firstShift = theirs[0]?.starts_at ?? "~";
@@ -687,7 +698,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                       {mineToday.filter(t => t.starts_at >= firstShift).map(block)}
                     </>;
                   })()}
-                  {canManage && <button type="button" className={`sched-add ${theirs.length || blocks.length ? "" : "empty"}`} aria-label={`Add a shift for ${person.name} on ${dayHeading(day)}`} onClick={() => openNew(person, day)}><Plus size={14} /></button>}
+                  {canManage && !blocks.some(b => b.kind === "time_off") && <button type="button" className={`sched-add ${theirs.length || blocks.length ? "" : "empty"}`} aria-label={`Add a shift for ${person.name} on ${dayHeading(day)}`} onClick={() => openNew(person, day)}><Plus size={14} /></button>}
                 </td>;
               })}
             </tr>
@@ -745,7 +756,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
             </div>
             {canManage && (() => {
               const away = rows.flatMap(person => dayBlocks(person.user_id, days[pick], unavailable, timeOff).map(block => ({person, block})));
-              return away.length > 0 && <div className="sched-dayaway"><p className="eyebrow muted">Away</p>{away.map(({person, block}, i) => <p key={i} className="text-sm"><b>{person.name}</b><span className="muted">{` · ${BLOCK_TEXT[block.kind]}`}</span></p>)}</div>;
+              return away.length > 0 && <div className="sched-dayaway"><p className="eyebrow muted">Away</p>{away.map(({person, block}, i) => <p key={i} className="text-sm"><b>{person.name}</b><span className="muted">{` · ${BLOCK_TEXT[block.kind]}${block.kind === "time_off" && nameOf(block.by) ? `, approved by ${nameOf(block.by)}` : ""}`}</span></p>)}</div>;
             })()}
           </>;
         })()}
@@ -848,6 +859,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
             <TimeStepper label="Starts" value={draft.start} onChange={start => setDraft(d => d && {...d, start})} />
             <TimeStepper label="Ends" value={draft.end} onChange={end => setDraft(d => d && {...d, end})} />
           </div>
+          {(() => { const off = approvedOffOn(draft.user_id, draft.day, timeOff); return off && <p role="alert" className="notice bad mb-4 text-sm">{offSentence(draft.user_id, draft.day, off)}</p>; })()}
           {(() => {
             const [y, m, d] = draft.day.split("-").map(Number);
             const {from, to} = draft.day && draft.start && draft.end ? shiftTimes(new Date(y, m - 1, d), draft.start, draft.end) : {from: null, to: null};
@@ -858,7 +870,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                 ? <p role="alert" className="notice bad mb-4 text-xs">{`That's ${length} hours${overnight ? ", ending the next day" : ""}. Check AM and PM: a shift can be at most 16 hours.`}</p>
                 : <p className="muted mb-4 text-xs">{length ? `${length} ${length === 1 ? "hour" : "hours"}${overnight ? ", ending the next day" : ""}.` : "An end time before the start means the shift closes after midnight."}</p>}
               <div className="sched-actions">
-                <button className="btn" disabled={length > 16}>{draft.id ? "Save changes" : mayPublish(draft.position) ? "Add shift" : "Add draft"}</button>
+                <button className="btn" disabled={length > 16 || !!approvedOffOn(draft.user_id, draft.day, timeOff)}>{draft.id ? "Save changes" : mayPublish(draft.position) ? "Add shift" : "Add draft"}</button>
                 {draft.id && (() => { const was = shifts?.find(s => s.id === draft.id); return !was || mayDelete(was, access, settings); })() && <button type="button" className="btn secondary" onClick={remove}>Delete shift</button>}
               </div>
               {draft.id && (() => { const was = shifts?.find(s => s.id === draft.id); return !!was && !mayDelete(was, access, settings); })() && <p className="muted mt-3 text-xs">{`A published ${isKitchen(draft.position, settings) ? "kitchen" : "front-of-house"} shift can't be deleted from here. Change it, or ask ${isKitchen(draft.position, settings) ? "the kitchen" : "front of house"}.`}</p>}
@@ -1778,12 +1790,27 @@ function AvailabilityDecisions({restaurantId, userId, setMessage}: {restaurantId
 // ── Time off ─────────────────────────────────────────────────────────────────────────────────
 const STATUS_TEXT = {pending: "Waiting for approval", approved: "Approved", denied: "Not approved"} as const;
 
+// "Approved by Gaby · Sat, Dec 20": decided_by and decided_at were always saved, now they show (Gaby, Dec 26).
+function ApprovedBy({r, names}: {r: TimeOff; names: Map<string, string>}) {
+  const by = r.decided_by ? names.get(r.decided_by) : "";
+  if (!by) return null;
+  return <span className="sched-approvedby">Approved by <b>{by}</b>{r.decided_at ? ` · ${dateLabel(dayKey(new Date(r.decided_at)))}` : ""}</span>;
+}
+
 // manager: a manager asking for their own time off. The wording says who approves it, and the button is plain because Approve on the same screen is the lime one.
 function TimeOffRequests({restaurantId, userId, setMessage, manager = false, asking = false, onClose}: {restaurantId: string; userId: string; setMessage: (text: string) => void; manager?: boolean; asking?: boolean; onClose?: () => void}) {
   const [requests, setRequests] = useState<TimeOff[] | null>(null);
+  const [names, setNames] = useState<Map<string, string>>(new Map());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const today = dayKey(new Date());
+  // Who approved: names only, and only once something has been approved.
+  useEffect(() => {
+    if (!requests?.some(r => r.status === "approved" && r.decided_by)) return;
+    let live = true;
+    void supabase!.rpc("schedule_team", {rid: restaurantId}).then(({data}) => { if (live) setNames(new Map(((data ?? []) as Person[]).map(p => [p.user_id, p.name]))); });
+    return () => {live = false;};
+  }, [requests, restaurantId]);
   // Picked on a calendar (mockup docs/mockups/horario-mejoras.html): the first day, then the last (blank for one day).
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -1834,6 +1861,7 @@ function TimeOffRequests({restaurantId, userId, setMessage, manager = false, ask
         <span className="sched-change-when">{daysBetween(r.starts_on, r.ends_on) === 1 ? "1 day" : `${daysBetween(r.starts_on, r.ends_on)} days`}</span>
         {r.note && <span className="sched-change-note">{`“${r.note}”`}</span>}
         <span className="sched-change-tags"><span className={`sched-status ${r.status === "approved" ? "ok" : r.status === "denied" ? "no" : "wait"}`}>{r.status === "approved" ? <Check size={12} aria-hidden="true" /> : r.status === "denied" ? <X size={12} aria-hidden="true" /> : null}{STATUS_TEXT[r.status]}</span></span>
+        {r.status === "approved" && <ApprovedBy r={r} names={names} />}
         {r.status === "pending" && <span className="sched-change-acts"><button type="button" className="btn secondary" onClick={() => void withdraw(r.id)}>Withdraw</button></span>}
       </span>
     </li>)}</ul>
@@ -1939,17 +1967,21 @@ function TimeOffDecisions({restaurantId, userId, setMessage, access, settings, o
   const [stale, setStale] = useState<TimeOff[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [roles, setRoles] = useState<Map<string, string>>(new Map());
+  // Shifts from today on, so a request can say "works that day" and approving can take those shifts off.
+  const [ahead, setAhead] = useState<Shift[]>([]);
   const [error, setError] = useState("");
   const blocks = useTimeOffBlocks(restaurantId);
   const today = dayKey(new Date());
   const load = useCallback(async () => {
-    const [list, past, team] = await Promise.all([
+    const [list, past, team, shiftsAhead] = await Promise.all([
       supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).gte("ends_on", today).neq("status", "denied").order("starts_on"),
       // Asked for, never answered, and the days are gone: shown apart so they can be cleared.
       supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("status", "pending").lt("ends_on", today).order("starts_on", {ascending: false}).limit(50),
       supabase!.rpc("schedule_team", {rid: restaurantId}),
+      supabase!.from("schedule_shifts").select("*").eq("restaurant_id", restaurantId).gte("starts_at", new Date(new Date().setHours(0, 0, 0, 0)).toISOString()).order("starts_at").limit(2000),
     ]);
     if (list.error) return setError(list.error.message);
+    setAhead((shiftsAhead.data ?? []) as Shift[]);
     setRequests(list.data as TimeOff[]);
     setStale((past.data ?? []) as TimeOff[]);
     setNames(new Map(((team.data ?? []) as Person[]).map(p => [p.user_id, p.name])));
@@ -1957,12 +1989,26 @@ function TimeOffDecisions({restaurantId, userId, setMessage, access, settings, o
   }, [restaurantId, today]);
   useEffect(() => {void load();}, [load]);
   // A past request is cleared quietly: the day is gone, so the person gets no "answered" notification.
+  // The shifts someone already has on the days they asked off.
+  const onDays = (r: TimeOff) => ahead.filter(s => s.user_id === r.user_id && dayKey(new Date(s.starts_at)) >= r.starts_on && dayKey(new Date(s.starts_at)) <= r.ends_on);
   async function decide(id: string, approve: boolean, quietly = false) {
     setError("");
+    const request = requests?.find(r => r.id === id);
     const {error} = await supabase!.rpc("decide_time_off", {request_id: id, approve});
     if (error) return setError(error.message);
     if (!quietly) notify("time_off_decided", id);
-    setMessage(quietly ? (approve ? "Marked as taken." : "Dismissed.") : approve ? "Time off approved." : "Time off not approved.");
+    // Approving clears those days (Gaby, Dec 26): their shifts come off the schedule.
+    // A shift this manager may not delete stays, and the message says so.
+    let left = 0;
+    const clash = approve && !quietly && request ? onDays(request) : [];
+    if (clash.length) {
+      const gone = await supabase!.from("schedule_shifts").delete().in("id", clash.map(s => s.id)).select("id");
+      left = clash.length - (gone.data?.length ?? 0);
+    }
+    const removed = clash.length - left;
+    setMessage(quietly ? (approve ? "Marked as taken." : "Dismissed.")
+      : !approve ? "Time off not approved."
+      : `Time off approved.${removed ? ` ${removed === 1 ? "1 shift was" : `${removed} shifts were`} taken off the schedule.` : ""}${left ? ` ${left === 1 ? "1 shift" : `${left} shifts`} couldn't be removed. Remove ${left === 1 ? "it" : "them"} on Build the week.` : ""}`);
     await load();
   }
   if (!requests) return <p className="muted" role="status">Loading…</p>;
@@ -1980,7 +2026,11 @@ function TimeOffDecisions({restaurantId, userId, setMessage, access, settings, o
       <span className="sched-change-when">{`${r.starts_on === r.ends_on ? dateLabel(r.starts_on) : `${dateLabel(r.starts_on)} – ${dateLabel(r.ends_on)}`} · ${days(r)}`}</span>
       {r.note && <span className="sched-change-note">{`“${r.note}”`}</span>}
       {actions === "decide" && blocksIn(blocks.list, r.starts_on, r.ends_on).map(b => <span key={b.id} className="sched-blockwarn">{`Falls on blocked days: ${b.name}`}</span>)}
+      {actions === "decide" && (() => { const on = onDays(r); const who = names.get(r.user_id) ?? "They"; return on.length > 0 && <span className="sched-blockwarn">{on.length === 1
+        ? `${who} works that day (${shiftLabel(on[0])}). Approving takes that shift off the schedule.`
+        : `${who} has ${on.length} shifts on these days. Approving takes them off the schedule.`}</span>; })()}
       {!actions && <span className="sched-change-tags"><span className="sched-status ok"><Check size={12} aria-hidden="true" />Approved</span></span>}
+      {!actions && <ApprovedBy r={r} names={names} />}
       {actions === "decide" && <span className="sched-change-acts">
         <button type="button" className="btn" onClick={() => void decide(r.id, true)}>Approve</button>
         <button type="button" className="btn secondary" onClick={() => void decide(r.id, false)}>Deny</button>

@@ -779,7 +779,7 @@ const PHRASES: Record<string, string> = {
   "Time off can be up to 60 days at a time.": "Puedes pedir hasta 60 días seguidos.", "Request sent. Your manager will approve it here.": "Solicitud enviada. Tu manager la aprueba aquí.",
   "Waiting for you": "Esperando tu respuesta", "No requests waiting.": "No hay solicitudes pendientes.", "Coming up": "Próximos",
   "No approved time off coming up.": "No hay días libres aprobados próximamente.", "Approve": "Aprobar", "Deny": "Rechazar",
-  "Time off approved.": "Día libre aprobado.", "Time off not approved.": "Día libre rechazado.", "No date": "Sin fecha", "No time": "Sin hora", "No due date": "Sin fecha límite", "No end date": "Sin fecha de fin", "Team member": "Miembro del equipo",
+  "Time off approved.": "Día libre aprobado.", "Time off not approved.": "Día libre rechazado.", "Approved by": "Aprobado por", "No date": "Sin fecha", "No time": "Sin hora", "No due date": "Sin fecha límite", "No end date": "Sin fecha de fin", "Team member": "Miembro del equipo",
   "Released": "Liberado", "Offered": "Ofrecido", "Swap": "Cambio", "No": "No", "Requests": "Solicitudes", "Cancelled": "Cancelado", "Release": "Liberar",
   // Availability needs a manager's yes (094)
   "When you can't work, every week. For a one-off day, ask for time off instead.": "Cuándo no puedes trabajar, cada semana. Para un día suelto, pide tiempo libre.",
@@ -1961,6 +1961,19 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Change (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/, m => `Cambiar ${translateCore(m[1]) ?? m[1]}`],
   [/^Blocked days · (\d+)$/, m => `Días bloqueados · ${m[1]}`],
   [/^Falls on blocked days: (.+)$/, m => `Cae en días bloqueados: ${m[1]}`],
+  // Time off: who approved it, and approved days locked on Build the week (Dec 26).
+  [/^Approved by (.+)$/, m => `Aprobado por ${m[1]}`],
+  [/^· ((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), .+)$/, m => `· ${esDate(m[1])}`],
+  [/^· (Time off|Asked off|Unavailable)(?:, approved by (.+))?$/, m => `· ${PHRASES[m[1]] ?? m[1]}${m[2] ? `, aprobado por ${m[2]}` : ""}`],
+  [/^(.+?) (?:is|are) off on ((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2})(?: \(approved by (.+)\))?\. Pick another day or another person\.$/, m => `${m[1] === "They" ? "Tiene" : `${m[1]} tiene`} libre el ${esDate(m[2])}${m[3] ? ` (aprobado por ${m[3]})` : ""}. Elige otro día u otra persona.`],
+  [/^(.+?) works that day \((.+)\)\. Approving takes that shift off the schedule\.$/, m => `${m[1]} trabaja ese día (${m[2]}). Al aprobar, ese turno se quita del horario.`],
+  [/^(.+?) has (\d+) shifts on these days\. Approving takes them off the schedule\.$/, m => `${m[1]} tiene ${m[2]} turnos esos días. Al aprobar, se quitan del horario.`],
+  [/^Time off approved\.(?: (?:1 shift was|(\d+) shifts were) taken off the schedule\.)?(?: (?:1 shift|(\d+) shifts) couldn't be removed\. Remove (?:it|them) on Build the week\.)?$/, m => {
+    const full = m[0];
+    const removed = /taken off/.test(full) ? (m[1] ? `${m[1]} turnos se quitaron del horario.` : "1 turno se quitó del horario.") : "";
+    const left = /couldn't/.test(full) ? (m[2] ? `${m[2]} turnos no se pudieron quitar. Quítalos en Armar la semana.` : "1 turno no se pudo quitar. Quítalo en Armar la semana.") : "";
+    return ["Día libre aprobado.", removed, left].filter(Boolean).join(" ");
+  }],
   [/^Blocked days: (.+)\. Pick other days or talk to your manager\.$/, m => `Días bloqueados: ${m[1]}. Elige otros días o habla con tu manager.`],
   [/^Seen by (\d+) of (\d+)$/, m => `Visto por ${m[1]} de ${m[2]}`],
   // Osaka Binder (app/binder.tsx).
