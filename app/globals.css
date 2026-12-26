@@ -6742,3 +6742,9 @@ html.qz-open { overflow:hidden; }
    The phone copy under each stop was meant to hide at 900 px and up, but a later rule showed it again.
    To undo, revert the commit that added this block. */
 @media (min-width: 900px) { :root:root:root:root:root:root:root:root:root:root:root:root:root .lp2-stop-visual { display:none; } }
+
+/* Shift and training editors: Day gets its own full-width line (44px like Who), and Starts and Ends sit side by side under it,
+   on every screen size. Before, on a computer Day shared a line with the 30px time pills and pushed into Starts.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root .sched-sheet .sched-when:has(> .sched-pillfield) { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+:root:root:root:root:root:root:root:root:root:root .sched-sheet .sched-when:has(> .sched-pillfield) > .sched-pillfield:first-child { grid-column:1 / -1; }
