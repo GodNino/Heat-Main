@@ -7415,3 +7415,7 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens { border:1px solid var(--c-line-5); border-left:4px solid #c7f23a; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens li strong { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens li strong::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:#c7f23a; }
+
+/* Dish page: both arrows have the same outline, and Delete is as wide as its word (Gaby, Dec 27). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .card-navigation .btn { border:1px solid var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .card-admin-actions > .btn.card-admin-danger { flex:0 0 auto; }
