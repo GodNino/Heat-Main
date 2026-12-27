@@ -1513,7 +1513,7 @@ function ChangeSheet({shift, live, userId, tooSoon, busy: outerBusy, onOpenChat,
               <span>{`${dayHeading(week)} – ${dayHeading(addDays(week, 6))}`}</span>
               <button type="button" className="ms-round" aria-label="Next week" disabled={week.getTime() >= swapPerson.lastWeek} onClick={() => setWeek(addDays(week, 7))}><ChevronRight size={16} aria-hidden="true" /></button>
             </div>}
-            {week && <ul className="ms-week" role="radiogroup" aria-label="Which shift you take instead">{weekDays(week).map(day => {
+            {week && <ul className="ms-pickweek" role="radiogroup" aria-label="Which shift you take instead">{weekDays(week).map(day => {
               const onDay = theirShifts.filter(c => dayKey(new Date(c.starts_at)) === dayKey(day));
               return <li key={dayKey(day)}>
                 <span className="ms-wd">{WEEKDAYS[day.getDay()].slice(0, 3)}<b>{day.getDate()}</b></span>

@@ -6236,9 +6236,9 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .ms-round { position:relative; display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); cursor:pointer; }
 :root:root:root:root:root:root:root:root:root .ms-round::after { content:""; position:absolute; inset:-7px; }
 :root:root:root:root:root:root:root:root:root .ms-round:disabled { opacity:.4; cursor:default; }
-:root:root:root:root:root:root:root:root:root .ms-week { margin:0; padding:0; list-style:none; overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
-:root:root:root:root:root:root:root:root:root .ms-week > li { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; min-height:48px; padding:6px 12px; }
-:root:root:root:root:root:root:root:root:root .ms-week > li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .ms-pickweek { margin:0; padding:0; list-style:none; overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .ms-pickweek > li { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; min-height:48px; padding:6px 12px; }
+:root:root:root:root:root:root:root:root:root .ms-pickweek > li + li { border-top:1px solid var(--c-line-5); }
 :root:root:root:root:root:root:root:root:root .ms-wd { font-size:11px; font-weight:700; text-transform:uppercase; color:var(--c-muted); } :root:root:root:root:root:root:root:root:root .ms-wd b { display:block; font-size:16px; color:var(--c-text); }
 :root:root:root:root:root:root:root:root:root .ms-wshifts { display:flex; flex-direction:column; gap:6px; }
 :root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt { display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:0; min-height:36px; margin:0; padding:4px 14px; border:1px solid var(--c-line-5); border-radius:18px; background:var(--c-surface); font-size:13px; font-weight:600; cursor:pointer; }
