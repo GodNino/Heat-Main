@@ -19,6 +19,8 @@ import {
 import { HeatLogo, HeatIcon } from "./heat-logo";
 import type { User } from "@supabase/supabase-js";
 import {
+  Ellipsis,
+  GripVertical,
   ChevronDown,
   ChevronsLeft,
   Settings,
@@ -556,8 +558,20 @@ function LibrarySettings({restaurantId, taxonomy, items, onChanged, onItemsChang
   const [newName, setNewName] = useState("");
   const [renaming, setRenaming] = useState<{from: string; draft: string} | null>(null);
   const [confirmDelete, setConfirmDelete] = useState("");
+  // Each section's … menu, and the order while a row is being dragged.
+  const [menuFor, setMenuFor] = useState("");
+  const [dragging, setDragging] = useState("");
+  const [dragOrder, setDragOrder] = useState<string[] | null>(null);
+  const sectionList = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!menuFor) return;
+    const away = (event: PointerEvent) => { if (!(event.target as HTMLElement).closest?.(".ls-more")) setMenuFor(""); };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuFor(""); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
+  }, [menuFor]);
   const [section, setSection] = useState<SectionWords>(wordsIn(taxonomy, type));
-  useEffect(() => { setSection(wordsIn(taxonomy, type)); setRenaming(null); setConfirmDelete(""); }, [taxonomy, type]);
+  useEffect(() => { setSection(wordsIn(taxonomy, type)); setRenaming(null); setConfirmDelete(""); setMenuFor(""); }, [taxonomy, type]);
   const rows = taxonomy.categories.filter(row => row.content_type === type).sort((a, b) => a.sort_order - b.sort_order);
   const countOf = (name: string) => items.filter(item => contentTypeOf(item) === type && categoryOf(item) === name).length;
   async function run(work: () => Promise<void>, done: string) {
@@ -596,17 +610,47 @@ function LibrarySettings({restaurantId, taxonomy, items, onChanged, onItemsChang
     await onItemsChanged();
     setRenaming(null);
   }, "Renamed, and every item moved with it.");
-  const move = (name: string, delta: number) => run(async () => {
-    const order = rows.map(row => row.name);
-    const from = order.indexOf(name), to = from + delta;
-    if (from < 0 || to < 0 || to >= order.length) return;
-    order[from] = order[to]; order[to] = name;
+  const saveOrder = (order: string[]) => run(async () => {
     for (let index = 0; index < order.length; index++) {
       const result = await supabase!.from("menu_categories").update({sort_order: index + 1})
         .eq("restaurant_id", restaurantId).eq("content_type", type).eq("name", order[index]);
       if (result.error) throw result.error;
     }
-  }, "Order saved.");
+  }, "Order saved.").finally(() => setDragOrder(null));
+  const move = (name: string, delta: number) => {
+    const order = rows.map(row => row.name);
+    const from = order.indexOf(name), to = from + delta;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    order[from] = order[to]; order[to] = name;
+    void saveOrder(order);
+  };
+  // Dragging by the handle, like Edit dashboard: the order is saved once, when the row is let go.
+  const startDrag = (name: string) => (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (busy) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setMenuFor(""); setDragging(name); setDragOrder(rows.map(row => row.name));
+  };
+  const dragMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (!dragging || !sectionList.current) return;
+    const boxes = [...sectionList.current.querySelectorAll<HTMLElement>("[data-section]")].map(row => row.getBoundingClientRect());
+    const at = boxes.findIndex(box => event.clientY < box.top + box.height / 2);
+    const to = at < 0 ? boxes.length : at;
+    setDragOrder(order => {
+      if (!order) return order;
+      const from = order.indexOf(dragging), target = Math.max(0, to > from ? to - 1 : to);
+      if (from === target) return order;
+      const next = order.filter(name => name !== dragging);
+      next.splice(target, 0, dragging);
+      return next;
+    });
+  };
+  const endDrag = () => {
+    if (!dragging) return;
+    setDragging("");
+    if (dragOrder && dragOrder.join("\n") !== rows.map(row => row.name).join("\n")) void saveOrder(dragOrder); else setDragOrder(null);
+  };
+  const cancelDrag = () => { setDragging(""); setDragOrder(null); };
   const setArchived = (name: string, archived: boolean) => run(async () => {
     const result = await supabase!.from("menu_categories").update({archived})
       .eq("restaurant_id", restaurantId).eq("content_type", type).eq("name", name);
@@ -648,34 +692,36 @@ function LibrarySettings({restaurantId, taxonomy, items, onChanged, onItemsChang
       </fieldset>
     </form>
 
-    <h2 className="mt-8 text-xl font-semibold">Sections</h2>
-    <p className="muted mt-2 text-sm">Renaming a section moves every item in it, and their quizzes are flagged for review. Archiving takes it off the menu and keeps the items. Deleting only works once a section is empty.</p>
-    <form className="mt-4 flex flex-wrap gap-3" onSubmit={event => {event.preventDefault(); void addCategory();}}>
-      <input className="min-w-0 flex-1" aria-label="New section name" maxLength={40} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Add a section — Happy Hour, Specials…" />
-      <button className="btn" type="submit" disabled={busy || !newName.trim()}>Add</button>
+    {/* One card of rows, one … menu per section (Gaby, Dec 27; mockup design-improvements). */}
+    <InfoRow className="mt-8" info="Renaming a section moves every item in it, and their quizzes are flagged for review. Archiving takes it off the menu and keeps the items. Deleting only works once a section is empty."><h2 className="text-xl font-semibold">Sections</h2></InfoRow>
+    {rows.length > 0 && <ul className="panel ls-list" ref={sectionList}>{(dragOrder ?? rows.map(row => row.name)).flatMap(name => rows.find(row => row.name === name) ?? []).map((row, index) => <li key={row.name} data-section={row.name} className={`ls-row${row.archived ? " off" : ""}${dragging === row.name ? " lifted" : ""}`}>
+      {renaming?.from === row.name
+        ? <form className="ls-edit" onSubmit={event => {event.preventDefault(); void saveRename(row.name);}}>
+          <input autoFocus aria-label={`New name for ${row.name}`} maxLength={40} value={renaming.draft} onChange={e => setRenaming({from: row.name, draft: e.target.value})} />
+          <button type="submit" className="btn secondary" disabled={busy}>Save name</button><button type="button" className="btn secondary" onClick={() => setRenaming(null)}>Cancel</button>
+        </form>
+        : <>
+          <button type="button" className="ls-grip" aria-label={`Drag ${row.name}`} disabled={busy} onPointerDown={startDrag(row.name)} onPointerMove={dragMove} onPointerUp={endDrag} onPointerCancel={cancelDrag}><GripVertical size={16} aria-hidden="true" /></button>
+          <span className="ls-name"><b>{row.name}{row.archived && <span className="muted"> · archived</span>}</b><small>{countOf(row.name)} item{countOf(row.name) === 1 ? "" : "s"}</small></span>
+          {confirmDelete === row.name
+            ? <span className="ls-confirm"><button type="button" className="btn secondary card-admin-danger" disabled={busy} onClick={() => void remove(row.name)}>Delete for good</button><button type="button" className="btn secondary" onClick={() => setConfirmDelete("")}>Keep</button></span>
+            : <span className="ls-more">
+              <button type="button" className="tr-icon" aria-label={`Options for ${row.name}`} aria-haspopup="menu" aria-expanded={menuFor === row.name} disabled={busy} onClick={() => setMenuFor(menuFor === row.name ? "" : row.name)}><Ellipsis size={16} aria-hidden="true" /></button>
+              {menuFor === row.name && <span className="ls-menu" role="menu" onClick={() => setMenuFor("")}>
+                <button type="button" role="menuitem" disabled={index === 0} onClick={() => move(row.name, -1)}>Move up</button>
+                <button type="button" role="menuitem" disabled={index === rows.length - 1} onClick={() => move(row.name, 1)}>Move down</button>
+                <button type="button" role="menuitem" onClick={() => setRenaming({from: row.name, draft: row.name})}>Rename</button>
+                <button type="button" role="menuitem" onClick={() => void setArchived(row.name, !row.archived)}>{row.archived ? "Restore" : "Archive"}</button>
+                <button type="button" role="menuitem" className="danger" onClick={() => setConfirmDelete(row.name)}>Delete</button>
+              </span>}
+            </span>}
+        </>}
+    </li>)}</ul>}
+    {!rows.length && <p className="muted py-6">No sections yet. Add the first one below.</p>}
+    <form className="ls-add" onSubmit={event => {event.preventDefault(); void addCategory();}}>
+      <input aria-label="New section name" maxLength={40} value={newName} onChange={e => setNewName(e.target.value)} placeholder="New section name" />
+      <button className="btn secondary" type="submit" disabled={busy || !newName.trim()}>Add</button>
     </form>
-
-    <div className="mt-4 space-y-2">{rows.map((row, index) => <div key={row.name} className={`panel word-row${row.archived ? " is-hidden" : ""}`}>
-      <div className="min-w-0 flex-1">
-        {renaming?.from === row.name
-          ? <input aria-label={`New name for ${row.name}`} maxLength={40} value={renaming.draft} onChange={e => setRenaming({from: row.name, draft: e.target.value})} />
-          : <p className="font-semibold">{row.name}{row.archived && <span className="muted text-sm"> · archived</span>}</p>}
-        <p className="muted mt-1 text-sm">{countOf(row.name)} item{countOf(row.name) === 1 ? "" : "s"}</p>
-      </div>
-      <div className="word-actions">
-        {renaming?.from === row.name
-          ? <><button className="btn secondary" disabled={busy} onClick={() => void saveRename(row.name)}>Save name</button><button className="btn secondary" onClick={() => setRenaming(null)}>Cancel</button></>
-          : confirmDelete === row.name
-            ? <><button className="btn secondary card-admin-danger" disabled={busy} onClick={() => void remove(row.name)}>Delete for good</button><button className="btn secondary" onClick={() => setConfirmDelete("")}>Keep</button></>
-            : <>
-              <button className="btn secondary" disabled={busy || index === 0} aria-label={`Move ${row.name} up`} onClick={() => void move(row.name, -1)}>↑</button>
-              <button className="btn secondary" disabled={busy || index === rows.length - 1} aria-label={`Move ${row.name} down`} onClick={() => void move(row.name, 1)}>↓</button>
-              <button className="btn secondary" disabled={busy} onClick={() => setRenaming({from: row.name, draft: row.name})}>Rename</button>
-              <button className="btn secondary" disabled={busy} onClick={() => void setArchived(row.name, !row.archived)}>{row.archived ? "Restore" : "Archive"}</button>
-              <button className="btn secondary" disabled={busy} onClick={() => setConfirmDelete(row.name)}>Delete</button>
-            </>}
-      </div>
-    </div>)}{!rows.length && <p className="muted py-6">No sections yet. Add the first one above.</p>}</div>
   </section>;
 }
 // Menu order, everywhere a list of dishes is offered: the restaurant's own section order.
