@@ -29,7 +29,7 @@ type Card = {key: string; title: string; phase: Phase; jobId: string | null; run
 const JOB_COLUMNS = "id, name, group_name, steps, sort_order, phase, role, who, days, due_by";
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
 
-export function Tonight({restaurantId, onOpenSchedule, onMessage}: {restaurantId: string; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
+export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {restaurantId: string; menuSlot: HTMLElement | null; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
   const [day, setDay] = useState(localDate);
   const [service, setService] = useState<string>(defaultService);
   // Once the manager taps a service chip, the screen stops picking one for them.
@@ -347,7 +347,8 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage}: {restaurantId
     total: allCards.length,
     waiting: !isSent && draft.length > 0,
     status: isSent && sentAt ? `Side work sent at ${clock(sentAt)}. Changes go out as you make them.`
-      : allCards.length ? `${named} of ${allCards.length} side work jobs named, not sent yet.` : "",
+      : allCards.length ? `${named} of ${allCards.length} jobs named, not sent yet.` : "",
+    note: unruled ? `${unruled} ${unruled === 1 ? "job has" : "jobs have"} no time yet: set it in Setup.` : "",
     copyLastWeek,
     handOut,
     addJob,
@@ -364,7 +365,6 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage}: {restaurantId
   return <div className="tonight mt-4">
     <Notice text={error} error />
     {loading ? <><div className="tn-bar">{toolbar}</div><p className="muted py-6" role="status">Loading tonight…</p></>
-      : <FloorSections restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} onMessage={onMessage} toolbar={toolbar} sidework={sidework} view={view} onView={setView} />}
-    {!loading && unruled > 0 && <p className="muted mt-3 text-xs">{`${unruled} ${unruled === 1 ? "job has" : "jobs have"} no time of the shift yet, so ${unruled === 1 ? "it isn't" : "they aren't"} on the board (Setup)`}</p>}
+      : <FloorSections menuSlot={menuSlot} restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} onMessage={onMessage} toolbar={toolbar} sidework={sidework} view={view} onView={setView} />}
   </div>;
 }

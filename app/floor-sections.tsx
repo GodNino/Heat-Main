@@ -16,6 +16,7 @@ import { TrainingTag, useTraining } from "./training";
 import { inTraining } from "@/lib/training";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Check, Copy, MessageCircle, Minus, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { SideworkBoard } from "./sidework-board";
@@ -157,10 +158,12 @@ export type TonightSidework = {
   waiting: boolean;
   // One sentence about side work for the line under the screen ("4 of 9 jobs named, not sent yet.").
   status: string;
+  // Said after it when some jobs in Setup have no time of the shift, so they are not on the board, or "".
+  note: string;
   send: () => Promise<boolean>;
 };
 
-export function FloorSections({restaurantId, day, service, people, roles = {}, onOpenSchedule, onMessage, toolbar, sidework, view: shownView, onView}: {restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; onMessage?: (userId: string) => void; toolbar?: ReactNode; sidework?: TonightSidework; view?: "sidework" | "sections"; onView?: (v: "sidework" | "sections") => void}) {
+export function FloorSections({menuSlot, restaurantId, day, service, people, roles = {}, onOpenSchedule, onMessage, toolbar, sidework, view: shownView, onView}: {menuSlot: HTMLElement | null; restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; onMessage?: (userId: string) => void; toolbar?: ReactNode; sidework?: TonightSidework; view?: "sidework" | "sections"; onView?: (v: "sidework" | "sections") => void}) {
   // New hires in training (089): a tag by their name tonight.
   const {training} = useTraining(restaurantId);
   const [layout, setLayout] = useState<FloorLayout | null>(null);
@@ -492,26 +495,28 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     return true;
   }
 
-  // The top line: the day and service (from Tonight), then More and the one lime button.
+  const weekdayName = new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {weekday: "long"});
+  // Everything used now and then lives in one … button beside the title (Gaby, Dec 27; mockup design-improvements).
+  const menuButton = (printable: boolean) => menuSlot && createPortal(<details className="tn-more" ref={more}>
+    <summary className="tn-more-btn" aria-label="More"><MoreHorizontal size={16} aria-hidden="true" /></summary>
+    <div className="tn-more-list" onClick={e => { if ((e.target as HTMLElement).closest("button")) closeMore(); }}>
+      {sidework && sidework.total > 0 && people.length > 0 && <button type="button" className="btn secondary" onClick={() => void copySidework()}>{`Copy last ${weekdayName}`}</button>}
+      {layout && <button type="button" className="btn secondary" onClick={() => void copyLastWeek()}>Copy sections from a week ago</button>}
+      {sidework && sidework.total > 0 && <DownloadSheet variant="button" buttonLabel="Print side work" busyLabel="Preparing the side work" label="Download tonight's side work to print" build={printSidework} />}
+      {printable && <DownloadSheet variant="button" buttonLabel="Print sections" busyLabel="Preparing the sections" label="Download tonight's sections to print" build={printSections} />}
+      <button type="button" className="btn secondary" onClick={() => {setSaved(""); setEditing(true);}}>{layout ? "Edit map" : "Create the floor map"}</button>
+    </div>
+  </details>, menuSlot);
+  // The top line: the day and service (from Tonight), the Side work / Sections switch and the one main button.
   const closeMore = () => { if (more.current) more.current.open = false; };
-  // The Side work / Sections switch sits in the same row as the day and service, on the right (one line on a computer).
   const bar = (printable: boolean) => <div className="tn-bar">
+    {menuButton(printable)}
     {toolbar}
     <span className="tn-space" />
-    {sidework && !loading && <div className="category-tabs tn-show" role="group" aria-label="Show">
+    {sidework && !loading && <div className="tn-show" role="group" aria-label="Show">
       <button type="button" aria-pressed={view === "sidework"} onClick={() => { setView("sidework"); setSaved(""); setDrawing(new Set()); setSelected(null); }}>Side work</button>
       <button type="button" aria-pressed={view !== "sidework"} onClick={() => { setView("sections"); setSaved(""); setMenu(null); }}>Sections</button>
     </div>}
-    {/* The list opens toward the side with room, so on a phone it never runs off the screen. */}
-    <details className="tn-more" ref={more} onToggle={e => { const d = e.currentTarget; if (d.open) d.dataset.align = d.getBoundingClientRect().right > window.innerWidth / 2 ? "right" : "left"; }}>
-      <summary className="tn-more-btn" aria-label="More"><MoreHorizontal size={16} aria-hidden="true" /><span>More</span></summary>
-      <div className="tn-more-list" onClick={e => { if ((e.target as HTMLElement).closest("button")) closeMore(); }}>
-        {sidework && sidework.total > 0 && <DownloadSheet variant="button" buttonLabel="Print side work" busyLabel="Preparing the side work" label="Download tonight's side work to print" build={printSidework} />}
-        {printable && <DownloadSheet variant="button" buttonLabel="Print sections" busyLabel="Preparing the sections" label="Download tonight's sections to print" build={printSections} />}
-        <button type="button" className="btn secondary" onClick={() => {setSaved(""); setEditing(true);}}>{layout ? "Edit map" : "Create the floor map"}</button>
-        {layout && <button type="button" className="btn secondary" onClick={() => void copyLastWeek()}>Copy sections from a week ago</button>}
-      </div>
-    </details>
     {(sectionsWaiting || sideworkWaiting) && !drawing.size && <button type="button" className="btn" disabled={sending} onClick={() => void sendAll()}>{sending ? "Sending…" : "Send to the team"}</button>}
   </div>;
 
@@ -876,7 +881,6 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
   </section>;
 
   // Side work: job by job, in the order of the shift (app/sidework-board.tsx).
-  const weekdayName = new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {weekday: "long"});
   async function copySidework() {
     if (!sidework) return;
     setSaved(""); setMenu(null);
@@ -913,18 +917,14 @@ export function FloorSections({restaurantId, day, service, people, roles = {}, o
     {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}
   </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} extras={extras} others={others} badge={badgeOf} where={roleLine} rank={rankOf} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} sendShowing={(sectionsWaiting || sideworkWaiting) && !drawing.size} /> : null;
 
-  const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status ?? ""].filter(Boolean);
+  const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status || sidework?.note || ""].filter(Boolean);
+  const note = sidework?.status ? sidework.note : "";
   const showSidework = view === "sidework" && !!sidework;
   return <div className="tn">
     {bar(!!layout)}
     <Notice text={error} error />
-    <div className="tn-views">
-      {showSidework && sidework.total > 0 && <>
-        <button type="button" className="btn secondary" onClick={() => void copySidework()}><Copy size={14} aria-hidden="true" />{`Copy last ${weekdayName}`}</button>
-      </>}
-    </div>
     {showSidework ? swGrid : <div className={`tn-grid tn-solo${summary ? " tn-with-sum" : ""}`}>{map}{summary}</div>}
-    {status.map(line => <p key={line} className="muted mt-3 text-xs">{line}</p>)}
+    {status.map((line, i) => <p key={line} className="muted mt-3 text-xs"><span>{line}</span>{note && i === status.length - 1 && <>{" "}<span>{note}</span></>}</p>)}
   </div>;
 }
 

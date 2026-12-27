@@ -40,6 +40,8 @@ const whoText = (row: Job) => [row.role === "sa" ? "S.A.s" : "Servers", row.days
 
 export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}: {restaurantId: string; canManage: boolean; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
   const [tab, setTab] = useState<Tab>("tonight");
+  // Where Tonight puts its … menu: beside the title, on the right.
+  const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
   // Setup's running side work lists, and the one open in its editor (a list, or "new").
   const [lists, setLists] = useState<SideworkList[]>([]);
   const [editingList, setEditingList] = useState<SideworkList | "new" | null>(null);
@@ -163,12 +165,14 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
       eyebrow="Manager workspace"
       title="Side work"
       info="Who does which job before, during and after service, and when it is done."
+      inlineAction
+      action={<span className="sw-menu-slot" ref={setMenuSlot} />}
     />
-    {!editingList && !(tab === "today" && deep) && <div className="category-tabs" role="group" aria-label="Side work">
-      {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} style={{fontWeight: 700, border: "1.5px solid var(--edge)"}} onClick={() => {setTab(key); setError(""); setMessage("");}}>{label}</button>)}
+    {!editingList && !(tab === "today" && deep) && <div className="category-tabs sw-tabs" role="group" aria-label="Side work">
+      {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => {setTab(key); setError(""); setMessage("");}}>{label}</button>)}
     </div>}
     <div><Notice text={error} error /><Notice text={message} /></div>
-    {tab === "tonight" && <Tonight restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} onMessage={onMessage} />}
+    {tab === "tonight" && <Tonight menuSlot={menuSlot} restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} onMessage={onMessage} />}
     {tab === "today" && <Today restaurantId={restaurantId} jobs={rows} onOpenSaved={() => setTab("setup")} onSavedJobsChanged={() => void load()} onDeep={setDeep} />}
     {tab === "history" && <History restaurantId={restaurantId} />}
     {tab === "setup" && editingList && <SideworkLists restaurantId={restaurantId} lists={lists} initial={editingList} onBack={() => {setEditingList(null); void load();}} />}
