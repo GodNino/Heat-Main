@@ -272,6 +272,10 @@ function Bold({text}: {text: string}) {
   return <>{boldPieces(text).map((p, k) => p.bold ? <b key={k}>{p.text}</b> : <Fragment key={k}>{p.text}</Fragment>)}</>;
 }
 const initialsOf = (name: string) => name.split(/[\s,]+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
+// One row per person: initials, the name on one line, the detail under it (Gaby, Dec 27: rows read better than chips).
+function PeopleRows({people}: {people: {name: string; detail: string}[]}) {
+  return <div className="as-rows">{people.map((c, m) => <div key={m} className="as-row"><i aria-hidden="true">{initialsOf(c.name)}</i><span><b>{c.name}</b>{c.detail && <small>{c.detail}</small>}</span></div>)}</div>;
+}
 function AssistantReply({text, people, last, onAsk}: {text: string; people: Person[]; last: boolean; onAsk: (q: string) => void}) {
   const reply = readReply(text, people);
   // The assistant already answers in the reader's language, so only the "Assistant" label is translated.
@@ -282,11 +286,11 @@ function AssistantReply({text, people, last, onAsk}: {text: string; people: Pers
       : b.items.every(it => it.chips)
         ? <div key={k} className="as-groups">{b.items.map((it, n) => <section key={n} className="as-group">
             <h4>{it.label}<small>{it.chips!.length}</small></h4>
-            <div className="as-people">{it.chips!.map((c, m) => <span key={m} className="as-person"><i aria-hidden="true">{initialsOf(c.name)}</i>{c.name}{c.detail && <small>{c.detail}</small>}</span>)}</div>
+            <PeopleRows people={it.chips!} />
           </section>)}</div>
         : <ul key={k} className="as-list">{b.items.map((it, n) => <li key={n}>
             {it.label && <b>{`${it.label}: `}</b>}
-            {it.chips ? <span className="as-people">{it.chips.map((c, m) => <span key={m} className="as-person"><i aria-hidden="true">{initialsOf(c.name)}</i>{c.name}{c.detail && <small>{c.detail}</small>}</span>)}</span> : <Bold text={it.text} />}
+            {it.chips ? <PeopleRows people={it.chips} /> : <Bold text={it.text} />}
           </li>)}</ul>)}</div>
     {last && reply.next.length > 0 && <div className="as-next" data-no-translate>{reply.next.map(q => <button key={q} type="button" className="btn secondary" onClick={() => onAsk(q)}>{q}</button>)}</div>}
   </div>;

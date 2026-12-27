@@ -6890,3 +6890,15 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-source { padding-top:14px; border-top:1px solid var(--c-line-5); color:var(--c-muted); font-size:12px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-next { display:flex; flex-wrap:wrap; gap:8px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-body { display:grid; gap:14px; }
+
+/* Assistant: people as rows, not chips (Gaby, Dec 27; mockup assistant-long-chip.html): initials, the name on
+   one line, the detail under it in full. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-rows { display:grid; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row { display:flex; align-items:flex-start; gap:8px; padding:8px 0; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-rows > .as-row:first-child { border-top:0; padding-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-rows > .as-row:last-child { padding-bottom:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row i { display:grid; place-items:center; flex:none; width:22px; height:22px; border-radius:50%; background:var(--c-surface-hover); color:var(--c-muted); font-size:9px; font-style:normal; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row span { display:grid; gap:2px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row b { font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row small { color:var(--c-muted); font-size:12px; line-height:1.45; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-list .as-rows { margin-top:8px; }
