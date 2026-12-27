@@ -9,9 +9,11 @@ import { categoryOf, contentTypeOf, type ContentType } from "@/lib/categories";
 
 export const dishKey = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-export function DishPicker({ id, items, placeholder, disabled, excludedIds, onPick, detail, onFree }: {
+export function DishPicker({ id, items, placeholder, disabled, excludedIds, onPick, detail, warn, onFree }: {
   id: string; items: MenuItem[]; placeholder: string; disabled?: boolean; excludedIds?: string[]; onPick: (item: MenuItem) => void;
   detail?: (item: MenuItem) => string; onFree?: (text: string) => void;
+  // Marks the detail line as a warning (Events: a dish a guest is allergic to).
+  warn?: (item: MenuItem) => boolean;
 }) {
   const [text, setText] = useState("");
   const q = dishKey(text);
@@ -50,7 +52,7 @@ export function DishPicker({ id, items, placeholder, disabled, excludedIds, onPi
               <button type="button" key={item.id} className="dish-picker-row" disabled={added} onClick={() => pick(item)}>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{item.name}</span>
-                  {line && <span className="muted block text-xs uppercase tracking-wider" data-no-translate={detail ? "" : undefined}>{line}</span>}
+                  {line && <span className={`${warn?.(item) ? "dish-picker-warn" : "muted"} block text-xs uppercase tracking-wider`}>{line}</span>}
                 </span>
                 {added && <span className="muted text-xs uppercase tracking-wider">Added</span>}
               </button>
