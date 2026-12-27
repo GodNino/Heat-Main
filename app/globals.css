@@ -6921,3 +6921,13 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-tag { flex:none; padding:4px 10px; border:1px solid var(--c-line-5); border-radius:999px; color:var(--c-muted); font-size:11px; font-weight:600; }
 
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-sheet .sched-pillfield .category-tabs { -webkit-mask-image:none; mask-image:none; }
+
+/* Nothing touches (Gaby, Dec 27; mockup design-fixes): 14px between an event's name and its switch, between the
+   Standards search and its button, and between "All content" and its filter.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-tools { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sop-head { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sop-head.end { justify-content:flex-end; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sop-head .section-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .content-head { gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .content-head h2 { min-width:0; }

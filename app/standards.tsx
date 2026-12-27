@@ -182,6 +182,7 @@ export function Standards({openId = "", restaurantId, canEdit, restaurantName, e
     {canEdit && <div className="mt-5"><DownloadSheet label="Download this standard" build={async () => standardSheet({title: reader.name, section: reader.section.trim() || UNFILED, summary: reader.why, steps: reader.steps, updated: reader.updated_at}, {restaurant: restaurantName})} /></div>}
     <div className="mt-5">{actions(reader)}</div>
   </section>;
+  const addButton = canEdit && !form && <button className="btn shrink-0" onClick={() => openForm()}><Plus size={16} />Add an SOP</button>;
   return <section className="mx-auto max-w-3xl">
     <ScreenHeader
       embedded={embedded}
@@ -190,7 +191,7 @@ export function Standards({openId = "", restaurantId, canEdit, restaurantName, e
       info={canEdit
         ? "How this restaurant does things, in your own words. Your SOPs live here, and your team reads them."
         : "How this restaurant does things. Read them before service, and any time you are not sure."}
-      action={canEdit && !form && <button className="btn shrink-0" onClick={() => openForm()}><Plus size={16} />Add an SOP</button>}
+      action={!embedded && addButton}
     />
     <div><Notice text={error} error /><Notice text={message} /></div>
     {canEdit && form && <form className="panel my-6 p-6" onSubmit={save}>
@@ -246,8 +247,10 @@ export function Standards({openId = "", restaurantId, canEdit, restaurantName, e
       {canEdit && stale > 0 && <p className="mt-4 rounded-xl p-4 text-sm" style={{background: "var(--c-warning-bg)", border: "1px solid var(--c-warning-line)", color: "var(--c-warning)"}}>
         <b>{stale} procedure{stale === 1 ? " has" : "s have"} not been touched in over a year.</b> An out-of-date SOP is worse than none — somebody will follow it.</p>}
       {loading ? <p className="muted py-6" role="status">Loading standards…</p> : <div className="mt-4">
-        {groups.map(([section, list]) => <div key={section} className="mb-5">
-          <p className="section-chip">{section}</p>
+        {embedded && addButton && !groups.length && <div className="sop-head end">{addButton}</div>}
+        {groups.map(([section, list], i) => <div key={section} className="mb-5">
+          {/* In the Binder, the button sits beside the first section name, below the search (Gaby, Dec 27). */}
+          {embedded && addButton && i === 0 ? <div className="sop-head"><p className="section-chip">{section}</p>{addButton}</div> : <p className="section-chip">{section}</p>}
           <div className="space-y-2">{list.map(row => <div key={row.id}>
             <button className="panel word-row sop-row w-full text-left" onClick={() => {setReading(row.id); window.scrollTo(0, 0);}}>
               <span className="min-w-0 flex-1">

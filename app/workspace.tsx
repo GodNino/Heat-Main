@@ -2921,12 +2921,10 @@ function Workspace({
                   {can("library") && archivedHere.length > 0 && <button type="button" className="archived-chip" aria-pressed={category === ARCHIVED} onClick={() => setCategory(ARCHIVED)}>{`Archived · ${archivedHere.length}`}</button>}
                   </div>
                 </section>
-                <div className="mb-4 flex items-center justify-between">
+                <div className="content-head mb-4 flex items-center justify-between">
                   <h2 className="text-sm font-semibold" aria-live="polite">
                     {category === "All" ? "All content" : category === ARCHIVED ? "Archived" : category}{" "}
-                    <span className="muted ml-2">
-                      {category === ARCHIVED ? archivedHere.length : filteredItems.length} {(category === ARCHIVED ? archivedHere.length : filteredItems.length) === 1 ? "item" : "items"}
-                    </span>
+                    <span className="muted">{`· ${category === ARCHIVED ? archivedHere.length : filteredItems.length}`}</span>
                   </h2>
                   <div className="results-actions">
                     <button type="button" className="not-taken-chip" aria-pressed={hideTaken} onClick={() => setHideTaken(value => !value)}>Not completed · {notTakenCount}</button>
