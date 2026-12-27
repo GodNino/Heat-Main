@@ -7400,3 +7400,28 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .wkg-search { flex:0 0 120px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root :is(.wkg-shift, .wkg-line, .wkg-box):disabled { opacity:1; cursor:default; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box.away:disabled { opacity:.7; }
+
+/* Chat list on a phone: one line on the right edge, not two (Gaby, Dec 27). To undo, revert the commit that added this block. */
+@media (max-width: 760px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tc .tc-list { border-right:0; } }
+
+/* Side menu: the fold arrows are drawn like the others and sit in the middle; Tutor keeps the same distance as every
+   other row (Gaby, Dec 27). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item > .nav-fold { flex:none; transition:transform .15s; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item[aria-expanded="true"] > .nav-fold { transform:rotate(180deg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-groups + nav { margin-top:8px; }
+@media (prefers-reduced-motion: reduce) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item > .nav-fold { transition:none; } }
+
+/* Dish page, allergens: the agreed look, a thin box with a lime edge and white codes with a lime dot (Gaby, Dec 27). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens { border:1px solid var(--c-line-5); border-left:4px solid #c7f23a; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens li strong { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens li strong::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:#c7f23a; }
+
+/* Dish page: both arrows have the same outline, and Delete is as wide as its word (Gaby, Dec 27). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .card-navigation .btn { border:1px solid var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .card-admin-actions > .btn.card-admin-danger { flex:0 0 auto; }
+
+/* Sign-in, sign-up and new password: the same text boxes as the rest of the app (Gaby, Dec 27). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sign-in .field :is(input, select) { height:40px; min-height:40px; padding-top:0; padding-bottom:0; border:1px solid var(--c-line-5); border-radius:14px; background-color:var(--c-surface); color:var(--c-text); font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sign-in .field :is(input, select):focus { border-color:var(--c-text); outline:none; box-shadow:0 0 0 1px var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sign-in .field label { font-size:12px; font-weight:600; color:var(--c-muted); }
+@media (hover: none) and (pointer: coarse) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sign-in .field :is(input, select):focus { font-size:16px; } }
