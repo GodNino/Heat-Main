@@ -7167,3 +7167,9 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main #allergy-result-filter { border-radius:14px; padding:0 36px 0 14px; background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%238A94A6'%20stroke-width%3D'2.4'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'm6%209%206%206%206-6'%2F%3E%3C%2Fsvg%3E"); background-repeat:no-repeat; background-size:14px; background-position:right 14px center; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main .files-search svg { top:50%; transform:translateY(-50%); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main :is(#story-body, #word-story) { min-height:180px; }
+
+/* Event quote: Save, Download PDF and Send by email side by side at their own size on a computer.
+   To undo, revert the commit that added this block. */
+@media (min-width: 640px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .evq .ev-actions.ev-tools { display:flex; gap:8px; }
+}
