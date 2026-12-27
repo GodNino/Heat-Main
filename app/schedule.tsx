@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { blocksIn, DayRangeCalendar, daysBetween, type DayBlock } from "./day-range-calendar";
 import {
   KIND_LABEL, KIND_LETTER, positionColor, positionRank, ON_CALL_READY, countedHours, onCallText, type OnCallStatus, PALETTE, POSITIONS, SHIFT_KINDS, SHIFT_TYPES_READY, SUGGESTED_COLORS, WARNING_TEXT, WEEKDAYS, addDays, allWarnings, atTime, clock, colorFor, copiedWeek, newCopies, notOnTimeOff, approvedOffOn, dayBlocks, dayKey,
-  dayTotals, defaultShift, formatHours, hoursByPerson, initials, isLive, movedShift, positionAfterDrop, kindOf, readSettings, shiftHours, shiftLabel, shiftTimes, shortTime, stepClock, weekDays, weekStart,
+  dayTotals, defaultShift, formatHours, hoursByPerson, isLive, movedShift, positionAfterDrop, kindOf, readSettings, shiftHours, shiftLabel, shiftTimes, shortTime, stepClock, weekDays, weekStart,
   changeWindowOpen, canSchedule, isKitchen, KITCHEN_POSITIONS, type ScheduleAccess, type ScheduleSettings, type Shift, type ShiftChange, type ShiftKind, type ShiftPreset, type TimeOff, type Unavailability, type Warning,
 } from "@/lib/schedule";
 import { scheduleSheet, scheduleWorkbook } from "@/lib/sheets";
@@ -24,7 +24,8 @@ import { notify } from "./notifications";
 import { saveSheet } from "./sheet-download";
 import { useLang } from "./language";
 import { CopyDays, FixList, GiveTo, QuickAdd, Review, ShiftActions, under, type Spot, type WeekData } from "./schedule-sheets";
-import { choiceFor, coverageOf, daytimeName, freeThatDay, halvesOf, manyOf, shortWords, type Half } from "@/lib/schedule-easier";
+import { NeedsSheet, OpenForMe, OpenInfo, OpenRequests, PostOpen, StartWeek, needs100, useOpenShifts, weekHeading, type OpenShift } from "./schedule-extras";
+import { choiceFor, coverageOf, daytimeName, freeThatDay, halvesOf, manyOf, shortWords, type Half, type Short } from "@/lib/schedule-easier";
 import { Field, SectionInfo } from "./ui";
 import { TrainingTag, useTraining } from "./training";
 import { inTraining } from "@/lib/training";
@@ -34,7 +35,6 @@ type Person = {user_id: string; name: string; role: string};
 type Tab = "week" | "mine" | "availability" | "timeoff" | "requests" | "mytimeoff";
 
 const dayHeading = (day: Date) => day.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
-const weekHeading = (start: Date) => `${start.toLocaleDateString("en-US", {month: "short", day: "numeric"})} – ${addDays(start, 6).toLocaleDateString("en-US", {month: "short", day: "numeric"})}`;
 const dateLabel = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"}); };
 
 // The restaurant's schedule settings (migration 044): the defaults until a manager saves some.
@@ -79,6 +79,19 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   const {settings, setSettings, missing} = useScheduleSettings(restaurantId);
   const {changes, reload: reloadChanges} = useShiftChanges(restaurantId);
   const awaitingManager = changes.filter(c => c.status === "pending").length;
+  const {open, reload: reloadOpen} = useOpenShifts(restaurantId, tab);
+  const [deciding, setDeciding] = useState(false);
+  // Yes puts the shift on the schedule, published; no only closes that person's request.
+  const decideOpen = async (shift: OpenShift, person: OpenShift["asks"][number], yes: boolean) => {
+    setDeciding(true);
+    const {error} = await supabase!.rpc("decide_open_shift", {open_shift: shift.id, person: person.user_id, approve: yes});
+    setDeciding(false);
+    if (error) { setMessage(needs100(error.message)); await reloadOpen(); return false; }
+    if (yes) notify("open_shift_decided", shift.id);
+    setMessage(yes ? `${person.name} works it now.` : "Request denied.");
+    await reloadOpen();
+    return true;
+  };
   const askedOfMe = changes.filter(c => c.status === "asked" && c.taker_id === userId).length;
   const [pending, setPending] = useState(0);
   // Anything decided or asked on these screens says so with a message: count again then.
@@ -115,7 +128,7 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   const inRequests = canManage && (tab === "requests" || tab === "timeoff");
   const own = canManage && (tab === "mine" || tab === "availability" || tab === "mytimeoff");
   const tabs: [Tab, string, number, boolean][] = canManage
-    ? [["week", "Week", 0, tab === "week"], ["requests", "Requests", awaitingManager + pending, inRequests], ["mine", "My schedule", askedOfMe, own]]
+    ? [["week", "Week", 0, tab === "week"], ["requests", "Requests", awaitingManager + pending + open.reduce((n, o) => n + o.asks.length, 0), inRequests], ["mine", "My schedule", askedOfMe, own]]
     : ([["mine", "My shifts", askedOfMe], ...(settings?.team_sees_all === false ? [] : [["week", "Team", 0] as [Tab, string, number]]), ["availability", "Availability", 0], ["timeoff", "Time off", 0]] as [Tab, string, number][]).map(([key, label, count]) => [key, label, count, tab === key || (key === "timeoff" && tab === "mytimeoff")]);
   return <section className="mx-auto w-full">
     <div className="wkg-top">
@@ -128,14 +141,15 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     </div>
     {!settings ? <p className="muted" role="status">Loading the schedule…</p> : <>
     {own && <div className="category-tabs wkg-own" role="group" aria-label="My schedule">{([["mine", "Shifts"], ["mytimeoff", "Time off"], ["availability", "Availability"]] as [Tab, string][]).map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>}
-    {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} />}
+    {tab === "week" && (canManage || settings.team_sees_all) && <WeekView restaurantId={restaurantId} restaurantName={restaurantName} userId={userId} canManage={canManage} setMessage={setMessage} settings={settings} settingsMissing={missing} onSettings={setSettings} changes={changes} access={access} open={open} reloadOpen={reloadOpen} decideOpen={decideOpen} />}
     {inRequests && <div className="sched-reqs max-w-3xl">
       <ChangeRequests changes={changes} reload={reloadChanges} setMessage={setMessage} />
+      <OpenRequests open={open} busy={deciding} onDecide={(shift, person, yes) => void decideOpen(shift, person, yes)} />
       <AvailabilityDecisions restaurantId={restaurantId} userId={userId} setMessage={say} />
       <TimeOffDecisions restaurantId={restaurantId} userId={userId} setMessage={say} access={access} settings={settings} onAsk={() => setTab("mytimeoff")} />
       <ChangeHistory changes={changes} />
     </div>}
-    {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} onOpenChat={onOpenChat} />}
+    {tab === "mine" && <MyShifts restaurantId={restaurantId} userId={userId} settings={settings} changes={changes} reloadChanges={reloadChanges} setMessage={setMessage} onOpenChat={onOpenChat} open={open} reloadOpen={reloadOpen} canManage={canManage} />}
     {tab === "availability" && <Availability restaurantId={restaurantId} userId={userId} setMessage={setMessage} />}
     {(tab === "mytimeoff" || (tab === "timeoff" && !canManage)) && <TimeOffRequests restaurantId={restaurantId} userId={userId} setMessage={setMessage} manager={canManage} />}
     </>}
@@ -155,7 +169,7 @@ type Press = {shift: Shift; x: number; y: number; dx: number; dy: number; width:
 
 const BLOCK_TEXT = {unavailable: "Can't work", time_off: "Time off", time_off_pending: "Asked off"} as const;
 const WARNING_SHORT: Record<Warning, string> = {overlap: "Overlap", unavailable: "Can't", time_off: "Off", time_off_pending: "Asked off", daily_overtime: "Overtime"};
-type Sheet = {kind: "add"; person: Person; day: Date; half?: Half; at: Spot} | {kind: "shift" | "copy"; shift: Shift} | {kind: "give"; shift: Shift; at: Spot} | {kind: "fix" | "review"; at: Spot};
+type Sheet = {kind: "add"; person: Person; day: Date; half?: Half; at: Spot} | {kind: "shift" | "copy"; shift: Shift} | {kind: "give"; shift: Shift; at: Spot} | {kind: "fix" | "review" | "start" | "needs"; at: Spot} | {kind: "post"; day: Date; half: Half; short: Short[]; at: Spot} | {kind: "open"; id: string; at: Spot};
 const cellKey = (userId: string, day: Date) => `${userId}|${dayKey(day)}`;
 
 // A value shown as a small pill. The real field (a menu, a date or a time box) sits on top of it, invisible,
@@ -196,7 +210,7 @@ function TimeStepper({label, value, onChange}: {label: string; value: string; on
   </div>;
 }
 
-function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, settings, settingsMissing, onSettings, changes, access}: {restaurantId: string; restaurantName: string; userId: string; canManage: boolean; setMessage: (text: string) => void; settings: ScheduleSettings; settingsMissing: boolean; onSettings: (settings: ScheduleSettings) => void; changes: ShiftChange[]; access: ScheduleAccess}) {
+function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, settings, settingsMissing, onSettings, changes, access, open, reloadOpen, decideOpen}: {open: OpenShift[]; reloadOpen: () => Promise<void>; decideOpen: (shift: OpenShift, person: OpenShift["asks"][number], yes: boolean) => Promise<boolean>; restaurantId: string; restaurantName: string; userId: string; canManage: boolean; setMessage: (text: string) => void; settings: ScheduleSettings; settingsMissing: boolean; onSettings: (settings: ScheduleSettings) => void; changes: ShiftChange[]; access: ScheduleAccess}) {
   // New hires in training (089): a tag by the name and on each shift of those days.
   const {training} = useTraining(restaurantId);
   // Anyone who schedules changes both sides; each side publishes only its own (077). A floor manager
@@ -233,7 +247,6 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const es = useLang() === "es";
   // Copy week: what the week before holds and what the week after already has, fetched when it opens.
-  const [copying, setCopying] = useState<{before: Shift[]; after: Shift[]; offAfter: TimeOff[]} | null>(null);
   const [phoneDay, setPhoneDay] = useState(-1);
   const viewRef = useRef<HTMLSpanElement | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -264,7 +277,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     if (problem) { setError(problem.message.includes("schedule") ? "The schedule needs database update 040." : problem.message); setShifts([]); return; }
     setPeople((team.data as Person[]).map(p => ({...p, name: p.name || "Team member"})));
     // The team keeps seeing a published shift while a manager changes it (100).
-    setShifts(canManage ? week.data as Shift[] : withChanging(week.data as Shift[], await changingShifts(supabase!, restaurantId, start, end)));
+    setShifts(canManage ? week.data as Shift[] : withChanging((week.data as Shift[]).filter(s => s.published), await changingShifts(supabase!, restaurantId, start, end)));
     // Only accepted availability counts while building the schedule (094); what waits shows in Availability.
     setUnavailable((blocks.data as Unavailability[]).filter(b => b.approved !== false));
     setTimeOff(off.data as TimeOff[]);
@@ -451,27 +464,38 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     if (result.error) throw new Error(result.error.message);
     return result.data as Shift[];
   };
-  const openCopy = () => void act(async () => {
-    setMoreOpen(false);
-    const [before, after, offAfter] = await Promise.all([weekOf(addDays(start, -7)), weekOf(end),
-      supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("status", "approved").lte("starts_on", dayKey(addDays(end, 6))).gte("ends_on", dayKey(end))]);
-    setCopying({before, after, offAfter: (offAfter.data ?? []) as TimeOff[]});
-  });
-  const bringLastWeek = copying ? notOnTimeOff(newCopies(copiedWeek(copying.before.filter(s => mayPublish(s.position))), shifts ?? []), timeOff) : [];
-  const sendToNextWeek = copying ? notOnTimeOff(newCopies(copiedWeek((shifts ?? []).filter(s => mayPublish(s.position))), copying.after), copying.offAfter) : [];
-  const copyInto = (rows: ReturnType<typeof copiedWeek>, next: boolean) => void act(async () => {
+  const count = (n: number) => `${n} ${n === 1 ? "shift" : "shifts"}`;
+  const fillWeek = (rows: {user_id: string}[]) => void act(async () => {
     if (!rows.length) return;
     const result = await supabase!.from("schedule_shifts").insert(rows);
     if (result.error) throw new Error(result.error.message);
-    setCopying(null);
-    const count = `${rows.length} ${rows.length === 1 ? "shift" : "shifts"}`;
-    if (next) {
-      setMessage(`Copied ${count} into ${weekHeading(end)} as drafts. Publish when it's ready.`);
-      setStart(end);
-    } else {
-      setMessage(`Copied ${count} from last week as drafts.`);
-      await load();
-    }
+    setSheet(null); await load();
+    setMessage(`Added ${count(rows.length)} as drafts.`);
+  });
+  const sendToNextWeek = () => void act(async () => {
+    const [after, offAfter] = await Promise.all([weekOf(end),
+      supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("status", "approved").lte("starts_on", dayKey(addDays(end, 6))).gte("ends_on", dayKey(end))]);
+    const rows = notOnTimeOff(newCopies(copiedWeek((shifts ?? []).filter(s => mayPublish(s.position))), after), (offAfter.data ?? []) as TimeOff[]);
+    if (!rows.length) { setMessage("Next week already has these shifts."); return; }
+    const result = await supabase!.from("schedule_shifts").insert(rows);
+    if (result.error) throw new Error(result.error.message);
+    setSheet(null);
+    setMessage(`Copied ${count(rows.length)} into ${weekHeading(end)} as drafts. Publish when it's ready.`);
+    setStart(end);
+  });
+  // An open shift has nobody on it yet: the team in that position can ask for it, a manager chooses.
+  const postOpen = (row: {position: string}) => void act(async () => {
+    const result = await supabase!.from("open_shifts").insert(row).select("id").single();
+    if (result.error) throw new Error(/row-level security/.test(result.error.message) ? "You can't post an open shift for this position." : needs100(result.error.message));
+    notify("open_shift_posted", (result.data as {id: string}).id);
+    setSheet(null); await reloadOpen();
+    setMessage("Posted. The team in this position was told.");
+  });
+  const takeBack = (shift: OpenShift) => void act(async () => {
+    const result = await supabase!.from("open_shifts").delete().eq("id", shift.id);
+    if (result.error) throw new Error(needs100(result.error.message));
+    setSheet(null); await reloadOpen();
+    setMessage("The open shift was taken back.");
   });
   const publish = () => void act(async () => {
     const result = await supabase!.rpc("publish_schedule", {rid: restaurantId, from_ts: start.toISOString(), to_ts: end.toISOString(), side: publishSide(access, side)});
@@ -632,6 +656,14 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   const tapShift = (shift: Shift) => { if (shift.id.startsWith("copy-") || !mayEdit(shift.position)) return; if (phone()) setSheet({kind: "shift", shift}); else openShift(shift); };
   const addTo = (person: Person, day: Date, el: Element, half?: Half) => { if (forPerson(person.user_id).position) setSheet({kind: "add", person, day, half, at: under(el)}); else openNew(person, day); };
   const closeSheet = () => setSheet(null);
+  const spotOf = (): Spot => viewRef.current ? under(viewRef.current, true) : null;
+  const openHere = canManage ? open.filter(o => new Date(o.starts_at) >= start && new Date(o.starts_at) < end && (side === "all" || isKitchen(o.position, settings) === (side === "boh"))) : [];
+  const openOn = (day: Date) => openHere.filter(o => dayKey(new Date(o.starts_at)) === dayKey(day));
+  // The positions on the team that this person may schedule, front of house first.
+  const needPositions = [...new Map([...people.map(p => p.role), ...Object.values(settings.staff_needs ?? {}).flatMap(row => Object.keys(row))].map(r => r.trim()).filter(Boolean).map(r => [r.toLowerCase(), r])).values()]
+    .sort((a, b) => Number(isKitchen(a, settings)) - Number(isKitchen(b, settings)) || positionRank(a) - positionRank(b) || a.localeCompare(b));
+  const askShort = (day: Date, half: Half, short: Short[], el: Element) => { if (dayKey(day) >= today && short.some(s => mayPublish(s.position))) setSheet({kind: "post", day, half, short, at: under(el)}); };
+  const openTag = (o: OpenShift) => o.asks.length > 0 && <small className="wkg-tag">{o.asks.length === 1 ? "1 asked" : `${o.asks.length} asked`}</small>;
   // One word on the right of a shift; the whole story is in its tooltip.
   const tagOf = (shift: Shift, warnings: Warning[]) => {
     const own = people.find(p => p.user_id === shift.user_id)?.role ?? "";
@@ -678,13 +710,15 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
         {moreOpen && <div className="wkg-menu" role="menu" aria-label="More options">
           {sides.length > 0 && <div className="wkg-narrow wkg-menu-sides"><div className="category-tabs" role="group" aria-label="Show">{sides.map(([key, label]) => <button key={key} type="button" aria-pressed={side === key} onClick={() => { pickSide(key); setMoreOpen(false); }}>{label}</button>)}</div></div>}
           {canManage && <>
-            <button type="button" role="menuitem" disabled={busy} onClick={openCopy}><Copy size={15} aria-hidden="true" /><span>Copy week</span></button>
+            <button type="button" role="menuitem" disabled={busy} onClick={() => { setMoreOpen(false); setSheet({kind: "start", at: spotOf()}); }}><Copy size={15} aria-hidden="true" /><span>Start this week from</span></button>
+            {start.getTime() + 7 * 86_400_000 > Date.now() && <button type="button" role="menuitem" disabled={busy} onClick={() => { setMoreOpen(false); const d = days.find(d => dayKey(d) >= today) ?? days[0]; setSheet({kind: "post", day: d, half: 1, short: [], at: spotOf()}); }}><Hand size={15} aria-hidden="true" /><span>Post an open shift</span></button>}
             <button type="button" role="menuitem" disabled={busy} onClick={() => { setMoreOpen(false); setTrainingDraft(newTrainingDraft(days.find(d => dayKey(d) >= today) ?? days[0])); }}><GraduationCap size={15} aria-hidden="true" /><span>Team training</span></button>
           </>}
           {!!shifts?.length && <>
             <button type="button" role="menuitem" disabled={busy} onClick={() => download("xlsx")}><Download size={15} aria-hidden="true" /><span>Download for Excel</span></button>
             <button type="button" role="menuitem" disabled={busy} onClick={() => download("pdf")}><Download size={15} aria-hidden="true" /><span>Download PDF</span></button>
           </>}
+          {access.all && canManage && <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setSheet({kind: "needs", at: spotOf()}); }}><Users size={15} aria-hidden="true" /><span>How many you need</span></button>}
           {access.all && canManage && <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setEditingSettings(true); }}><Settings size={15} aria-hidden="true" /><span>Schedule settings</span></button>}
           <span className="wkg-menu-title">View by</span>
           {([["position", "Position"], ["name", "First name"], ["hours", "Most hours"]] as const).map(([key, label]) => <button key={key} type="button" role="menuitemradio" aria-checked={viewBy === key} onClick={() => { setViewBy(key); setMoreOpen(false); }}><span className="wkg-check">{viewBy === key && <Check size={15} aria-hidden="true" />}</span><span>{label}</span></button>)}
@@ -708,6 +742,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     {!shifts ? <p className="muted" role="status">Loading the schedule…</p>
       : !people.length || (!canManage && !rows.length && !query) ? <p className="panel p-5 muted">{canManage ? "Nobody on the team yet. Invite your team from Team." : "Nothing published for this week yet."}</p>
       : <>
+      {canManage && !shifts.length && <div className="panel wkg-empty"><p><b>Nothing on this week yet.</b></p><button type="button" className="btn secondary" disabled={busy} onClick={e => setSheet({kind: "start", at: under(e.currentTarget)})}>Start from another week</button></div>}
       {/* Computer: the whole team, one line a person. */}
       <div className={`wkg-scroll ${drag ? "dragging" : ""}`}>
         <table className="wkg-grid">
@@ -719,13 +754,17 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
             {canManage && halves.map(([half, names]) => <tr key={half} className="wkg-cover">
               <th scope="row">{names.map((name, i) => <Fragment key={name}>{i > 0 && " / "}<span>{name}</span></Fragment>)}</th>
               {days.map((day, i) => { const short = coverage[i].short.filter(s => s.half === half), n = coverage[i].people[half];
-                return <td key={day.toISOString()} className={short.length ? "short" : ""} title={short.length ? shortWords(short, true).join(" · ") : undefined}>{short.length ? <span>{shortWords(short)[0]}</span> : <><span>{n === 1 ? "1 person" : `${n} people`}</span>{needsSet(day, half) && <Check size={12} aria-label="Enough people" />}</>}</td>; })}
+                return <td key={day.toISOString()} className={short.length ? "short" : ""} title={short.length ? shortWords(short, true).join(" · ") : undefined}>{short.length ? (dayKey(day) >= today ? <button type="button" aria-haspopup="dialog" onClick={e => askShort(day, half, short, e.currentTarget)}>{shortWords(short)[0]}</button> : <span>{shortWords(short)[0]}</span>) : <><span>{n === 1 ? "1 person" : `${n} people`}</span>{needsSet(day, half) && <Check size={12} aria-label="Enough people" />}</>}</td>; })}
             </tr>)}
           </thead>
           <tbody>
           {trainings.length > 0 && <tr className="sched-trn-row">
             <th scope="row"><span className="sched-trn-corner">Team training</span></th>
             {days.map(day => <td key={day.toISOString()}>{trainings.filter(t => dayKey(new Date(t.starts_at)) === dayKey(day)).map(trainingBand)}</td>)}
+          </tr>}
+          {openHere.length > 0 && <tr className="wkg-row wkg-openrow">
+            <th scope="row"><span className="wkg-person"><b>Open shifts</b></span></th>
+            {days.map(day => <td key={day.toISOString()}>{openOn(day).map(o => <button key={o.id} type="button" className={`wkg-shift draft ${paint(o.position, settings)}`} title={o.position} onClick={e => setSheet({kind: "open", id: o.id, at: under(e.currentTarget)})}><b>{shiftLabel(o)}</b>{openTag(o) || <small className="wkg-tag">{o.position}</small>}</button>)}</td>)}
           </tr>}
           {rows.length ? groups.map((group, g) => <Fragment key={`${group.key}-${g}`}>
             {group.label && <tr className={`wkg-group ${group.color ? `pos pos-${group.color}` : ""}`}><th scope="rowgroup" colSpan={8}><span className="wkg-group-in"><i aria-hidden="true" /><b>{group.label}</b><span className="muted">{group.people.length === 1 ? "1 person" : `${group.people.length} people`}</span></span></th></tr>}
@@ -798,7 +837,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
               const short = canManage ? shortNow.filter(s => s.half === half) : [];
               if (!here.length && !short.length) return null;
               return <section key={half} className="wkg-card">
-                <p className="wkg-card-head"><b>{half ? "Dinner" : daytimeName(day, settings)}</b><span className="muted">{here.length === 1 ? "1 person" : `${here.length} people`}</span>{short.length > 0 ? <span className="bad">{shortWords(short)[0]}</span> : canManage && needsSet(day, half) && <Check size={14} aria-label="Enough people" />}</p>
+                <p className="wkg-card-head"><b>{half ? "Dinner" : daytimeName(day, settings)}</b><span className="muted">{here.length === 1 ? "1 person" : `${here.length} people`}</span>{short.length > 0 ? (dayKey(day) >= today ? <button type="button" className="bad" onClick={e => askShort(day, half, short, e.currentTarget)}>{shortWords(short)[0]}</button> : <span className="bad">{shortWords(short)[0]}</span>) : canManage && needsSet(day, half) && <Check size={14} aria-label="Enough people" />}</p>
                 {cut(`h${half}`, here).map(({person, shift}) => { const warnings = warningsOf.get(shift.id) ?? [];
                   return <button key={shift.id} type="button" disabled={!mayEdit(shift.position)} className={`wkg-line ${paint(shift.position, settings)} ${shift.published ? "" : "draft"}`} onClick={() => tapShift(shift)}>
                     <span className="wkg-line-bar" aria-hidden="true" /><span className="wkg-line-who"><b data-no-translate>{person.name}</b><small>{shift.position}</small></span>{tagOf(shift, warnings)}<b className="wkg-time">{shiftLabel(shift)}</b>
@@ -806,6 +845,10 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                 {more(`h${half}`, here)}
               </section>;
             })}
+            {openOn(day).length > 0 && <section className="wkg-card">
+              <p className="wkg-card-head"><b>Open shifts</b></p>
+              {openOn(day).map(o => <button key={o.id} type="button" className={`wkg-line draft ${paint(o.position, settings)}`} onClick={() => setSheet({kind: "open", id: o.id, at: null})}><span className="wkg-line-bar" aria-hidden="true" /><span className="wkg-line-who"><b>{o.position}</b></span>{openTag(o)}<b className="wkg-time">{shiftLabel(o)}</b></button>)}
+            </section>}
             {!list.length && <p className="panel sched-empty muted">No shifts this day.</p>}
             {free.length > 0 && <><p className="wkg-label">{`Free on ${WEEKDAYS[day.getDay()]}`}</p>
               <section className="wkg-card">{cut("free", free).map(person => <div key={person.user_id} className="wkg-line free">
@@ -837,33 +880,15 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     {sheet?.kind === "give" && <GiveTo shift={sheet.shift} name={nameOf(sheet.shift.user_id) || "Team member"} week={week} at={sheet.at} busy={busy} onClose={closeSheet} onGive={person => giveTo(sheet.shift, person)}
       onOther={() => { const {shift} = sheet; closeSheet(); openShift(shift); setChoosingWho(true); }} />}
     {sheet?.kind === "copy" && <CopyDays shift={sheet.shift} name={nameOf(sheet.shift.user_id) || "Team member"} week={week} busy={busy} onClose={closeSheet} onCopy={picked => addRows(picked.map(day => ({restaurant_id: restaurantId, user_id: sheet.shift.user_id, position: sheet.shift.position, note: sheet.shift.note, ...(sheet.shift.shift_kind ? {shift_kind: sheet.shift.shift_kind} : {}), ...movedShift(sheet.shift, day)})))} />}
+    {sheet?.kind === "start" && <StartWeek restaurantId={restaurantId} userId={userId} start={start} week={week} mayPublish={mayPublish} weekOf={weekOf} busy={busy} at={sheet.at} onFill={fillWeek} onNext={sendToNextWeek} onMessage={setMessage} onClose={closeSheet} />}
+    {sheet?.kind === "needs" && <NeedsSheet restaurantId={restaurantId} needs={settings.staff_needs} positions={needPositions} at={sheet.at} onClose={closeSheet} onSaved={staff_needs => { onSettings({...settings, staff_needs}); closeSheet(); setMessage("Saved. The week shows red when a shift is short."); }} />}
+    {sheet?.kind === "post" && <PostOpen day={sheet.day} half={sheet.half} short={sheet.short} week={week} positions={needPositions.filter(mayPublish)} restaurantId={restaurantId} busy={busy} at={sheet.at} onPost={postOpen} onClose={closeSheet} />}
+    {sheet?.kind === "open" && (() => { const o = open.find(o => o.id === sheet.id); return o && <OpenInfo shift={o} at={sheet.at} busy={busy} onClose={closeSheet} onTakeBack={takeBack} onDecide={(shift, person, yes) => void act(async () => { if (await decideOpen(shift, person, yes) && yes) { setSheet(null); await load(); } })} />; })()}
     {sheet?.kind === "fix" && <FixList list={toFix} week={week} at={sheet.at} busy={busy} mayRemove={shift => mayDelete(shift, access, settings)} onClose={closeSheet} onGive={shift => setSheet({kind: "give", shift, at: sheet.at})} onRemove={removeShift} />}
     {sheet?.kind === "review" && <Review drafts={toPublish} trainings={trainings.filter(t => !t.published)} week={week} at={sheet.at} busy={busy} fixes={toFix.length} onClose={closeSheet} onFix={() => setSheet({kind: "fix", at: sheet.at})} onPublish={() => { closeSheet(); publish(); }}
       other={otherDrafts > 0 ? `${side === "foh" ? "The kitchen" : "Front of house"} has ${otherDrafts} ${otherDrafts === 1 ? "draft" : "drafts"}. ${otherDrafts === 1 ? "It's" : "They're"} published from the ${side === "foh" ? "BOH" : "FOH"} tab or Everyone.` : undefined} />}
 
     {undo && <div className="sched-undo" role="status"><span>{undo.text}</span>{undo.back && <button type="button" onClick={putBack}>Undo</button>}</div>}
-    {copying && <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="copy-title">
-      <div className="panel sched-form">
-        <div className="mb-3 flex items-center">
-          <h2 id="copy-title" className="text-lg font-semibold">Copy a week</h2>
-          <button type="button" className="ml-auto muted" aria-label="Close" onClick={() => setCopying(null)}><X size={18} /></button>
-        </div>
-        <p className="muted mb-4 text-sm">Copies come in as drafts. Nobody sees them until you publish.</p>
-        <div className="sched-copy-options">
-          <button type="button" className="sched-copy-option" disabled={busy || !bringLastWeek.length} onClick={() => copyInto(bringLastWeek, false)}>
-            <b>Bring last week here</b>
-            <small>{weekHeading(addDays(start, -7))}</small>
-            <span>{bringLastWeek.length ? `${bringLastWeek.length} ${bringLastWeek.length === 1 ? "shift" : "shifts"} into this week` : "Nothing new to bring"}</span>
-          </button>
-          <button type="button" className="sched-copy-option" disabled={busy || !sendToNextWeek.length} onClick={() => copyInto(sendToNextWeek, true)}>
-            <b>Copy this week to next week</b>
-            <small>{weekHeading(end)}</small>
-            <span>{sendToNextWeek.length ? `${sendToNextWeek.length} ${sendToNextWeek.length === 1 ? "shift" : "shifts"} into next week` : "Nothing new to copy"}</span>
-          </button>
-        </div>
-      </div>
-    </div>}
-
     {draft && <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="shift-title">
       <form className="panel sched-form" onSubmit={save}>
         <div className="mb-3 flex items-center">
@@ -1118,7 +1143,7 @@ function SettingsSheet({restaurantId, settings, positions, missing, onClose, onS
     const result = await supabase!.from("schedule_settings").upsert(row);
     setBusy(false);
     if (result.error) return setError(/server_positions|sa_positions/.test(result.error.message) ? "Choosing servers and S.A.s needs database update 060." : /services/.test(result.error.message) ? "Services need database update 078." : /dinner_starts/.test(result.error.message) ? "When dinner starts needs database update 063." : /shift_kind_hours/.test(result.error.message) ? "Shift types need database update 053." : /schedule_settings|PGRST205|42P01/.test(result.error.message) ? "Schedule settings need database update 044." : result.error.message);
-    onSaved(readSettings(row));
+    onSaved(readSettings({...row, staff_needs: settings.staff_needs}));
   }
   return <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <form className="panel sched-form sched-settings" onSubmit={save}>
@@ -1320,7 +1345,7 @@ function ChangeCard({change, children}: {change: ShiftChange; children?: React.R
 }
 
 type Removed = {id: string; position: string; starts_at: string; ends_at: string; removed_by: string | null};
-function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMessage, onOpenChat}: {restaurantId: string; userId: string; settings: ScheduleSettings; changes: ShiftChange[]; reloadChanges: () => Promise<void>; setMessage: (text: string) => void; onOpenChat?: () => void}) {
+function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMessage, onOpenChat, open, reloadOpen, canManage}: {open: OpenShift[]; reloadOpen: () => Promise<void>; canManage: boolean; restaurantId: string; userId: string; settings: ScheduleSettings; changes: ShiftChange[]; reloadChanges: () => Promise<void>; setMessage: (text: string) => void; onOpenChat?: () => void}) {
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [changingShift, setChangingShift] = useState<Shift | null>(null);
   const [myTrainings, setMyTrainings] = useState<TeamTraining[]>([]);
@@ -1360,6 +1385,16 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
     await Promise.all([reloadChanges(), loadShifts()]);
   }
 
+  const want = async (shift: OpenShift, yes: boolean) => {
+    setBusy(shift.id); setError("");
+    const {error} = await supabase!.rpc("ask_open_shift", {open_shift: shift.id, want: yes});
+    setBusy("");
+    if (error) setError(needs100(error.message));
+    else { if (yes) notify("open_shift_wanted", shift.id); setMessage(yes ? "Asked. Your manager decides." : "Request cancelled."); }
+    await reloadOpen();
+  };
+  // A manager's list holds every position: here only the ones they work themselves.
+  const openForMe = canManage ? open.filter(o => o.mine || (shifts ?? []).some(s => s.position.trim().toLowerCase() === o.position.trim().toLowerCase())) : open;
   const forMe = changes.filter(c => c.status === "asked" && c.taker_id === userId);
   const upForGrabs = changes.filter(c => c.status === "open" && c.requested_by !== userId);
   const mine = changes.filter(c => c.requested_by === userId || (c.taker_id === userId && c.status !== "asked"));
@@ -1396,6 +1431,7 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
         <button type="button" className="btn secondary" disabled={!!busy} onClick={() => void act(c.id, supabase!.rpc("answer_shift_change", {change: c.id, accept: false}), "You said no.", "shift_change_declined")}>No</button>
       </ChangeCard>)}</ul>
     </section>}
+    <OpenForMe open={openForMe} busy={!!busy} onWant={(shift, yes) => void want(shift, yes)} />
     {upForGrabs.length > 0 && <section className="mb-6">
       <p className="eyebrow muted mb-2">Up for grabs in your area</p>
       <ul className="space-y-2">{upForGrabs.map(c => <ChangeCard key={c.id} change={c}>

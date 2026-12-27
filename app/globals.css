@@ -7292,8 +7292,8 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root button.wkg-why { text-decoration:underline; text-underline-offset:3px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list { margin:0; padding:0; overflow:hidden; border:1px solid var(--c-line-5); border-radius:14px; list-style:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list > li + li { border-top:1px solid var(--c-line-5); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list > li > button, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-review > li { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:44px; padding:8px 14px; border:0; background:none; color:var(--c-text); text-align:left; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list > li > button > span, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-review > li > span:first-child { display:grid; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list > li > button:only-child, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-review > li { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:44px; padding:8px 14px; border:0; background:none; color:var(--c-text); text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list > li > button:only-child > span, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-review > li > span:first-child { display:grid; min-width:0; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list b { font-size:13px; font-weight:600; line-height:18px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list small { font-size:12px; line-height:16px; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list small.bad, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list .bad b { color:var(--c-fail); }
@@ -7364,3 +7364,39 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box.on.bad { background:var(--c-surface); border-color:var(--c-fail); color:var(--c-fail); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box.unavailable { background:repeating-linear-gradient(135deg, var(--c-surface-3) 0 6px, var(--c-surface-2) 6px 12px); }
 }
+
+/* Schedule: how many you need, start from a saved week, and open shifts (Gaby, Dec 27; mockup schedule-5).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-cover td.short button, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-card-head button.bad { position:relative; border:0; background:none; color:var(--c-fail); font-size:12px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-card-head button.bad::after { content:""; position:absolute; inset:-12px -14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-needs { border:1px solid var(--c-line-5); border-radius:14px; overflow:hidden; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-need { display:grid; grid-template-columns:minmax(0, 1fr) 96px 96px; align-items:center; gap:8px; min-height:48px; margin:0; padding:0 14px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-need + .wkg-need { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-need > b { font-weight:600; line-height:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-need-head { min-height:32px; font-size:12px; font-weight:600; color:var(--c-muted); text-align:center; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step { display:flex; align-items:center; justify-content:space-between; height:30px; border:1px solid var(--c-line-5); border-radius:999px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step button { position:relative; display:grid; place-items:center; width:32px; height:28px; border:0; background:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step button::after { content:""; position:absolute; inset:-8px 0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step button:disabled { opacity:.35; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step b { font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step b.none { color:var(--c-muted); font-weight:400; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-pick { display:flex; align-items:center; gap:8px; padding-right:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-pick label { display:flex; flex:1; min-width:0; align-items:center; gap:12px; min-height:48px; padding:8px 0 8px 14px; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-pick label > span { display:grid; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-pick input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-drop { min-width:44px; min-height:44px; display:grid; place-items:center; border:0; background:none; color:var(--c-muted); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-panel .wkg-input { width:100%; height:40px; min-height:40px; padding:0 14px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-surface); color:var(--c-text); font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-open { display:grid; gap:14px; padding:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-open > p { display:grid; margin:0; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-open > p small { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-mine { background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-empty { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; padding:16px; margin-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-empty p { margin:0; font-size:14px; }
+@media (hover: none) and (pointer: coarse) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-panel .wkg-input:focus { font-size:16px; } }
+@media (min-width: 761px) and (max-width: 1180px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-publish .wkg-wide { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-publish .wkg-narrow { display:inline; }
+}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .wkg-search { flex:0 0 120px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root :is(.wkg-shift, .wkg-line, .wkg-box):disabled { opacity:1; cursor:default; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box.away:disabled { opacity:.7; }

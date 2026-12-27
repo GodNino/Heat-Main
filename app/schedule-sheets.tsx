@@ -25,7 +25,7 @@ export function Pop({title, sub, at, tall, onClose, children}: {title: ReactNode
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
   return <div className={`sched-sheet wkg-pop${at ? " wkg-at" : ""}`} role="dialog" aria-modal="true" aria-labelledby="wkg-title" onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    style={at ? {"--x": `${Math.round(at.x)}px`, "--y": `${Math.round(at.y)}px`, "--h": tall ? "520px" : "340px"} as CSSProperties : undefined}>
+    style={at ? {"--x": `${Math.round(at.x)}px`, "--y": `${Math.round(at.y)}px`, "--h": tall ? "620px" : "340px"} as CSSProperties : undefined}>
     <div className="panel wkg-panel">
       <div className="wkg-head"><h2 id="wkg-title">{title}</h2>{sub && <span className="muted">{sub}</span>}<button type="button" aria-label="Close" onClick={onClose}><X size={14} /></button></div>
       {children}
@@ -34,7 +34,7 @@ export function Pop({title, sub, at, tall, onClose, children}: {title: ReactNode
 }
 
 /** The week as seven small boxes, to pick days. */
-function DayBoxes({days, on, off, onTap}: {days: Date[]; on: Set<string>; off: (key: string) => boolean; onTap: (key: string) => void}) {
+export function DayBoxes({days, on, off, onTap}: {days: Date[]; on: Set<string>; off: (key: string) => boolean; onTap: (key: string) => void}) {
   return <div className="wkg-days" role="group" aria-label="Days">{days.map(day => { const key = dayKey(day);
     return <button key={key} type="button" aria-pressed={on.has(key)} disabled={off(key)} aria-label={longDay(day)} onClick={() => onTap(key)}>{shortDay(day)}</button>; })}</div>;
 }
