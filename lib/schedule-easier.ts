@@ -120,3 +120,12 @@ export function reviewOf(drafts: Shift[]): {lines: ReviewLine[]; people: string[
   const lines = [...drafts].sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map(shift => ({shift, kind: !shift.was ? "new" as const : shift.was.user_id !== shift.user_id ? "moved" as const : "changed" as const}));
   return {lines, people: [...new Set(lines.flatMap(l => l.shift.was ? [l.shift.user_id, l.shift.was.user_id] : [l.shift.user_id]))]};
 }
+
+/** "Server" → "Servers", for headings and "2 of 4 servers". Names that don't take an s ("Sushi 1", "Kitchen") stay as written. */
+export const manyOf = (position: string) => /(er|or|ist|ant|ost|ier|back|chef|cook|captain)$/i.test(position.trim()) ? `${position.trim()}s` : position.trim();
+/** "2 of 4 servers", the biggest gap first; "+1" when more positions are short. */
+export function shortWords(short: Short[], all = false) {
+  const sorted = [...short].sort((a, b) => (b.need - b.have) - (a.need - a.have));
+  const words = (s: Short) => `${s.have} of ${s.need} ${(s.need === 1 ? s.position.trim() : manyOf(s.position)).toLowerCase()}`;
+  return all ? sorted.map(words) : sorted.length ? [`${words(sorted[0])}${sorted.length > 1 ? ` +${sorted.length - 1}` : ""}`] : [];
+}

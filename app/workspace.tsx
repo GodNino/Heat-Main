@@ -2175,7 +2175,8 @@ function Workspace({
       case "shift_change_declined": case "shift_change_decided":
       case "shift_removed": case "open_shift_posted": case "open_shift_decided": openSchedule("mine"); break;
       case "shift_change_pending": case "open_shift_wanted": openSchedule("requests"); break;
-      case "time_off_requested": case "time_off_decided": openSchedule("timeoff"); break;
+      case "time_off_requested": openSchedule("timeoff"); break;
+      case "time_off_decided": openSchedule("mytimeoff"); break;
       case "preshift_posted": navigate("preshift"); break;
       case "urgent_report": openPastReports(); break;
       case "sidework_posted": navigate("checklists"); break;
