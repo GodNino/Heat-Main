@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import { STARTING_SERVICES, chipsFor, daysWords, nextUp, readServices, serviceAt, serviceForStart, servicesOn, splitOf, splitTimes, toggleDay, worksService, inHowLong, type CardShift } from "../lib/services.ts";
+import { STARTING_SERVICES, chipsFor, daysWords, nextUp, readServices, serviceAt, serviceForStart, serviceToReport, servicesOn, splitOf, splitTimes, toggleDay, worksService, inHowLong, type CardShift } from "../lib/services.ts";
 
 // Dec 2026: the 14th is a Monday, the 19th a Saturday, the 15th a Tuesday.
 const at = (day: number, h: number, m = 0) => new Date(2026, 11, day, h, m);
@@ -137,4 +137,18 @@ test("services: database update 078 saves the setting for schedulers only, in th
   } finally {
     await db.close();
   }
+});
+
+test("services: a shift report starts on the service it is about", () => {
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0);
+  const saved = {services: STARTING_SERVICES};
+  assert.equal(serviceToReport(at(27, 0), at(27, 12), saved), "Brunch", "Sunday at noon");
+  assert.equal(serviceToReport(at(27, 0), at(27, 16), saved), "Brunch", "still Brunch until Dinner opens at 5");
+  assert.equal(serviceToReport(at(27, 0), at(27, 22), saved), "Dinner");
+  assert.equal(serviceToReport(at(27, 0), at(28, 1), saved), "Dinner", "after midnight it is still last night");
+  assert.equal(serviceToReport(at(28, 0), at(28, 12), saved), "Lunch");
+  assert.equal(serviceToReport(at(27, 0), at(27, 12), {}), "Brunch", "not saved: weekends are Brunch");
+  assert.equal(serviceToReport(at(28, 0), at(28, 17), {}), "Dinner");
+  const closedMonday = {services: {...STARTING_SERVICES, Lunch: {...STARTING_SERVICES.Lunch, days: [2, 3, 4, 5]}, Dinner: {...STARTING_SERVICES.Dinner, days: [0, 2, 3, 4, 5, 6]}}};
+  assert.equal(serviceToReport(at(28, 0), at(28, 12), closedMonday), "All day", "no service that day");
 });

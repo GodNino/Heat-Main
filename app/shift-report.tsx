@@ -7,6 +7,7 @@ import { Check, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { Restaurant } from "@/lib/menu";
 import { ISSUE_KINDS, MOODS, SERVICES, URGENT_KINDS, change, compTotal, hasItem, heatLines, issueTitle, joinShoutouts, money, serviceDate, serviceDay, splitShoutouts, toggleItem, weekBefore, type FromHeat, type IssueKind, type Mood, type ShiftReport } from "@/lib/shift-report";
+import { chipsFor, readServices, servicesOn, serviceToReport, type ServiceSettings } from "@/lib/services";
 import type { Organization } from "./locations";
 import { shiftReportSheet } from "@/lib/sheets";
 import { Field, PageEyebrow, SectionInfo } from "./ui";
@@ -45,12 +46,11 @@ export function ShiftReports({restaurant, restaurants, brand, ownsBrand, canWrit
   </section>;
 }
 
-// Lunch before four in the afternoon, dinner after: the usual answer, changeable in one tap.
-const likelyService = () => new Date().getHours() < 16 ? "Lunch" : "Dinner";
+const dayOf = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
 
 // What a manager types into a report: the same fields for tonight's and for correcting a past one.
 type ReportValues = {label: string; mood: Mood | ""; covers: string; sales: string; issues: {kind: IssueKind; note: string; comp?: string}[]; low_stock: string; shoutouts: string; next_shift: string; notes: string};
-const emptyReport = (): ReportValues => ({label: likelyService(), mood: "", covers: "", sales: "", issues: [], low_stock: "", shoutouts: "", next_shift: "", notes: ""});
+const emptyReport = (label: string): ReportValues => ({label, mood: "", covers: "", sales: "", issues: [], low_stock: "", shoutouts: "", next_shift: "", notes: ""});
 const valuesOf = (report: ShiftReport): ReportValues => ({
   label: report.label, mood: report.mood, covers: report.covers === null ? "" : String(report.covers), sales: report.sales === null ? "" : String(report.sales),
   issues: report.issues.map(i => ({kind: i.kind, note: i.note, comp: Number(i.comp) > 0 ? String(i.comp) : ""})), low_stock: report.low_stock, shoutouts: report.shoutouts, next_shift: report.next_shift, notes: report.notes,
@@ -95,7 +95,9 @@ function Compare({now, before, unit, extra}: {now: string; before: number | null
   </p>;
 }
 
-function ReportForm({initial, before, after, files, busy, error, submitText, footer, sendTo, onSubmit, onCancel, onChange, status, lastWeek, lowStock = [], people = []}: {
+function ReportForm({initial, choices, before, after, files, busy, error, submitText, footer, sendTo, onSubmit, onCancel, onChange, status, lastWeek, lowStock = [], people = []}: {
+  // The services to offer; left out (correcting a past report), all of them.
+  choices?: readonly string[];
   initial: ReportValues; before?: ReactNode; after?: ReactNode; files?: ReactNode; busy: boolean; error: string; submitText: (label: string) => string; footer?: string;
   // Who the report goes to, shown next to the button.
   sendTo?: ReactNode;
@@ -120,7 +122,8 @@ function ReportForm({initial, before, after, files, busy, error, submitText, foo
     document.getElementById(`report-issue-${at}`)?.focus();
   };
   const setIssue = (index: number, change: Partial<ReportValues["issues"][number]>) => set({issues: v.issues.map((item, i) => i === index ? {...item, ...change} : item)});
-  const services = SERVICES.includes(v.label as typeof SERVICES[number]) ? SERVICES : [v.label, ...SERVICES];
+  const offered: readonly string[] = choices ?? SERVICES;
+  const services = offered.includes(v.label) ? offered : [v.label, ...offered];
   const last = lastWeek?.find(report => report.label === v.label);
   const covers = Number(v.covers), sales = Number(v.sales);
   const perCover = covers > 0 && sales > 0 ? `${money(sales / covers)} a cover` : undefined;
@@ -262,6 +265,7 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
   const [formKey, setFormKey] = useState(0);
   const [extra, setExtra] = useState(0);
   const [showRecipients, setShowRecipients] = useState(false);
+  const [serviceRules, setServiceRules] = useState<ServiceSettings>({});
   const lastWeek = useLastWeek(restaurant.id, day);
   const opened = useRef("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -282,14 +286,20 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
   }, [restaurant.id, showRecipients]);
   useEffect(() => {
     let live = true;
-    void supabase!.from("shift_reports").select("*").eq("restaurant_id", restaurant.id).eq("service_date", day)
-      .order("submitted_at", {ascending: false}).limit(1).then(({data}) => {
+    void Promise.all([
+      supabase!.from("shift_reports").select("*").eq("restaurant_id", restaurant.id).eq("service_date", day)
+        .order("submitted_at", {ascending: false}).limit(1),
+      // The services set in Schedule > Settings, the same ones the dashboard uses. Can't be read: the usual week.
+      supabase!.from("schedule_settings").select("*").eq("restaurant_id", restaurant.id).maybeSingle(),
+    ]).then(([{data}, saved]) => {
         if (!live) return;
+        const rules: ServiceSettings = {services: readServices(saved.data?.services), dinner_starts: saved.data?.dinner_starts ?? null};
+        setServiceRules(rules);
         const sent = (data?.[0] as ShiftReport | undefined) ?? null;
         const sentTime = sent ? Date.parse(sent.updated_at ?? sent.submitted_at) : 0;
         let kept: Draft | null = null;
         try { kept = JSON.parse(localStorage.getItem(draftKey) ?? "null") as Draft | null; } catch {}
-        const start = kept && kept.at > sentTime ? kept.values : sent ? valuesOf(sent) : emptyReport();
+        const start = kept && kept.at > sentTime ? kept.values : sent ? valuesOf(sent) : emptyReport(serviceToReport(dayOf(day), new Date(), rules));
         opened.current = JSON.stringify(start);
         setSentAt(sent ? (sent.updated_at ?? sent.submitted_at) : null);
         setSentLabel(sent?.label ?? "");
@@ -351,7 +361,7 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
   const another = () => {
     clearTimeout(timer.current);
     try { localStorage.removeItem(draftKey); } catch {}
-    const fresh = {...emptyReport(), label: SERVICES.find(s => s !== sentLabel && s !== "Brunch" && s !== "All day") ?? SERVICES.find(s => s !== sentLabel) ?? ""};
+    const fresh = emptyReport(servicesOn(dayOf(day), serviceRules).map(s => s.name as string).find(s => s !== sentLabel) ?? SERVICES.find(s => s !== sentLabel) ?? "");
     opened.current = JSON.stringify(fresh);
     setInitial(fresh); setSentAt(null); setSavedAt(null); setSentLabel(""); setSentId(null); setSentFiles([]); setFiles(noFiles()); setFormKey(k => k + 1);
   };
@@ -366,7 +376,7 @@ function TonightReport({restaurant, canManageRecipients, setMessage, onSent}: {r
   </>;
   if (!initial) return <p className="muted" role="status">Loading…</p>;
   const lowStock = (draft?.eighty_six ?? []).map(item => item.name);
-  return <ReportForm key={formKey} initial={initial} busy={busy} error={error} onSubmit={v => void submit(v)} onChange={keep} status={status}
+  return <ReportForm key={formKey} choices={[...chipsFor(dayOf(day), serviceRules), "All day"]} initial={initial} busy={busy} error={error} onSubmit={v => void submit(v)} onChange={keep} status={status}
     submitText={() => sentAt ? "Send again" : "Submit report"}
     lastWeek={lastWeek} lowStock={[...new Set(lowStock)]} people={draft?.on_floor ?? []}
     files={<AttachFiles value={files} onChange={setFiles} />}

@@ -109,6 +109,18 @@ export function serviceAt(now: Date, settings: ServiceSettings): ServiceName {
   return (later ? list.find(s => s.name === "Dinner") ?? list[list.length - 1] : list.find(s => isDaytime(s.name)) ?? list[0]).name;
 }
 
+/** The service an end-of-shift report is most likely about. A report is written during or after service, so the
+ *  daytime one stays picked until Dinner opens (not the halfway split). `day` is the day being reported: past
+ *  midnight it's still last night, so its last service. */
+export function serviceToReport(day: Date, now: Date, settings: ServiceSettings): string {
+  const list = servicesOn(day, settings);
+  if (!list.length) return "All day";
+  const daytime = list.find(s => isDaytime(s.name)), dinner = list.find(s => s.name === "Dinner");
+  if (!daytime || !dinner) return list[0].name;
+  if (day.toDateString() !== now.toDateString()) return dinner.name;
+  return minuteOfDay(now) < (dinner.opens ?? splitOf(day, settings)) ? daytime.name : dinner.name;
+}
+
 /** The service chips a screen offers on a day: that day's services once saved (and whichever is picked),
  *  otherwise all three as before. */
 export function chipsFor(day: Date, settings: ServiceSettings, picked?: string): string[] {
