@@ -6979,3 +6979,9 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .arrange { margin-left:0; margin-right:0; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .max-w-4xl, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .max-w-5xl { max-width:1200px; }
 }
+
+/* Back buttons: always an arrow and the name of the place you return to, top left (Gaby, Dec 27; mockup
+   design-improvements).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .back-btn { justify-self:start; align-self:flex-start; flex:none; width:auto; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tr-section:has(> .back-btn:first-child) { margin-top:0; }

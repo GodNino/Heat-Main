@@ -284,7 +284,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
   return <section className={`tutor mx-auto max-w-2xl${chatting ? " tr-chatting" : ""}`}>
     {card && <button type="button" className="btn secondary mb-4" onClick={card.onBack}><ArrowLeft size={16} /><span data-no-translate>{card.name}</span></button>}
     {turns.length > 0 ? <div className="tr-chat-head">
-      <button type="button" className="tr-icon" aria-label="Back to the Tutor" disabled={busy} onClick={() => {setTurns([]); setError("");}}><ArrowLeft size={16} /></button>
+      <button type="button" className="btn secondary back-btn" disabled={busy} onClick={() => {setTurns([]); setError("");}}><ArrowLeft size={16} aria-hidden="true" />Tutor</button>
       <span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span>
       <span className="tr-chat-title"><b>{topic.title}</b>{topic.sub && <small data-no-translate>{topic.sub}</small>}</span>
     </div> : openSection ? null : <ScreenHeader
@@ -562,7 +562,8 @@ function SectionView({section, tutorPlan, practice, progress, busy, onBack, onRo
   const review = dishes.filter(item => { const r = last.get(item.id)?.last.result; return r && r !== "correct"; }).length;
   const fresh = dishes.length - right - review;
   return <section className="tr-section mt-4" aria-label={section.name}>
-    <div className="tr-section-top"><button type="button" className="tr-icon" aria-label="Back to the Tutor" onClick={onBack}><ArrowLeft size={16} /></button><span className="eyebrow muted"><span data-no-translate>{`Tutor · ${labelFor(section.type).name}`}</span></span></div>
+    <button type="button" className="btn secondary back-btn" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Tutor</button>
+    <p className="eyebrow muted"><span data-no-translate>{labelFor(section.type).name}</span></p>
     <h2 className="tr-section-title" data-no-translate>{section.name}</h2>
     <div className="tr-section-sum">
       {right > 0 && <span className="tr-pill ok"><Check size={13} aria-hidden="true" />{`${right} right`}</span>}

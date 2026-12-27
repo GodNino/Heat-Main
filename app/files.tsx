@@ -211,7 +211,7 @@ export function Files({restaurantId, userId, isManager}: {restaurantId: string; 
   if (file) {
     const isPdf = file.mime === "application/pdf", isImage = file.mime.startsWith("image/");
     return <section className="mx-auto max-w-3xl files">
-      <button type="button" className="btn secondary files-start" onClick={() => setOpenFile(null)}><ArrowLeft size={16} aria-hidden="true" />Back</button>
+      <button type="button" className="btn secondary files-start" onClick={() => setOpenFile(null)}><ArrowLeft size={16} aria-hidden="true" />{openFolder ? folderName(openFolder) : "Files"}</button>
       <ScreenHeader eyebrow={folderName(file.folder_id)} title={file.name} />
       <Notice text={error} error /><Notice text={message} />
       <div className="panel files-preview">
@@ -251,7 +251,7 @@ export function Files({restaurantId, userId, isManager}: {restaurantId: string; 
   if (folder) {
     const inside = files.filter(f => f.folder_id === folder.id);
     return <section className="mx-auto max-w-3xl files">
-      <button type="button" className="btn secondary files-start" onClick={() => setOpenFolder(null)}><ArrowLeft size={16} aria-hidden="true" />Back</button>
+      <button type="button" className="btn secondary files-start" onClick={() => setOpenFolder(null)}><ArrowLeft size={16} aria-hidden="true" />Files</button>
       <ScreenHeader eyebrow="Files" title={folder.name} action={isManager ? <button type="button" className="btn" onClick={() => setUploading(true)}><Upload size={14} />Upload</button> : undefined} />
       <Notice text={error} error /><Notice text={message} />
       {isManager && <WhoPicker key={folder.id} title="Who sees this folder?" hint="Everything inside, and what you upload later. Managers always see it."
@@ -306,8 +306,9 @@ function UploadFile({restaurantId, folders, start, readText, onDone, onCancel}: 
     onDone(title, folderId);
   }
   const folder = folders.find(f => f.id === folderId);
+  const startFolder = folders.find(f => f.id === start);
   return <section className="mx-auto max-w-3xl files">
-    <button type="button" className="btn secondary files-start" onClick={onCancel}><ArrowLeft size={16} aria-hidden="true" />Back</button>
+    <button type="button" className="btn secondary files-start" onClick={onCancel}><ArrowLeft size={16} aria-hidden="true" />{startFolder ? startFolder.name : "Files"}</button>
     <ScreenHeader eyebrow="Files" title="Upload a file" />
     <Notice text={error} error />
     <div className="panel files-upload">

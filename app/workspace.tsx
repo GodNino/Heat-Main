@@ -665,7 +665,7 @@ function LibrarySettings({restaurantId, taxonomy, items, onChanged, onItemsChang
     setConfirmDelete("");
   }, "Section deleted.");
   if (quizAi) return <section className="mx-auto max-w-2xl">
-    <button type="button" className="btn secondary qq-back" onClick={() => {setQuizAi(false); window.scrollTo(0, 0);}}><ArrowLeft size={14} />Library settings</button>
+    <button type="button" className="btn secondary qq-back" onClick={() => {setQuizAi(false); window.scrollTo(0, 0);}}><ArrowLeft size={16} />Library settings</button>
     <QuizAiPanel restaurantId={restaurantId} onOpenDish={id => {returnToQuizAi = true; onOpenQuiz(id);}} />
   </section>;
   return <section className="mx-auto max-w-3xl">
@@ -828,7 +828,10 @@ function AddDish({
   onRefresh,
   onSaved,
   onCancel,
+  backName,
 }: {
+  // The card this was opened from, for the back button; left out, it goes back to the menu.
+  backName?: string;
   restaurant: Restaurant;
   item?: MenuItem;
   defaultContentType?: ContentType;
@@ -1027,11 +1030,9 @@ function AddDish({
     }
   }
   return (
-    <section className="panel mx-auto max-w-3xl p-6 md:p-9 enter">
-      <button className="btn secondary mb-6" onClick={onCancel} disabled={busy}>
-        <ArrowLeft size={16} />
-        Back to menu
-      </button>
+    <div className="mx-auto max-w-3xl">
+    <button type="button" className="btn secondary back-btn mb-4" onClick={onCancel} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />{backName ? <span data-no-translate>{backName}</span> : "Menu"}</button>
+    <section className="panel p-6 md:p-9 enter">
       <h1 className="text-2xl font-semibold">
         {item ? "Edit menu item" : "Add a menu item"}
       </h1>
@@ -1172,6 +1173,7 @@ function AddDish({
         </fieldset>
       </form>
     </section>
+    </div>
   );
 }
 
@@ -2787,8 +2789,11 @@ function Workspace({
               cards={cards}
               items={items}
               onCardRows={rows => setCards({ready: true, rows})}
+              backName={editing?.name}
               onRefresh={async () => { await loadItems(); }}
               onCancel={() => {
+                // Back to the dish it was opened from, like the button says.
+                if (editing) openCard(editing);
                 setAdding(false);
                 setEditing(undefined);
               }}
@@ -2913,7 +2918,7 @@ function Workspace({
             const order = namesIn(taxonomy, studyType);
             const cats = Array.from(new Set(typeLeft.map(item => categoryOf(item)))).sort((a, b) => order.indexOf(a) - order.indexOf(b));
             return <section>
-              <button className="btn secondary mb-5" onClick={() => navigate("home")}><ArrowLeft size={16} aria-hidden="true" />Back to Home</button>
+              <button className="btn secondary mb-5" onClick={() => navigate("home")}><ArrowLeft size={16} aria-hidden="true" />{isManager ? "Dashboard" : "Home"}</button>
               <h1 className="text-2xl font-semibold">Still to study</h1>
               {itemsLoading || progressLoading ? <p role="status" className="muted mt-4">Loading…</p> : progressError ? <p role="alert" className="mt-4">Progress could not load. <button className="btn secondary ml-2" onClick={() => void loadProgress()}>Try again</button></p> : <>
                 <p className="muted mt-3">{left.length ? left.length + (left.length === 1 ? " dish" : " dishes") + " you haven’t taken the quiz for yet. Tap one to open it." : "You have taken every quiz. Nice work."}</p>

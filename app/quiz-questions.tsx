@@ -172,7 +172,7 @@ export function QuizQuestions({item, restaurantId, restaurantName, onClose, onSa
   });
 
   if (!quiz) return <section className="mx-auto max-w-2xl qq">
-    <button type="button" className="btn secondary qq-back" onClick={onClose}><ArrowLeft size={14} />{item.name}</button>
+    <button type="button" className="btn secondary qq-back" onClick={onClose}><ArrowLeft size={16} />{item.name}</button>
     <Notice text={error} error />{!error && <p role="status" className="muted">Loading questions…</p>}
   </section>;
 
@@ -208,7 +208,7 @@ export function QuizQuestions({item, restaurantId, restaurantName, onClose, onSa
     const kept = keep.filter(Boolean).length;
     const replacing = aiCount(quiz);
     return <section className="mx-auto max-w-2xl qq">
-      <button type="button" className="btn secondary qq-back" disabled={!!busy} onClick={() => setScreen({name: "list"})}><ArrowLeft size={14} />Questions</button>
+      <button type="button" className="btn secondary qq-back" disabled={!!busy} onClick={() => setScreen({name: "list"})}><ArrowLeft size={16} />Questions</button>
       <h1 className="qq-title">{`The AI wrote ${draft.length} questions`}</h1>
       <p className="qq-hint">Taken from the dish card. Check that each one is right: remove the ones that don&apos;t work, or tap one to edit it.</p>
       <Notice text={error} error />
@@ -231,7 +231,7 @@ export function QuizQuestions({item, restaurantId, restaurantName, onClose, onSa
 
   const total = list.length + (allergen ? 1 : 0);
   return <section className="mx-auto max-w-2xl qq">
-    <button type="button" className="btn secondary qq-back" onClick={onClose}><ArrowLeft size={14} />{item.name}</button>
+    <button type="button" className="btn secondary qq-back" onClick={onClose}><ArrowLeft size={16} />{item.name}</button>
     <ScreenHeader eyebrow="Menu & training" title="Quiz questions" info={`Each try shows up to ${PICK} questions at random, always with the allergen question. Saving changes marks earlier results for review.`} />
     <Notice text={error} error /><Notice text={message} />
     {draft && <button type="button" className="qq-waiting" onClick={() => setScreen({name: "review"})}>
@@ -335,7 +335,7 @@ function QuestionForm({item, menuItemId, start, isNew, backLabel, onCancel, onSa
 
   return <section className="mx-auto max-w-2xl qq qq-page">
     <div ref={top} />
-    <button type="button" className="btn secondary qq-back" disabled={!!busy} onClick={onCancel}><ArrowLeft size={14} />{backLabel}</button>
+    <button type="button" className="btn secondary qq-back" disabled={!!busy} onClick={onCancel}><ArrowLeft size={16} />{backLabel}</button>
     <h1 className="qq-title">{isNew ? "New question" : "Edit question"}</h1>
     <Notice text={error} error />
     <div className="qq-split">

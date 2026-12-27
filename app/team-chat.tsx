@@ -369,7 +369,7 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
     ];
     const back = () => { setEditing(null); setConfirmDelete(false); setError(""); };
     return <section className="tc-chat" aria-label={ed.id ? "Edit group" : "New group"}>
-      <div className="tc-head"><button type="button" className="btn secondary tc-back" onClick={back}><ArrowLeft size={14} aria-hidden="true" />{ed.channel && open === ed.channel ? <span data-no-translate>{ed.name || title(ed.channel)}</span> : "Chats"}</button><b>{ed.id ? "Edit group" : "New group"}</b></div>
+      <div className="tc-head"><button type="button" className="btn secondary tc-back" onClick={back}><ArrowLeft size={16} aria-hidden="true" />{ed.channel && open === ed.channel ? <span data-no-translate>{ed.name || title(ed.channel)}</span> : "Chats"}</button><b>{ed.id ? "Edit group" : "New group"}</b></div>
       <form className="tc-edit" onSubmit={saveGroup}>
         <div className="tc-edit-body">
           <label className="tc-field"><span className="tc-label">Name</span>
@@ -463,7 +463,7 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
 
     <Notice text={saved} />
     {editing ? groupEditor(editing) : picking && !open ? <section className="tc-chat" aria-label="New message">
-      <div className="tc-head"><button type="button" className="btn secondary tc-back" onClick={() => setPicking(false)}><ArrowLeft size={14} aria-hidden="true" />Chats</button><b>New message</b></div>
+      <div className="tc-head"><button type="button" className="btn secondary tc-back" onClick={() => setPicking(false)}><ArrowLeft size={16} aria-hidden="true" />Chats</button><b>New message</b></div>
       <div className="tc-pick">
         <label className="tc-search"><Search size={16} aria-hidden="true" /><input id="tc-search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search the team" autoComplete="off" /></label>
         {others.map(p => <button key={p.user_id} type="button" className="tc-ch" onClick={() => { setPicking(false); setOpen(dmKey(userId, p.user_id)); }}>
@@ -473,7 +473,7 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
       </div>
     </section> : open ? <section className="tc-chat" aria-label={title(open)}>
       <div className="tc-head">
-        <button type="button" className="btn secondary tc-back" onClick={() => { setOpen(null); void loadOverview(); }}><ArrowLeft size={14} aria-hidden="true" />Chats</button>
+        <button type="button" className="btn secondary tc-back" onClick={() => { setOpen(null); void loadOverview(); }}><ArrowLeft size={16} aria-hidden="true" />Chats</button>
         <span className={`tc-ico${open.startsWith("dm:") ? " dm" : ""}`} data-no-translate>{open.startsWith("dm:") ? title(open).trim()[0]?.toUpperCase() : shortOf(open)}</span>
         <span className="tc-what"><b data-no-translate={open.startsWith("dm:") || groupOf(open) ? true : undefined}>{title(open)}</b><small>{open.startsWith("dm:") ? "Direct message" : "Group"}</small></span>
         {isManager && groupOf(open) && <button type="button" className="icon-chip tc-clear" aria-label="Edit group" title="Edit group" onClick={() => void editGroup(groupOf(open)!)}><Pencil size={14} /></button>}
