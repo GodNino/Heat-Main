@@ -6,10 +6,11 @@
 // times change, the version goes up and each person is asked to confirm the new one.
 // Redesign (Dec 2026, mockups events.html / events-desktop.html): dishes come from the library with their allergen
 // codes, drafts stay with managers (076), saving can tell the team, and the event shows who has confirmed.
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, Plus, X } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, Plus, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { allergenCode } from "@/lib/allergies";
+import { clashesFor, flagWords, guestCode } from "@/lib/event-allergies";
 import type { MenuItem } from "@/lib/menu";
 import { Field, Notice, ScreenHeader } from "./ui";
 import { notify } from "./notifications";
@@ -85,6 +86,8 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
   const [canTrackSent, setCanTrackSent] = useState(true);
   const [showPast, setShowPast] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [openDish, setOpenDish] = useState("");
   const [quoting, setQuoting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -165,6 +168,20 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
     if (!posted) return setError("Couldn't send it to the team chat. Try again.");
     setMessage("Sent to the team in chat."); await load();
   }
+  // One tap from a draft (Gaby, Dec 27): confirm the event and send it to the team, without opening Edit.
+  // Cancelling works the same way from the event page, and the team is told.
+  async function setStatusAndTell(e: EventRow, status: "confirmed" | "cancelled") {
+    if (!supabase) return;
+    setBusy(true); setError(""); setMessage("");
+    const saved = await supabase.from("events").update({status}).eq("id", e.id).select("id, version").maybeSingle();
+    const got = saved.data as {version?: number} | null;
+    if (saved.error || !got) { setBusy(false); setError(saved.error?.message ?? "The event could not be updated. Try again."); return; }
+    const posted = await postToTeam({...e, status, version: got.version ?? e.version});
+    setBusy(false); setConfirmCancel(false);
+    if (!posted) setError(status === "cancelled" ? "The event is cancelled, but the team chat couldn't be told. Tap Send to the team." : "The event is confirmed, but it couldn't be sent to the team chat. Tap Send to the team.");
+    else setMessage(status === "cancelled" ? "Event cancelled. The team was told." : "Event confirmed and sent to the team.");
+    await load(); await loadDetail(e.id);
+  }
   // A direct message to each person on the event who hasn't confirmed this version.
   async function remind(e: EventRow, people: string[]) {
     if (!supabase || !people.length) return;
@@ -222,7 +239,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
     setMessage("Confirmed. Thanks!"); await loadDetail(e.id);
   }
   const startEdit = (next: Draft, id: string) => { setDraft(next); setEditingId(id); setTell(true); setOpenGroups([]); setError(""); setMessage(""); window.scrollTo(0, 0); };
-  const backToList = () => { setOpenId(""); setQuoting(false); setSheet("full"); setConfirmDelete(false); setError(""); setMessage(""); };
+  const backToList = () => { setOpenId(""); setQuoting(false); setSheet("full"); setConfirmDelete(false); setConfirmCancel(false); setOpenDish(""); setError(""); setMessage(""); };
 
   if (!events) return <section className="mx-auto max-w-5xl"><p className="muted" role="status">Loading…</p></section>;
 
@@ -257,7 +274,6 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
               <Field label="Room"><input id="ev-room" maxLength={120} value={draft.room} onChange={e => set({room: e.target.value})} placeholder="Private room + terrace" /></Field>
               <Field label="Service"><input id="ev-style" maxLength={120} value={draft.service_style} onChange={e => set({service_style: e.target.value})} placeholder="Set menu, 4 courses" /></Field>
             </div>
-            <div className="ev-chips" role="group" aria-label="Status">{(["draft", "confirmed", "cancelled"] as const).map(s => <button key={s} type="button" className="ev-chip" aria-pressed={draft.status === s} onClick={() => set({status: s})}>{STATUS[s]}</button>)}</div>
           </section>
 
           <section className="panel ev-card">
@@ -279,15 +295,25 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
               </div>
               {c.items.some(d => d.name.trim()) && <div className="ev-rows">{c.items.map((d, j) => {
                 if (!d.name.trim()) return null;
-                const item = itemFor(d), codes = codesOf(item);
-                return <div key={j} className="ev-dish-edit">
-                  <span className="ev-dish-name"><b>{d.name}</b>{item ? codes.length > 0 && <span className="ev-dish-codes">{codes.map(x => <i key={x}>{x}</i>)}</span> : <small>Not in the library · no allergen codes</small>}</span>
+                const item = itemFor(d), codes = codesOf(item), hits = clashesFor(codes, draft.allergies);
+                const unplanned = hits.filter(h => !h.allergy.plan.trim()), planned = hits.filter(h => h.allergy.plan.trim());
+                return <Fragment key={j}><div className="ev-dish-edit">
+                  <span className="ev-dish-name"><b>{d.name}</b>{hits.length ? <span className="ev-flag"><AlertTriangle size={12} aria-hidden="true" />{flagWords(hits, false)}</span> : item ? codes.length > 0 && <span className="ev-count">{codes.length === 1 ? "1 allergen" : `${codes.length} allergens`}</span> : <small>Not in the library · check with the kitchen</small>}</span>
                   <label className="ev-qty-box"><input aria-label={`How many ${d.name}`} inputMode="numeric" className="ev-qty" value={d.qty || ""} onChange={e => setCourse(i, {items: c.items.map((x, n) => n === j ? {...x, qty: Number(e.target.value.replace(/\D/g, "").slice(0, 4))} : x)})} placeholder="0" /><span aria-hidden="true">servings</span></label>
                   <button type="button" className="ev-icon" aria-label={`Remove ${d.name}`} onClick={() => setCourse(i, {items: c.items.filter((_, n) => n !== j)})}><X size={16} /></button>
-                </div>;
+                </div>
+                {/* A dish with an allergen a guest can't have (Gaby, Dec 27): say so, until there is a plan for that guest. */}
+                {unplanned.length > 0 && <div className="ev-clash" role="alert">
+                  <p><b>{`${d.name}: contains ${unplanned[0].allergy.what.trim().toLowerCase()}.`}</b>{` ${unplanned[0].allergy.who.trim() ? `Noted for ${unplanned[0].allergy.who.trim()}.` : "Noted for a guest."} Plan a swap for them, or remove the dish.`}</p>
+                  <div className="ev-actions"><button type="button" className="btn secondary" onClick={() => { const el = document.getElementById(`ev-plan-${unplanned[0].index}`); el?.scrollIntoView({block: "center"}); el?.focus(); }}>Add a plan for them</button>
+                    <button type="button" className="btn secondary" onClick={() => setCourse(i, {items: c.items.filter((_, n) => n !== j)})}>Remove dish</button></div>
+                </div>}
+                {!unplanned.length && planned.length > 0 && <small className="ev-clash-plan">{`Plan: ${planned[0].allergy.plan.trim()}`}</small>}
+                </Fragment>;
               })}</div>}
               <DishPicker id={`ev-dish-${i}`} items={items} placeholder="Type a dish from the library" excludedIds={c.items.map(d => d.menu_item_id ?? itemFor(d)?.id ?? "").filter(Boolean)}
-                detail={item => codesOf(item).join(" · ")}
+                detail={item => { const n = codesOf(item).length, hits = clashesFor(codesOf(item), draft.allergies); return hits.length ? `⚠ ${flagWords(hits, false)} · guest allergy` : n ? (n === 1 ? "1 allergen" : `${n} allergens`) : ""; }}
+                warn={item => clashesFor(codesOf(item), draft.allergies).length > 0}
                 onPick={item => addDish(i, {name: item.name, qty: Number(draft.guests) || 0, menu_item_id: item.id})}
                 onFree={name => addDish(i, {name, qty: Number(draft.guests) || 0, menu_item_id: null})} />
             </div>)}
@@ -299,7 +325,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
             {draft.allergies.map((a, i) => <div key={i} className="ev-allergy-edit">
               <input aria-label="Who" maxLength={60} value={a.who} onChange={e => set({allergies: draft.allergies.map((x, n) => n === i ? {...x, who: e.target.value} : x)})} placeholder="Table 2 · seat 4" />
               <input aria-label="Allergy or diet" maxLength={80} value={a.what} onChange={e => set({allergies: draft.allergies.map((x, n) => n === i ? {...x, what: e.target.value} : x)})} placeholder="Shellfish" />
-              <input aria-label="Plan" maxLength={120} value={a.plan} onChange={e => set({allergies: draft.allergies.map((x, n) => n === i ? {...x, plan: e.target.value} : x)})} placeholder="Swap the starter" />
+              <input id={`ev-plan-${i}`} aria-label="Plan" maxLength={120} value={a.plan} onChange={e => set({allergies: draft.allergies.map((x, n) => n === i ? {...x, plan: e.target.value} : x)})} placeholder="Swap the starter" />
               <button type="button" className="ev-icon" aria-label="Remove" onClick={() => set({allergies: draft.allergies.filter((_, n) => n !== i)})}><X size={16} /></button>
             </div>)}
             <button type="button" className="btn secondary ev-start" onClick={() => set({allergies: [...draft.allergies, {who: "", what: "", plan: ""}]})}><Plus size={14} />Add allergy</button>
@@ -356,12 +382,21 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
         </div>
       </div>
 
+      {/* Draft or confirmed, chosen where the form ends (Gaby, Dec 27). Cancelled is on the event page; an event already cancelled can be brought back here. */}
+      <section className="panel ev-card ev-when-save">
+        <p className="ev-label">When you save</p>
+        <div className="ev-save-choice" role="radiogroup" aria-label="When you save">
+          {([["draft", "Keep as draft", "Only managers see it"], ["confirmed", "Confirm event", draft.staff.length ? `Sent to the ${draft.staff.length === 1 ? "1 person" : `${draft.staff.length} people`} on it` : "The team can see it"]] as const).map(([value, label, hint]) =>
+            <button key={value} type="button" role="radio" aria-checked={draft.status === value} className="ev-save-opt" onClick={() => set({status: value})}><b>{label}</b><small>{hint}</small></button>)}
+          {draft.status === "cancelled" && <button type="button" role="radio" aria-checked className="ev-save-opt"><b>Cancelled</b><small>Pick one of the others to bring it back</small></button>}
+        </div>
+      </section>
       <div className="ev-bar">
         {draft.status === "draft"
           ? <span className="ev-bar-note">Drafts stay with managers until you confirm the event.</span>
           : <button type="button" role="switch" aria-checked={tell} className="ev-switch" onClick={() => setTell(v => !v)}><i aria-hidden="true" />Tell the team when I save</button>}
         <button type="button" className="btn secondary" disabled={busy} onClick={close}>Cancel</button>
-        <button type="button" className="btn" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save event"}</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : draft.status === "draft" ? "Save draft" : "Save event"}</button>
       </div>
     </section>;
   }
@@ -376,7 +411,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
     const onIt = open.staff.includes(userId);
     const sinceMine = mine ? changes.filter(c => c.version > mine.version) : [];
     const kitchen = sheet === "kitchen";
-    const codes = allergyCodes(open.allergies);
+    const menuDishes = open.menu.flatMap(c => c.items).map(d => ({name: d.name, codes: codesOf(itemFor(d))}));
     const confirmedNow = open.staff.filter(id => confirms.some(c => c.user_id === id && c.version === open.version));
     const waiting = open.staff.filter(id => id !== userId && !confirmedNow.includes(id));
     const sent = canTrackSent && open.sent_at ? open.sent_at : null;
@@ -389,20 +424,32 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
       allergies: open.allergies.map(a => ({...a, code: allergenCode(a.what)})), timeline: open.timeline, bar: open.bar, setup: open.setup,
       team: open.staff.map(id => `${nameOf(id)}${roleOf(id) ? `, ${roleOf(id)}` : ""}`), notes: open.notes, kitchen, updated: open.updated_at,
     }, {restaurant: restaurantName});
-    const tools = <div className="ev-actions ev-tools">
-      <div className="ev-chips" role="group" aria-label="Sheet"><button type="button" className="ev-chip" aria-pressed={!kitchen} onClick={() => setSheet("full")}>Full BEO</button><button type="button" className="ev-chip" aria-pressed={kitchen} onClick={() => setSheet("kitchen")}>Kitchen sheet</button></div>
+    // Which sheet you're looking at, on its own line; what you can do with it, below (Dec 27).
+    const tools = <div className="ev-tools">
+      <div className="ev-seg" role="group" aria-label="Sheet"><button type="button" className="ev-chip" aria-pressed={!kitchen} onClick={() => setSheet("full")}>Full BEO</button><button type="button" className="ev-chip" aria-pressed={kitchen} onClick={() => setSheet("kitchen")}>Kitchen sheet</button></div>
+      <div className="ev-actions">
+      {canManage && <button type="button" className="btn secondary" onClick={() => startEdit(toDraft(open, pay), open.id)}>Edit</button>}
       <DownloadSheet variant="button" buttonLabel="Print" busyLabel="Preparing the sheet" label={kitchen ? "Download the kitchen sheet to print" : "Download the BEO to print"} build={print} />
       {canManage
-        ? <><button type="button" className="btn secondary" onClick={() => { setQuoting(true); setError(""); setMessage(""); window.scrollTo(0, 0); }}>Quote</button>
-          <button type="button" className="btn secondary" onClick={() => startEdit(toDraft(open, pay), open.id)}>Edit</button></>
+        ? <button type="button" className="btn secondary" onClick={() => { setQuoting(true); setError(""); setMessage(""); window.scrollTo(0, 0); }}>Quote</button>
         : open.status !== "cancelled" && (!mine || mine.version < open.version) && <button type="button" className="btn" onClick={() => void confirmRead(open)}>Confirm I read it</button>}
+      </div>
     </div>;
     return <section className="mx-auto max-w-5xl ev">
       <button type="button" className="btn secondary ev-start" onClick={backToList}><ArrowLeft size={16} />Events</button>
       <ScreenHeader eyebrow={`BEO · version ${open.version}`} title={open.name} action={tools} />
       <Notice text={error} error />
       <Notice text={message} />
+      {/* A draft says what it is and what to do next, with one button (Gaby, Dec 27). */}
+      {canManage && open.status === "draft" && <section className="panel ev-card ev-sent ev-draft">
+        <p className="ev-label"><span className="ev-dot" aria-hidden="true" />{`Draft · version ${open.version}`}</p>
+        <p className="muted">{open.staff.length
+          ? `Only managers see it. When it's ready, confirm it: it's posted in the team chats, and the ${open.staff.length === 1 ? "1 person" : `${open.staff.length} people`} on it are asked to confirm they read it.`
+          : "Only managers see it. When it's ready, confirm it: it's posted in the team chats so everyone can read it."}</p>
+        <button type="button" className="btn ev-start" disabled={busy} onClick={() => void setStatusAndTell(open, "confirmed")}>Confirm and send to the team</button>
+      </section>}
       {canManage && open.status !== "draft" && <section className="panel ev-card ev-sent">
+        <p className="ev-label"><span className={`ev-dot ${open.status}`} aria-hidden="true" />{`${STATUS[open.status]} · version ${open.version}`}</p>
         <div className="ev-sent-row">
           {sent && !stale
             ? <p className="ev-sent-line"><span className="ev-tick" aria-hidden="true"><Check size={12} /></span><b>{`Sent to the team ${sentLabel(sent)}`}</b><span className="muted">{`· version ${open.sent_version}`}</span></p>
@@ -426,7 +473,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
         <div><span>Guests</span><b>{open.guests} guaranteed</b></div>
         {open.room && <div><span>Room</span><b>{open.room}</b></div>}
         {!kitchen && open.contact && <div><span>Contact</span><b>{open.contact}</b></div>}
-        <div><span>Status</span><b>{STATUS[open.status]}</b></div>
+        {!canManage && <div><span>Status</span><b>{STATUS[open.status]}</b></div>}
       </div></section>
       <div className="ev-columns">
         <div className="ev-stack">
@@ -434,7 +481,19 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
             <div className="ev-label-row"><p className="ev-label">Menu</p>{open.service_style && <small>{open.service_style}</small>}</div>
             {open.menu.length ? open.menu.map((c, i) => <div key={i} className="ev-rows">
               <p className="ev-course">{c.course}{c.time ? ` · ${c.time}` : ""}</p>
-              {c.items.map((d, j) => { const dishCodes = codesOf(itemFor(d)); return <div key={j} className="ev-row"><span className="ev-dish-name">{d.name}{dishCodes.length > 0 && <span className="ev-dish-codes">{dishCodes.map(x => <i key={x}>{x}</i>)}</span>}</span><b>{d.qty || "—"}</b></div>; })}
+              {/* Each dish shows how many allergens it has; tap it for the codes. A dish a guest can't have says so in red, never behind a tap (Gaby, Dec 27). */}
+              {c.items.map((d, j) => {
+                const key = `${i}-${j}`, item = itemFor(d), dishCodes = codesOf(item), hits = clashesFor(dishCodes, open.allergies), hitCodes = hits.map(h => h.code), shown = openDish === key;
+                return <Fragment key={j}>
+                  <button type="button" className="ev-row ev-dish-row" aria-expanded={dishCodes.length ? shown : undefined} onClick={() => dishCodes.length && setOpenDish(shown ? "" : key)}>
+                    <span className="ev-dish-name">{d.name}</span>
+                    <span className="ev-dish-right">{hits.length ? <span className="ev-flag"><AlertTriangle size={12} aria-hidden="true" />{flagWords(hits, true)}</span>
+                      : item ? dishCodes.length > 0 && <span className="ev-count">{dishCodes.length === 1 ? "1 allergen" : `${dishCodes.length} allergens`}</span>
+                      : <small className="muted">Check with the kitchen</small>}<b>{d.qty || "—"}</b></span>
+                  </button>
+                  {shown && <div className="ev-dish-open"><span className="ev-dish-codes">{dishCodes.map(x => <i key={x} className={hitCodes.includes(x) ? "hit" : undefined}>{x}</i>)}</span></div>}
+                </Fragment>;
+              })}
             </div>) : <p className="muted">No menu yet.</p>}
           </section>
           {!kitchen && open.bar.length > 0 && <section className="panel ev-card"><p className="ev-label">Bar</p><div className="ev-rows">{open.bar.map(l => <div key={l} className="ev-row"><span>{l}</span></div>)}</div></section>}
@@ -442,29 +501,43 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           {open.notes && <section className="panel ev-card"><p className="ev-label">Notes</p><p>{open.notes}</p></section>}
         </div>
         <div className="ev-stack">
-          <section className="ev-allergy" aria-label="Guests' allergies">
-            <div className="ev-label-row"><p className="ev-label">Guests' allergies and diets</p><small>{`${open.allergies.length} ${open.allergies.length === 1 ? "note" : "notes"}`}</small></div>
-            {open.allergies.length ? <div className="ev-rows">{open.allergies.map((a, i) => <div key={i} className="ev-row"><span><b>{a.who || "Guest"}</b>{a.plan && <small>{a.plan}</small>}</span><b>{a.what}</b></div>)}</div> : <p>No allergies recorded for this event.</p>}
-            {codes.length > 0 && <div className="ev-codes">{codes.map(c => <span key={c}>{c}</span>)}</div>}
+          {/* White with a lime edge (option A, Dec 27). Each guest says which dishes still have their allergen. */}
+          <section className="panel ev-card ev-guests" aria-label="Guests' allergies">
+            <div className="ev-label-row"><p className="ev-label">Guests' allergies and diets</p>{open.allergies.length > 0 && <small>{`${open.allergies.length} ${open.allergies.length === 1 ? "note" : "notes"}`}</small>}</div>
+            {open.allergies.length ? <div className="ev-rows">{open.allergies.map((a, i) => {
+              const code = guestCode(a), dishes = code ? menuDishes.filter(x => x.codes.includes(code)).map(x => x.name) : [];
+              return <Fragment key={i}>
+                <div className="ev-row"><span><b>{a.who || "Guest"}</b><small>{a.plan.trim() ? `${a.what} · Plan: ${a.plan}` : a.what}</small></span>{code && <span className="ev-dish-codes"><i>{code}</i></span>}</div>
+                {dishes.length > 0 && (a.plan.trim() ? <small className="muted">{`In ${dishes.join(" · ")}`}</small>
+                  : <p className="ev-clash"><b>{`In ${dishes.join(" · ")}.`}</b> No plan yet.</p>)}
+              </Fragment>;
+            })}</div> : <p className="muted">No guest allergies recorded yet. Ask the client when you confirm the guest count.</p>}
             <p className="ev-kitchen-line">Always confirm with the kitchen before serving.</p>
           </section>
           {open.timeline.length > 0 && <section className="panel ev-card"><p className="ev-label">Run of show</p><div className="ev-timeline">{open.timeline.map((t, i) => <div key={i}><b>{t.time}</b><span>{t.what}</span></div>)}</div></section>}
           <section className="panel ev-card">
             <div className="ev-label-row"><p className="ev-label">Team</p><small>{`${confirmedNow.length} of ${open.staff.length} confirmed`}</small></div>
-            {open.staff.length ? <div className="ev-people">{open.staff.map(id => { const ok = confirmedNow.includes(id); return <span key={id} className={`${id === userId ? "me" : ""}${ok ? " ok" : ""}`}><i aria-hidden="true">{initials(nameOf(id))}</i>{nameOf(id)}{roleOf(id) ? ` · ${roleOf(id)}` : ""}{ok && <Check size={14} aria-label="confirmed" />}</span>; })}</div> : <p className="muted">No one assigned yet.</p>}
+            {/* One row per person, saying whether they read this version (Dec 27). Drafts haven't gone out, so they show no marks. */}
+            {open.staff.length ? <div className="ev-rows">{open.staff.map(id => { const ok = confirmedNow.includes(id); return <div key={id} className="ev-row ev-person">
+              <span>{nameOf(id)}{roleOf(id) && <small>{`${roleOf(id)}${id === userId ? " · you" : ""}`}</small>}{!roleOf(id) && id === userId && <small>you</small>}</span>
+              {open.status === "confirmed" && (ok ? <b className="ev-read"><Check size={14} aria-hidden="true" />Read</b> : <small className="muted">Not yet</small>)}
+            </div>; })}</div> : <p className="muted">No one assigned yet.</p>}
             {onIt && mine?.version === open.version && <p className="muted">You confirmed version {open.version}.</p>}
           </section>
           {canManage && !kitchen && <section className="panel ev-card">
             <div className="ev-label-row"><p className="ev-label">Payment</p><small>Managers only</small></div>
-            <div className="ev-rows">
+            {!pay || (pay.minimum_spend == null && pay.deposit == null && !pay.gratuity) ? <p className="muted">No deposit or minimum spend yet. Add them in Edit.</p> : <div className="ev-rows">
               <div className="ev-row"><span>Minimum spend</span><b>{money(pay?.minimum_spend ?? null)}</b></div>
               <div className="ev-row"><span>Deposit</span><b>{`${money(pay?.deposit ?? null)}${pay?.deposit != null ? (pay.deposit_paid ? " · paid" : " · not paid") : ""}`}</b></div>
               {pay?.gratuity && <div className="ev-row"><span>Gratuity</span><b>{pay.gratuity}</b></div>}
-            </div>
+            </div>}
           </section>}
           {canManage && changes.length > 0 && <section className="panel ev-card"><p className="ev-label">Versions</p><div className="ev-rows">
             {changes.map(c => <div key={c.version} className="ev-row"><span>{`Version ${c.version} · ${c.fields.map(f => FIELD_NAMES[f] ?? f).join(", ")}`}<small>{nameOf(c.changed_by)} · {day(c.changed_at)}</small></span>{c.fields.includes("guests") && <b>{c.guests_before} → {c.guests_after}</b>}</div>)}
           </div></section>}
+          {canManage && open.status === "confirmed" && (confirmCancel
+            ? <div className="ev-confirm"><span>Cancel this event and tell the team?</span><div className="ev-actions"><button type="button" className="btn secondary" onClick={() => setConfirmCancel(false)}>Keep it</button><button type="button" className="btn secondary ev-danger" disabled={busy} onClick={() => void setStatusAndTell(open, "cancelled")}>Cancel event</button></div></div>
+            : <button type="button" className="btn secondary ev-start" onClick={() => setConfirmCancel(true)}>Cancel event</button>)}
           {canManage && (confirmDelete
             ? <div className="ev-confirm"><span>Delete this event for everyone?</span><div className="ev-actions"><button type="button" className="btn secondary" onClick={() => setConfirmDelete(false)}>Keep it</button><button type="button" className="btn secondary ev-danger" disabled={busy} onClick={() => void remove(open)}>Delete</button></div></div>
             : <button type="button" className="btn secondary ev-start ev-danger" onClick={() => setConfirmDelete(true)}>Delete event</button>)}

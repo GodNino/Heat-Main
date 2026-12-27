@@ -6784,3 +6784,56 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root .job-due .day-pill { width:auto; min-width:150px; }
 :root:root:root:root:root:root:root:root:root:root:root .sched-step > button { width:32px; }
 :root:root:root:root:root:root:root:root:root:root:root .sched-step > span { padding:0; overflow:visible; text-overflow:clip; }
+
+/* Events, clearer (Gaby, Dec 27; mockups events-clearer.html, allergen-lime-subtle.html option A,
+   allergen-placement.html option 2, event-allergy-flag.html): the sheet switch on its own line, a draft card,
+   allergen counts with a tap for the codes, red flags when a dish clashes with a guest's allergy, a quieter
+   guests' allergies box, the team as rows, and the draft-or-confirm choice at the end of Edit.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-tools { flex:1 1 100%; display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-tools .ev-actions { gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-seg { display:grid; grid-template-columns:1fr 1fr; align-items:center; height:36px; padding:3px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); max-width:420px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-seg .ev-chip { justify-content:center; min-height:28px; height:28px; border:0; color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-seg .ev-chip[aria-pressed="true"] { background:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-sent > .ev-label { display:flex; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dot { width:8px; height:8px; border-radius:50%; background:var(--c-muted); flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dot.confirmed { background:var(--c-pass); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dot.cancelled { background:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-draft { gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-draft > p.muted { margin:0; font-size:13px; line-height:1.45; }
+/* Allergen codes: white chip, thin line, small lime dot (option A). */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-dish-codes { display:inline-flex; flex-wrap:wrap; gap:4px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-dish-codes i { display:inline-flex; align-items:center; gap:4px; padding:0 7px 0 5px; min-height:20px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-style:normal; font-family:var(--font-mono, ui-monospace, monospace); font-size:10px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-dish-codes i::before { content:""; width:6px; height:6px; border-radius:50%; background:#c7f23a; flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-dish-codes i.hit { border-color:var(--c-fail); color:var(--c-fail); font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-count { display:inline-flex; align-items:center; gap:4px; padding:0 8px; min-height:20px; border:1px solid var(--c-line-5); border-radius:999px; color:var(--c-muted); font-size:10px; font-weight:600; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-count::before { content:""; width:6px; height:6px; border-radius:50%; background:#c7f23a; flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-flag { display:inline-flex; align-items:center; gap:4px; padding:0 8px; min-height:20px; border:1px solid var(--c-fail); border-radius:999px; background:var(--c-fail-bg); color:var(--c-fail); font-size:10px; font-weight:700; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-flag svg { flex:none; }
+/* A dish on the BEO is a row you can tap for its codes. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root button.ev-dish-row { width:100%; background:transparent; color:inherit; text-align:left; font:inherit; font-size:13px; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-row .ev-dish-name { min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-right { display:inline-flex; align-items:center; gap:14px; flex:none; max-width:60%; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-open { padding:0 0 14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-dish-edit .ev-dish-name { display:grid; gap:4px; justify-items:start; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-clash { display:grid; gap:8px; margin:0 0 8px; padding:14px; border:1px solid var(--c-fail); border-radius:12px; background:var(--c-fail-bg); color:var(--c-text); font-size:12px; line-height:1.45; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-clash p { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-clash b { color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-clash .ev-actions { gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-clash-plan { display:block; padding:0 0 8px; color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-picker-warn { color:var(--c-fail); font-weight:700; }
+/* Guests' allergies: white with a lime edge, lime only on the dot of each code. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-guests { border-left:4px solid #c7f23a; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-guests .ev-row span small { display:block; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-guests > .ev-rows > small { display:block; padding:0 0 8px; font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-guests .ev-kitchen-line { margin:0; font-size:12px; font-weight:700; }
+/* Team: one row per person, read or not yet. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-person span small { display:block; color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-read { display:inline-flex; align-items:center; gap:4px; color:var(--c-pass); font-size:12px; }
+/* The end of Edit: keep as draft or confirm. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-when-save { gap:14px; margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-save-choice { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-save-opt { display:grid; gap:2px; padding:14px; border:1.5px solid var(--c-line-5); border-radius:12px; background:var(--c-surface); color:var(--c-text); text-align:left; font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-save-opt b { font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-save-opt small { color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-save-opt[aria-checked="true"] { border-color:var(--c-text); }
