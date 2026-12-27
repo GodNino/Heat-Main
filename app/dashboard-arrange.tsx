@@ -68,10 +68,7 @@ export function ArrangeToday({userId, onDone, setMessage}: {userId: string; onDo
 
   const names = Object.fromEntries(TODAY_CARDS.map(card => [card.key, card])) as Record<TodayCardKey, (typeof TODAY_CARDS)[number]>;
   return <section className="arrange" aria-label="Edit dashboard">
-    <div className="arrange-top">
-      <button type="button" className="tr-icon" aria-label="Back to the dashboard" onClick={onDone}><ArrowLeft size={16} /></button>
-      <p className="eyebrow muted">Today</p>
-    </div>
+    <button type="button" className="btn secondary back-btn" onClick={onDone}><ArrowLeft size={16} aria-hidden="true" />Dashboard</button>
     <h1 className="text-2xl font-semibold tracking-tight">Edit dashboard</h1>
     <p className="arrange-pin"><span aria-hidden="true"><Pin size={13} /></span>Important notices and urgent reports always stay on top.</p>
     {!loaded ? <p role="status" className="muted">Loading…</p> : <ol className="arrange-list" ref={listRef}>

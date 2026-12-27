@@ -6236,9 +6236,9 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root .ms-round { position:relative; display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); cursor:pointer; }
 :root:root:root:root:root:root:root:root:root .ms-round::after { content:""; position:absolute; inset:-7px; }
 :root:root:root:root:root:root:root:root:root .ms-round:disabled { opacity:.4; cursor:default; }
-:root:root:root:root:root:root:root:root:root .ms-week { margin:0; padding:0; list-style:none; overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
-:root:root:root:root:root:root:root:root:root .ms-week > li { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; min-height:48px; padding:6px 12px; }
-:root:root:root:root:root:root:root:root:root .ms-week > li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root .ms-pickweek { margin:0; padding:0; list-style:none; overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root .ms-pickweek > li { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; min-height:48px; padding:6px 12px; }
+:root:root:root:root:root:root:root:root:root .ms-pickweek > li + li { border-top:1px solid var(--c-line-5); }
 :root:root:root:root:root:root:root:root:root .ms-wd { font-size:11px; font-weight:700; text-transform:uppercase; color:var(--c-muted); } :root:root:root:root:root:root:root:root:root .ms-wd b { display:block; font-size:16px; color:var(--c-text); }
 :root:root:root:root:root:root:root:root:root .ms-wshifts { display:flex; flex-direction:column; gap:6px; }
 :root:root:root:root:root:root:root:root:root .ms-sheet .ms-opt { display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:0; min-height:36px; margin:0; padding:4px 14px; border:1px solid var(--c-line-5); border-radius:18px; background:var(--c-surface); font-size:13px; font-weight:600; cursor:pointer; }
@@ -6944,3 +6944,62 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs[data-more-left] { -webkit-mask-image:linear-gradient(to right, transparent, #000 28px); mask-image:linear-gradient(to right, transparent, #000 28px); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs[data-more-left][data-more-right] { -webkit-mask-image:linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 }
+
+/* Library settings: one card of rows, a handle to drag and one … menu per section (Gaby, Dec 27; mockup
+   design-improvements).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-list { list-style:none; margin:14px 0 0; padding:0 16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-row { display:flex; align-items:center; gap:8px; min-height:56px; padding:14px 0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-row + .ls-row { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-row.off .ls-name { opacity:.6; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-row.lifted { position:relative; z-index:1; outline:2px solid var(--c-heat); outline-offset:-2px; border-radius:12px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-grip { display:grid; place-items:center; flex:none; width:36px; height:44px; margin:-8px 0 -8px -12px; padding:0; border:0; background:transparent; color:var(--c-muted); cursor:grab; touch-action:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-name { display:grid; gap:2px; flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-name b { font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-name small { color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-more { position:relative; flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-more > .tr-icon { border-color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-more > .tr-icon[aria-expanded="true"] { background:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-menu { position:absolute; right:0; top:36px; z-index:8; display:grid; min-width:190px; padding:4px 16px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-surface); box-shadow:0 10px 24px rgb(0 0 0 / .18); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-menu button { min-height:40px; padding:0; border:0; background:transparent; color:var(--c-text); font-size:13px; font-weight:600; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-menu button + button { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-menu button:disabled { opacity:.4; cursor:default; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-menu .danger { color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-edit, .ls-confirm { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-edit { width:100%; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-edit input { flex:1 1 180px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-add { display:flex; align-items:center; gap:8px; margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-add input { flex:1; min-width:0; }
+
+/* Desktop: every screen starts at the same left edge (Gaby, Dec 27; mockup design-improvements). Reading screens keep
+   their narrower column; the dashboard and Events share one width. Small centred messages stay centred.
+   To undo, revert the commit that added this block. */
+@media (min-width: 768px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .mx-auto:not(.max-w-lg) { margin-left:0; margin-right:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .arrange { margin-left:0; margin-right:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .max-w-4xl, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .max-w-5xl { max-width:1200px; }
+}
+
+/* Back buttons: always an arrow and the name of the place you return to, top left (Gaby, Dec 27; mockup
+   design-improvements).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .back-btn { justify-self:start; align-self:flex-start; flex:none; width:auto; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tr-section:has(> .back-btn:first-child) { margin-top:0; }
+
+/* One colour for selected, one for progress (Gaby, Dec 27; mockup design-improvements): a selected chip is dark
+   everywhere, and a progress bar is cobalt everywhere (what you missed stays red).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .word-chip[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .word-chip[aria-pressed="true"] :is(small, span, b) { color:inherit; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-bar > span.full, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tr-result-bar > span.ok { background:var(--c-heat); }
+
+/* Events: the allergen count and the tags beside it are 11px, the smallest size in the rules (Gaby, Dec 27; mockup
+   design-improvements).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-count, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-flag, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-dish-codes i { font-size:11px; }
+
+/* Edit dashboard: 14px above and below each row, so the text no longer sits on the lines (Gaby, Dec 27; mockup
+   design-improvements).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .arrange-row { padding-top:14px; padding-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .arrange-row .arrange-grip, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .arrange-row .arrange-switch { margin-top:-8px; margin-bottom:-8px; }
