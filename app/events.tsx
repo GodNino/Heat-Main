@@ -487,7 +487,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
                 return <Fragment key={j}>
                   <button type="button" className="ev-row ev-dish-row" aria-expanded={dishCodes.length ? shown : undefined} onClick={() => dishCodes.length && setOpenDish(shown ? "" : key)}>
                     <span className="ev-dish-name">{d.name}</span>
-                    <span className="ev-dish-right">{hits.length ? <span className="ev-flag"><AlertTriangle size={12} aria-hidden="true" />{flagWords(hits, true)}</span>
+                    <span className="ev-dish-right">{hits.length ? <span className="ev-flag"><AlertTriangle size={12} aria-hidden="true" />{flagWords(hits, false)}{hits[0].allergy.who.trim() && <span>{`· ${hits[0].allergy.who.trim()}`}</span>}</span>
                       : item ? dishCodes.length > 0 && <span className="ev-count">{dishCodes.length === 1 ? "1 allergen" : `${dishCodes.length} allergens`}</span>
                       : <small className="muted">Check with the kitchen</small>}<b>{d.qty || "—"}</b></span>
                   </button>
