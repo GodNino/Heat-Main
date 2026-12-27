@@ -1930,7 +1930,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}) – (Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})( · .+)?$/, m => `${DAYS_SHORT[m[1]]}, ${m[3]} ${MONTHS[m[2]]} – ${DAYS_SHORT[m[4]]}, ${m[6]} ${MONTHS[m[5]]}${m[7] ?? ""}`],
   [/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}) · (.+)$/, m => `${DAYS_SHORT[m[1]]}, ${m[3]} ${MONTHS[m[2]]} · ${m[4]}`],
   [/^Know your (.+)$/, m => `Conoce: ${translateCore(m[1]) ?? m[1]}`],
-  [/^Choose one or more allergies above to see (.+) results\.$/, m => `Elige una o más alergias arriba para ver los resultados de ${lower(m[1])}.`],
+  [/^Choose one or more allergies to see the (.+)\.$/, m => `Elige una o más alergias para ver ${lower(m[1])}.`],
   [/^No jobs for (.+) yet\.$/, m => `Todavía no hay tareas para ${lower(m[1])}.`],
   [/^(\d+) quiz(?:zes)? · (\d+) (person|people)$/, m => `${m[1]} quizzes · ${m[2]} ${m[3] === "person" ? "persona" : "personas"}`],
   [/^(\d+) quiz(zes)?$/, m => `${m[1]} ${m[2] ? "quizzes" : "quiz"}`],
@@ -1980,7 +1980,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // Time off: who approved it, and approved days locked on Build the week (Dec 26).
   [/^Approved by (.+)$/, m => `Aprobado por ${m[1]}`],
   [/^· ((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), .+)$/, m => `· ${esDate(m[1])}`],
-  [/^· (Time off|Asked off|Unavailable)(?:, approved by (.+))?$/, m => `· ${PHRASES[m[1]] ?? m[1]}${m[2] ? `, aprobado por ${m[2]}` : ""}`],
+  // The "· " in front is handled by the general pattern above, which asks for the rest here.
+  [/^(Time off|Asked off|Unavailable), approved by (.+)$/, m => `${PHRASES[m[1]] ?? m[1]}, aprobado por ${m[2]}`],
   [/^(.+?) (?:is|are) off on ((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2})(?: \(approved by (.+)\))?\. Pick another day or another person\.$/, m => `${m[1] === "They" ? "Tiene" : `${m[1]} tiene`} libre el ${esDate(m[2])}${m[3] ? ` (aprobado por ${m[3]})` : ""}. Elige otro día u otra persona.`],
   [/^(.+?) works that day \((.+)\)\. Approving takes that shift off the schedule\.$/, m => `${m[1]} trabaja ese día (${m[2]}). Al aprobar, ese turno se quita del horario.`],
   [/^(.+?) has (\d+) shifts on these days\. Approving takes them off the schedule\.$/, m => `${m[1]} tiene ${m[2]} turnos esos días. Al aprobar, se quitan del horario.`],
