@@ -8,7 +8,7 @@
 // SUPABASE_SERVICE_ROLE_KEY. Until they're set, this answers {configured: false} and nothing breaks.
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
-import { PUSH_EVENTS, pushMessage, type BoardSummary, type PushEvent } from "@/lib/push-messages";
+import { PUSH_EVENTS, SCHEDULE_EVENTS, pushMessage, type BoardSummary, type PushEvent } from "@/lib/push-messages";
 import { claimRequest } from "@/lib/request-limit";
 import { sendPush } from "@/lib/push-send";
 
@@ -29,7 +29,8 @@ export async function POST(request: Request) {
     global: {headers: {Authorization: `Bearer ${token}`}},
   });
   // A study reminder goes to the same person a study assignment could: the database already knows that rule.
-  const who = await asCaller.rpc("push_audience", {event: event === "study_reminder" ? "study_assigned" : event, ref, target: target ?? null});
+  const who = SCHEDULE_EVENTS.includes(event as string) ? await asCaller.rpc("schedule_audience", {event, ref})
+    : await asCaller.rpc("push_audience", {event: event === "study_reminder" ? "study_assigned" : event, ref, target: target ?? null});
   // Our own refusals are 42501 with a plain sentence; anything else (a malformed id) is the request's fault.
   if (who.error) return who.error.code === "42501"
     ? Response.json({error: who.error.message}, {status: 403})

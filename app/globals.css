@@ -7173,3 +7173,230 @@ html.qz-open { overflow:hidden; }
 @media (min-width: 640px) {
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .evq .ev-actions.ev-tools { display:flex; gap:8px; }
 }
+
+/* Schedule, removed and changing shifts (Gaby, Dec 27): the "Shift removed. Undo" bar at the bottom of the screen, the
+   note on a shift a manager is still changing, and "Your shift was removed" on My shifts.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-undo { position:fixed; z-index:75; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; justify-content:space-between; gap:20px; width:min(420px, calc(100vw - 32px)); padding:0 16px; min-height:44px; border-radius:14px; background:var(--c-invert-bg); color:var(--c-invert-text); font-size:13px; font-weight:600; box-shadow:0 12px 28px rgb(0 0 0 / .28); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-undo button { flex:none; min-height:44px; padding:0 4px; font-size:13px; font-weight:600; text-decoration:underline; text-underline-offset:3px; color:inherit; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ms-changing { display:block; margin-top:2px; font-size:12px; font-weight:600; line-height:16px; color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ms-gone { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; margin-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ms-gone b { display:block; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ms-gone small { display:block; margin-top:2px; font-size:12px; color:var(--c-muted); }
+
+/* Schedule, the easier week (Gaby, Dec 27; mockups schedule-2, 3 and 4). Title and tabs on one line, one toolbar row, a
+   compact table (Lunch and Dinner counts under the days, a line per person, positions as small headings), small pop-ups
+   next to what was clicked, and on a phone one day at a time or everyone's week in small boxes.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-top { display:flex; align-items:center; flex-wrap:wrap; gap:14px 20px; margin-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-top h1 { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-top .sched-tabs { margin:0; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .avail-decide { display:grid; gap:14px; justify-items:start; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .avail-decide > ul { width:100%; margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .avail-decide > .section-chip { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-own { margin-bottom:16px; padding:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .category-tabs { flex-wrap:nowrap; gap:8px; margin:0; padding:0; overflow:visible; -webkit-mask-image:none; mask-image:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .category-tabs button { height:30px; min-height:30px; padding:0 14px; font-size:12px; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .btn { white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-range { min-height:30px; height:30px; padding:0 2px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-range .sched-icon { width:26px; height:26px; position:relative; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-range .sched-icon::after { content:""; position:absolute; inset:-9px -4px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-space { flex:1; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .wkg-search { display:block; width:130px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main .wkg-bar .wkg-search input[type="search"] { width:100%; height:30px; min-height:30px; padding:0 12px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .wkg-tofix { border-color:var(--c-fail); color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-done { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 4px; font-size:12px; font-weight:600; color:var(--c-pass); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-more { position:relative; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-menu { position:absolute; right:0; top:calc(100% + 8px); z-index:40; display:grid; width:240px; padding:8px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); box-shadow:0 12px 28px rgb(0 0 0 / .18); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-menu > button { display:flex; align-items:center; gap:10px; width:100%; height:36px; padding:0 10px; border:0; border-radius:10px; background:none; color:var(--c-text); font-size:13px; font-weight:600; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-menu > button:hover { background:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-menu-title { margin-top:8px; padding:10px 10px 4px; border-top:1px solid var(--c-line-5); font-size:12px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-check { width:15px; display:inline-flex; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-label { display:block; margin:0; font-size:12px; font-weight:600; line-height:16px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-foot { margin:14px 0 0; font-size:12px; line-height:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-foot + .wkg-foot { margin-top:4px; }
+
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-scroll { overflow:auto; max-height:calc(100vh - 196px); border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid { width:100%; min-width:940px; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid th, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid td { height:35px; padding:3px 5px; border-bottom:1px solid var(--c-line-5); border-left:1px solid var(--c-line-5); background:var(--c-surface); text-align:center; vertical-align:middle; font-weight:400; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid tr > :first-child { width:186px; padding:0 14px; border-left:0; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid thead { position:sticky; top:0; z-index:3; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid th[scope="row"], :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid thead th:first-child { position:sticky; left:0; z-index:1; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid tbody tr:last-child > *, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid tfoot tr > * { border-bottom:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid tfoot tr > * { border-top:1px solid var(--c-line-5); font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day { display:inline-flex; align-items:baseline; gap:6px; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day b { font-size:14px; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day.today { align-items:center; height:26px; padding:0 12px; border-radius:999px; background:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day.today b { color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-cover > * { height:30px; background:var(--c-bg); font-size:12px; font-weight:600; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-cover td { overflow:hidden; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-cover td svg { display:inline-block; margin-left:5px; vertical-align:-2px; color:var(--c-pass); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-cover td.short { background:color-mix(in srgb, var(--c-fail) 10%, var(--c-surface)); color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-group > th { height:28px; background:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-group-in { position:sticky; left:14px; display:inline-flex; align-items:center; gap:8px; font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-group-in i { width:9px; height:9px; border-radius:999px; background:var(--pos, var(--c-muted)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-group:not(.pos) .wkg-group-in i { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-person { display:flex; align-items:center; gap:8px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-person b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:600; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-person small { flex:none; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-person .trn-tag { flex:none; min-height:18px; height:18px; margin:0; padding:0 6px; font-size:10px; white-space:nowrap; max-width:70px; overflow:hidden; text-overflow:ellipsis; display:block; line-height:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg .bad, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-pop .bad { color:var(--c-fail); font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid td[data-cell] { position:relative; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid td.drop { background:var(--c-heat-bg); box-shadow:inset 0 0 0 2px var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift { display:flex; align-items:center; gap:6px; width:100%; height:28px; padding:0 8px; border:1px solid var(--c-line-5); border-radius:8px; background:var(--c-surface); color:var(--c-text); font-size:12px; text-align:left; touch-action:pan-x pan-y; user-select:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift + .wkg-shift, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-block + .wkg-shift, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-block + .wkg-block { margin-top:3px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift:not(:disabled) { cursor:grab; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift b { flex:none; font-size:12px; font-weight:600; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift i { font-style:normal; font-size:11px; opacity:.85; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift > *, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-tag > *, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-group-in > *, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-person > b, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-person > small { line-height:16px; vertical-align:middle; position:static; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-tag { display:inline-flex; align-items:center; gap:3px; min-width:0; margin-left:auto; overflow:hidden; font-size:11px; white-space:nowrap; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-tag svg { flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.pos { background:var(--pos); border-color:var(--pos); color:var(--pos-on); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.pos .wkg-tag { color:var(--pos-on); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.pos.draft, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.pos.oncall-waiting { background:var(--c-surface); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.pos.oncall-waiting { border-style:dashed; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.oncall-released { opacity:.55; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.pos.draft .wkg-tag, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.pos.oncall-waiting .wkg-tag { color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.warn { box-shadow:0 0 0 1px var(--c-surface), 0 0 0 3px var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.pos.draft .wkg-tag.bad, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.pos.oncall-waiting .wkg-tag.bad { color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift.lifting { opacity:.3; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-ghost { position:fixed; z-index:70; pointer-events:none; box-shadow:0 12px 28px rgb(0 0 0 / .35); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-ghost em { margin-left:auto; font-style:normal; font-size:11px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-block { display:flex; align-items:center; gap:6px; height:28px; padding:0 8px; overflow:hidden; border-radius:8px; background:repeating-linear-gradient(135deg, var(--c-surface-3) 0 6px, var(--c-surface-2) 6px 12px); color:var(--c-muted); font-size:11px; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-block.time_off_pending { background:none; border:1px dashed var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-block.training { background:var(--c-surface-3); color:var(--c-text); font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-add { position:absolute; inset:3px 5px; display:grid; place-items:center; border:1px dashed var(--c-heat); border-radius:8px; color:var(--c-heat); opacity:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-add.more { inset:auto 1px 1px auto; width:18px; height:18px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root td:hover > .wkg-add, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-add:focus-visible { opacity:1; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-scroll.dragging .wkg-add { opacity:0; }
+
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-sheet.wkg-pop { align-items:center; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-panel { width:100%; max-width:400px; max-height:calc(100dvh - 32px); overflow-y:auto; display:grid; gap:14px; padding:16px; box-shadow:0 16px 40px rgb(0 0 0 / .22); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; position:relative; padding-right:44px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-head h2 { margin:0; font-size:20px; font-weight:700; line-height:26px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-head > .muted { font-size:12px; line-height:18px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-sheet.wkg-pop .wkg-head > button { position:absolute; top:-2px; right:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-field { display:grid; gap:6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-panel .category-tabs { flex-wrap:wrap; gap:8px; margin:0; padding:0; overflow:visible; -webkit-mask-image:none; mask-image:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-chips button { display:inline-flex; align-items:center; gap:5px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-chips small { font-size:11px; font-weight:400; opacity:.8; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-days { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-days button { height:36px; border:1px solid var(--c-line-5); border-radius:10px; background:var(--c-surface); color:var(--c-text); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-days button[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-days button:disabled { opacity:.4; text-decoration:line-through; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-note { margin:0; font-size:12px; line-height:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-acts { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-clash { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-clash li, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-why { display:flex; align-items:center; gap:6px; margin:0; padding:0; border:0; background:none; color:var(--c-fail); font-size:12px; font-weight:600; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root button.wkg-why { text-decoration:underline; text-underline-offset:3px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list { margin:0; padding:0; overflow:hidden; border:1px solid var(--c-line-5); border-radius:14px; list-style:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list > li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list > li > button:only-child, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-review > li { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:44px; padding:8px 14px; border:0; background:none; color:var(--c-text); text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list > li > button:only-child > span, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-review > li > span:first-child { display:grid; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list b { font-size:13px; font-weight:600; line-height:18px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list small { font-size:12px; line-height:16px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list small.bad, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list .bad b { color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-list svg { flex:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-fix { display:grid; padding:12px 14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-fix .wkg-acts { margin-top:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-kind { flex:none; font-size:12px; font-weight:600; color:var(--c-muted); }
+@media (min-width: 761px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-narrow, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-mode, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-phone { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-sheet.wkg-pop.wkg-at { display:block; background:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-at .wkg-panel { position:absolute; width:380px; left:clamp(16px, var(--x), calc(100vw - 396px)); top:clamp(16px, var(--y), max(16px, calc(100vh - var(--h) - 16px))); max-height:min(var(--h), calc(100vh - 32px)); }
+}
+@media (max-width: 760px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-wide, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-scroll, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .wkg-search, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-today { display:none !important; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-space { order:1; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-more { order:2; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-publish, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-done { order:3; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-mode { order:4; flex:1 1 60%; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-tofix { order:5; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-menu { right:auto; left:50%; transform:translateX(-60%); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-menu-sides { padding:4px 4px 10px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-sheet.wkg-pop { align-items:flex-end; padding:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-panel { max-width:none; border-width:1px 0 0; border-radius:20px 20px 0 0; padding:16px 16px calc(20px + env(safe-area-inset-bottom)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-phone { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-phone > * { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button { display:grid; justify-items:center; gap:1px; padding:6px 0; border:1px solid var(--c-line-5); border-radius:12px; background:var(--c-surface); color:var(--c-muted); font-size:11px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button > span { text-transform:uppercase; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick b { font-size:15px; line-height:20px; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick small { font-size:11px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button.today b { text-decoration:underline; text-underline-offset:3px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button.short { border-color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button.short small { color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button[aria-pressed="true"] { background:var(--c-text); color:var(--c-bg); border-color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button[aria-pressed="true"] :is(b, small) { color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button.short[aria-pressed="true"] { box-shadow:0 0 0 2px var(--c-bg), 0 0 0 3px var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-card, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-people { margin:0; padding:0; overflow:hidden; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); list-style:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-card-head { display:flex; align-items:center; gap:10px; margin:0; padding:10px 14px; background:var(--c-bg); font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-card-head .bad { margin-left:auto; font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-card-head svg { margin-left:auto; color:var(--c-pass); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:6px 14px 6px 0; border:0; border-top:1px solid var(--c-line-5); background:none; color:var(--c-text); text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line.free { padding-left:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line.free:first-child { border-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line-bar { flex:none; align-self:stretch; width:5px; margin:-6px 0; background:var(--pos, var(--c-line-5)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line-who { display:grid; flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line-who b { font-size:13px; line-height:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line-who small { font-size:12px; line-height:16px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line .wkg-tag { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-time { flex:none; font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line.free .btn { position:relative; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-line.free .btn::after { content:""; position:absolute; inset:-7px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-seemore { width:100%; min-height:44px; border:0; border-top:1px solid var(--c-line-5); background:none; color:var(--c-muted); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-other { justify-self:start; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-phone .wkg-label { margin-bottom:-8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-strip-head, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-strip { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:5px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-strip-head { padding:0 14px; margin-bottom:-8px; font-size:11px; font-weight:600; text-align:center; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-strip-head .today b { color:var(--c-text); text-decoration:underline; text-underline-offset:3px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-people > li { display:grid; gap:6px; padding:10px 14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-people > li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-who { display:flex; align-items:baseline; gap:8px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-who b { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-who small { font-size:12px; color:var(--c-muted); white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-who small:last-child { margin-left:auto; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box { position:relative; height:30px; border:1px solid transparent; border-radius:8px; background:var(--c-surface-3); color:var(--c-muted); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box::after { content:""; position:absolute; inset:-6px -2px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box.on { background:var(--pos, var(--c-text)); border-color:var(--pos, var(--c-text)); color:var(--pos-on, var(--c-bg)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box.on.draft { background:var(--c-surface); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box.on.bad { background:var(--c-surface); border-color:var(--c-fail); color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box.unavailable { background:repeating-linear-gradient(135deg, var(--c-surface-3) 0 6px, var(--c-surface-2) 6px 12px); }
+}
+
+/* Schedule: how many you need, start from a saved week, and open shifts (Gaby, Dec 27; mockup schedule-5).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-cover td.short button, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-card-head button.bad { position:relative; border:0; background:none; color:var(--c-fail); font-size:12px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-card-head button.bad::after { content:""; position:absolute; inset:-12px -14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-needs { border:1px solid var(--c-line-5); border-radius:14px; overflow:hidden; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-need { display:grid; grid-template-columns:minmax(0, 1fr) 96px 96px; align-items:center; gap:8px; min-height:48px; margin:0; padding:0 14px; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-need + .wkg-need { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-need > b { font-weight:600; line-height:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-need-head { min-height:32px; font-size:12px; font-weight:600; color:var(--c-muted); text-align:center; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step { display:flex; align-items:center; justify-content:space-between; height:30px; border:1px solid var(--c-line-5); border-radius:999px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step button { position:relative; display:grid; place-items:center; width:32px; height:28px; border:0; background:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step button::after { content:""; position:absolute; inset:-8px 0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step button:disabled { opacity:.35; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step b { font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-step b.none { color:var(--c-muted); font-weight:400; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-pick { display:flex; align-items:center; gap:8px; padding-right:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-pick label { display:flex; flex:1; min-width:0; align-items:center; gap:12px; min-height:48px; padding:8px 0 8px 14px; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-pick label > span { display:grid; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-pick input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-drop { min-width:44px; min-height:44px; display:grid; place-items:center; border:0; background:none; color:var(--c-muted); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-panel .wkg-input { width:100%; height:40px; min-height:40px; padding:0 14px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-surface); color:var(--c-text); font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-open { display:grid; gap:14px; padding:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-open > p { display:grid; margin:0; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-open > p small { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-mine { background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-empty { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; padding:16px; margin-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-empty p { margin:0; font-size:14px; }
+@media (hover: none) and (pointer: coarse) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-panel .wkg-input:focus { font-size:16px; } }
+@media (min-width: 761px) and (max-width: 1180px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-publish .wkg-wide { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-publish .wkg-narrow { display:inline; }
+}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .wkg-search { flex:0 0 120px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root :is(.wkg-shift, .wkg-line, .wkg-box):disabled { opacity:1; cursor:default; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-box.away:disabled { opacity:.7; }

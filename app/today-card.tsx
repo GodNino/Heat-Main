@@ -7,7 +7,9 @@ import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { dayKey, shiftLabel, type Shift } from "@/lib/schedule";
+import { changingShifts, nextShift } from "@/lib/schedule-changing";
 import type { MenuItem } from "@/lib/menu";
+import { ChangingNote } from "./changing-note";
 import { useMyShift } from "./my-shift-card";
 import type { ShiftBoardResponse } from "./employee-home";
 
@@ -50,17 +52,18 @@ export function TodayCard({restaurantId, userId, items, onBoard, onSideWork, onE
     let live = true;
     const load = async () => {
       const soon = new Date(Date.now() + 14 * 86_400_000).toISOString();
-      const [shift, preshift, events] = await Promise.all([
+      const [shift, preshift, events, changing] = await Promise.all([
         supabase!.from("schedule_shifts").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("published", true)
           .gt("ends_at", new Date().toISOString()).order("starts_at").limit(1),
         supabase!.rpc("get_preshift_board", {rid: restaurantId}),
         supabase!.from("events").select("id, name, starts_at, version").eq("restaurant_id", restaurantId).contains("staff", [userId]).eq("status", "confirmed")
           .gte("ends_at", new Date().toISOString()).lte("starts_at", soon).order("starts_at").limit(1),
+        changingShifts(supabase!, restaurantId, new Date(Date.now() - 86_400_000), new Date(soon), userId),
       ]);
       const first = ((events.data ?? [])[0] as NextEvent | undefined) ?? null;
       const mine = first ? await supabase!.from("event_confirmations").select("version").eq("event_id", first.id).eq("user_id", userId) : {data: []};
       if (!live) return;
-      setNext(shift.error ? null : ((shift.data ?? [])[0] as Shift | undefined) ?? null);
+      setNext(shift.error ? null : nextShift((shift.data ?? []) as Shift[], changing));
       setBoard(preshift.error ? null : (preshift.data as ShiftBoardResponse));
       setEvent(first ? {event: first, confirmed: ((mine.data ?? []) as {version: number}[]).some(c => c.version >= first.version)} : null);
     };
@@ -110,6 +113,7 @@ export function TodayView({next, posted, event, outNames, floor, onBoard, onSide
       <p className="eyebrow muted">Next shift</p>
       <div className="today-shift"><b>{when.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"})}</b><span className="today-time">{shiftLabel(next)}</span></div>
       <p className="today-meta muted">{next.position}{next.on_call ? " · On call" : ""}</p>
+      {next.changing && <ChangingNote />}
       <button type="button" className="btn secondary mt-3" onClick={onSchedule}>See my schedule</button>
     </section>;
   }
@@ -121,6 +125,7 @@ export function TodayView({next, posted, event, outNames, floor, onBoard, onSide
     {shiftToday && next && <>
       <div className="today-shift"><b>{started ? "On shift now" : evening ? "Tonight" : new Date(next.starts_at).getHours() < 12 ? "This morning" : "This afternoon"}</b><span className="today-time">{shiftLabel(next)}</span></div>
       {(!started && startsIn(next.starts_at) || next.on_call) && <p className="today-meta muted">{[started ? "" : startsIn(next.starts_at), next.on_call ? "On call" : ""].filter(Boolean).join(" · ")}</p>}
+      {next.changing && <ChangingNote />}
     </>}
     <div className="today-rows">
       {posted ? <Row tone="ok" label="Pre-shift board" pill={{tone: "go", text: "Posted"}} onOpen={onBoard} />

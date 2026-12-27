@@ -48,9 +48,9 @@ export function myChangesForOtherSide<T extends Changed>(shifts: T[], me: string
   return shifts.filter(s => !s.published && s.changed_by === me && !canSchedule(s.position, access, settings));
 }
 
-/** A published shift of the other side can be changed, not deleted; a draft can be deleted. */
-export function mayDelete(shift: Pick<Shift, "position" | "published">, access: ScheduleAccess, settings: Settings) {
-  return !shift.published || canSchedule(shift.position, access, settings);
+/** A shift of the other side the team has seen can be changed, not deleted; a new draft can be deleted. */
+export function mayDelete(shift: Pick<Shift, "position" | "published" | "was">, access: ScheduleAccess, settings: Settings) {
+  return (!shift.published && !shift.was) || canSchedule(shift.position, access, settings);
 }
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;

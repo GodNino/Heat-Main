@@ -14,7 +14,7 @@ const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 export function notify(event: PushEvent, ref: string, target?: string) {
   if (!PUBLIC_KEY || !supabase) return;
   void supabase.auth.getSession().then(({data}) => fetch("/api/notify", {
-    method: "POST",
+    method: "POST", keepalive: true,
     headers: {"Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}`},
     body: JSON.stringify({event, ref, target}),
   })).catch(() => {});

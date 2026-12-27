@@ -1,8 +1,11 @@
 // What each phone notification says, in the language the person chose (migration 039 keeps it per
 // device). Short enough for a lock screen: a title and one line.
 export const PUSH_EVENTS = ["preshift_posted", "study_assigned", "urgent_report", "retake_requested", "schedule_published", "time_off_requested", "time_off_decided",
-  "shift_released", "shift_offered", "shift_change_pending", "shift_change_declined", "shift_change_decided", "sections_posted", "sidework_posted", "chat_message", "schedule_side_changed", "study_reminder", "team_notice"] as const;
+  "shift_released", "shift_offered", "shift_change_pending", "shift_change_declined", "shift_change_decided", "sections_posted", "sidework_posted", "chat_message", "schedule_side_changed", "study_reminder", "team_notice",
+  "shift_removed", "open_shift_posted", "open_shift_wanted", "open_shift_decided"] as const;
 export type PushEvent = typeof PUSH_EVENTS[number];
+/** Announced through schedule_audience (100) instead of push_audience. */
+export const SCHEDULE_EVENTS: readonly string[] = ["shift_removed", "open_shift_posted", "open_shift_wanted", "open_shift_decided"];
 
 const MESSAGES: Record<PushEvent, Record<"en" | "es", (place: string) => {title: string; body: string}>> = {
   preshift_posted: {
@@ -74,6 +77,22 @@ const MESSAGES: Record<PushEvent, Record<"en" | "es", (place: string) => {title:
   study_reminder: {
     en: place => ({title: "Reminder: dishes to study", body: `Your manager at ${place} is reminding you to study your assigned dishes.`}),
     es: place => ({title: "Recordatorio: platos para estudiar", body: `Tu manager en ${place} te recuerda estudiar los platos asignados.`}),
+  },
+  shift_removed: {
+    en: place => ({title: "A shift was removed", body: `Your manager at ${place} took one of your shifts off the schedule. Check your shifts.`}),
+    es: place => ({title: "Quitaron un turno", body: `Tu manager en ${place} quitó uno de tus turnos del horario. Revisa tus turnos.`}),
+  },
+  open_shift_posted: {
+    en: place => ({title: "Open shift", body: `${place} needs someone in your position. Ask for the shift in Schedule.`}),
+    es: place => ({title: "Turno abierto", body: `${place} necesita a alguien de tu puesto. Pide el turno en Horario.`}),
+  },
+  open_shift_wanted: {
+    en: place => ({title: "Someone wants an open shift", body: `Choose who works it at ${place}. Open Schedule.`}),
+    es: place => ({title: "Alguien quiere un turno abierto", body: `Elige quién lo trabaja en ${place}. Abre Horario.`}),
+  },
+  open_shift_decided: {
+    en: place => ({title: "Open shift answered", body: `Your manager at ${place} chose who works the open shift. Check your shifts.`}),
+    es: place => ({title: "Respondieron el turno abierto", body: `Tu manager en ${place} eligió quién trabaja el turno abierto. Revisa tus turnos.`}),
   },
   retake_requested: {
     en: place => ({title: "Quiz retake request", body: `Someone at ${place} asked for another quiz attempt. Approve it from Home.`}),

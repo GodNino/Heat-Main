@@ -21,7 +21,12 @@ export type Shift = {
   on_call_status?: OnCallStatus | null;
   /** Who last added or changed it (077). A draft changed from the other side says "Changed by <name>". */
   changed_by?: string | null;
+  /** While a published shift is being changed (100): what the team last saw. Empty for a shift nobody has seen. */
+  was?: SeenShift | null;
+  /** On the team's side (100): this shift is being changed; the times are the ones last published. */
+  changing?: boolean;
 };
+export type SeenShift = Pick<Shift, "user_id" | "position" | "starts_at" | "ends_at">;
 export type OnCallStatus = "needed" | "released";
 // approved (094): false while it waits for a manager. Older databases leave it out, and then it counts.
 export type Unavailability = {id: string; user_id: string; weekday: number; starts: string | null; ends: string | null; note: string; approved?: boolean};
@@ -219,10 +224,27 @@ export type ScheduleSettings = {
   services: Services | null;
   /** Releases, offers and swaps close this many hours before the shift (045). */
   change_cutoff_hours: number;
+  /** How many people each position needs, by weekday (100), or null when nobody has said. */
+  staff_needs: StaffNeeds | null;
 };
+/** {"5": {"Server": [2, 4]}}: on Fridays, 2 servers in the daytime service and 4 at dinner. */
+export type StaffNeeds = Record<string, Record<string, [number, number]>>;
+export function readNeeds(raw: unknown): StaffNeeds | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: StaffNeeds = {};
+  for (const [day, row] of Object.entries(raw)) {
+    if (!/^[0-6]$/.test(day) || !row || typeof row !== "object" || Array.isArray(row)) continue;
+    const clean = Object.entries(row as Record<string, unknown>).flatMap(([position, pair]) => {
+      const [a, b] = Array.isArray(pair) ? pair.map(n => Math.max(0, Math.min(99, Math.round(Number(n)) || 0))) : [0, 0];
+      return a || b ? [[position, [a ?? 0, b ?? 0]] as [string, [number, number]]] : [];
+    });
+    if (clean.length) out[day] = Object.fromEntries(clean);
+  }
+  return Object.keys(out).length ? out : null;
+}
 // What a restaurant without saved settings gets: the schedule as it always was.
 export const DEFAULT_SETTINGS: ScheduleSettings = {
-  week_start: 1, position_colors: {}, overtime_weekly: OVERTIME_HOURS, overtime_daily: null, shift_presets: [], shift_kind_hours: {}, team_sees_all: true, change_cutoff_hours: 24, kitchen_positions: null, server_positions: null, sa_positions: null, dinner_starts: null, services: null,
+  week_start: 1, position_colors: {}, overtime_weekly: OVERTIME_HOURS, overtime_daily: null, shift_presets: [], shift_kind_hours: {}, team_sees_all: true, change_cutoff_hours: 24, kitchen_positions: null, server_positions: null, sa_positions: null, dinner_starts: null, services: null, staff_needs: null,
 };
 // Whatever the database row holds, read safely: anything missing or malformed falls back to the default.
 export function readSettings(row: Partial<Record<keyof ScheduleSettings, unknown>> | null | undefined): ScheduleSettings {
@@ -245,6 +267,7 @@ export function readSettings(row: Partial<Record<keyof ScheduleSettings, unknown
     server_positions: Array.isArray(row.server_positions) ? (row.server_positions as unknown[]).filter((p): p is string => typeof p === "string") : null,
     dinner_starts: Number.isInteger(Number(row.dinner_starts)) && row.dinner_starts !== null && Number(row.dinner_starts) >= 0 && Number(row.dinner_starts) <= 23 ? Number(row.dinner_starts) : null,
     services: readServices(row.services),
+    staff_needs: readNeeds(row.staff_needs),
     sa_positions: Array.isArray(row.sa_positions) ? (row.sa_positions as unknown[]).filter((p): p is string => typeof p === "string") : null,
     change_cutoff_hours: Number.isInteger(Number(row.change_cutoff_hours)) && Number(row.change_cutoff_hours) >= 0 ? Number(row.change_cutoff_hours) : 24,
   };

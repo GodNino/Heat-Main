@@ -6,6 +6,75 @@
 // already uses in English stays as it is: 86, CC, QUIZ ME.
 
 const PHRASES: Record<string, string> = {
+  // Schedule: how many you need, saved weeks and open shifts (Dec 27).
+  "Start this week from": "Empezar esta semana desde",
+  "Start from another week": "Empezar desde otra semana",
+  "Another week…": "Otra semana…",
+  "Choose the date": "Elige la fecha",
+  "Any day of that week": "Cualquier día de esa semana",
+  "Saved by you": "Guardada por ti",
+  "Saved week": "Semana guardada",
+  "Shifts come in as drafts. People on time off are skipped.": "Los turnos entran como borradores. Se omite a quien tiene días libres.",
+  "Nothing new to bring from there.": "No hay nada nuevo que traer de ahí.",
+  "Fill the week": "Llenar la semana",
+  "Save this week": "Guardar esta semana",
+  "Copy it to next week": "Copiarla a la próxima semana",
+  "Name for this week": "Nombre para esta semana",
+  "e.g. A normal week": "p. ej. Una semana normal",
+  "Give the week a name.": "Ponle un nombre a la semana.",
+  "There's already a saved week with that name.": "Ya hay una semana guardada con ese nombre.",
+  "Tap again to delete": "Toca otra vez para eliminar",
+  "That week couldn't be loaded. Try again.": "No se pudo cargar esa semana. Intenta de nuevo.",
+  "Next week already has these shifts.": "La próxima semana ya tiene estos turnos.",
+  "Nothing on this week yet.": "Todavía no hay nada en esta semana.",
+  "1 shift": "1 turno",
+  "How many you need": "Cuántas personas necesitas",
+  "Set it once. The week turns red when a shift is short.": "Configúralo una vez. La semana se pone en rojo cuando falta gente.",
+  "Saved. The week shows red when a shift is short.": "Guardado. La semana se pone en rojo cuando falta gente.",
+  "Mon – Thu": "Lun – jue",
+  "Fri and Sat": "Vie y sáb",
+  "One less": "Uno menos",
+  "One more": "Uno más",
+  "This needs database update 100.": "Esto necesita la actualización 100 de la base de datos.",
+  "Open shift": "Turno abierto",
+  "Open shifts": "Turnos abiertos",
+  "Post an open shift": "Publicar un turno abierto",
+  "Post open shift": "Publicar turno abierto",
+  "The team in this position can ask for it. You choose who works it.": "El equipo de este puesto puede pedirlo. Tú eliges quién lo trabaja.",
+  "Posted. The team in this position was told.": "Publicado. Se le avisó al equipo de este puesto.",
+  "The open shift was taken back.": "El turno abierto se retiró.",
+  "You can't post an open shift for this position.": "No puedes publicar un turno abierto para este puesto.",
+  "Nobody has asked for it yet.": "Nadie lo ha pedido todavía.",
+  "Take it back": "Retirarlo",
+  "1 asked": "1 lo pide",
+  "I want it": "Lo quiero",
+  "You asked for it. Your manager decides.": "Lo pediste. Tu manager decide.",
+  "Asked. Your manager decides.": "Pedido. Tu manager decide.",
+  "Not this time": "Esta vez no",
+  "Request cancelled.": "Solicitud cancelada.",
+  "Request denied.": "Solicitud rechazada.",
+  "This shift isn't open any more.": "Este turno ya no está abierto.",
+  "Someone else has this shift already.": "Otra persona ya tiene este turno.",
+  "You already work at that time.": "Ya trabajas a esa hora.",
+  "You have time off that day.": "Tienes el día libre.",
+  "This shift would put you in overtime. Talk to your manager.": "Este turno te pondría en overtime. Habla con tu manager.",
+  "This shift is already taken.": "Este turno ya está tomado.",
+  "They aren't asking for this shift any more.": "Ya no está pidiendo este turno.",
+  // Schedule, the easier week (Dec 27).
+  "Week": "Semana", "My schedule": "Mi horario", "Can't": "No puede", "Overlap": "Se cruza", "To approve": "Por aprobar", "Removed": "Quitado", "Changing": "Cambiando", 
+  "By day": "Por día", "Download for Excel": "Descargar para Excel", "Double": "Doble",
+  "Other time or position": "Otra hora o puesto", "Add shifts": "Agregar turnos", "Add 1 shift": "Agregar 1 turno", "Change the time or position": "Cambiar la hora o el puesto", "Give it to someone else": "Dárselo a otra persona", "Give to someone else": "Dar a otra persona",
+  "1 person is free": "1 persona libre", "Copy to other days": "Copiar a otros días", "Mark as on call": "Marcar de guardia", "Mark as working": "Marcar como trabaja", "Remove this shift": "Quitar este turno", "Remove shift": "Quitar turno",
+  "Nobody else in this position is free then.": "Nadie más de este puesto está libre a esa hora.", "Choose anyone": "Elegir a cualquiera", "Nothing to fix this week.": "Nada que corregir esta semana.",
+  "Review and publish": "Revisar y publicar", "Only this person gets a notification.": "Solo esta persona recibe una notificación.", "Publish 1 shift": "Publicar 1 turno", "1 shift still needs fixing": "Falta corregir 1 turno",
+  "L lunch, D dinner. Outlined is a draft. Tap a box to add or change.": "A almuerzo, C cena. Con borde es borrador. Toca un cuadro para agregar o cambiar.", "L lunch, D dinner.": "A almuerzo, C cena.", 
+  "Add another shift": "Agregar otro turno", "Drag a shift to move it. Hold Alt (Option on a Mac) as you drop to copy it.": "Arrastra un turno para moverlo. Mantén Alt (Option en Mac) al soltarlo para copiarlo.", "Enough people": "Hay suficientes personas",
+  "Shift added as a draft.": "Turno agregado como borrador.", "Marked as working.": "Marcado como trabaja.", "Marked as on call.": "Marcado de guardia.", "No time off requests waiting.": "No hay solicitudes de días libres pendientes.",
+  "Server assistants": "Asistentes de mesero", "Hosts": "Hosts", "Bartenders": "Bartenders", "Bussers": "Bussers", "Barbacks": "Barbacks", "Line Cooks": "Cocineros de línea", 
+  // Schedule: shifts being changed and removed shifts (Dec 27).
+  "Being changed": "En cambio", "Your manager is changing this shift. We'll tell you when it's final.": "Tu manager está cambiando este turno. Te avisaremos cuando quede listo.",
+  "Your shift was removed": "Quitaron tu turno", "Ask your manager if you have questions.": "Habla con tu manager si tienes preguntas.", "Shift removed.": "Turno quitado.", "The shift is back.": "El turno está de vuelta.",
+  "This shift can't be removed from here.": "Este turno no se puede quitar desde aquí.", "That shift is already back.": "Ese turno ya está de vuelta.", "That person isn't on the team any more.": "Esa persona ya no está en el equipo.",
   "The demo kitchen can't send emails. Start your own restaurant to invite your team.": "La cocina demo no puede enviar emails. Crea tu propio restaurante para invitar a tu equipo.",
   "The demo kitchen can't send emails. Start your own restaurant to send quotes.": "La cocina demo no puede enviar emails. Crea tu propio restaurante para enviar cotizaciones.",
   "A trial restaurant can send 5 quotes a day. Try again tomorrow.": "Un restaurante de prueba puede enviar 5 cotizaciones al día. Inténtalo mañana.",
@@ -539,8 +608,8 @@ const PHRASES: Record<string, string> = {
   "Open any dish": "Abre cualquier plato", "Tap a dish to see the card your team studies, with a QUIZ ME button at the end. The quiz writes itself from the card.": "Toca un plato para ver la ficha que estudia tu equipo, con el botón QUIZ ME al final. El quiz se arma solo con la ficha.",
   "Pick a guest's allergies to see what to avoid, what to confirm with the kitchen and what has no listed match. HEAT never calls a dish safe.": "Elige las alergias del cliente para ver qué evitar, qué confirmar con cocina y qué no tiene coincidencia registrada. HEAT nunca dice que un plato es seguro.",
   "Before service, post tonight's 86 list, the dishes to push and a note. Send it to everyone, or only to who's working today: it reaches their phones.": "Antes del servicio, publica el 86 de hoy, los platos a impulsar y una nota. Envíalo a todos o solo a quienes trabajan hoy: les llega al teléfono.",
-  "Drag shifts between days and people, copy last week, and see hours, overtime and conflicts as you go. Publish and everyone gets their shifts; Print gives you a sheet for the wall.": "Arrastra turnos entre días y personas, copia la semana pasada y ve horas, overtime y conflictos mientras armas. Publica y a cada quien le llegan sus turnos; Imprimir te da una hoja para la pared.",
-  "Requests and time off": "Solicitudes y días libres", "Releases, swaps and covers always wait for a manager, with overtime flagged before you approve. A floor manager runs the front of house; the head chef or sous chef runs the kitchen.": "Los turnos soltados, cambios y coberturas siempre esperan a un manager, con el overtime marcado antes de aprobar. El gerente de piso lleva el salón; el jefe de cocina o el sous chef, la cocina.",
+  "Click an empty box to add a shift, or drag one to another day or person. What needs fixing shows in red. Review and publish shows who gets told before it goes out.": "Haz clic en un cuadro vacío para agregar un turno, o arrastra uno a otro día o persona. Lo que hay que corregir sale en rojo. Revisar y publicar muestra a quién se le avisa antes de enviarlo.",
+  "Requests and time off": "Solicitudes y días libres", "Requests holds everything waiting for your answer: swaps, covers, time off and availability, with overtime flagged before you approve. A floor manager runs the front of house; the head chef or sous chef runs the kitchen.": "Solicitudes reúne todo lo que espera tu respuesta: cambios, coberturas, días libres y disponibilidad, con el overtime marcado antes de aprobar. El gerente de piso lleva el salón; el jefe de cocina o el sous chef, la cocina.",
   "Tap Invite employees, copy the link and send it. Pick a position under FOH or BOH; whoever opens the link joins this restaurant, ready to study. Each person's access decides what they can change, schedules included.": "Toca Invitar empleados, copia el enlace y mándalo. Elige un puesto en FOH o BOH; quien abra el enlace se une a este restaurante, listo para estudiar. El acceso de cada persona decide qué puede cambiar, horarios incluidos.",
   "See how it's going": "Mira cómo va", "Labor and service first: hours, overtime, covers and the issues from shift reports, next to the same days last week. Your team's training sits underneath.": "Primero personal y servicio: horas, overtime, cubiertos y los problemas de los reportes, junto a los mismos días de la semana pasada. El entrenamiento de tu equipo va debajo.",
   "End-of-shift report": "Reporte de fin de turno",
@@ -1367,6 +1436,20 @@ const NEXT_ES: Record<string, string> = {"Waiting for your manager to approve it
 // "Sat, Dec 19 · 5p–11p" → "sáb, 19 dic · 5p–11p", inside longer sentences (shift changes, Dec 16).
 const esDate = (text: string) => text.replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, d => DAYS_SHORT[d] ?? d).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g, (_, mo: string, d: string) => `${d} ${MONTHS[mo]}`);
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Schedule: how many you need, saved weeks and open shifts (Dec 27).
+  [/^(\d+) asked$/, m => `${m[1]} lo piden`], [/^Open shifts · (\d+)$/, m => `Turnos abiertos · ${m[1]}`], [/^"(.+)" is saved\.$/, m => `"${m[1]}" quedó guardada.`], [/^Added (\d+) shifts? as drafts\.$/, m => m[1] === "1" ? "Se agregó 1 turno como borrador." : `Se agregaron ${m[1]} turnos como borradores.`],
+  [/^(.+) works it now\.$/, m => `Ahora lo trabaja ${m[1]}.`], [/^That would double-book (.+)$/, m => `${m[1]} ya trabaja a esa hora`], [/^This shift is for a (.+)\. Ask your manager if you want to cover it\.$/, m => `Este turno es para ${PHRASES[m[1]] ?? m[1]}. Pregúntale a tu manager si quieres cubrirlo.`],
+  // Schedule, the easier week (Dec 27).
+  [/^Review and publish · (\d+)$/, m => `Revisar y publicar · ${m[1]}`], [/^Publish · (\d+)$/, m => `Publicar · ${m[1]}`], [/^(\d+) to fix$/, m => `${m[1]} por corregir`],
+  [/^(\d+) of (\d+) (servers?|server assistants?|bartenders?|hosts?|runners?|bussers?|barbacks?|line cooks?)( \+\d+)?$/, m => { const one = m[3].replace(/s$/, ""), name = ({server: "mesero", "server assistant": "asistente", "line cook": "cocinero"} as Record<string, string>)[one] ?? one; return `${m[1]} de ${m[2]} ${m[2] === "1" ? name : `${name}s`}${m[4] ?? ""}`; }],
+  [/^Add (\d+) shifts$/, m => `Agregar ${m[1]} turnos`], [/^Publish (\d+) shifts$/, m => `Publicar ${m[1]} turnos`], [/^(\d+) shifts added as drafts\.$/, m => `${m[1]} turnos agregados como borradores.`],
+  [/^(\d+) people are free$/, m => `${m[1]} personas libres`], [/^(.+) this week with it$/, m => `${m[1]} esta semana con este turno`], [/^Only these (\d+) people get a notification\.$/, m => `Solo estas ${m[1]} personas reciben una notificación.`],
+  [/^(\d+) shifts still need fixing$/, m => `Faltan corregir ${m[1]} turnos`], [/^See (\d+) more$/, m => `Ver ${m[1]} más`], [/^Given to (.+)\. Publish to tell them\.$/, m => `Ahora es de ${m[1]}. Publica para avisarle.`],
+  [/^Free on (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)$/, m => `Libres el ${DAYS[m[1]]}`], [/^(\d+) (person|people) · (.+) this week$/, m => `${m[1]} ${m[2] === "person" ? "persona" : "personas"} · ${m[3]} esta semana`],
+  [/^Was ((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) .+)$/, m => `Era ${esDate(m[1])}`], [/^now ((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) .+)$/, m => `ahora ${esDate(m[1])}`],
+  [/^((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?:, (?:Sun|Mon|Tue|Wed|Thu|Fri|Sat))*) · (.+)$/, m => `${esDate(m[1])} · ${m[2]}`], [/^(Shift changes|Time off|Still with the team|Last two weeks) · (\d+)$/, m => `${PHRASES[m[1]] ?? m[1]} · ${m[2]}`],
+  // Schedule: a removed shift (Dec 27).
+  [/^Shift removed\. (.+) will be told\.$/, m => `Turno quitado. Le avisaremos a ${m[1]}.`],
   // Team list, short rows (Dec 2026).
   [/^Last quiz (today|yesterday|(\d+) (days?|weeks?) ago)$/, m => `Último quiz ${m[1] === "today" ? "hoy" : m[1] === "yesterday" ? "ayer" : `hace ${m[2]} ${m[3].startsWith("day") ? (m[2] === "1" ? "día" : "días") : (m[2] === "1" ? "semana" : "semanas")}`}`],
   [/^Your team · (\d+)$/, m => `Tu equipo · ${m[1]}`],
@@ -1988,10 +2071,10 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(.+?) (?:is|are) off on ((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2})(?: \(approved by (.+)\))?\. Pick another day or another person\.$/, m => `${m[1] === "They" ? "Tiene" : `${m[1]} tiene`} libre el ${esDate(m[2])}${m[3] ? ` (aprobado por ${m[3]})` : ""}. Elige otro día u otra persona.`],
   [/^(.+?) works that day \((.+)\)\. Approving takes that shift off the schedule\.$/, m => `${m[1]} trabaja ese día (${m[2]}). Al aprobar, ese turno se quita del horario.`],
   [/^(.+?) has (\d+) shifts on these days\. Approving takes them off the schedule\.$/, m => `${m[1]} tiene ${m[2]} turnos esos días. Al aprobar, se quitan del horario.`],
-  [/^Time off approved\.(?: (?:1 shift was|(\d+) shifts were) taken off the schedule\.)?(?: (?:1 shift|(\d+) shifts) couldn't be removed\. Remove (?:it|them) on Build the week\.)?$/, m => {
+  [/^Time off approved\.(?: (?:1 shift was|(\d+) shifts were) taken off the schedule\.)?(?: (?:1 shift|(\d+) shifts) couldn't be removed\. Remove (?:it|them) on Week\.)?$/, m => {
     const full = m[0];
     const removed = /taken off/.test(full) ? (m[1] ? `${m[1]} turnos se quitaron del horario.` : "1 turno se quitó del horario.") : "";
-    const left = /couldn't/.test(full) ? (m[2] ? `${m[2]} turnos no se pudieron quitar. Quítalos en Armar la semana.` : "1 turno no se pudo quitar. Quítalo en Armar la semana.") : "";
+    const left = /couldn't/.test(full) ? (m[2] ? `${m[2]} turnos no se pudieron quitar. Quítalos en Semana.` : "1 turno no se pudo quitar. Quítalo en Semana.") : "";
     return ["Día libre aprobado.", removed, left].filter(Boolean).join(" ");
   }],
   [/^Blocked days: (.+)\. Pick other days or talk to your manager\.$/, m => `Días bloqueados: ${m[1]}. Elige otros días o habla con tu manager.`],
