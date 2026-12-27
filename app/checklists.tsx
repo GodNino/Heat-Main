@@ -7,7 +7,7 @@
 // to a person for Lunch or Dinner; History (checklist-history.tsx) keeps the last 7 days.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { TimePill } from "./day-pill";
-import { ArrowLeft, ChevronRight, Plus, Pencil } from "lucide-react";
+import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Notice, Field, ScreenHeader } from "./ui";
 import { StepsEditor } from "./checklist-steps";
@@ -40,6 +40,8 @@ const whoText = (row: Job) => [row.role === "sa" ? "S.A.s" : "Servers", row.days
 
 export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}: {restaurantId: string; canManage: boolean; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
   const [tab, setTab] = useState<Tab>("tonight");
+  // Where Tonight puts its … menu: beside the title, on the right.
+  const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
   // Setup's running side work lists, and the one open in its editor (a list, or "new").
   const [lists, setLists] = useState<SideworkList[]>([]);
   const [editingList, setEditingList] = useState<SideworkList | "new" | null>(null);
@@ -163,12 +165,14 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
       eyebrow="Manager workspace"
       title="Side work"
       info="Who does which job before, during and after service, and when it is done."
+      inlineAction
+      action={<span className="sw-menu-slot" ref={setMenuSlot} />}
     />
-    {!editingList && !(tab === "today" && deep) && <div className="category-tabs" role="group" aria-label="Side work">
-      {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} style={{fontWeight: 700, border: "1.5px solid var(--edge)"}} onClick={() => {setTab(key); setError(""); setMessage("");}}>{label}</button>)}
+    {!editingList && !(tab === "today" && deep) && <div className="category-tabs sw-tabs" role="group" aria-label="Side work">
+      {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => {setTab(key); setError(""); setMessage("");}}>{label}</button>)}
     </div>}
     <div><Notice text={error} error /><Notice text={message} /></div>
-    {tab === "tonight" && <Tonight restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} onMessage={onMessage} />}
+    {tab === "tonight" && <Tonight menuSlot={menuSlot} restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} onMessage={onMessage} />}
     {tab === "today" && <Today restaurantId={restaurantId} jobs={rows} onOpenSaved={() => setTab("setup")} onSavedJobsChanged={() => void load()} onDeep={setDeep} />}
     {tab === "history" && <History restaurantId={restaurantId} />}
     {tab === "setup" && editingList && <SideworkLists restaurantId={restaurantId} lists={lists} initial={editingList} onBack={() => {setEditingList(null); void load();}} />}
@@ -182,11 +186,11 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
             <div><h3 id={`setup-${group.phase}`}>{group.title}</h3><p className="muted text-xs">{group.hint}</p></div>
             <span className="setup-count">{list.length}</span>
           </div>
-          {list.length ? <div className="space-y-2">{list.map(row => <button key={row.id} type="button" className={`setup-job${form?.row?.id === row.id ? " on" : ""}`} onClick={() => openForm(row)}>
+          {list.length ? <div className="setup-rows">{list.map(row => <button key={row.id} type="button" className={`setup-job${form?.row?.id === row.id ? " on" : ""}`} onClick={() => openForm(row)}>
             <span className="min-w-0 flex-1"><b>{row.name}</b><small>{whoText(row)}</small></span>
             <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
           </button>)}</div> : <p className="muted text-xs">Nothing here yet.</p>}
-          <button type="button" className="setup-add" onClick={() => openForm(undefined, {phase: group.phase, role: "server"})}><Plus size={14} />New job</button>
+          <button type="button" className="btn secondary setup-add" onClick={() => openForm(undefined, {phase: group.phase, role: "server"})}><Plus size={14} />New job</button>
         </section>;
       })}</div>
       {(() => {
@@ -194,28 +198,28 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
         const main = mainList(lists);
         return <section className="setup-section" aria-labelledby="setup-running">
           <div className="setup-section-head">
-            <div><h3 id="setup-running">Running side work</h3><p className="muted text-xs">What servers and S.A.s keep an eye on during service, most important first. Each task shows under During the shift on Tonight, where you give it out.</p></div>
+            <div><h3 id="setup-running">Running side work</h3><p className="muted text-xs">Most important first.</p></div>
             <span className="setup-count">{main?.tasks.length ?? 0}</span>
           </div>
           {main ? <ol className="running-list">{main.tasks.map((task, i) => <li key={i}><b>{i + 1}</b>{task}</li>)}</ol> : <p className="muted text-xs">Nothing here yet.</p>}
           {lists.length > 1 && <p className="muted text-xs">{`HEAT uses your longest list (${main!.name}). The other ${lists.length - 1 === 1 ? "list is" : "lists are"} kept but not used.`}</p>}
-          <button type="button" className="setup-add" onClick={() => setEditingList(main ?? "new")}>{main ? <><Pencil size={14} />Edit the list</> : <><Plus size={14} />Write the list</>}</button>
+          <button type="button" className="btn secondary setup-add" onClick={() => setEditingList(main ?? "new")}>{main ? "Edit the list" : <><Plus size={14} />Write the list</>}</button>
         </section>;
       })()}
       {(() => {
         const byHand = sorted.filter(row => !row.phase || !row.role);
-        return <section className="setup-section quiet" aria-labelledby="setup-hand">
+        return <section className="setup-section" aria-labelledby="setup-hand">
           <div className="setup-section-head">
             <div><h3 id="setup-hand">Given by hand</h3><p className="muted text-xs">Not handed out on their own. Give them for a day from here.</p></div>
             <span className="setup-count">{byHand.length}</span>
           </div>
-          {byHand.length > 0 && <div className="space-y-2">{byHand.map(row => <button key={row.id} type="button" className="setup-job" onClick={() => openForm(row)}>
+          {byHand.length > 0 && <div className="setup-rows">{byHand.map(row => <button key={row.id} type="button" className="setup-job" onClick={() => openForm(row)}>
             <span className="min-w-0 flex-1"><b>{row.name}</b><small>{`${row.steps.length} ${row.steps.length === 1 ? "step" : "steps"}`}</small></span>
             <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
           </button>)}</div>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="setup-add" onClick={() => openForm(undefined, {phase: "", role: "server"})}><Plus size={14} />Add a job</button>
-            <button type="button" className="setup-add" onClick={() => setTab("today")}>Give a job for a day</button>
+            <button type="button" className="btn secondary setup-add" onClick={() => openForm(undefined, {phase: "", role: "server"})}><Plus size={14} />Add a job</button>
+            <button type="button" className="btn secondary setup-add" onClick={() => setTab("today")}>Give a job for a day</button>
           </div>
         </section>;
       })()}

@@ -7003,3 +7003,43 @@ html.qz-open { overflow:hidden; }
    To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .arrange-row { padding-top:14px; padding-bottom:14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .arrange-row .arrange-grip, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .arrange-row .arrange-switch { margin-top:-8px; margin-bottom:-8px; }
+
+/* Side work, Tonight: three rows of controls instead of five (Gaby, Dec 27; mockup design-improvements). The day
+   and the service share a row, Side work / Sections is one switch, and the rest is in the … button by the title.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-menu-slot { flex:none; min-width:30px; min-height:30px; margin-top:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-tabs { margin-bottom:0; padding-bottom:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-bar .day-pill { width:auto; flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tonight { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-more > summary { display:grid; place-items:center; width:30px; height:30px; padding:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-more-list { left:auto; right:0; gap:0; min-width:230px; padding:4px 16px; border-radius:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-more-list > * + * { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-more-list .btn { justify-content:flex-start; width:100%; height:auto; min-height:40px; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--c-text); font-size:13px; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-more-list > .btn + .btn { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-more-list .btn svg { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-show { display:grid; grid-template-columns:1fr 1fr; align-items:center; width:260px; height:36px; padding:3px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-show button { height:28px; min-height:28px; padding:0 12px; border:0; border-radius:999px; background:transparent; color:var(--c-muted); font-size:12px; font-weight:600; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-show button[aria-pressed="true"] { background:var(--c-text); color:var(--c-bg); }
+@media (max-width: 600px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-bar { gap:14px 6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-bar .day-pill { flex:1 1 150px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-show { width:100%; }
+}
+
+/* Side work, Setup: one card per group with jobs as rows, no boxes inside boxes and no dashed edges (Gaby, Dec 27;
+   mockup design-improvements).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-section { gap:14px; margin-top:14px; border:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-groups > .setup-section:first-child { margin-top:0; }
+@media (min-width:900px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-groups > .setup-section { margin-top:0; }
+}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-count { min-width:0; padding:0; background:transparent; color:var(--c-muted); line-height:24px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-rows { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-job { gap:14px; min-height:56px; padding:10px 0; border:0; border-radius:0; background:transparent; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-job + .setup-job { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-job b { font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-job:hover b, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-job.on b { color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-add { justify-self:start; gap:6px; padding:0 14px; border:1px solid var(--c-text); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .running-list li { background:transparent; font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .running-list li b { background:var(--c-heat); color:var(--ink); }

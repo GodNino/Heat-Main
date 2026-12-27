@@ -90,7 +90,8 @@ test("Tonight, one screen, speaks Spanish", () => {
     ["Create section 4 for Ana", "Crear sección 4 para Ana"],
     ["3 of 20 tables", "3 de 20 mesas"],
     ["1 server · 2 S.A.s", "1 mesero · 2 S.A."],
-    ["4 of 9 side work jobs named, not sent yet.", "4 de 9 tareas de side work asignadas, todavía sin enviar."],
+    ["4 of 9 jobs named, not sent yet.", "4 de 9 tareas asignadas, todavía sin enviar."],
+    ["4 jobs have no time yet: set it in Setup.", "4 tareas no tienen hora todavía: ponla en Configurar."],
     ["Side work sent at 4:12 PM. Changes go out as you make them.", "Side work enviado a las 4:12 PM. Los cambios salen al momento."],
     ["Closes", "Cierra"],
   ]) assert.equal(translateText(en), es);
