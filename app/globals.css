@@ -6985,3 +6985,10 @@ html.qz-open { overflow:hidden; }
    To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .back-btn { justify-self:start; align-self:flex-start; flex:none; width:auto; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tr-section:has(> .back-btn:first-child) { margin-top:0; }
+
+/* One colour for selected, one for progress (Gaby, Dec 27; mockup design-improvements): a selected chip is dark
+   everywhere, and a progress bar is cobalt everywhere (what you missed stays red).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .word-chip[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .word-chip[aria-pressed="true"] :is(small, span, b) { color:inherit; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-bar > span.full, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tr-result-bar > span.ok { background:var(--c-heat); }

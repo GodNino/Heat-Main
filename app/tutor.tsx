@@ -541,7 +541,7 @@ function TutorHome({tutorPlan, busy, onRound, onAsk, onSection}: {tutorPlan: Tut
   </div>;
 }
 
-// A section's bar: green for right, red for missed or partly right, grey for not practised yet.
+// A section's bar: cobalt for right, red for missed or partly right, grey for not practised yet.
 function ResultBar({right, review, total}: {right: number; review: number; total: number}) {
   const pct = (n: number) => `${total ? Math.round(100 * n / total) : 0}%`;
   return <span className="tutor-bar tr-result-bar" aria-hidden="true"><span className="ok" style={{width: pct(right)}} /><span className="no" style={{width: pct(review)}} /></span>;
