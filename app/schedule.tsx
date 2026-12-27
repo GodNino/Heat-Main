@@ -749,7 +749,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           <thead>
             <tr>
               <th scope="col"><span className="sched-corner">Team</span></th>
-              {days.map(day => <th key={day.toISOString()} scope="col" aria-label={dayHeading(day)}><span className={`wkg-day ${dayKey(day) === today ? "today" : ""}`}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span> <b>{day.getDate()}</b></span></th>)}
+              {days.map(day => <th key={day.toISOString()} scope="col" aria-label={dayHeading(day)}><span className={`wkg-day ${dayKey(day) === today ? "wkg-now" : ""}`}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span> <b>{day.getDate()}</b></span></th>)}
             </tr>
             {canManage && halves.map(([half, names]) => <tr key={half} className="wkg-cover">
               <th scope="row">{names.map((name, i) => <Fragment key={name}>{i > 0 && " / "}<span>{name}</span></Fragment>)}</th>
@@ -804,7 +804,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
       {/* Phone: one day at a time, or everyone's week in small boxes. */}
       <div className="wkg-phone">
         {byPerson ? <>
-          <div className="wkg-strip-head" aria-hidden="true">{days.map(day => <span key={day.toISOString()} className={dayKey(day) === today ? "today" : ""}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span> <b>{day.getDate()}</b></span>)}</div>
+          <div className="wkg-strip-head" aria-hidden="true">{days.map(day => <span key={day.toISOString()} className={dayKey(day) === today ? "wkg-now" : ""}><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span> <b>{day.getDate()}</b></span>)}</div>
           <ul className="wkg-people">{rows.map(person => <li key={person.user_id}>
             <span className="wkg-who"><b data-no-translate>{person.name}</b><small>{person.role.trim() || "No role"}</small><small className={(hours.get(person.user_id) ?? 0) > settings.overtime_weekly ? "bad" : ""}>{formatHours(hours.get(person.user_id) ?? 0)}</small></span>
             <span className="wkg-strip">{days.map(day => {
@@ -830,7 +830,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           const cut = <T,>(key: string, all: T[]) => canManage && !opened.has(key) && all.length > 6 ? all.slice(0, 5) : all;
           const more = (key: string, all: unknown[]) => canManage && !opened.has(key) && all.length > 6 && <button type="button" className="wkg-seemore" onClick={() => setOpened(new Set([...opened, key]))}>{`See ${all.length - 5} more`}</button>;
           return <>
-            <div className="wkg-daypick" role="group" aria-label="Day">{days.map((d, i) => { const n = dayTotals(sideShifts, d).people; return <button key={d.toISOString()} type="button" aria-pressed={i === pick} className={`${canManage && coverage[i].short.length ? "short" : ""} ${dayKey(d) === today ? "today" : ""}`} onClick={() => { setPhoneDay(i); setOpened(new Set()); }}><span>{d.toLocaleDateString("en-US", {weekday: "short"})}</span><b>{d.getDate()}</b><small aria-label={n === 1 ? "1 person" : `${n} people`}>{n}</small></button>; })}</div>
+            <div className="wkg-daypick" role="group" aria-label="Day">{days.map((d, i) => { const n = dayTotals(sideShifts, d).people; return <button key={d.toISOString()} type="button" aria-pressed={i === pick} className={`${canManage && coverage[i].short.length ? "short" : ""} ${dayKey(d) === today ? "wkg-now" : ""}`} onClick={() => { setPhoneDay(i); setOpened(new Set()); }}><span>{d.toLocaleDateString("en-US", {weekday: "short"})}</span><b>{d.getDate()}</b><small aria-label={n === 1 ? "1 person" : `${n} people`}>{n}</small></button>; })}</div>
             {trainings.filter(t => dayKey(new Date(t.starts_at)) === dayKey(day)).map(trainingBand)}
             {([1, 0] as Half[]).map(half => {
               const here = list.filter(({shift}) => halvesOf(shift, settings).includes(half));

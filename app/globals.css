@@ -7227,8 +7227,8 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid tfoot tr > * { border-top:1px solid var(--c-line-5); font-size:12px; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day { display:inline-flex; align-items:baseline; gap:6px; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day b { font-size:14px; color:var(--c-text); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day.today { align-items:center; height:26px; padding:0 12px; border-radius:999px; background:var(--c-text); color:var(--c-bg); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day.today b { color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day.wkg-now { align-items:center; height:26px; padding:0 12px; border-radius:999px; background:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-day.wkg-now b { color:var(--c-bg); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-cover > * { height:30px; background:var(--c-bg); font-size:12px; font-weight:600; white-space:nowrap; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-cover td { overflow:hidden; text-overflow:ellipsis; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-cover td svg { display:inline-block; margin-left:5px; vertical-align:-2px; color:var(--c-pass); }
@@ -7324,7 +7324,7 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button > span { text-transform:uppercase; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick b { font-size:15px; line-height:20px; color:var(--c-text); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick small { font-size:11px; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button.today b { text-decoration:underline; text-underline-offset:3px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button.wkg-now b { text-decoration:underline; text-underline-offset:3px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button.short { border-color:var(--c-fail); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button.short small { color:var(--c-fail); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-daypick button[aria-pressed="true"] { background:var(--c-text); color:var(--c-bg); border-color:var(--c-text); }
@@ -7350,7 +7350,7 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-phone .wkg-label { margin-bottom:-8px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-strip-head, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-strip { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:5px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-strip-head { padding:0 14px; margin-bottom:-8px; font-size:11px; font-weight:600; text-align:center; color:var(--c-muted); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-strip-head .today b { color:var(--c-text); text-decoration:underline; text-underline-offset:3px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-strip-head .wkg-now b { color:var(--c-text); text-decoration:underline; text-underline-offset:3px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-people > li { display:grid; gap:6px; padding:10px 14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-people > li + li { border-top:1px solid var(--c-line-5); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-who { display:flex; align-items:baseline; gap:8px; min-width:0; }
