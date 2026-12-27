@@ -18,6 +18,7 @@ import { studyState, type MyAssignment } from "./my-progress";
 import { Notice, ScreenHeader } from "./ui";
 import { currentLang } from "./language";
 import { useTaxonomy } from "./taxonomy";
+import { settlePage } from "./settle-page";
 
 // Every starter is sent as the person's first message, in the language they use the app in (the
 // conversation itself isn't run through the translator).
@@ -166,6 +167,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
     const root = document.documentElement, vv = window.visualViewport;
     if (!chatting || !window.matchMedia("(max-width: 760px)").matches) return;
     const fit = () => {
+      settlePage();
       const offset = vv?.offsetTop ?? 0, visible = vv?.height ?? window.innerHeight;
       const head = document.querySelector(".app-header")?.getBoundingClientRect().bottom ?? 0;
       const top = Math.max(head, offset, 0);
@@ -176,7 +178,12 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
     fit();
     root.classList.add("tr-phone-open");
     vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit); window.addEventListener("resize", fit);
+    // The keyboard takes a moment to slide away after the box lets go.
+    let later = 0;
+    const left = () => { window.clearTimeout(later); later = window.setTimeout(fit, 350); };
+    document.addEventListener("focusout", left);
     return () => {
+      window.clearTimeout(later); document.removeEventListener("focusout", left);
       vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); window.removeEventListener("resize", fit);
       root.classList.remove("tr-phone-open"); root.style.removeProperty("--tr-top"); root.style.removeProperty("--tr-height");
     };
