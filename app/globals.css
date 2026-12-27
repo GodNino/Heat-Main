@@ -7403,3 +7403,10 @@ html.qz-open { overflow:hidden; }
 
 /* Chat list on a phone: one line on the right edge, not two (Gaby, Dec 27). To undo, revert the commit that added this block. */
 @media (max-width: 760px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tc .tc-list { border-right:0; } }
+
+/* Side menu: the fold arrows are drawn like the others and sit in the middle; Tutor keeps the same distance as every
+   other row (Gaby, Dec 27). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item > .nav-fold { flex:none; transition:transform .15s; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item[aria-expanded="true"] > .nav-fold { transform:rotate(180deg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root nav[aria-label="Learning navigation"], :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-groups + nav { margin-top:8px; }
+@media (prefers-reduced-motion: reduce) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item > .nav-fold { transition:none; } }
