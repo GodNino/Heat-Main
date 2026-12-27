@@ -6997,3 +6997,9 @@ html.qz-open { overflow:hidden; }
    design-improvements).
    To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-count, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-flag, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-dish-codes i { font-size:11px; }
+
+/* Edit dashboard: 14px above and below each row, so the text no longer sits on the lines (Gaby, Dec 27; mockup
+   design-improvements).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .arrange-row { padding-top:14px; padding-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .arrange-row .arrange-grip, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .arrange-row .arrange-switch { margin-top:-8px; margin-bottom:-8px; }
