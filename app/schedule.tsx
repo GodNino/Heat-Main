@@ -84,6 +84,25 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     const availability = Promise.resolve(supabase!.from("schedule_unavailability").select("id", {count: "exact", head: true}).eq("restaurant_id", restaurantId).eq("approved", false).neq("user_id", userId)).then(r => r.error ? 0 : r.count ?? 0, () => 0);
     void Promise.all([countTimeOffWaiting(supabase!, restaurantId), availability]).then(([off, avail]) => setPending(off + avail), () => setPending(0));
   }, [canManage, restaurantId, tab, userId]);
+  // The chosen tab slides fully into view, and the soft edge shows only on a side that has more (Gaby, Dec 27).
+  const tabBar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = tabBar.current;
+    if (!bar) return;
+    const edges = () => {
+      bar.toggleAttribute("data-more-left", bar.scrollLeft > 2);
+      bar.toggleAttribute("data-more-right", bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2);
+    };
+    edges();
+    bar.addEventListener("scroll", edges, {passive: true});
+    const watch = new ResizeObserver(edges);
+    watch.observe(bar);
+    return () => { bar.removeEventListener("scroll", edges); watch.disconnect(); };
+  });
+  useEffect(() => {
+    const bar = tabBar.current, on = bar?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (bar && on) bar.scrollTo({left: on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2, behavior: "smooth"});
+  }, [tab]);
   // One line that slides sideways (Dec 2026 mockup docs/mockups/horario-mejoras.html); what's waiting shows as a blue count.
   const tabs: [Tab, string, number][] = canManage
     ? [["week", "Build the week", 0], ["requests", "Requests", awaitingManager], ["timeoff", "Time off", pending], ["mine", "My shifts", askedOfMe], ["availability", "My availability", 0]]
@@ -91,8 +110,8 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   return <section className="mx-auto w-full">
     <PageEyebrow>{canManage ? "Manager workspace" : "Your schedule"}</PageEyebrow>
     <h1 className="mt-3 mb-5 text-2xl font-semibold">Schedule</h1>
-    <div className="category-tabs sched-tabs mb-5" role="group" aria-label="Schedule">
-      {tabs.map(([key, label, count]) => <button key={key} type="button" aria-pressed={tab === key} onClick={e => { setTab(key); e.currentTarget.scrollIntoView({block: "nearest", inline: "nearest", behavior: "smooth"}); }}>
+    <div ref={tabBar} className="category-tabs sched-tabs mb-5" role="group" aria-label="Schedule">
+      {tabs.map(([key, label, count]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>
         {label}{count > 0 && <span className="sched-count" aria-label={`${count} waiting`}>{count}</span>}
       </button>)}
     </div>

@@ -6931,3 +6931,16 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sop-head .section-chip { margin:0; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .content-head { gap:14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .content-head h2 { min-width:0; }
+
+/* Tabs you can read and reach (Gaby, Dec 27; mockup design-fixes). On a phone the Binder tabs drop their counts (they
+   are on the cards below) so all five fit; the Schedule tabs fade only on a side that has more.
+   To undo, revert the commit that added this block. */
+@media (max-width: 700px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .binder-chips { gap:6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .binder-chip { padding:0 10px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .binder-chip .binder-n { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs { position:relative; padding-right:16px; -webkit-mask-image:none; mask-image:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs[data-more-right] { -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs[data-more-left] { -webkit-mask-image:linear-gradient(to right, transparent, #000 28px); mask-image:linear-gradient(to right, transparent, #000 28px); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-tabs[data-more-left][data-more-right] { -webkit-mask-image:linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+}

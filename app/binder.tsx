@@ -33,7 +33,7 @@ export function BinderBar({restaurantName, part, counts, onPart, info, action}: 
     {infoOpen && <p className="count-info-text">{info}</p>}
     <div className="binder-chips" role="group" aria-label="Parts of the binder">
       {chips.map(([key, label]) => <button key={key} type="button" className="binder-chip" aria-pressed={part === key} onClick={() => onPart(key)}>
-        <span>{label}</span>{key !== "home" && counts[key] !== undefined && <span className="binder-n">{counts[key]}</span>}
+        <span>{label}</span>{key !== "home" && counts[key] !== undefined && <span className="binder-n" aria-hidden="true">{counts[key]}</span>}
       </button>)}
     </div>
   </div>;
