@@ -7043,3 +7043,63 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .setup-add { justify-self:start; gap:6px; padding:0 14px; border:1px solid var(--c-text); font-size:12px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .running-list li { background:transparent; font-size:12px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .running-list li b { background:var(--c-heat); color:var(--ink); }
+
+/* Dish form: the basics on top, then four groups that open with a tap, and Save always at the bottom of the screen
+   (Gaby, Dec 27; mockup design-improvements). Replaces one page about seven screens long.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form > fieldset { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-card { padding:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .count-info-text { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-basics, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-body { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-body { margin-top:14px; padding-top:14px; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-body[hidden] { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:end; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-two > div:has(> .panel) { grid-column:1 / -1; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-photo { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-photo img, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-photo-none { flex:none; width:80px; height:80px; border-radius:14px; object-fit:cover; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-photo-none { display:grid; place-items:center; background:var(--c-surface-2); color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-photo > div { display:grid; justify-items:start; gap:4px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-photo b, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-head b { font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-photo small, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-head small { font-size:12px; font-weight:400; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-photo-pick { position:relative; margin:4px 0 0; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-photo-pick:focus-within { outline:2px solid var(--focus); outline-offset:2px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-head { margin:0; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-head button { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; margin:-16px; padding:16px; box-sizing:content-box; border:0; background:transparent; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-head button > span { display:grid; gap:2px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-head svg { flex:none; color:var(--c-muted); transition:transform .15s; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-head button[aria-expanded="true"] svg { transform:rotate(180deg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergens { margin-top:-14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergen + .df-allergen { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergen-row { display:flex; align-items:center; gap:10px; width:100%; min-height:56px; padding:10px 0; border:0; background:transparent; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergen-what { display:grid; gap:2px; flex:1; min-width:0; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergen-what b { font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergen-what small { font-size:12px; color:var(--c-muted); overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergen-out { flex:none; max-width:104px; font-size:12px; font-weight:600; color:var(--c-muted); text-align:right; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-chev { flex:none; color:var(--c-muted); transition:transform .15s; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergen-row[aria-expanded="true"] .df-chev { transform:rotate(90deg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergen-body { padding:0 0 16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-allergen-body .as-pills { margin-top:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-remove { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-none { margin:0; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-add { display:flex; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-add input { flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-actions { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-also { display:grid; gap:8px; padding:4px 0 4px 14px; border-left:4px solid #c7f23a; font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-also p { margin:0; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-body .dish-video-editor { margin:0; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-body .dish-video-editor > .dish-video-label:first-child { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-body .dish-video-box { padding:0; border:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-body .dish-video-editor > input { height:44px; padding:0 16px; border:1px solid var(--c-text); border-radius:999px; background:var(--c-surface); font-size:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-body > section.panel { margin:0; padding:0 !important; border:0; background:transparent; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-check { padding:0 2px; font-size:13px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form :is(input, select, textarea) { scroll-margin:90px 0 110px; }
+@media (max-width: 480px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-two .cf-hide { font-size:0; gap:0; }
+}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-save { position:sticky; bottom:0; z-index:6; margin:0 -16px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); border-top:1px solid var(--c-line-5); background:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-save .btn { width:100%; justify-content:center; }
+@media (min-width: 768px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-save { margin:0; padding-left:0; padding-right:0; }
+}
