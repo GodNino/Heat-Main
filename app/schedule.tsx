@@ -18,6 +18,8 @@ import { SERVICE_NAMES, SHORT_DAYS, STARTING_SERVICES, clockOf, daysWords, minut
 import type { PushEvent } from "@/lib/push-messages";
 import { countTimeOffWaiting, decidable, splitPending } from "@/lib/time-off-waiting";
 import { changedFromOtherSide, firstName, mayDelete, myChangesForOtherSide, onSide, publishable, publishLabel, publishLabelSide, publishSide } from "@/lib/schedule-sides";
+import { changingShifts, nextShift, withChanging } from "@/lib/schedule-changing";
+import { ChangingNote } from "./changing-note";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
 import { Field, PageEyebrow, SectionInfo } from "./ui";
@@ -245,7 +247,8 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     const problem = team.error ?? week.error ?? blocks.error ?? off.error;
     if (problem) { setError(problem.message.includes("schedule") ? "The schedule needs database update 040." : problem.message); setShifts([]); return; }
     setPeople((team.data as Person[]).map(p => ({...p, name: p.name || "Team member"})));
-    setShifts(week.data as Shift[]);
+    // The team keeps seeing a published shift while a manager changes it (100).
+    setShifts(canManage ? week.data as Shift[] : withChanging(week.data as Shift[], await changingShifts(supabase!, restaurantId, start, end)));
     // Only accepted availability counts while building the schedule (094); what waits shows in Availability.
     setUnavailable((blocks.data as Unavailability[]).filter(b => b.approved !== false));
     setTimeOff(off.data as TimeOff[]);
@@ -381,11 +384,44 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     if (result.error) throw new Error(/on_call/.test(result.error.message) ? "On-call shifts need database update 055." : /shift_kind/.test(result.error.message) ? "Shift types need database update 053." : result.error.message.includes("check constraint") ? "A shift can be at most 16 hours." : result.error.message);
     setDraft(null); await load();
   }); };
-  const remove = () => { if (draft?.id) void act(async () => {
-    const result = await supabase!.from("schedule_shifts").delete().eq("id", draft.id!);
+  // Removing a shift: Undo for a few seconds. If the team had seen it, the person is told once Undo is gone, or
+  // as soon as the manager leaves the screen (100).
+  const [undo, setUndo] = useState<{text: string; back: (() => Promise<void>) | null} | null>(null);
+  const notice = useRef<string | null>(null);
+  const undoTimer = useRef<number | undefined>(undefined);
+  const tellRemoved = useCallback(() => {
+    window.clearTimeout(undoTimer.current);
+    if (notice.current) notify("shift_removed", notice.current);
+    notice.current = null;
+    setUndo(null);
+  }, []);
+  useEffect(() => {
+    const left = () => { if (document.visibilityState === "hidden" && notice.current) tellRemoved(); };
+    document.addEventListener("visibilitychange", left);
+    window.addEventListener("pagehide", tellRemoved);
+    return () => { document.removeEventListener("visibilitychange", left); window.removeEventListener("pagehide", tellRemoved); tellRemoved(); };
+  }, [tellRemoved]);
+  const removeShift = (shift: Shift) => void act(async () => {
+    tellRemoved();
+    const result = await supabase!.from("schedule_shifts").delete().eq("id", shift.id).select("id");
     if (result.error) throw new Error(result.error.message);
+    if (!result.data?.length) { await load(); throw new Error("This shift can't be removed from here."); }
+    const seen = shift.published || !!shift.was;
+    const record = seen ? (await supabase!.from("schedule_removals").select("id").eq("shift_id", shift.id).order("removed_at", {ascending: false}).limit(1).maybeSingle()).data as {id: string} | null : null;
+    const who = shift.published ? shift.user_id : shift.was?.user_id ?? shift.user_id;
+    const told = !!record && who !== userId;
+    notice.current = told ? record.id : null;
+    const {id, restaurant_id, user_id, position, starts_at, ends_at, note} = shift;
+    const back = record ? async () => { const r = await supabase!.rpc("restore_shift", {removal: record.id}); if (r.error) throw new Error(r.error.message); }
+      // A draft nobody had seen: just put it back.
+      : !seen ? async () => { const r = await supabase!.from("schedule_shifts").insert({id, restaurant_id, user_id, position, starts_at, ends_at, note, ...(shift.shift_kind ? {shift_kind: shift.shift_kind} : {}), ...(shift.on_call ? {on_call: true, on_call_status: shift.on_call_status ?? null} : {})}); if (r.error) throw new Error(r.error.message); }
+      : null;
+    setUndo({text: told ? `Shift removed. ${firstName(nameOf(who)) || "They"} will be told.` : "Shift removed.", back});
+    undoTimer.current = window.setTimeout(tellRemoved, 8000);
     setDraft(null); await load();
-  }); };
+  });
+  const putBack = () => { const back = undo?.back; if (!back) return; window.clearTimeout(undoTimer.current); notice.current = null; setUndo(null); void act(async () => { await back(); await load(); setMessage("The shift is back."); }); };
+  const remove = () => { const shift = shifts?.find(s => s.id === draft?.id); if (shift) removeShift(shift); };
   // Two ways to reuse a week, both as drafts: bring the week before into the one on screen, or send the
   // one on screen to the week after (and go there). Only shifts this manager may build are copied.
   const weekOf = async (from: Date) => {
@@ -525,6 +561,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   const changing = (shift: Shift) => changes.find(c => isLive(c) && (c.shift_id === shift.id || c.swap_shift_id === shift.id));
   const card = (shift: Shift, warnings: Warning[]) => <>
     <b><Hours shift={shift} />{kindOf(shift.shift_kind) && <span className="sched-kind" role="img" aria-label={KIND_LABEL[kindOf(shift.shift_kind)!]} title={KIND_LABEL[kindOf(shift.shift_kind)!]}>{KIND_LETTER[kindOf(shift.shift_kind)!]}</span>}</b>
+    {shift.changing && <small className="sched-change">Being changed</small>}
     {changing(shift) && <small className="sched-change"><ArrowLeftRight size={12} aria-hidden="true" />{changing(shift)!.status === "pending" ? "Change to approve" : "Change asked"}</small>}
     <small>{shift.position}{shift.published ? "" : " · Draft"}</small>
     {inTraining(training.get(shift.user_id), dayKey(new Date(shift.starts_at))) && <small className="trn-pill">Training</small>}
@@ -792,6 +829,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
       {drag.copy && <em>Copy</em>}
     </div>}
 
+    {undo && <div className="sched-undo" role="status"><span>{undo.text}</span>{undo.back && <button type="button" onClick={putBack}>Undo</button>}</div>}
     {copying && <div className="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="copy-title">
       <div className="panel sched-form">
         <div className="mb-3 flex items-center">
@@ -1269,17 +1307,31 @@ function ChangeCard({change, children}: {change: ShiftChange; children?: React.R
   </li>;
 }
 
+type Removed = {id: string; position: string; starts_at: string; ends_at: string; removed_by: string | null};
 function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMessage, onOpenChat}: {restaurantId: string; userId: string; settings: ScheduleSettings; changes: ShiftChange[]; reloadChanges: () => Promise<void>; setMessage: (text: string) => void; onOpenChat?: () => void}) {
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [changingShift, setChangingShift] = useState<Shift | null>(null);
   const [myTrainings, setMyTrainings] = useState<TeamTraining[]>([]);
+  const [removed, setRemoved] = useState<Removed[]>([]);
+  const seenKey = `heat-sched-removed:${userId}`;
+  const [seenRemoved, setSeenRemoved] = useState<string[]>([]);
+  useEffect(() => { try { setSeenRemoved(JSON.parse(localStorage.getItem(seenKey) ?? "[]") as string[]); } catch { setSeenRemoved([]); } }, [seenKey]);
+  const okRemoved = (id: string) => { const next = [...seenRemoved, id].slice(-50); setSeenRemoved(next); try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch {} };
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const loadShifts = useCallback(async () => {
     const from = new Date(); from.setHours(0, 0, 0, 0);
     const {data} = await supabase!.from("schedule_shifts").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("published", true)
       .gte("starts_at", from.toISOString()).lt("starts_at", addDays(from, 28).toISOString()).order("starts_at");
-    setShifts((data ?? []) as Shift[]);
+    const now = withChanging((data ?? []) as Shift[], await changingShifts(supabase!, restaurantId, from, addDays(from, 28), userId));
+    setShifts(now);
+    // Shifts taken off the schedule lately (100). Days off they asked for aren't news, and neither is a shift that came back.
+    const [gone, off] = await Promise.all([
+      supabase!.from("schedule_removals").select("id,position,starts_at,ends_at,removed_by").eq("restaurant_id", restaurantId).eq("user_id", userId)
+        .gt("ends_at", new Date().toISOString()).gte("removed_at", addDays(new Date(), -7).toISOString()).order("starts_at"),
+      supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("status", "approved").gte("ends_on", dayKey(from)),
+    ]);
+    setRemoved(gone.error || !Array.isArray(gone.data) ? [] : (gone.data as Removed[]).filter(r => r.removed_by !== userId && !approvedOffOn(userId, dayKey(new Date(r.starts_at)), (off.data ?? []) as TimeOff[]) && !now.some(s => s.starts_at === r.starts_at)));
     // Published team trainings I'm invited to (090).
     const mine = await supabase!.from("schedule_trainings").select("*, schedule_training_people!inner(user_id)").eq("restaurant_id", restaurantId).eq("published", true)
       .eq("schedule_training_people.user_id", userId).gte("starts_at", from.toISOString()).lt("starts_at", addDays(from, 28).toISOString()).order("starts_at");
@@ -1321,6 +1373,10 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
 
   return <div>
     {error && <p role="alert" className="notice bad mb-4">{error}</p>}
+    {removed.filter(r => !seenRemoved.includes(r.id)).map(r => <div key={r.id} className="panel ms-gone" role="status">
+      <span><b>Your shift was removed</b><small>{`${when(r.starts_at, r.ends_at)} · ${r.position}`}</small><small>Ask your manager if you have questions.</small></span>
+      <button type="button" className="btn secondary" onClick={() => okRemoved(r.id)}>OK</button>
+    </div>)}
     {forMe.length > 0 && <section className="mb-6">
       <p className="eyebrow muted mb-2">Waiting for you</p>
       <ul className="space-y-2">{forMe.map(c => <ChangeCard key={c.id} change={c}>
@@ -1371,12 +1427,13 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
             <span className="ms-day" aria-label={dayHeading(start)}><small>{start.toLocaleDateString("en-US", {weekday: "short"})}</small><b>{start.getDate()}</b></span>
             <span className="ms-info">
               <b>{`${shiftLabel(shift)} · ${formatHours(shiftHours(shift))}`}</b>
-              <small>{shift.position}{kindOf(shift.shift_kind) ? ` · ${KIND_LABEL[kindOf(shift.shift_kind)!]}` : ""}{!live && !open && ahead ? " · Too soon to change here" : ""}</small>
+              <small>{shift.position}{kindOf(shift.shift_kind) ? ` · ${KIND_LABEL[kindOf(shift.shift_kind)!]}` : ""}{!shift.changing && !live && !open && ahead ? " · Too soon to change here" : ""}</small>
+              {shift.changing && <ChangingNote />}
               {shift.on_call && <OnCallNote shift={shift} />}
               {live && <small className="sched-change ms-status"><ArrowLeftRight size={12} aria-hidden="true" />{changeShort(live, userId)}</small>}
             </span>
             {today && <span className="ms-today">Today</span>}
-            {ahead && <button type="button" className="ms-more" aria-label={`Change your shift on ${dayHeading(start)}`} onClick={() => setChangingShift(shift)}><Ellipsis size={16} aria-hidden="true" /></button>}
+            {ahead && !shift.changing && <button type="button" className="ms-more" aria-label={`Change your shift on ${dayHeading(start)}`} onClick={() => setChangingShift(shift)}><Ellipsis size={16} aria-hidden="true" /></button>}
           </li>;
         })}</ul>
       </section>)}
@@ -1617,9 +1674,10 @@ export function NextShift({restaurantId, userId, onOpen}: {restaurantId: string;
   const [shift, setShift] = useState<Shift | null>(null);
   useEffect(() => {
     let live = true;
-    void supabase!.from("schedule_shifts").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("published", true)
-      .gt("ends_at", new Date().toISOString()).lt("starts_at", addDays(new Date(), 8).toISOString()).order("starts_at").limit(1)
-      .then(({data}) => {if (live) setShift((data?.[0] as Shift) ?? null);});
+    void Promise.all([supabase!.from("schedule_shifts").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("published", true)
+      .gt("ends_at", new Date().toISOString()).lt("starts_at", addDays(new Date(), 8).toISOString()).order("starts_at").limit(1),
+      changingShifts(supabase!, restaurantId, addDays(new Date(), -1), addDays(new Date(), 8), userId)])
+      .then(([{data}, changing]) => {if (live) setShift(nextShift((data ?? []) as Shift[], changing));});
     return () => {live = false;};
   }, [restaurantId, userId]);
   if (!shift) return null;
@@ -1629,6 +1687,7 @@ export function NextShift({restaurantId, userId, onOpen}: {restaurantId: string;
     <span className="mt-1 block font-semibold">{`${dayHeading(new Date(shift.starts_at))} · ${shiftLabel(shift)}`}</span>
     <span className="muted block text-sm">{shift.position}{kindOf(shift.shift_kind) ? ` · ${KIND_LABEL[kindOf(shift.shift_kind)!]}` : ""}</span>
     {shift.on_call && <OnCallNote shift={shift} />}
+    {shift.changing && <ChangingNote />}
   </button>;
 }
 
@@ -1645,9 +1704,11 @@ export function MyWeek({restaurantId, userId, onOpen}: {restaurantId: string; us
   const [next, setNext] = useState<Shift | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
-    void supabase!.from("schedule_shifts").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("published", true)
-      .gt("ends_at", new Date().toISOString()).lt("starts_at", addDays(weekStart(new Date(), startsOn), 14).toISOString()).order("starts_at").limit(1)
-      .then(({data}) => {if (live) setNext((data?.[0] as Shift) ?? null);});
+    const until = addDays(weekStart(new Date(), startsOn), 14);
+    void Promise.all([supabase!.from("schedule_shifts").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("published", true)
+      .gt("ends_at", new Date().toISOString()).lt("starts_at", until.toISOString()).order("starts_at").limit(1),
+      changingShifts(supabase!, restaurantId, addDays(new Date(), -1), until, userId)])
+      .then(([{data}, changing]) => {if (live) setNext(nextShift((data ?? []) as Shift[], changing));});
     return () => {live = false;};
   }, [restaurantId, userId, startsOn]);
   useEffect(() => {
@@ -1658,9 +1719,10 @@ export function MyWeek({restaurantId, userId, onOpen}: {restaurantId: string; us
         .gte("starts_at", start.toISOString()).lt("starts_at", end.toISOString()).order("starts_at"),
       supabase!.from("time_off_requests").select("*").eq("restaurant_id", restaurantId).eq("user_id", userId).eq("status", "approved")
         .lte("starts_on", dayKey(addDays(start, 6))).gte("ends_on", dayKey(start)),
-    ]).then(([week, away]) => {
+      changingShifts(supabase!, restaurantId, start, end, userId),
+    ]).then(([week, away, changing]) => {
       if (!live) return;
-      setShifts((week.data ?? []) as Shift[]);
+      setShifts(withChanging((week.data ?? []) as Shift[], changing));
       setOff((away.data ?? []) as TimeOff[]);
     });
     return () => {live = false;};
@@ -1680,7 +1742,7 @@ export function MyWeek({restaurantId, userId, onOpen}: {restaurantId: string; us
     <div className="my-week-head">
       <div className="min-w-0">
         <p className="eyebrow muted">{next ? (started ? "On shift now" : "Your next shift") : "Your week"}</p>
-        {next ? <><p className="mt-1 font-semibold">{`${dayHeading(new Date(next.starts_at))} · ${shiftLabel(next)}`}<span className="muted font-normal">{` · ${next.position}`}</span></p>{next.on_call && <OnCallNote shift={next} />}</>
+        {next ? <><p className="mt-1 font-semibold">{`${dayHeading(new Date(next.starts_at))} · ${shiftLabel(next)}`}<span className="muted font-normal">{` · ${next.position}`}</span></p>{next.on_call && <OnCallNote shift={next} />}{next.changing && <ChangingNote />}</>
           : <p className="muted mt-1 text-sm">No shifts coming up yet.</p>}
       </div>
       <button type="button" className="btn secondary shrink-0" onClick={onOpen}>Full schedule<ArrowRight size={15} aria-hidden="true" /></button>
@@ -1699,7 +1761,7 @@ export function MyWeek({restaurantId, userId, onOpen}: {restaurantId: string; us
       return <li key={key} className={`my-week-day ${key === today ? "today" : ""} ${isNext ? "next" : ""} ${theirs.length ? "working" : ""}`} aria-label={dayHeading(day)}>
         <span className="my-week-date"><span>{day.toLocaleDateString("en-US", {weekday: "short"})}</span> <b>{day.getDate()}</b></span>
         {!shifts ? <small className="muted">…</small>
-          : theirs.length ? theirs.map(s => <span key={s.id} className={`my-week-shift ${paint(s.position, settings)}${s.on_call ? " on-call" : ""}`}><b><Hours shift={s} /></b><small>{s.on_call ? onCallText(s) : s.position}</small></span>)
+          : theirs.length ? theirs.map(s => <span key={s.id} className={`my-week-shift ${paint(s.position, settings)}${s.on_call ? " on-call" : ""}`}><b><Hours shift={s} /></b><small>{s.changing ? "Being changed" : s.on_call ? onCallText(s) : s.position}</small></span>)
           : <small className="muted">{away ? "Time off" : "Not served"}</small>}
       </li>;
     })}</ol>

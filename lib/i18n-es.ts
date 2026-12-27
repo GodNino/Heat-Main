@@ -6,6 +6,10 @@
 // already uses in English stays as it is: 86, CC, QUIZ ME.
 
 const PHRASES: Record<string, string> = {
+  // Schedule: shifts being changed and removed shifts (Dec 27).
+  "Being changed": "En cambio", "Your manager is changing this shift. We'll tell you when it's final.": "Tu manager está cambiando este turno. Te avisaremos cuando quede listo.",
+  "Your shift was removed": "Quitaron tu turno", "Ask your manager if you have questions.": "Habla con tu manager si tienes preguntas.", "Shift removed.": "Turno quitado.", "The shift is back.": "El turno está de vuelta.",
+  "This shift can't be removed from here.": "Este turno no se puede quitar desde aquí.", "That shift is already back.": "Ese turno ya está de vuelta.", "That person isn't on the team any more.": "Esa persona ya no está en el equipo.",
   "The demo kitchen can't send emails. Start your own restaurant to invite your team.": "La cocina demo no puede enviar emails. Crea tu propio restaurante para invitar a tu equipo.",
   "The demo kitchen can't send emails. Start your own restaurant to send quotes.": "La cocina demo no puede enviar emails. Crea tu propio restaurante para enviar cotizaciones.",
   "A trial restaurant can send 5 quotes a day. Try again tomorrow.": "Un restaurante de prueba puede enviar 5 cotizaciones al día. Inténtalo mañana.",
@@ -1367,6 +1371,8 @@ const NEXT_ES: Record<string, string> = {"Waiting for your manager to approve it
 // "Sat, Dec 19 · 5p–11p" → "sáb, 19 dic · 5p–11p", inside longer sentences (shift changes, Dec 16).
 const esDate = (text: string) => text.replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, d => DAYS_SHORT[d] ?? d).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g, (_, mo: string, d: string) => `${d} ${MONTHS[mo]}`);
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Schedule: a removed shift (Dec 27).
+  [/^Shift removed\. (.+) will be told\.$/, m => `Turno quitado. Le avisaremos a ${m[1]}.`],
   // Team list, short rows (Dec 2026).
   [/^Last quiz (today|yesterday|(\d+) (days?|weeks?) ago)$/, m => `Último quiz ${m[1] === "today" ? "hoy" : m[1] === "yesterday" ? "ayer" : `hace ${m[2]} ${m[3].startsWith("day") ? (m[2] === "1" ? "día" : "días") : (m[2] === "1" ? "semana" : "semanas")}`}`],
   [/^Your team · (\d+)$/, m => `Tu equipo · ${m[1]}`],

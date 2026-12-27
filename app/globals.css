@@ -7173,3 +7173,13 @@ html.qz-open { overflow:hidden; }
 @media (min-width: 640px) {
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .evq .ev-actions.ev-tools { display:flex; gap:8px; }
 }
+
+/* Schedule, removed and changing shifts (Gaby, Dec 27): the "Shift removed. Undo" bar at the bottom of the screen, the
+   note on a shift a manager is still changing, and "Your shift was removed" on My shifts.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-undo { position:fixed; z-index:75; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; justify-content:space-between; gap:20px; width:min(420px, calc(100vw - 32px)); padding:0 16px; min-height:44px; border-radius:14px; background:var(--c-invert-bg); color:var(--c-invert-text); font-size:13px; font-weight:600; box-shadow:0 12px 28px rgb(0 0 0 / .28); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-undo button { flex:none; min-height:44px; padding:0 4px; font-size:13px; font-weight:600; text-decoration:underline; text-underline-offset:3px; color:inherit; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ms-changing { display:block; margin-top:2px; font-size:12px; font-weight:600; line-height:16px; color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ms-gone { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 16px; margin-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ms-gone b { display:block; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ms-gone small { display:block; margin-top:2px; font-size:12px; color:var(--c-muted); }
