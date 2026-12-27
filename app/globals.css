@@ -6992,3 +6992,8 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .word-chip[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-bg); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .word-chip[aria-pressed="true"] :is(small, span, b) { color:inherit; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-bar > span.full, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tr-result-bar > span.ok { background:var(--c-heat); }
+
+/* Events: the allergen count and the tags beside it are 11px, the smallest size in the rules (Gaby, Dec 27; mockup
+   design-improvements).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-count, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-flag, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev .ev-dish-codes i { font-size:11px; }
