@@ -175,7 +175,7 @@ const PHRASES: Record<string, string> = {
   "Waiting on": "Esperando a", "Everyone is done. Great shift.": "Todos terminaron. ¡Gran turno!", "Steps": "Pasos", "Add a step": "Agregar un paso",
   "Drag to move this step": "Arrastra para mover este paso", "The next thing they do…": "Lo siguiente que hacen…", "Remove this step": "Quitar este paso",
   "Assign a job": "Asignar una tarea", "Job": "Tarea", "New job": "Tarea nueva", "It is also saved in Jobs, so you can use it again.": "También se guarda en Tareas, para que la vuelvas a usar.",
-  "Choose a person": "Elige a una persona", "Which meal?": "¿Qué servicio?", "Change person or delete": "Cambiar persona o eliminar", "Delete this job": "Eliminar esta tarea",
+  "Off this day": "Libre este día", "Choose a position": "Elige un puesto", "Choose a person": "Elige a una persona", "Which meal?": "¿Qué servicio?", "Change person or delete": "Cambiar persona o eliminar", "Delete this job": "Eliminar esta tarea",
   "Job name": "Nombre de la tarea", "Silverware": "Cubiertos", "Who does it?": "¿Quién la hace?", "Give this job to": "Darle esta tarea a", "Meal": "Servicio",
   "Give the job a name.": "Ponle nombre a la tarea.", "A job needs at least one step.": "Una tarea necesita al menos un paso.", "Pick a job.": "Elige una tarea.",
   "Working tonight": "Trabajan esta noche", "Tap or drag a name onto a job.": "Toca o arrastra un nombre sobre una tarea.", "+ Add": "+ Agregar",

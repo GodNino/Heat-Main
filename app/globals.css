@@ -6902,3 +6902,22 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-row b { font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-row small { color:var(--c-muted); font-size:12px; line-height:1.45; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-list .ar-rows { margin-top:8px; }
+
+/* New shift: choosing who (Gaby, Dec 27; mockup design-fixes). The list of people opens under the field, people off
+   that day say so, and the reason sits under the name instead of floating over the form.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; height:44px; padding:0 16px; border:1.5px solid var(--c-text); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:600; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who .empty { color:var(--c-muted); font-weight:400; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who.off { border-color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-msg { margin:0; color:var(--c-fail); font-size:12px; font-weight:600; line-height:1.45; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-list { list-style:none; margin:0; padding:0 16px; max-height:264px; overflow-y:auto; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-list li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-list button { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:44px; padding:8px 0; border:0; background:none; color:var(--c-text); text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-list button > span:first-child { display:grid; gap:2px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-list b { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-list small { color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-list button[aria-pressed="true"] b { color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shift-who-tag { flex:none; padding:4px 10px; border:1px solid var(--c-line-5); border-radius:999px; color:var(--c-muted); font-size:11px; font-weight:600; }
+
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-sheet .sched-pillfield .category-tabs { -webkit-mask-image:none; mask-image:none; }
