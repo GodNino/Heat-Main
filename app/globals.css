@@ -7410,3 +7410,8 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item[aria-expanded="true"] > .nav-fold { transform:rotate(180deg); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root nav[aria-label="Learning navigation"], :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-groups + nav { margin-top:8px; }
 @media (prefers-reduced-motion: reduce) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item > .nav-fold { transition:none; } }
+
+/* Dish page, allergens: the agreed look, a thin box with a lime edge and white codes with a lime dot (Gaby, Dec 27). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens { border:1px solid var(--c-line-5); border-left:4px solid #c7f23a; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens li strong { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens li strong::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:#c7f23a; }
