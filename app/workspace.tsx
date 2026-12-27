@@ -902,6 +902,24 @@ function AddDish({
   const [groups, setGroups] = useState<Set<string>>(() => new Set(item ? [] : ["read"]));
   const flip = (id: string) => setGroups(now => { const next = new Set(now); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const group = (id: string) => ({id, open: groups.has(id), onToggle: () => flip(id)});
+  // Each long box is as tall as its text. Newer browsers do it in the styles (field-sizing); this is for the others,
+  // like iPhones before iOS 26. Runs when a group opens too, because a closed box has no height to measure.
+  const formBox = useRef<HTMLFormElement>(null);
+  const fitBoxes = () => {
+    if (CSS.supports("field-sizing", "content")) return;
+    for (const box of formBox.current?.querySelectorAll("textarea") ?? []) {
+      if (!box.offsetParent) continue;
+      const at = window.scrollY;
+      box.style.height = "0px";
+      box.style.height = `${box.scrollHeight + 2}px`;
+      if (window.scrollY !== at) window.scrollTo(0, at);
+    }
+  };
+  useEffect(() => {
+    fitBoxes();
+    window.addEventListener("resize", fitBoxes);
+    return () => window.removeEventListener("resize", fitBoxes);
+  }, [groups, formType, cards.rows]);
   const {namesFor, labelFor} = useTaxonomy();
   // What this item is called on the form: dish, cocktail, or wine / sake.
   const noun = formType === "wine" ? "wine or sake" : formType === "cocktails" ? "cocktail" : "dish";
@@ -1061,7 +1079,7 @@ function AddDish({
     <button type="button" className="btn secondary back-btn mb-4" onClick={onCancel} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />{backName ? <span data-no-translate>{backName}</span> : "Menu"}</button>
     <h1 className="text-2xl font-semibold">{`${item ? "Edit" : "Add a"} ${noun}`}</h1>
     <Notice text={error} error />
-    <form className="dish-form enter" onSubmit={submit} noValidate>
+    <form ref={formBox} className="dish-form enter" onSubmit={submit} onInput={fitBoxes} onFocus={fitBoxes} onBlur={fitBoxes} noValidate>
       <fieldset disabled={busy}>
         <section className="panel df-card df-basics" aria-label="The basics">
           <div className="df-photo">

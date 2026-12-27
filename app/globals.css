@@ -7103,3 +7103,27 @@ html.qz-open { overflow:hidden; }
 @media (min-width: 768px) {
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-save { margin:0; padding-left:0; padding-right:0; }
 }
+
+/* Dish form: smaller, lighter boxes with even spacing (Gaby, Dec 27; mockup edit-dish-text-sizes, size 14). Every box has
+   the same thin outline and 14px text, long ones are as tall as their text, and every label row has the same height.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form :is(.field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .field select, .field textarea, .df-add input, .as-why, .dish-video-editor > input) { min-height:40px; border:1px solid var(--c-line-5); border-radius:14px; background-color:var(--c-surface); color:var(--c-text); font-size:14px; line-height:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form :is(.field input, .field select, .df-add input, .as-why, .dish-video-editor > input):not([type="checkbox"]) { height:40px; padding:0 14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field select:not([type="checkbox"]) { padding:0 36px 0 14px; background-position:right 14px center; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field textarea { display:block; padding:9px 14px; min-height:40px; height:auto; field-sizing:content; overflow:hidden; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form :is(.field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .field select, .field textarea, .df-add input, .as-why, .dish-video-editor > input)::placeholder { font-size:inherit; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form :is(.field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .field select, .field textarea, .df-add input, .as-why, .dish-video-editor > input):focus { border-color:var(--c-text); outline:none; box-shadow:0 0 0 1px var(--c-text); }
+/* An iPhone zooms the page when the box being typed in is under 16px, so only that box goes to 16 there. */
+@media (hover: none) and (pointer: coarse) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form :is(.field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .field select, .field textarea, .df-add input, .as-why, .dish-video-editor > input):focus { font-size:16px; }
+}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field > label, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field > div:first-child, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .dish-video-editor > label.dish-video-label { margin:0 0 4px !important; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field > label, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field > div:first-child > div:first-child, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field > div:first-child:has(> .cf-hide) { display:flex; align-items:center; min-height:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field label, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .dish-video-label { font-size:12px; line-height:20px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field .count-info-btn { width:20px !important; height:20px !important; position:relative; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .field .count-info-btn::after, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .cf-hide::after { content:""; position:absolute; inset:-8px -10px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .cf-hide { position:relative; padding:0; font-size:12px; font-weight:400; line-height:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .cf-hide svg { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .count-info-text { margin:4px 0 8px !important; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .dish-video-editor > label.dish-video-label { margin:0 0 -10px !important; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .dish-video-box p { font-size:13px; }
