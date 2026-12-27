@@ -7408,7 +7408,7 @@ html.qz-open { overflow:hidden; }
    other row (Gaby, Dec 27). To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item > .nav-fold { flex:none; transition:transform .15s; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item[aria-expanded="true"] > .nav-fold { transform:rotate(180deg); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root nav[aria-label="Learning navigation"], :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-groups + nav { margin-top:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-groups + nav { margin-top:8px; }
 @media (prefers-reduced-motion: reduce) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item > .nav-fold { transition:none; } }
 
 /* Dish page, allergens: the agreed look, a thin box with a lime edge and white codes with a lime dot (Gaby, Dec 27). To undo, revert the commit that added this block. */
