@@ -6,6 +6,7 @@
 // a request or a private message as a card. Nothing changes until the manager confirms; then this
 // screen does it with the app's own calls and the manager's access, exactly as the buttons
 // elsewhere would. The conversation lives on this screen only.
+import { AiNote } from "./ai-note";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, ChevronRight, RotateCcw, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -263,6 +264,7 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
         onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(draft); } }} />
       <button type="submit" className={pending ? "btn secondary" : "btn"} disabled={busy || !draft.trim()} aria-label="Send"><Send size={16} /></button>
     </form>}
+    {!off && <AiNote about="work" />}
   </section>;
 }
 

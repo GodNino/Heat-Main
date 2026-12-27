@@ -8,6 +8,7 @@
 //
 // QuizAiPanel is the whole-menu version, in Library settings; redoQuizAfterEdit runs after a dish is
 // saved, when the restaurant asked for it.
+import { AiNote } from "./ai-note";
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "./language";
 import { useCardRows } from "./card-fields-editor";
@@ -249,6 +250,7 @@ export function QuizQuestions({item, restaurantId, restaurantName, onClose, onSa
         <button type="button" className="btn secondary" disabled={!!busy} onClick={() => setScreen({name: "form", index: list.length, from: "list"})}><Plus size={14} />Add question</button>
       </div>
     </div>
+    <AiNote about="quiz" />
     <span className="section-chip">{`In the quiz · ${total}`}</span>
     <ul className="qq-list">
       {allergen && <li className="qq-row is-locked">

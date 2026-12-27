@@ -6,6 +6,9 @@
 // already uses in English stays as it is: 86, CC, QUIZ ME.
 
 const PHRASES: Record<string, string> = {
+  "AI can make mistakes. For allergies, always confirm with the kitchen.": "La IA se puede equivocar. En alergias, confirma siempre con la cocina.",
+  "AI can make mistakes. Check what matters before you act on it.": "La IA se puede equivocar. Revisa lo importante antes de actuar.",
+  "AI can make mistakes. Read each question before you use it.": "La IA se puede equivocar. Lee cada pregunta antes de usarla.",
   // Schedule: how many you need, saved weeks and open shifts (Dec 27).
   "Start this week from": "Empezar esta semana desde",
   "Start from another week": "Empezar desde otra semana",
