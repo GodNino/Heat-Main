@@ -22,7 +22,8 @@ Source: HEAT UI/UX Style Guide v2 plus the changes agreed since. If a rule here 
 | Chips and filters | 30 px tall, 12 px text. The selected chip is dark with white letters. |
 | Rows and options | Expandable rows, Words rows and quiz answers: 36 px tall, 13 px text. |
 | Section names | Dark chip, white bold uppercase, 26 px tall, 11 px text (Standards, Our story). Our story chips carry a small lime dot. Inside cards use a bold dark label. |
-| Inputs and search | 44 px tall, 16 px text, fully rounded. (Taller on purpose: thumbs, and phones do not zoom at 16 px.) |
+| Text boxes | 40 px tall, 14 px text, thin light outline (`--c-line-5`), 14 px corners. Long boxes start at two lines and grow with their text. Label: 12 px, 600, muted, 4 px above. On a touch screen the box being typed in goes to 16 px, because iPhones zoom the page below that. |
+| Search | Same size and outline as a text box, fully rounded. |
 | Spacing | Only 14 px between blocks, 16 px padding inside cards, 20 px for the biggest breaks. No fourth value. |
 | Dividers | Solid, 1 px, line color. Never dotted or dashed. |
 | Saved message | Green pill with a check, centered on screen, fades after about 3 seconds. |
@@ -32,7 +33,7 @@ Source: HEAT UI/UX Style Guide v2 plus the changes agreed since. If a rule here 
 | Back button | Top-left, same place every time. |
 | Cobalt (main colour) | Means "this is the main thing": primary action, selected state, the current page in the side menu. Lime is kept only for allergens. Nothing else is colorful unless it signals pass or fail. |
 
-Known, intentional exceptions: the round arrows that move between dishes are round icon buttons; text inputs are 44 px (see above).
+Known, intentional exceptions: the round arrows that move between dishes are round icon buttons; text boxes are 40 px (see above).
 
 ## Type
 
