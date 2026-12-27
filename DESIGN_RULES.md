@@ -28,7 +28,7 @@ Source: HEAT UI/UX Style Guide v2 plus the changes agreed since. If a rule here 
 | Saved message | Green pill with a check, centered on screen, fades after about 3 seconds. |
 | Error message | Red pill with an x, centered, stays until tapped. Says what happened and what to do. |
 | Help text | Behind a round (i) next to the title. One sentence. Never hide a safety warning behind it. |
-| Allergens | Always lime (in every theme, even though the main colour is cobalt), always with codes (GLU, SHL, SES...) and the "confirm with the kitchen" line. |
+| Allergens | Always lime (in every theme, even though the main colour is cobalt), always with codes (GLU, SHL, SES...) and the "confirm with the kitchen" line. Lime is a small dot, never a filled block (agreed Dec 2026): codes are white chips with a lime dot, allergen labels are the dark section chip with a lime dot, boxes are white with a lime edge. On event menus a dish shows "N allergens" (tap for the codes); a dish a guest is allergic to is flagged red and never hidden. |
 | Back button | Top-left, same place every time. |
 | Cobalt (main colour) | Means "this is the main thing": primary action, selected state, the current page in the side menu. Lime is kept only for allergens. Nothing else is colorful unless it signals pass or fail. |
 
