@@ -322,7 +322,7 @@ function Auth({ invitation, trial }: { invitation: string; trial: boolean }) {
         </div>
       </aside>
       <main className="flex items-center justify-center px-6 py-12 lg:p-14">
-        <div className="w-full max-w-md enter">
+        <div className="w-full max-w-md enter sign-in">
           <div className="mb-6 flex justify-end"><div className="w-28"><LanguageSwitch compact /></div></div>
           <div className="mb-7 inline-flex rounded-2xl bg-surface p-4 text-heat shadow-sm">
             <HeatIcon />
@@ -463,7 +463,7 @@ function NewPassword({ onDone }: { onDone: () => void }) {
     onDone();
   }
   return <main className="flex min-h-screen items-center justify-center px-6 py-12">
-    <div className="w-full max-w-md enter">
+    <div className="w-full max-w-md enter sign-in">
       <p className="eyebrow muted mb-3">Your account</p>
       <h2 className="text-2xl font-semibold tracking-tight">Choose a new password</h2>
       <p className="muted mt-3 mb-8">You're almost back in. Pick a new password for your HEAT account.</p>
