@@ -1557,7 +1557,7 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   // New hires in training (089).
   const {training, reload: reloadTraining} = useTraining(restaurantId);
   const [overdue, setOverdue] = useState<Map<string, number>>(new Map());
-  // Assigned study not done yet, per person: "All passed" only shows when there is none.
+  // Assigned study not done yet, per person: "All passed" needs the whole menu passed and none of this left.
   const [openStudy, setOpenStudy] = useState<Map<string, number>>(new Map());
   // Opening somebody is a screen of its own: the page hides the invite panel while it is up.
   const openMember = (id: string | null) => {
@@ -1621,7 +1621,7 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   const needle = teamQuery.trim().toLowerCase();
   const shown = needle ? members.filter(row => row.name.toLowerCase().includes(needle) || row.role.toLowerCase().includes(needle)) : members;
   // One card of rows (Dec 2026, mockups/team-list-colour.html): owner first, then A to Z; name over position,
-  // cobalt initials, red overdue, grey to review, green All passed.
+  // cobalt initials, red overdue, grey to review or how much of the menu is passed, green All passed.
   return <section className="mt-5 tm-roster" aria-label="Team roster">{!!members.length && <div className="team-search"><Search size={18} aria-hidden="true" /><input type="text" aria-label="Search your team" placeholder="Search your team" autoComplete="off" value={teamQuery} onChange={e => setTeamQuery(e.target.value)} />{teamQuery && <button type="button" className="team-search-clear" aria-label="Clear the search" onClick={() => setTeamQuery("")}><X size={16} aria-hidden="true" /></button>}</div>}{unplaced.size > 0 && <p className="notice mb-3">{unplaced.size === 1 ? "1 new person needs a position. Until you choose one, they show as Server on the schedule." : `${unplaced.size} new people need a position. Until you choose one, they show as Server on the schedule.`}</p>}
     {/* Grouped by position (Diego, Dec 18): owners first, then the floor and the kitchen in the usual order, then
         anything else A to Z, and people without a position last. A to Z inside each group. */}
@@ -1634,7 +1634,7 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
       <span className="ts-av" aria-hidden="true" data-no-translate>{row.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span>
       <span className="mp-text tm-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
       <TrainingTag t={training.get(row.user_id)} />
-      {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : row.items_taken > 0 && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : null}
+      {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : !items.length ? null : row.items_taken >= items.length && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : <span className="tm-meta">{row.items_taken > 0 ? `${Math.min(row.items_taken, items.length)} of ${items.length} passed` : "Not started"}</span>}
       <ChevronRight size={16} className="muted" aria-hidden="true" />
     </button></li>; })}</ul></div>}</div>; })}
     {!!members.length && !shown.length && <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}</section>;
