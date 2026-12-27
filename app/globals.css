@@ -6873,32 +6873,32 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-legend i { display:inline-block; width:8px; height:8px; margin-right:2px; border-radius:50%; background:var(--c-surface-hover); border:1px solid var(--c-line-5); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-legend i.p { background:var(--c-heat); border-color:var(--c-heat); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-legend i.r { background:color-mix(in srgb, var(--c-heat) 35%, var(--c-surface)); border-color:transparent; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-bubble.as-reply { display:grid; gap:14px; max-width:min(92%, 680px); padding:14px 16px; white-space:normal; line-height:1.5; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-reply p { margin:0; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-reply b { font-weight:700; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-who { display:flex; align-items:center; gap:8px; color:var(--c-muted); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-who span { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--c-text); color:var(--c-bg); font-size:11px; letter-spacing:0; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-list { display:grid; gap:8px; margin:0; padding-left:18px; list-style:disc; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-groups { display:grid; gap:8px; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-group { display:grid; gap:8px; padding:14px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-bg); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-group h4 { display:flex; justify-content:space-between; gap:14px; margin:0; font-size:13px; font-weight:700; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-group h4 small { color:var(--c-muted); font-weight:600; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-people { display:inline-flex; flex-wrap:wrap; gap:8px; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-person { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 12px 0 4px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); font-size:12px; font-weight:600; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-person i { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--c-surface-hover); color:var(--c-muted); font-size:9px; font-style:normal; font-weight:700; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-person small { color:var(--c-muted); font-weight:400; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-source { padding-top:14px; border-top:1px solid var(--c-line-5); color:var(--c-muted); font-size:12px; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-next { display:flex; flex-wrap:wrap; gap:8px; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-body { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-bubble.ar-reply { display:grid; gap:14px; max-width:min(92%, 680px); padding:14px 16px; white-space:normal; line-height:1.5; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-reply p { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-reply b { font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-who { display:flex; align-items:center; gap:8px; color:var(--c-muted); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-who span { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--c-text); color:var(--c-bg); font-size:11px; letter-spacing:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-list { display:grid; gap:8px; margin:0; padding-left:18px; list-style:disc; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-groups { display:grid; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-group { display:grid; gap:8px; padding:14px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-group h4 { display:flex; justify-content:space-between; gap:14px; margin:0; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-group h4 small { color:var(--c-muted); font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-people { display:inline-flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-person { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 12px 0 4px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-person i { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--c-surface-hover); color:var(--c-muted); font-size:9px; font-style:normal; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-person small { color:var(--c-muted); font-weight:400; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-source { padding-top:14px; border-top:1px solid var(--c-line-5); color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-next { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-body { display:grid; gap:14px; }
 
 /* Assistant: people as rows, not chips (Gaby, Dec 27; mockup assistant-long-chip.html): initials, the name on
    one line, the detail under it in full. To undo, revert the commit that added this block. */
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-rows { display:grid; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row { display:flex; align-items:flex-start; gap:8px; padding:8px 0; border-top:1px solid var(--c-line-5); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-rows > .as-row:first-child { border-top:0; padding-top:0; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-rows > .as-row:last-child { padding-bottom:0; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row i { display:grid; place-items:center; flex:none; width:22px; height:22px; border-radius:50%; background:var(--c-surface-hover); color:var(--c-muted); font-size:9px; font-style:normal; font-weight:700; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row span { display:grid; gap:2px; min-width:0; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row b { font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-row small { color:var(--c-muted); font-size:12px; line-height:1.45; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-list .as-rows { margin-top:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-rows { display:grid; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-row { display:flex; align-items:flex-start; gap:8px; padding:8px 0; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-rows > .ar-row:first-child { border-top:0; padding-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-rows > .ar-row:last-child { padding-bottom:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-row i { display:grid; place-items:center; flex:none; width:22px; height:22px; border-radius:50%; background:var(--c-surface-hover); color:var(--c-muted); font-size:9px; font-style:normal; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-row span { display:grid; gap:2px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-row b { font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-row small { color:var(--c-muted); font-size:12px; line-height:1.45; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ar-list .ar-rows { margin-top:8px; }
