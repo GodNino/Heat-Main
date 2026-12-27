@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lo básico</title>
+<meta name="claude:search" content="Clickable phone mockup of a new training section in a restaurant team app, called Lo básico (The basics): ready-made introductions to sake, pisco, mezcal and other drinks that every restaurant gets already written. People search topics, read one, see which house drinks use it and take a short quiz; managers choose topics and assign them to new hires. Blue and white app screens, in Spanish.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mockup for Gaby and Diego: a new part of the Binder. Not the app. Tokens from DESIGN_RULES. */
+:root{color-scheme:light dark;--main:light-dark(#2F5BEA,#6E8EFF);--on:light-dark(#fff,#0C111C);--bg:light-dark(#F5F7FA,#0C111C);--surface:light-dark(#fff,#131A28);--line:light-dark(#DFE5EE,#283246);--text:light-dark(#101828,#EEF2F8);--muted:light-dark(#5D6B82,#98A3B8);--pass:light-dark(#1E7A46,#5CCB8A);--fail:light-dark(#B5301C,#FF6A52);--tint:color-mix(in srgb,var(--main) 12%,var(--surface))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer;text-align:start}
+:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+h1,h2,h3,h4,p,ul,ol,dl,dd{margin:0;padding:0}ul,ol{list-style:none}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:20px}
+.intro{display:grid;gap:14px;max-width:760px}.intro h1{font-size:32px;line-height:1.1}
+.screens{display:grid;gap:20px;grid-template-columns:minmax(0,375px);justify-content:center;align-items:start}
+@media(min-width:820px){.screens{grid-template-columns:repeat(2,minmax(0,375px))}}
+@media(min-width:1200px){.screens{grid-template-columns:repeat(3,minmax(0,375px))}}
+.shot{display:grid;gap:14px}.shot>h2{font-size:16px}.shot>p{font-size:14px;color:var(--muted);margin-top:-10px}
+@media(min-width:820px){.shot>p{min-height:42px}}
+.phone{border:1px solid var(--line);border-radius:22px;background:var(--bg);padding:16px;display:grid;grid-auto-rows:max-content;gap:14px;align-content:start;height:760px;overflow-y:auto;scrollbar-width:thin}
+.eyebrow{font-size:13px;color:var(--muted)}
+.title{display:flex;align-items:center;gap:8px;margin-top:-10px}.title h3{font-size:24px;line-height:1.2;flex:1}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
+.chip,.btn{height:30px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;flex:none;position:relative}
+.chip::after,.btn::after{content:"";position:absolute;inset:-7px 0}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn.go{background:var(--main);color:var(--on);border-color:var(--main)}.btn.wide{width:100%}
+.back{justify-self:start}
+.sec{justify-self:start;height:26px;padding:0 10px;border-radius:999px;background:var(--text);color:var(--bg);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;display:inline-flex;align-items:center}
+input[type=search]{width:100%;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 16px;font-size:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}.pad{padding:16px;display:grid;gap:12px}
+.row{display:flex;width:100%;align-items:center;gap:14px;padding:12px 16px;border:0;background:none}
+.card>*+.row,li+li>.row,.line+.line{border-top:1px solid var(--line)}
+.row b{display:block;font-size:16px;font-weight:600;line-height:1.3}.row small{display:block;font-size:13px;color:var(--muted);line-height:1.35}
+.row .g{flex:1}.tile{flex:none;width:40px;height:40px;border-radius:12px;background:var(--tint);color:var(--main);display:grid;place-items:center}
+.tile svg{width:24px;height:24px}.arr{color:var(--muted);flex:none}
+.read{color:var(--pass);font-weight:600}
+.hero{height:168px;border-radius:16px;background:var(--main);color:var(--on);display:grid;place-items:center;overflow:hidden}.hero svg{width:138px;height:138px}
+.say{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--muted)}
+.lead{font-size:16px}.label{font-size:14px;font-weight:700}
+.quote{font-size:16px;font-weight:600;line-height:1.4}
+.steps{display:grid;gap:12px}.steps li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;font-size:14px}
+.steps i{width:26px;height:26px;border-radius:50%;background:var(--tint);color:var(--main);font:600 12px "IBM Plex Sans";display:grid;place-items:center}
+.line{padding:10px 0;font-size:14px}.line b{display:block}.line span{color:var(--muted)}.lines{margin:-10px 0}
+.meter{display:grid;grid-template-columns:104px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:13px}.meter+.meter{margin-top:-4px}
+.meter div{height:10px;border-radius:999px;background:var(--tint)}.meter i{display:block;height:100%;border-radius:999px;background:var(--main)}.meter em{font-style:normal;text-align:end;color:var(--muted)}
+details+details{border-top:1px solid var(--line)}summary{min-height:36px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;display:flex;gap:10px;align-items:center;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-inline-start:auto;color:var(--muted);font-size:16px}details[open] summary::after{content:"–"}details p{padding:0 16px 12px;font-size:14px;color:var(--muted)}
+.opt{width:100%;min-height:36px;padding:8px 14px;border-radius:18px;border:1px solid var(--line);background:var(--surface);font-size:13px}
+.opt.yes{border-color:var(--pass);color:var(--pass);font-weight:600}.opt.no{border-color:var(--fail);color:var(--fail)}
+.sw{flex:none;width:44px;height:26px;border-radius:999px;border:1px solid var(--line);background:var(--bg);position:relative;padding:0}.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:var(--muted)}
+.sw[aria-checked=true]{background:var(--text);border-color:var(--text)}.sw[aria-checked=true]::after{inset-inline-start:21px;background:var(--bg)}
+.hint{font-size:13px;color:var(--muted)}.sample{font-size:13px;color:var(--muted)}
+.ask{display:grid;gap:14px;max-width:760px}.ask h2{font-size:20px}.ask ol{display:grid;gap:12px;list-style:decimal;padding-inline-start:20px}
+</style></head>
+<body><div class="wrap">
+<header class="intro"><h1>Lo básico, ya escrito para todos</h1>
+<p>Una parte nueva del Binder con la introducción a cada bebida. HEAT la trae lista en cada restaurante, en español y en inglés. La sommelier ya no empieza de cero con cada persona nueva: el equipo llega sabiendo qué es un junmai y ella habla de los sakes de la casa.</p></header>
+<main class="screens">
+<section class="shot"><h2>1. El equipo busca un tema</h2><p>Toca cualquier tema. Sake, pisco y mezcal están escritos completos; prueba a buscar “humo” o “quebranta”.</p><div class="phone" id="a"></div></section>
+<section class="shot"><h2>2. Lee y practica</h2><p>El texto es el mismo en todos los restaurantes. “En nuestro menú” sale solo, de las bebidas de cada casa.</p><div class="phone" id="b"></div></section>
+<section class="shot"><h2>3. El manager lo ajusta</h2><p>Escoge qué temas ve su equipo, agrega su nota y decide qué lee cada persona nueva.</p><div class="phone" id="c"></div></section>
+</main>
+<section class="ask"><h2>Lo que necesito que decidan</h2><ol>
+<li><b>El nombre.</b> Propongo “Lo básico” (en inglés, “Basics”). También podría ser “Escuela” o “Bebidas 101”.</li>
+<li><b>Asignar solo a los nuevos.</b> Propongo que se pueda prender o apagar, y que empiece apagado.</li>
+<li><b>Quién revisa los textos.</b> Los escribo yo, y la sommelier los aprueba antes de que los vea el equipo.</li>
+<li><b>Qué temas van primero.</b> Hay 14 en la lista. ¿Falta alguno, como café, té o cortes de pescado?</li></ol></section>
+</div>
+<script>{
+const I={
+sake:'<path d="M9 3h5v4l2 4v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9l2-4z"/><path d="M7 14h9M18 17h4l-.6 4h-2.8z"/>',
+pisco:'<path d="M4 4h16c0 5-3.500 8-8 8S4 9 4 4z"/><path d="M4.500 7h15M12 12v8M8 20h8"/><path d="M10 5.500h.01M13 5.500h.01"/>',
+agave:'<path d="M12 20C9 15 9 9 12 3c3 6 3 12 0 17z"/><path d="M12 20C7 18 4 14 3 8c5 2 8 6 9 12zM12 20c5-2 8-6 9-12-5 2-8 6-9 12z"/><path d="M5 21h14"/>',
+glass:'<path d="M6 4h12l-1.500 16h-9z"/><path d="M6.700 11h10.600"/>',
+wine:'<path d="M7 3h10c.8 6-1 10-5 10S6.200 9 7 3z"/><path d="M12 13v7M8 21h8M6.800 7h10.400"/>'};
+const svg=(k,w=1.6)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+const T=[
+{id:'sake',g:'Sake y vino',n:'Sake',k:'sake',say:'SAH-keh',l:'Fermentado de arroz, no destilado',min:4,
+ lead:'Bebida japonesa de arroz fermentado. Le dicen “vino de arroz”, pero se hace más como una cerveza: primero el almidón se vuelve azúcar y esa azúcar se vuelve alcohol. Suele tener entre 15 y 16% de alcohol.',
+ table:'“Es arroz fermentado, suave y sin burbujas. Si le gusta algo floral y fresco, le recomiendo un daiginjo; si prefiere algo con más cuerpo, un junmai.”',
+ steps:['Se pule el arroz: se le quita la capa de afuera.','Se lava, se remoja y se cocina al vapor.','Se le pone koji, un hongo que convierte el almidón en azúcar.','La levadura fermenta esa azúcar. Las dos cosas pasan a la vez.','Se prensa, casi siempre se filtra y se pasteuriza, y reposa.'],
+ meter:{t:'Cuánto queda del grano después de pulirlo',r:[['Honjozo','70% o menos',70],['Ginjo','60% o menos',60],['Daiginjo','50% o menos',50]],h:'Mientras menos grano queda, más fino y floral suele ser. Por eso Dassai 23 se llama así: queda el 23%.'},
+ types:[['Junmai','Solo arroz, agua, koji y levadura. Más sabor a arroz y más cuerpo.'],['Ginjo y daiginjo','Arroz más pulido. Aromas a fruta y flores.'],['Junmai ginjo, junmai daiginjo','Pulido así y, además, sin alcohol agregado.'],['Nigori','Filtrado grueso: turbio, cremoso y con dulzor.'],['Yamahai','Método antiguo y lento. Más ácido, intenso y sabroso.']],
+ serve:'Ginjo y daiginjo, fríos: el calor les apaga el aroma. Un junmai puede ir frío, al tiempo o tibio. Una botella abierta va a la nevera.',
+ qs:[['¿Es fuerte?','Un poco más que un vino: casi siempre 15 o 16% de alcohol. No es un destilado.'],['¿Se toma caliente?','Algunos sí, sobre todo los junmai. Los más aromáticos se sirven fríos.'],['¿Tiene gluten?','Se hace con arroz, pero confirma la botella con el bar antes de responderle a alguien con alergia.']],
+ menu:[['Dassai 23','Junmai daiginjo, elegante y floral'],['Chikurin Karoyaka','Junmai ginjo, ligero y sedoso'],['Dassai Blue 50 Nigori','Turbio y cremoso'],['Kikuhime Yamahai Junmai','Intenso, con mucho umami']],more:'8 sakes en la carta',
+ note:'Si es su primera vez, empiecen por Chikurin: es el más fácil de querer.',
+ quiz:[['¿Qué quiere decir “junmai”?',['Que se sirve caliente','Que no lleva alcohol agregado','Que está turbio'],1],['Un cliente quiere algo floral y fresco. ¿Qué le ofreces?',['Un yamahai tibio','Un daiginjo frío','Un nigori al tiempo'],1],['¿Qué hace el koji?',['Convierte el almidón en azúcar','Le da el color','Lo filtra'],0]]},
+{id:'pisco',g:'Destilados',n:'Pisco',k:'pisco',say:'PEES-koh',l:'Aguardiente de uva de Perú y de Chile',min:3,
+ lead:'Destilado de uva: se hace un vino joven y se destila. En Perú se destila una sola vez, sin agregar agua ni pasar por madera, y tiene entre 38 y 48% de alcohol.',
+ table:'“Es un destilado de uva, limpio y aromático. El pisco sour lleva limón, un toque de dulce y espuma de clara de huevo; es el clásico para empezar.”',
+ steps:['Se prensan las uvas pisqueras.','El jugo fermenta y se vuelve vino.','Ese vino se destila una vez en alambique.','Reposa al menos tres meses en recipientes que no le dan sabor.'],
+ types:[['Puro','De una sola uva. Quebranta es la más conocida: seca y con cuerpo.'],['Acholado','Mezcla de uvas. Redondo y equilibrado.'],['Mosto verde','Se destila antes de que termine de fermentar. Más suave; necesita más uva.'],['Uvas aromáticas','Italia, Torontel, Moscatel y Albilla: flores y fruta.']],
+ serve:'En la copa se toma solo y al tiempo. En coctel, los clásicos son el pisco sour y el chilcano, con ginger ale y limón.',
+ qs:[['¿Es como el tequila?','No. El tequila sale del agave y el pisco sale de la uva. Se parece más a un brandy sin madera.'],['¿Es peruano o chileno?','Los dos países lo hacen con reglas distintas. En Chile se puede destilar más de una vez y pasar por madera.'],['¿El pisco sour lleva huevo?','Sí, clara de huevo. Avisa siempre si la persona es alérgica y confirma con el bar.']],
+ menu:[['Pisco Sour','El clásico peruano'],['Aka Sour','Quebranta, con hielo de chicha morada'],['Suika','Acholado, con sandía y menta'],['Sakura','Torontel, floral y con lichi']],more:'6 cocteles con pisco en la carta',
+ note:'Den a probar el Aka Sour antes de que se derrita el hielo y después: cambia mucho.',
+ quiz:[['¿De qué se hace el pisco?',['De agave','De uva','De arroz'],1],['¿Qué es un acholado?',['Una mezcla de uvas','Un pisco añejado','Un pisco dulce'],0],['¿Qué debes avisar del pisco sour?',['Que lleva leche','Que lleva clara de huevo','Que lleva nueces'],1]]},
+{id:'mezcal',g:'Destilados',n:'Mezcal',k:'agave',say:'mess-KAHL',l:'De agave cocido, muchas veces con humo',min:3,
+ lead:'Destilado mexicano de agave. El corazón de la planta, la piña, se cocina casi siempre en un horno de tierra con leña y piedras. De ahí viene el humo.',
+ table:'“Es el primo del tequila, con notas de humo y tierra. Si nunca lo ha probado, un coctel es una buena forma de empezar.”',
+ steps:['Se corta el agave cuando madura, después de años en el campo.','Las piñas se cocinan varios días en un horno de tierra.','Se muelen y fermentan con agua.','Se destila, casi siempre dos veces.'],
+ types:[['Espadín','El agave más usado. Equilibrado; buen punto de partida.'],['Tobalá','Agave pequeño, muchas veces silvestre. Fruta y flores.'],['Joven','Sin madera. El más común.'],['Reposado y añejo','Con meses o años en madera. Hay pocos.']],
+ serve:'Solo, al tiempo y a sorbos pequeños. La naranja con sal de gusano es una costumbre, no una obligación.',
+ qs:[['¿En qué se diferencia del tequila?','El tequila usa solo agave azul y casi nunca se cocina bajo tierra. El mezcal puede usar muchos agaves y suele tener humo.'],['¿Todos saben a humo?','No igual. Depende de cómo se cocinó; algunos casi no lo tienen.'],['¿Y el gusano?','Es una larva que algunas marcas ponen en la botella. No dice nada de la calidad.']],
+ menu:[['Amai Shio','Mezcal Vida y whisky Toki, con maracuyá'],['King Tsugi','Tequila y mezcal, con leche de coco']],more:'2 cocteles con mezcal en la carta',
+ note:'Amai Shio es buena puerta de entrada: el humo se siente, pero no manda.',
+ quiz:[['¿De dónde sale el humo del mezcal?',['De la barrica','Del horno de tierra','De un saborizante'],1],['¿Qué agave usa el tequila?',['Solo agave azul','Tobalá','Cualquiera'],0],['¿Cuál es el agave más usado en el mezcal?',['Espadín','Quebranta','Torontel'],0]]},
+...[['Tequila','Destilados','agave','Solo de agave azul'],['Whisky','Destilados','glass','Escocia, Estados Unidos y Japón'],['Gin','Destilados','glass','Enebro y botánicos'],['Ron','Destilados','glass','Caña de azúcar'],['Vodka','Destilados','glass','Neutro, de grano o papa'],['Shochu','Destilados','sake','El destilado japonés'],['Cómo probar un vino','Sake y vino','wine','Mirar, oler, probar'],['Uvas que más se piden','Sake y vino','wine','De Pinot Noir a Malbec'],['Espumosos','Sake y vino','wine','Champagne, prosecco y cava'],['Vermut y amargos','Barra','glass','Lo que va detrás del coctel'],['Cervezas','Barra','glass','Lager, ale y más']].map(([n,g,k,l])=>({id:n,n,g,k,l}))];
+const el=document.getElementById.bind(document),by=id=>T.find(t=>t.id===id);
+const flat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const text=t=>flat(JSON.stringify([t.n,t.l,t.lead,t.types,t.steps,t.serve,t.qs,t.menu]));
+const row=(t,done)=>`<li><button class="row" data-go="${t.id}"><span class="tile">${svg(t.k)}</span><span class="g"><b>${t.n}</b><small>${t.l}</small>${t.min?`<small>${done?'<span class="read">Leído ✓</span>':t.min+' min'}</small>`:'<small>Por escribir</small>'}</span><span class="arr">›</span></button></li>`;
+const list=(s)=>{const q=flat(s.q.trim()),hit=T.filter(t=>!q||text(t).includes(q)),gs=[...new Set(hit.map(t=>t.g))];
+ return `${gs.map(g=>`<span class="sec">${g}</span><ul class="card">${hit.filter(t=>t.g===g).map(t=>row(t,s.done.has(t.id))).join('')}</ul>`).join('')||'<p class="card pad hint">Nada con esa palabra. Prueba con una más corta.</p>'}`};
+const home=s=>`<p class="eyebrow">Menú y training</p><div class="title"><h3>Binder</h3></div>
+<div class="chips">${['Todo','Lo básico','Nuestra historia','Estándares','Palabras','Guías'].map(c=>`<button class="chip ${c==='Lo básico'?'on':''}" aria-pressed="${c==='Lo básico'}">${c}</button>`).join('')}</div>
+<input type="search" id="${s.id}-q" aria-label="Buscar en Lo básico" placeholder="Busca sake, humo, uva…" value="${s.q.replace(/"/g,'&quot;')}"><div class="res" style="display:grid;gap:14px">${list(s)}</div>`;
+const topic=(s,t)=>!t.lead?`<button class="btn back" data-back>‹ Lo básico</button><div class="hero">${svg(t.k,1.1)}</div><h3 style="font-size:24px">${t.n}</h3><p class="card pad hint">Este texto se escribe cuando aprueben el diseño. Mira sake, pisco o mezcal para ver uno completo.</p>`:`<button class="btn back" data-back>‹ Lo básico</button>
+<div class="hero">${svg(t.k,1.1)}</div><div><p class="eyebrow">${t.g} · ${t.min} min</p><h3 style="font-size:24px;line-height:1.2">${t.n}</h3><p class="say">${t.say}</p></div>
+<p class="lead">${t.lead}</p>
+<div class="card pad"><p class="label">Para decir en la mesa</p><p class="quote">${t.table}</p></div>
+<div class="card pad"><p class="label">Cómo se hace</p><ol class="steps">${t.steps.map((x,i)=>`<li><i>${i+1}</i><span>${x}</span></li>`).join('')}</ol></div>
+${t.meter?`<div class="card pad"><p class="label">${t.meter.t}</p>${t.meter.r.map(r=>`<div class="meter"><b>${r[0]}</b><div><i style="width:${r[2]}%"></i></div><em>≤${r[2]}%</em></div>`).join('')}<p class="hint">${t.meter.h}</p></div>`:''}
+<div class="card pad"><p class="label">Los tipos</p><div class="lines">${t.types.map(x=>`<div class="line"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div></div>
+<div class="card pad"><p class="label">Cómo se sirve</p><p style="font-size:14px">${t.serve}</p></div>
+<span class="sec">Lo que preguntan</span><div class="card">${t.qs.map(x=>`<details><summary>${x[0]}</summary><p>${x[1]}</p></details>`).join('')}</div>
+<span class="sec">En nuestro menú</span><ul class="card">${t.menu.map(x=>`<li><div class="row"><span class="g"><b>${x[0]}</b><small>${x[1]}</small></span><span class="arr">›</span></div></li>`).join('')}</ul><p class="hint">${t.more}</p>
+<div class="card pad"><p class="label">Nota de la casa</p><p style="font-size:14px">${t.note}</p><p class="sample">Ejemplo. La escribe cada restaurante.</p></div>
+<button class="btn go wide" data-quiz>Hazme el quiz</button>`;
+const quiz=(s,t)=>{const q=t.quiz[s.i];if(!q)return `<button class="btn back" data-go="${t.id}">‹ ${t.n}</button><div class="card pad"><p class="label">${s.ok} de ${t.quiz.length} correctas</p><p style="font-size:14px">${s.ok===t.quiz.length?'Ya puedes explicarlo en la mesa.':'Repasa el tema y vuelve a intentarlo.'}</p></div>${s.ok===t.quiz.length?'<button class="btn go wide" data-back>Ver más temas</button>':'<button class="btn go wide" data-quiz>Intentar otra vez</button>'}`;
+ return `<button class="btn back" data-go="${t.id}">‹ ${t.n}</button><p class="eyebrow">Pregunta ${s.i+1} de ${t.quiz.length}</p><h3 style="font-size:20px;line-height:1.3">${q[0]}</h3>${q[1].map((o,i)=>`<button class="opt ${s.pick==null?'':i===q[2]?'yes':i===s.pick?'no':''}" data-pick="${i}" ${s.pick==null?'':'disabled'}>${o}${s.pick!=null&&i===q[2]?' ✓':''}</button>`).join('')}${s.pick==null?'':'<button class="btn go wide" data-next>Siguiente</button>'}`};
+const app=(id,start)=>{const s={id,q:'',view:start?'topic':'home',t:start,done:new Set(['mezcal']),i:0,ok:0,pick:null},box=el(id);
+ const draw=(top=true)=>{box.innerHTML=s.view==='home'?home(s):s.view==='topic'?topic(s,by(s.t)):quiz(s,by(s.t));if(top)box.scrollTop=0};
+ box.addEventListener('input',e=>{if(e.target.type==='search'){s.q=e.target.value;box.querySelector('.res').innerHTML=list(s)}});
+ box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if('go' in d){s.t=d.go;s.view='topic';if(by(d.go).lead)s.done.add(d.go)}
+  else if('back' in d)s.view='home';else if('quiz' in d)Object.assign(s,{view:'quiz',i:0,ok:0,pick:null});
+  else if('pick' in d){s.pick=+d.pick;if(s.pick===by(s.t).quiz[s.i][2])s.ok++;return draw(false)}
+  else if('next' in d){s.i++;s.pick=null}else return;draw()});draw()};
+const m={auto:true,who:'Salón',pack:new Set(['sake','pisco','mezcal']),off:new Set(['Cervezas'])},boxC=el('c');
+const sw=(on,k,l)=>`<button class="sw" role="switch" aria-checked="${on}" aria-label="${l}" data-sw="${k}"></button>`;
+const boss=()=>{const y=boxC.scrollTop;boxC.innerHTML=`<button class="btn back">‹ Lo básico</button><div class="title" style="margin:0"><h3>Ajustar Lo básico</h3></div>
+<span class="sec">Personas nuevas</span><div class="card"><div class="row"><span class="g"><b>Asignar al entrar</b><small>Cada persona nueva recibe estos temas para leer en su primera semana.</small></span>${sw(m.auto,'auto','Asignar al entrar')}</div>
+${m.auto?`<div class="row" style="display:grid;gap:12px"><p class="label">Para quién</p><div style="display:flex;gap:8px;flex-wrap:wrap">${['Salón','Cocina','Todos'].map(w=>`<button class="chip ${m.who===w?'on':''}" aria-pressed="${m.who===w}" data-who="${w}">${w}</button>`).join('')}</div><p class="label">Qué leen · ${m.pack.size}</p><div style="display:flex;gap:14px 8px;flex-wrap:wrap">${T.filter(t=>!m.off.has(t.id)).slice(0,9).map(t=>`<button class="chip ${m.pack.has(t.id)?'on':''}" aria-pressed="${m.pack.has(t.id)}" data-pack="${t.id}">${t.n}</button>`).join('')}</div></div>`:''}</div>
+<span class="sec">Temas que ve el equipo · ${T.length-m.off.size}</span><ul class="card">${T.map(t=>`<li><div class="row"><span class="g"><b>${t.n}</b><small>${m.off.has(t.id)?'Escondido':t.lead?'Con nota de la casa':'Sin nota de la casa'}</small></span>${sw(!m.off.has(t.id),t.id,'Mostrar '+t.n)}</div></li>`).join('')}</ul>
+<p class="hint">El texto lo mantiene HEAT. Para contar algo propio, agrega una nota de la casa dentro del tema.</p><button class="btn go wide">Guardar</button>`;boxC.scrollTop=y};
+boxC.addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
+ if(d.sw==='auto')m.auto=!m.auto;else if(d.sw){m.off.has(d.sw)?m.off.delete(d.sw):(m.off.add(d.sw),m.pack.delete(d.sw))}
+ else if(d.who)m.who=d.who;else if(d.pack)m.pack.has(d.pack)?m.pack.delete(d.pack):m.pack.add(d.pack);else return;boss()});
+app('a');app('b','sake');boss();
+}</script></body></html>
