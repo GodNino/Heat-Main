@@ -1408,6 +1408,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Reminder sent to (?!\d+ (?:people|person)\.)(.+)\.$/, m => `Recordatorio enviado a ${m[1]}.`],
   [/^(Remind|Reminded)$/, m => m[1] === "Remind" ? "Recordar" : "Recordado"],
   [/^Pick a section to tick all of it:$/, () => "Elige una sección para marcarla entera:"],
+  [/^(\d+) of (\d+) passed$/, m => `${m[1]} de ${m[2]} aprobados`],
   [/^of (\d+) passed$/, m => `de ${m[1]} aprobados`],
   [/^(To review|From your manager|Overdue|Tomorrow|By section|All passed|All done!|Quiz changed by your manager)$/, m => ({"To review": "Por repasar", "From your manager": "De tu manager", "Overdue": "Atrasado", "Tomorrow": "Mañana", "By section": "Por sección", "All passed": "Todo aprobado", "All done!": "¡Todo listo!", "Quiz changed by your manager": "Tu manager cambió el quiz"} as Record<string, string>)[m[1]]],
   [/^(\d+) of (\d+) done · next due (.+)$/, m => `${m[1]} de ${m[2]} hechos · próximo para el ${esDate(m[3])}`],

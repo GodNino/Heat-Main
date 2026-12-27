@@ -6859,3 +6859,34 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .allergy-confirm-tag::before,
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-edit .ev-allergen-chip::before { content:""; width:7px; height:7px; border-radius:50%; background:#c7f23a; flex:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .event-today-allergens { background:var(--c-surface); color:var(--c-text); border:1px solid var(--c-line-5); border-left:4px solid #c7f23a; }
+
+/* Menu knowledge, option A, and Assistant replies, option B (Gaby, Dec 27; mockup knowledge-and-assistant.html).
+   Menu knowledge: one line "1 of 116 passed  1%", the bar, and a legend with each count once, all one size.
+   Assistant: real bold and bullets, team names as chips in groups, a quiet source line, follow-up buttons.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-line { display:flex; align-items:baseline; justify-content:space-between; gap:14px; margin:14px 0 0; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-summary > .mp-line:first-child { margin-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-line b { font-size:20px; font-weight:700; color:var(--c-text); font-variant-numeric:tabular-nums; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin:0; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-legend span { display:inline-flex; align-items:center; gap:4px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-legend b { color:var(--c-text); font-variant-numeric:tabular-nums; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-legend i { display:inline-block; width:8px; height:8px; margin-right:2px; border-radius:50%; background:var(--c-surface-hover); border:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-legend i.p { background:var(--c-heat); border-color:var(--c-heat); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .mp-legend i.r { background:color-mix(in srgb, var(--c-heat) 35%, var(--c-surface)); border-color:transparent; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-bubble.as-reply { display:grid; gap:14px; max-width:min(92%, 680px); padding:14px 16px; white-space:normal; line-height:1.5; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-reply p { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-reply b { font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-who { display:flex; align-items:center; gap:8px; color:var(--c-muted); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-who span { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--c-text); color:var(--c-bg); font-size:11px; letter-spacing:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-list { display:grid; gap:8px; margin:0; padding-left:18px; list-style:disc; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-groups { display:grid; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-group { display:grid; gap:8px; padding:14px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-group h4 { display:flex; justify-content:space-between; gap:14px; margin:0; font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-group h4 small { color:var(--c-muted); font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-people { display:inline-flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-person { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 12px 0 4px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-person i { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--c-surface-hover); color:var(--c-muted); font-size:9px; font-style:normal; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-person small { color:var(--c-muted); font-weight:400; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-source { padding-top:14px; border-top:1px solid var(--c-line-5); color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-next { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .as-body { display:grid; gap:14px; }

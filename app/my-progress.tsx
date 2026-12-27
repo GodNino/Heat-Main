@@ -34,14 +34,15 @@ export function ProgressSummary({items, progress, compact, title, aside, footer}
   const c = countStates(items, progress);
   return <section className="panel mp-card mp-summary" aria-label="My progress">
     {title && <div className="mp-head"><h2>{title}</h2>{aside}</div>}
-    <p className="mp-big"><b>{c.passed}</b> <span>{`of ${c.total} passed`}</span></p>
+    {/* One size for every number, each said once (Gaby, Dec 27; mockup knowledge-and-assistant.html, option A). */}
+    <p className="mp-line"><span>{`${c.passed} of ${c.total} passed`}</span><b>{`${pct(c.passed, c.total)}%`}</b></p>
     <StudyBar passed={c.passed} review={c.review} total={c.total} />
     {compact ? <p className="muted text-xs">{`${c.review} to review · ${c.fresh} not started`}</p>
-      : <div className="mp-counts">
+      : <p className="mp-legend">
         <span><i className="p" />Passed<b>{c.passed}</b></span>
         <span><i className="r" />To review<b>{c.review}</b></span>
         <span><i />Not started<b>{c.fresh}</b></span>
-      </div>}
+      </p>}
     {footer}
   </section>;
 }
