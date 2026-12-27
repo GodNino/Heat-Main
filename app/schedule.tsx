@@ -4,7 +4,7 @@
 // shifts and their coworkers', and keeps their own availability and time off.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { TimePill } from "./day-pill";
-import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, GraduationCap, Hand, Lock, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ArrowRight, CalendarDays, Ellipsis, GraduationCap, Hand, Lock, UserRound, ChevronLeft, ChevronRight, Check, ChevronDown, ChevronUp, Copy, Minus, Plus, Settings, SlidersHorizontal, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { blocksIn, DayRangeCalendar, daysBetween, type DayBlock } from "./day-range-calendar";
 import {
@@ -84,6 +84,25 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
     const availability = Promise.resolve(supabase!.from("schedule_unavailability").select("id", {count: "exact", head: true}).eq("restaurant_id", restaurantId).eq("approved", false).neq("user_id", userId)).then(r => r.error ? 0 : r.count ?? 0, () => 0);
     void Promise.all([countTimeOffWaiting(supabase!, restaurantId), availability]).then(([off, avail]) => setPending(off + avail), () => setPending(0));
   }, [canManage, restaurantId, tab, userId]);
+  // The chosen tab slides fully into view, and the soft edge shows only on a side that has more (Gaby, Dec 27).
+  const tabBar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = tabBar.current;
+    if (!bar) return;
+    const edges = () => {
+      bar.toggleAttribute("data-more-left", bar.scrollLeft > 2);
+      bar.toggleAttribute("data-more-right", bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2);
+    };
+    edges();
+    bar.addEventListener("scroll", edges, {passive: true});
+    const watch = new ResizeObserver(edges);
+    watch.observe(bar);
+    return () => { bar.removeEventListener("scroll", edges); watch.disconnect(); };
+  });
+  useEffect(() => {
+    const bar = tabBar.current, on = bar?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (bar && on) bar.scrollTo({left: on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2, behavior: "smooth"});
+  }, [tab]);
   // One line that slides sideways (Dec 2026 mockup docs/mockups/horario-mejoras.html); what's waiting shows as a blue count.
   const tabs: [Tab, string, number][] = canManage
     ? [["week", "Build the week", 0], ["requests", "Requests", awaitingManager], ["timeoff", "Time off", pending], ["mine", "My shifts", askedOfMe], ["availability", "My availability", 0]]
@@ -91,8 +110,8 @@ export function Schedule({restaurantId, restaurantName, userId, canManage, setMe
   return <section className="mx-auto w-full">
     <PageEyebrow>{canManage ? "Manager workspace" : "Your schedule"}</PageEyebrow>
     <h1 className="mt-3 mb-5 text-2xl font-semibold">Schedule</h1>
-    <div className="category-tabs sched-tabs mb-5" role="group" aria-label="Schedule">
-      {tabs.map(([key, label, count]) => <button key={key} type="button" aria-pressed={tab === key} onClick={e => { setTab(key); e.currentTarget.scrollIntoView({block: "nearest", inline: "nearest", behavior: "smooth"}); }}>
+    <div ref={tabBar} className="category-tabs sched-tabs mb-5" role="group" aria-label="Schedule">
+      {tabs.map(([key, label, count]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>
         {label}{count > 0 && <span className="sched-count" aria-label={`${count} waiting`}>{count}</span>}
       </button>)}
     </div>
@@ -182,6 +201,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
   const [trainings, setTrainings] = useState<TeamTraining[]>([]);
   const [trainingDraft, setTrainingDraft] = useState<TrainingDraft | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [choosingWho, setChoosingWho] = useState(false);
   // The position chips show the team's own positions; "Other" opens the whole list.
   const [otherPosition, setOtherPosition] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -333,12 +353,13 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     const by = nameOf(off.decided_by);
     return `${nameOf(userId) || "They"} ${nameOf(userId) ? "is" : "are"} off on ${dayText(day)}${by ? ` (approved by ${by})` : ""}. Pick another day or another person.`;
   };
-  function openNew(person: Person, day: Date) {
-    setOtherPosition(false);
-    setDraft({user_id: person.user_id, ...forPerson(person.user_id), day: dayKey(day), ...defaultShift(settings), kind: null, was: null, onCall: false, wasOnCall: false, answer: null, wasAnswer: null});
+  // Without a person (the Add shift button), it opens with nobody chosen and the list of people showing.
+  function openNew(person: Person | null, day: Date) {
+    setOtherPosition(false); setChoosingWho(!person);
+    setDraft({user_id: person?.user_id ?? "", ...(person ? forPerson(person.user_id) : {position: "", covering: false}), day: dayKey(day), ...defaultShift(settings), kind: null, was: null, onCall: false, wasOnCall: false, answer: null, wasAnswer: null});
   }
   function openShift(shift: Shift) {
-    setOtherPosition(false);
+    setOtherPosition(false); setChoosingWho(false);
     const from = new Date(shift.starts_at);
     const own = ownPosition(shift.user_id);
     setDraft({id: shift.id, user_id: shift.user_id, position: shift.position, covering: !own || !samePosition(own, shift.position), day: dayKey(from), start: clock(from), end: clock(new Date(shift.ends_at)), kind: kindOf(shift.shift_kind), was: kindOf(shift.shift_kind), onCall: !!shift.on_call, wasOnCall: !!shift.on_call, answer: shift.on_call_status ?? null, wasAnswer: shift.on_call_status ?? null});
@@ -347,7 +368,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     setBusy(true); setError("");
     try { await work(); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong. Please try again."); } finally { setBusy(false); }
   }
-  const save = (event: FormEvent) => { event.preventDefault(); if (draft) void act(async () => {
+  const save = (event: FormEvent) => { event.preventDefault(); if (draft?.user_id) void act(async () => {
     const off = approvedOffOn(draft.user_id, draft.day, timeOff);
     if (off) throw new Error(offSentence(draft.user_id, draft.day, off));
     const [y, m, d] = draft.day.split("-").map(Number);
@@ -752,7 +773,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                 </button>
               </Fragment>;
             }) : <p className="sd-empty muted">No shifts this day.</p>}
-            {canManage && <button type="button" className="sd-add" onClick={() => { const first = rows[0]; if (first) openNew(first, days[pick]); }} disabled={!rows.length}><Plus size={14} aria-hidden="true" />Add shift</button>}
+            {canManage && <button type="button" className="sd-add" onClick={() => openNew(null, days[pick])} disabled={!rows.length}><Plus size={14} aria-hidden="true" />Add shift</button>}
             </div>
             {canManage && (() => {
               const away = rows.flatMap(person => dayBlocks(person.user_id, days[pick], unavailable, timeOff).map(block => ({person, block})));
@@ -799,11 +820,33 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
           <h2 id="shift-title" className="text-lg font-semibold">{draft.id ? "Edit shift" : "New shift"}</h2>
           <button type="button" className="ml-auto muted" aria-label="Close" onClick={() => setDraft(null)}><X size={18} /></button>
         </div>
-        {!mayPublish(draft.position) && <p className="notice mb-4 text-sm">{`This is a ${isKitchen(draft.position, settings) ? "kitchen" : "front-of-house"} shift. Your change stays a draft until ${isKitchen(draft.position, settings) ? "the kitchen publishes" : "front of house publishes"} it.`}</p>}
+        {!!draft.position && !mayPublish(draft.position) && <p className="notice mb-4 text-sm">{`This is a ${isKitchen(draft.position, settings) ? "kitchen" : "front-of-house"} shift. Your change stays a draft until ${isKitchen(draft.position, settings) ? "the kitchen publishes" : "front of house publishes"} it.`}</p>}
         <fieldset disabled={busy}>
-          <PillField label="Who" htmlFor="shift-who" text={people.find(p => p.user_id === draft.user_id)?.name ?? "Team member"} icon={<ChevronDown size={14} aria-hidden="true" />}>
-            <select id="shift-who" value={draft.user_id} onChange={e => setDraft({...draft, user_id: e.target.value, ...forPerson(e.target.value)})}>{people.map(p => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}</select>
-          </PillField>
+          {(() => {
+            // Who: people off that day say so in the list, and the reason sits under the name (Gaby, Dec 27).
+            const off = draft.user_id ? approvedOffOn(draft.user_id, draft.day, timeOff) : null;
+            const chosen = people.find(p => p.user_id === draft.user_id);
+            // A position tapped before the person stays; otherwise the shift takes the one they were hired for.
+            const choose = (id: string) => {
+              const own = ownPosition(id);
+              setDraft({...draft, user_id: id, ...(!draft.user_id && draft.position ? {covering: !own || !samePosition(own, draft.position)} : forPerson(id))});
+              setChoosingWho(false);
+            };
+            return <div className="sched-pillfield">
+              <span id="shift-who-label" className="sched-label">Who</span>
+              <button type="button" className={`shift-who${off ? " off" : ""}`} aria-labelledby="shift-who-label shift-who-name" aria-expanded={choosingWho} aria-describedby={off ? "shift-who-off" : undefined} onClick={() => setChoosingWho(open => !open)}>
+                {draft.user_id ? <span id="shift-who-name" data-no-translate={chosen ? true : undefined}>{chosen?.name ?? "Team member"}</span> : <span id="shift-who-name" className="empty">Choose a person</span>}
+                {choosingWho ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+              </button>
+              {choosingWho && <ul className="shift-who-list">{people.map(p => <li key={p.user_id}>
+                <button type="button" aria-pressed={p.user_id === draft.user_id} onClick={() => choose(p.user_id)}>
+                  <span><b data-no-translate>{p.name}</b>{!!p.role.trim() && <small>{p.role}</small>}</span>
+                  {!!approvedOffOn(p.user_id, draft.day, timeOff) && <span className="shift-who-tag">Off this day</span>}
+                </button>
+              </li>)}</ul>}
+              {off && <p id="shift-who-off" role="alert" className="shift-who-msg">{offSentence(draft.user_id, draft.day, off)}</p>}
+            </div>;
+          })()}
           {(() => {
             // A shift starts as the position the person was hired for (set in Team). Another one is a choice, and says so.
             const own = ownPosition(draft.user_id);
@@ -815,13 +858,13 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
             return <div className="sched-pillfield" role="group" aria-labelledby="shift-position-label">
               <span id="shift-position-label" className="sched-label">Position</span>
               <div className="category-tabs">
-                {chips.map(name => <button key={name} type="button" aria-pressed={samePosition(name, draft.position)} onClick={() => pick(name)}>{name}</button>)}
+                {chips.map(name => <button key={name} type="button" aria-pressed={!!draft.position && samePosition(name, draft.position)} onClick={() => pick(name)}>{name}</button>)}
                 <button type="button" aria-pressed={otherPosition} aria-expanded={otherPosition} onClick={() => setOtherPosition(open => !open)}>Other</button>
               </div>
-              {otherPosition && <span className="sched-pill"><span>{draft.position}</span><ChevronDown size={14} aria-hidden="true" />
-                <select id="shift-position" aria-label="Other position" value={draft.position} onChange={e => pick(e.target.value)}>{(editablePositions.includes(draft.position) ? editablePositions : [draft.position, ...editablePositions]).map(p => <option key={p}>{p}</option>)}</select>
+              {otherPosition && <span className="sched-pill"><span>{draft.position || "Choose a position"}</span><ChevronDown size={14} aria-hidden="true" />
+                <select id="shift-position" aria-label="Other position" value={draft.position} onChange={e => pick(e.target.value)}>{!draft.position && <option value="" disabled>Choose a position</option>}{(!draft.position || editablePositions.includes(draft.position) ? editablePositions : [draft.position, ...editablePositions]).map(p => <option key={p}>{p}</option>)}</select>
               </span>}
-              <p className="muted sched-hint">{!own ? "No position on their profile yet. Set it in Team." : covering ? `Covering ${draft.position}. Hired as ${own}.` : `Hired as ${own}.`}</p>
+              {!!draft.user_id && <p className="muted sched-hint">{!own ? "No position on their profile yet. Set it in Team." : covering ? `Covering ${draft.position}. Hired as ${own}.` : `Hired as ${own}.`}</p>}
             </div>;
           })()}
           {SHIFT_TYPES_READY && <div className="sched-pillfield" role="group" aria-labelledby="shift-kind-label">
@@ -859,7 +902,6 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
             <TimeStepper label="Starts" value={draft.start} onChange={start => setDraft(d => d && {...d, start})} />
             <TimeStepper label="Ends" value={draft.end} onChange={end => setDraft(d => d && {...d, end})} />
           </div>
-          {(() => { const off = approvedOffOn(draft.user_id, draft.day, timeOff); return off && <p role="alert" className="notice bad mb-4 text-sm">{offSentence(draft.user_id, draft.day, off)}</p>; })()}
           {(() => {
             const [y, m, d] = draft.day.split("-").map(Number);
             const {from, to} = draft.day && draft.start && draft.end ? shiftTimes(new Date(y, m - 1, d), draft.start, draft.end) : {from: null, to: null};
@@ -870,7 +912,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
                 ? <p role="alert" className="notice bad mb-4 text-xs">{`That's ${length} hours${overnight ? ", ending the next day" : ""}. Check AM and PM: a shift can be at most 16 hours.`}</p>
                 : <p className="muted mb-4 text-xs">{length ? `${length} ${length === 1 ? "hour" : "hours"}${overnight ? ", ending the next day" : ""}.` : "An end time before the start means the shift closes after midnight."}</p>}
               <div className="sched-actions">
-                <button className="btn" disabled={length > 16 || !!approvedOffOn(draft.user_id, draft.day, timeOff)}>{draft.id ? "Save changes" : mayPublish(draft.position) ? "Add shift" : "Add draft"}</button>
+                <button className="btn" disabled={!draft.user_id || length > 16 || !!approvedOffOn(draft.user_id, draft.day, timeOff)}>{draft.id ? "Save changes" : !draft.position || mayPublish(draft.position) ? "Add shift" : "Add draft"}</button>
                 {draft.id && (() => { const was = shifts?.find(s => s.id === draft.id); return !was || mayDelete(was, access, settings); })() && <button type="button" className="btn secondary" onClick={remove}>Delete shift</button>}
               </div>
               {draft.id && (() => { const was = shifts?.find(s => s.id === draft.id); return !!was && !mayDelete(was, access, settings); })() && <p className="muted mt-3 text-xs">{`A published ${isKitchen(draft.position, settings) ? "kitchen" : "front-of-house"} shift can't be deleted from here. Change it, or ask ${isKitchen(draft.position, settings) ? "the kitchen" : "front of house"}.`}</p>}

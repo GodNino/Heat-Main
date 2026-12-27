@@ -174,7 +174,7 @@ function AllergyView({items, loading, refresh, shift, restaurantName, memory, on
     <p className="allergy-confirm mb-4" role="note"><span className="allergy-confirm-tag">Confirm</span><span>{`This checks what the cards record, nothing more. Always confirm with the ${checker} before offering.`}</span></p>
     {loading ? <p role="status" className="muted py-8">Loading allergen information…</p> : <>
       <fieldset className="panel allergy-picker p-5"><legend className="font-semibold">Allergens and dietary flags in this menu</legend><p className="muted mb-4 text-sm">Select as many as needed. Tap a selected allergy again to remove it.</p><div className="allergy-choices">{options.map(option => <button key={option} type="button" aria-pressed={allergies.includes(option)} className={`allergy-choice ${allergies.includes(option) ? "selected" : ""}`} onClick={() => {setSelectedAllergies(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option]);setResultFilter("all");}}>{option}</button>)}</div>{allergies.length > 0 && <button type="button" className="btn secondary mt-4" onClick={() => {setSelectedAllergies([]);setResultFilter("all");}}>{`Clear selections (${allergies.length})`}</button>}{!options.length && <p className="muted">No allergen information is available. Ask the manager to complete the menu records.</p>}</fieldset>
-      {!allergies.length ? <p className="muted py-8">{`Choose one or more allergies above to see ${labelFor(contentType).item_many} results.`}</p> : <>
+      {!allergies.length ? <p className="muted py-8">{`Choose one or more allergies to see the ${labelFor(contentType).item_many}.`}</p> : <>
         <div className="my-7" aria-live="polite"><InfoRow info={`${results.filter(r => r.status === "avoid").length} do not offer · ${results.filter(r => r.status === "cross-contact").length} cross-contamination risk · ${results.filter(r => r.status === "unknown").length} need review · ${results.filter(r => r.status === "no-match").length} with no allergen found`}><h2 className="text-xl font-semibold">{`${allergies.join(" + ")} · ${results.length} ${labelFor(contentType).item_many} checked`}</h2></InfoRow></div>
         <label htmlFor="allergy-result-filter">Show results</label><select className="mb-7" id="allergy-result-filter" value={resultFilter} onChange={e => setResultFilter(e.target.value)}><option value="all">All results</option>{groups.map(g => <option key={g.status} value={g.status}>{g.title} ({results.filter(r=>r.status===g.status).length})</option>)}</select>
         {!!withoutRows.length && (resultFilter === "all" || resultFilter === "avoid") && <section className="mb-9" aria-label="Can be made without">
@@ -1557,7 +1557,7 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   // New hires in training (089).
   const {training, reload: reloadTraining} = useTraining(restaurantId);
   const [overdue, setOverdue] = useState<Map<string, number>>(new Map());
-  // Assigned study not done yet, per person: "All passed" only shows when there is none.
+  // Assigned study not done yet, per person: "All passed" needs the whole menu passed and none of this left.
   const [openStudy, setOpenStudy] = useState<Map<string, number>>(new Map());
   // Opening somebody is a screen of its own: the page hides the invite panel while it is up.
   const openMember = (id: string | null) => {
@@ -1621,7 +1621,7 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   const needle = teamQuery.trim().toLowerCase();
   const shown = needle ? members.filter(row => row.name.toLowerCase().includes(needle) || row.role.toLowerCase().includes(needle)) : members;
   // One card of rows (Dec 2026, mockups/team-list-colour.html): owner first, then A to Z; name over position,
-  // cobalt initials, red overdue, grey to review, green All passed.
+  // cobalt initials, red overdue, grey to review or how much of the menu is passed, green All passed.
   return <section className="mt-5 tm-roster" aria-label="Team roster">{!!members.length && <div className="team-search"><Search size={18} aria-hidden="true" /><input type="text" aria-label="Search your team" placeholder="Search your team" autoComplete="off" value={teamQuery} onChange={e => setTeamQuery(e.target.value)} />{teamQuery && <button type="button" className="team-search-clear" aria-label="Clear the search" onClick={() => setTeamQuery("")}><X size={16} aria-hidden="true" /></button>}</div>}{unplaced.size > 0 && <p className="notice mb-3">{unplaced.size === 1 ? "1 new person needs a position. Until you choose one, they show as Server on the schedule." : `${unplaced.size} new people need a position. Until you choose one, they show as Server on the schedule.`}</p>}
     {/* Grouped by position (Diego, Dec 18): owners first, then the floor and the kitchen in the usual order, then
         anything else A to Z, and people without a position last. A to Z inside each group. */}
@@ -1634,7 +1634,7 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
       <span className="ts-av" aria-hidden="true" data-no-translate>{row.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span>
       <span className="mp-text tm-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
       <TrainingTag t={training.get(row.user_id)} />
-      {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : row.items_taken > 0 && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : null}
+      {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : !items.length ? null : row.items_taken >= items.length && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : <span className="tm-meta">{row.items_taken > 0 ? `${Math.min(row.items_taken, items.length)} of ${items.length} passed` : "Not started"}</span>}
       <ChevronRight size={16} className="muted" aria-hidden="true" />
     </button></li>; })}</ul></div>}</div>; })}
     {!!members.length && !shown.length && <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}</section>;
@@ -2921,12 +2921,10 @@ function Workspace({
                   {can("library") && archivedHere.length > 0 && <button type="button" className="archived-chip" aria-pressed={category === ARCHIVED} onClick={() => setCategory(ARCHIVED)}>{`Archived · ${archivedHere.length}`}</button>}
                   </div>
                 </section>
-                <div className="mb-4 flex items-center justify-between">
+                <div className="content-head mb-4 flex items-center justify-between">
                   <h2 className="text-sm font-semibold" aria-live="polite">
                     {category === "All" ? "All content" : category === ARCHIVED ? "Archived" : category}{" "}
-                    <span className="muted ml-2">
-                      {category === ARCHIVED ? archivedHere.length : filteredItems.length} {(category === ARCHIVED ? archivedHere.length : filteredItems.length) === 1 ? "item" : "items"}
-                    </span>
+                    <span className="muted">{`· ${category === ARCHIVED ? archivedHere.length : filteredItems.length}`}</span>
                   </h2>
                   <div className="results-actions">
                     <button type="button" className="not-taken-chip" aria-pressed={hideTaken} onClick={() => setHideTaken(value => !value)}>Not completed · {notTakenCount}</button>
