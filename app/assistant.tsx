@@ -274,24 +274,24 @@ function Bold({text}: {text: string}) {
 const initialsOf = (name: string) => name.split(/[\s,]+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 // One row per person: initials, the name on one line, the detail under it (Gaby, Dec 27: rows read better than chips).
 function PeopleRows({people}: {people: {name: string; detail: string}[]}) {
-  return <div className="as-rows">{people.map((c, m) => <div key={m} className="as-row"><i aria-hidden="true">{initialsOf(c.name)}</i><span><b>{c.name}</b>{c.detail && <small>{c.detail}</small>}</span></div>)}</div>;
+  return <div className="ar-rows">{people.map((c, m) => <div key={m} className="ar-row"><i aria-hidden="true">{initialsOf(c.name)}</i><span><b>{c.name}</b>{c.detail && <small>{c.detail}</small>}</span></div>)}</div>;
 }
 function AssistantReply({text, people, last, onAsk}: {text: string; people: Person[]; last: boolean; onAsk: (q: string) => void}) {
   const reply = readReply(text, people);
   // The assistant already answers in the reader's language, so only the "Assistant" label is translated.
-  return <div className="tutor-bubble assistant as-reply">
-    <p className="as-who"><span aria-hidden="true">H</span>Assistant</p>
-    <div className="as-body" data-no-translate>{reply.blocks.map((b, k) => b.kind === "p"
-      ? <p key={k} className={b.quiet ? "as-source" : undefined}><Bold text={b.text} /></p>
+  return <div className="tutor-bubble assistant ar-reply">
+    <p className="ar-who"><span aria-hidden="true">H</span>Assistant</p>
+    <div className="ar-body" data-no-translate>{reply.blocks.map((b, k) => b.kind === "p"
+      ? <p key={k} className={b.quiet ? "ar-source" : undefined}><Bold text={b.text} /></p>
       : b.items.every(it => it.chips)
-        ? <div key={k} className="as-groups">{b.items.map((it, n) => <section key={n} className="as-group">
+        ? <div key={k} className="ar-groups">{b.items.map((it, n) => <section key={n} className="ar-group">
             <h4>{it.label}<small>{it.chips!.length}</small></h4>
             <PeopleRows people={it.chips!} />
           </section>)}</div>
-        : <ul key={k} className="as-list">{b.items.map((it, n) => <li key={n}>
+        : <ul key={k} className="ar-list">{b.items.map((it, n) => <li key={n}>
             {it.label && <b>{`${it.label}: `}</b>}
             {it.chips ? <PeopleRows people={it.chips} /> : <Bold text={it.text} />}
           </li>)}</ul>)}</div>
-    {last && reply.next.length > 0 && <div className="as-next" data-no-translate>{reply.next.map(q => <button key={q} type="button" className="btn secondary" onClick={() => onAsk(q)}>{q}</button>)}</div>}
+    {last && reply.next.length > 0 && <div className="ar-next" data-no-translate>{reply.next.map(q => <button key={q} type="button" className="btn secondary" onClick={() => onAsk(q)}>{q}</button>)}</div>}
   </div>;
 }
