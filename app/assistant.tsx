@@ -10,6 +10,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, ChevronRight, RotateCcw, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cardSummary, type ActionCard, type ActionRun } from "@/lib/assistant-actions";
+import { boldPieces, readReply, type Person } from "@/lib/assistant-format";
 import { MAX_CHARS, MAX_TURNS } from "@/lib/tutor";
 import { Notice, ScreenHeader } from "./ui";
 import { currentLang } from "./language";
@@ -60,7 +61,15 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
   const [off, setOff] = useState(false);
   const [confirming, setConfirming] = useState("");
   const [changing, setChanging] = useState(false);
+  const [people, setPeople] = useState<Person[]>([]);
   const end = useRef<HTMLDivElement>(null);
+  // The team's names, so names in a reply can show as chips.
+  useEffect(() => {
+    if (!supabase) return;
+    let live = true;
+    void supabase.rpc("schedule_team", {rid: restaurantId}).then(({data}) => { if (live) setPeople(((data ?? []) as {name?: string; role?: string}[]).filter(p => p.name).map(p => ({name: p.name!, role: p.role ?? ""}))); });
+    return () => { live = false; };
+  }, [restaurantId]);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { end.current?.scrollIntoView({block: "end", behavior: "smooth"}); }, [turns, busy, working]);
 
@@ -217,7 +226,9 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
     </div>}
     {turns.length > 0 && <div className="tutor-chat mt-5" aria-live="polite">
       {turns.map((t, i) => <div key={i} className={`assistant-turn ${t.role}`}>
-        {t.content && <p className={`tutor-bubble ${t.role}`} data-no-translate>{t.content}</p>}
+        {t.content && (t.role === "assistant"
+          ? <AssistantReply text={t.content} people={people} last={i === turns.length - 1 && !busy} onAsk={q => void ask(q)} />
+          : <p className={`tutor-bubble ${t.role}`} data-no-translate>{t.content}</p>)}
         {t.actions?.map((a, ai) => <section key={ai} className={`assistant-proposal assistant-action${a.state ? ` ${a.state}` : ""}`} aria-label={a.card.heading}>
           <p className="tutor-lead-eyebrow">{a.state === "done" ? a.card.heading : `Proposal · ${a.card.heading}`}</p>
           <h3 className="assistant-action-title" data-no-translate>{a.card.title}</h3>
@@ -253,4 +264,30 @@ export function Assistant({restaurantId, restaurantName}: {restaurantId: string;
       <button type="submit" className={pending ? "btn secondary" : "btn"} disabled={busy || !draft.trim()} aria-label="Send"><Send size={16} /></button>
     </form>}
   </section>;
+}
+
+// A reply with real bold and bullets, team names as chips, a quiet source line and follow-up questions
+// (Gaby, Dec 27; mockup knowledge-and-assistant.html, option B). The words stay the assistant's own.
+function Bold({text}: {text: string}) {
+  return <>{boldPieces(text).map((p, k) => p.bold ? <b key={k}>{p.text}</b> : <Fragment key={k}>{p.text}</Fragment>)}</>;
+}
+const initialsOf = (name: string) => name.split(/[\s,]+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
+function AssistantReply({text, people, last, onAsk}: {text: string; people: Person[]; last: boolean; onAsk: (q: string) => void}) {
+  const reply = readReply(text, people);
+  // The assistant already answers in the reader's language, so only the "Assistant" label is translated.
+  return <div className="tutor-bubble assistant as-reply">
+    <p className="as-who"><span aria-hidden="true">H</span>Assistant</p>
+    <div className="as-body" data-no-translate>{reply.blocks.map((b, k) => b.kind === "p"
+      ? <p key={k} className={b.quiet ? "as-source" : undefined}><Bold text={b.text} /></p>
+      : b.items.every(it => it.chips)
+        ? <div key={k} className="as-groups">{b.items.map((it, n) => <section key={n} className="as-group">
+            <h4>{it.label}<small>{it.chips!.length}</small></h4>
+            <div className="as-people">{it.chips!.map((c, m) => <span key={m} className="as-person"><i aria-hidden="true">{initialsOf(c.name)}</i>{c.name}{c.detail && <small>{c.detail}</small>}</span>)}</div>
+          </section>)}</div>
+        : <ul key={k} className="as-list">{b.items.map((it, n) => <li key={n}>
+            {it.label && <b>{`${it.label}: `}</b>}
+            {it.chips ? <span className="as-people">{it.chips.map((c, m) => <span key={m} className="as-person"><i aria-hidden="true">{initialsOf(c.name)}</i>{c.name}{c.detail && <small>{c.detail}</small>}</span>)}</span> : <Bold text={it.text} />}
+          </li>)}</ul>)}</div>
+    {last && reply.next.length > 0 && <div className="as-next" data-no-translate>{reply.next.map(q => <button key={q} type="button" className="btn secondary" onClick={() => onAsk(q)}>{q}</button>)}</div>}
+  </div>;
 }
