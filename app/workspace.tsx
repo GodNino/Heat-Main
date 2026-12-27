@@ -56,7 +56,9 @@ import {
   X,
 } from "lucide-react";
 import { allergenBadge, serviceSummary, dishDescription, composeDishDescription } from "@/lib/menu-summary";
-import { AllergenList, AllergenSourcesEditor } from "./allergen-sources";
+import { AllergenList, AllergenRows } from "./allergen-sources";
+import { DishFormGroup } from "./dish-form-group";
+import { flushSync } from "react-dom";
 import { madeWithout, readSources, writeSources, SOURCES_KEY, type AllergenSource } from "@/lib/allergen-sources";
 import { BoardView, EmployeeHome, SHIFT_STATUS_LABELS, shiftAge, type ShiftBoardEntry, type ShiftBoardResponse } from "./employee-home";
 import { QuizQuestions, QuizAiPanel, redoQuizAfterEdit } from "./quiz-questions";
@@ -857,7 +859,7 @@ function AddDish({
   // Mirrors of the fields the Allergy check reads. The inputs stay uncontrolled -- saving still
   // reads the form, not these -- so this can only ever show what is about to be saved, never change it.
   const [seeIngredients, setSeeIngredients] = useState(item?.ingredients.join(", ") ?? "");
-  const [seeAllergens, setSeeAllergens] = useState(item?.allergens.map(expandCrossContamination).join(", ") ?? "");
+  const [seeAllergens, setSeeAllergens] = useState(item?.allergens.filter(note => !/^\s*(none|no allergens?)\s*$/i.test(note)).map(expandCrossContamination).join(", ") ?? "");
   // Where each allergen comes from (allergen-sources). Untouched, the dish keeps what it had; once a manager
   // answers a block, every answered allergen is saved again with their name and today's date.
   const storedSources = useMemo(() => readSources(item?.details), [item?.details]);
@@ -882,10 +884,27 @@ function AddDish({
   }, [seeIngredients, seeAllergens, seeNone, formType]);
   // Found in the recipe but never named in the allergen note -- the note is what a server reads out loud.
   const notInNote = allergyPreview.filter(row => row.fromRecipe && !row.fromNote).map(row => row.label);
+  const allergenNotes = listFromText(seeAllergens);
+  // "Checked with the kitchen" is about what was saved, so it goes away as soon as any of it is changed here.
+  const [opened] = useState({seeIngredients, seeAllergens, seeNone});
+  const unchanged = opened.seeIngredients === seeIngredients && opened.seeAllergens === seeAllergens && opened.seeNone === seeNone;
+  const addAllergens = (text: string) => {
+    setSeeNone(false);
+    const next = [...allergenNotes];
+    for (const note of listFromText(text)) if (!next.some(have => have.toLowerCase() === note.toLowerCase())) next.push(note);
+    setSeeAllergens(next.join(", "));
+  };
+  // The box behind "Add an allergen". What is typed there is saved even without tapping Add.
+  const [adding, setAdding] = useState(false);
+  const [newAllergen, setNewAllergen] = useState("");
+  const addTyped = () => { if (!newAllergen.trim()) return; addAllergens(newAllergen); setNewAllergen(""); setAdding(false); };
+  // Which groups are open. A new item starts with the one it can't be saved without.
+  const [groups, setGroups] = useState<Set<string>>(() => new Set(item ? [] : ["read"]));
+  const flip = (id: string) => setGroups(now => { const next = new Set(now); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const group = (id: string) => ({id, open: groups.has(id), onToggle: () => flip(id)});
   const {namesFor, labelFor} = useTaxonomy();
   // What this item is called on the form: dish, cocktail, or wine / sake.
   const noun = formType === "wine" ? "wine or sake" : formType === "cocktails" ? "cocktail" : "dish";
-  const Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview);
@@ -907,10 +926,18 @@ function AddDish({
     event.preventDefault();
     if (!supabase || busy) return;
     setError("");
+    // A box that still needs something may sit in a closed group: open it first, so the browser can point at it.
+    const missing = [...event.currentTarget.elements].find((box): box is HTMLInputElement => "checkValidity" in box && !(box as HTMLInputElement).validity.valid);
+    if (missing) {
+      const closed = missing.closest<HTMLElement>(".df-body[hidden]")?.closest<HTMLElement>("[data-group]")?.dataset.group;
+      if (closed) flushSync(() => setGroups(now => new Set(now).add(closed)));
+      missing.reportValidity();
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const ingredients = listFromText(String(form.get("ingredients")));
     // The "No allergens" tick replaces the list with one explicit note, so the app can tell "checked" from "blank".
-    const allergens = form.get("no-allergens") ? ["None"] : listFromText(String(form.get("allergens")));
+    const allergens = form.get("no-allergens") ? ["None"] : listFromText([form.get("allergens"), form.get("new-allergen")].filter(Boolean).join(", "));
     // Signed at save, every save. The date can never describe ingredients that were changed later.
     let review: Record<string, string> = {};
     if (form.get("allergens-reviewed")) {
@@ -1032,147 +1059,116 @@ function AddDish({
   return (
     <div className="mx-auto max-w-3xl">
     <button type="button" className="btn secondary back-btn mb-4" onClick={onCancel} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />{backName ? <span data-no-translate>{backName}</span> : "Menu"}</button>
-    <section className="panel p-6 md:p-9 enter">
-      <h1 className="text-2xl font-semibold">
-        {item ? "Edit menu item" : "Add a menu item"}
-      </h1>
-      <p className="muted mt-2 mb-7">
-        Give your team what they need to describe this menu item.
-      </p>
-      <Notice text={error} error />
-      <form onSubmit={submit}>
-        <fieldset disabled={busy}>
-          <Field label="Item name">
-            <input
-              id="dish-name"
-              name="name"
-              defaultValue={item?.name}
-              required
-              maxLength={100}
-              placeholder="The name as it reads on your menu"
-            />
+    <h1 className="text-2xl font-semibold">{`${item ? "Edit" : "Add a"} ${noun}`}</h1>
+    <Notice text={error} error />
+    <form className="dish-form enter" onSubmit={submit} noValidate>
+      <fieldset disabled={busy}>
+        <section className="panel df-card df-basics" aria-label="The basics">
+          <div className="df-photo">
+            {preview || item?.photo_url
+              ? <img src={preview || item?.photo_url} alt={`Your selected ${noun} photo`} />
+              : <span className="df-photo-none" aria-hidden="true"><ImagePlus size={19} /></span>}
+            <div><b>{formType === "wine" ? "Photo (optional)" : "Photo"}</b><small>JPG, PNG or WebP, up to 5 MB</small>
+              <label className="btn secondary df-photo-pick">
+                <input id="photo" type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+                  const selected = event.target.files?.[0];
+                  setError("");
+                  setFile(null);
+                  setPreview("");
+                  if (!selected) return;
+                  const issue = validatePhoto(selected);
+                  if (issue) {
+                    setError(issue);
+                    event.target.value = "";
+                    return;
+                  }
+                  setFile(selected);
+                  setPreview(URL.createObjectURL(selected));
+                }} />
+                <span>{preview || item?.photo_url ? "Change photo" : "Add photo"}</span>
+              </label>
+            </div>
+          </div>
+          <Field label="Name">
+            <input id="dish-name" name="name" defaultValue={item?.name} required maxLength={100} placeholder="The name as it reads on your menu" />
           </Field>
-          <Field label="Library"><select id="item-library" value={formType} onChange={e => setFormType(e.target.value as ContentType)}>{CONTENT_TYPES.map(type => <option key={type} value={type}>{labelFor(type).name}</option>)}</select></Field>
-          <Field label="Category">
-            <select key={formType} id="dish-category" name="category" defaultValue={item && contentTypeOf(item) === formType ? categoryOf(item) : "Other"} required>
-              {namesFor(formType).map(category => <option key={category} value={category}>{category}</option>)}
-            </select>
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2"><CoreField id="price" name="Price" label="Price (USD, optional)" ready={cards.ready} scope={scope}><input id="dish-price" name="price" type="number" inputMode="decimal" min="0" max="999999.99" step="0.01" defaultValue={item?.price ?? ""} placeholder="32.00"/></CoreField>{formType !== "wine" && <CoreField id="fire" name={timeLabel(formType)} label={`${timeLabel(formType)} (minutes, optional)`} ready={cards.ready} scope={scope}><input id="dish-fire" name="fire-minutes" type="number" inputMode="numeric" min="1" max="240" step="1" defaultValue={item?.fire_minutes ?? ""} placeholder="10"/></CoreField>}</div>
-          <CoreField id="price_label" name="Alternative price label" label="Alternative price label (optional; replaces numeric price)" ready={cards.ready} scope={scope}><input id="price-label" name="price-label" maxLength={40} defaultValue={item?.price_label ?? ""} placeholder="Market price, or $60 / $120" /></CoreField>
-          <CardFieldInputs part="shipped" restaurantId={restaurant.id} contentType={formType} rows={cards.rows} ready={cards.ready} items={items} many={many} values={item?.details} onRows={onCardRows} onDeleted={afterDelete} />
+          <div className="df-two">
+            <Field label="Library"><select id="item-library" value={formType} onChange={e => setFormType(e.target.value as ContentType)}>{CONTENT_TYPES.map(type => <option key={type} value={type}>{labelFor(type).name}</option>)}</select></Field>
+            <Field label="Section">
+              <select key={formType} id="dish-category" name="category" defaultValue={item && contentTypeOf(item) === formType ? categoryOf(item) : "Other"} required>
+                {namesFor(formType).map(category => <option key={category} value={category}>{category}</option>)}
+              </select>
+            </Field>
+          </div>
+          <div className="df-two">
+            <CoreField id="price" name="Price" label="Price (USD)" ready={cards.ready} scope={scope}><input id="dish-price" name="price" type="number" inputMode="decimal" min="0" max="999999.99" step="0.01" defaultValue={item?.price ?? ""} placeholder="32.00"/></CoreField>
+            {formType !== "wine" && <CoreField id="fire" name={timeLabel(formType)} label={`${timeLabel(formType)} (min)`} ready={cards.ready} scope={scope}><input id="dish-fire" name="fire-minutes" type="number" inputMode="numeric" min="1" max="240" step="1" defaultValue={item?.fire_minutes ?? ""} placeholder="10"/></CoreField>}
+          </div>
+        </section>
+
+        <DishFormGroup {...group("read")} title="What servers read" summary={formType === "wine" ? "Description, grapes or rice, tasting notes, table setting" : formType === "cocktails" ? "Description, ingredients, spec, table setting" : "Description, ingredients, sauces, table setting"}>
           <Field label="Description">
-            <textarea
-              id="description"
-              name="description"
-              defaultValue={details.intro}
-              required
-              maxLength={2000}
-              placeholder={formType === "wine" ? "How would you describe this wine or sake to a guest?" : "How would you describe this dish to a guest?"}
-            />
+            <textarea id="description" name="description" defaultValue={details.intro} required maxLength={2000} placeholder={formType === "wine" ? "How would you describe this wine or sake to a guest?" : "How would you describe this dish to a guest?"} />
           </Field>
-          {formType !== "wine" && <><CoreField id="sauce" name="Sauce breakdown" label="Sauce breakdown (optional)" info="Add each sauce on a new line as Name: details. The app keeps the section heading and design for you." ready={cards.ready} scope={scope}><textarea id="sauce-recipes" name="sauce-recipes" maxLength={2000} defaultValue={details.recipeText} placeholder={"Sauce name: ingredients and preparation\nAnother sauce: ingredients and preparation"}/></CoreField></>}
           <Field label={formType === "wine" ? "Grapes or rice (and anything added)" : "Ingredients"} info={formType === "wine" ? "The grapes (or rice for sake), separated by commas. Used for search, quizzes and the Allergy check." : formType === "cocktails" ? "Separate ingredients with commas or new lines. The Allergy check reads these, not the spec, so whatever you list in the spec needs to be here too." : "Separate ingredients with commas or new lines."}>
-            <textarea
-              id="ingredients"
-              name="ingredients"
-              defaultValue={item?.ingredients.join(", ")}
-              onChange={event => setSeeIngredients(event.target.value)}
-              required
-              maxLength={5000}
-              placeholder={formType === "wine" ? "Pinot Noir, Chardonnay · or for sake: Yamada Nishiki rice" : "Salmon, citrus sauce, sesame, scallions"}
-            />
+            <textarea id="ingredients" name="ingredients" defaultValue={item?.ingredients.join(", ")} onChange={event => setSeeIngredients(event.target.value)} required maxLength={5000} placeholder={formType === "wine" ? "Pinot Noir, Chardonnay · or for sake: Yamada Nishiki rice" : "Salmon, citrus sauce, sesame, scallions"} />
           </Field>
+          {formType !== "wine" && <CoreField id="sauce" name="Sauce breakdown" label="Sauce breakdown (optional)" info="Add each sauce on a new line as Name: details. The app keeps the section heading and design for you." ready={cards.ready} scope={scope}><textarea id="sauce-recipes" name="sauce-recipes" maxLength={2000} defaultValue={details.recipeText} placeholder={"Sauce name: ingredients and preparation\nAnother sauce: ingredients and preparation"}/></CoreField>}
+          <CardFieldInputs part="shipped" restaurantId={restaurant.id} contentType={formType} rows={cards.rows} ready={cards.ready} items={items} many={many} values={item?.details} onRows={onCardRows} onDeleted={afterDelete} />
           <CoreField id="table_setting" name="Table setting" label="Table setting (optional)" ready={cards.ready} scope={scope}><textarea id="table-setting" name="table-setting" maxLength={2000} defaultValue={item?.table_setting ?? ""} placeholder={formType === "wine" ? "Glass type, decanting, bottle presentation…" : "Utensils and how to serve this item"} /></CoreField>
-          <CoreField id="observations" name="Observations" label="Observations (optional)" ready={cards.ready} scope={scope}><textarea id="observations" name="observations" maxLength={2000} defaultValue={item?.observations?.trim() || details.observation} placeholder={formType === "wine" ? "Service notes: pouring, storage, when to recommend it…" : formType === "cocktails" ? "Cocktail-specific service notes and preparation restrictions" : "Dish-specific service notes and preparation restrictions"} /></CoreField>
-          <Field label="Allergens" info="Separate with commas. Leave blank if information is not yet available; employees will see that review is required.">
-            <input
-              id="allergens"
-              name="allergens"
-              defaultValue={item?.allergens
-                .map(expandCrossContamination)
-                .join(", ")}
-              onChange={event => setSeeAllergens(event.target.value)}
-              maxLength={2000}
-              placeholder="e.g. Fish, sesame"
-            />
-          </Field>
-          <InfoRow className="mb-5" info="The kitchen or bar checked this item. Ticking this replaces whatever is written above."><label className="check-row">
-            <input type="checkbox" name="no-allergens" defaultChecked={item?.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note)) ?? false} onChange={event => setSeeNone(event.target.checked)} />
-            <span>No allergens</span>
-          </label></InfoRow>
-          {/* The Allergy check already reads the ingredients as well as the note. This runs it while
-            the manager can still change their mind, instead of a server meeting the answer first. */}
-          {!seeNone && <section className="panel mb-5 p-4" aria-label="What the Allergy check will say">
-            <p className="eyebrow muted mb-3">What a server will be told</p>
-            {allergyPreview.length
-              ? <ul className="space-y-2">{allergyPreview.map(row => <li key={row.label}>
-                  <span className="flex items-center gap-2">
-                    <span className={`menu-badge shrink-0${row.result.status === "cross-contact" ? " cc" : ""}`}>{row.label}</span>
-                    <span className="muted text-xs">{row.fromNote && row.fromRecipe ? "in your note and the ingredients" : row.fromRecipe ? "in the ingredients" : "in your note"}</span>
-                  </span>
-                  {!!row.confirm && <span className="word-note mt-1 block pl-1">{row.confirm}</span>}
-                </li>)}</ul>
-              : <p className="muted text-sm">Nothing found yet. Type the ingredients and the allergens, and HEAT shows what it reads in them.</p>}
-            {!!notInNote.length && <p className="word-note mt-3">Your allergen note does not mention {notInNote.join(", ").toLowerCase()} — the ingredients do. HEAT warns about them either way, but the note is the line a server reads out loud.</p>}
-            <p className="muted mt-3 text-xs">Nothing here is saved or changed for you. It is what the Allergy check will say about this item once you save it.</p>
-          </section>}
-          {!seeNone && formType === "food" && <AllergenSourcesEditor notes={listFromText(seeAllergens)} ingredients={listFromText(seeIngredients)} description={item?.description ?? ""} initial={storedSources} onChange={setSourceList} />}
-          <InfoRow className="mb-5" info="Your name and today’s date are recorded, and refresh every time you save with this ticked."><label className="check-row">
+        </DishFormGroup>
+
+        <DishFormGroup {...group("allergens")} title="Allergens" summary={<>
+          <span>{seeNone ? "No allergens" : allergenNotes.length ? `${allergenNotes.length} ${allergenNotes.length === 1 ? "code" : "codes"}` : "Not provided yet"}</span>
+          {unchanged && item?.details?.reviewed_by && item.details.reviewed_on ? <>{" · "}<span>{`checked with the kitchen ${new Date(`${item.details.reviewed_on}T12:00:00Z`).toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"})}`}</span></> : null}
+        </>}>
+          <input type="hidden" name="allergens" value={seeNone ? "" : seeAllergens} />
+          {seeNone && <input type="hidden" name="no-allergens" value="on" />}
+          {seeNone ? <p className="df-none">{allergenNotes.length ? "Saving will mark this as having no allergens and take off the codes it has now." : "The kitchen or bar checked this item and it has none."}</p>
+            : allergenNotes.length ? <AllergenRows notes={allergenNotes} ingredients={listFromText(seeIngredients)} description={item?.description ?? ""} initial={storedSources} answers={formType === "food"} onChange={setSourceList} onRemove={note => setSeeAllergens(allergenNotes.filter(have => have !== note).join(", "))} />
+            : <p className="df-none">Nothing here yet. Until you add them, the team sees that a review is needed.</p>}
+          {!seeNone && allergenNotes.length > 0 && formType === "food" && <p className="muted text-xs">Tap one to say where it comes from and if it can be left out. Only answered ones show that to the team.</p>}
+          {adding && !seeNone && <div className="df-add">
+            <input name="new-allergen" autoFocus aria-label="New allergen" value={newAllergen} maxLength={200} placeholder="e.g. Fish, sesame" onChange={event => setNewAllergen(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addTyped(); } }} />
+            <button type="button" className="btn secondary" onClick={addTyped}>Add</button>
+          </div>}
+          <div className="df-actions">
+            {seeNone ? <button type="button" className="btn secondary" onClick={() => setSeeNone(false)}>It has allergens</button> : <>
+              {!adding && <button type="button" className="btn secondary" onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" />Add an allergen</button>}
+              <button type="button" className="btn secondary" onClick={() => { setSeeNone(true); setAdding(false); setNewAllergen(""); }}>No allergens</button>
+            </>}
+          </div>
+          {/* The Allergy check reads the ingredients as well as the note. Here the manager meets the difference
+            before a server does. HEAT warns about them either way, but the note is what a server reads out loud. */}
+          {!!notInNote.length && <div className="df-also" role="status">
+            <b><span>The ingredients also mention:</span>{" "}{notInNote.map((label, n) => <Fragment key={label}>{n > 0 && ", "}<span>{label}</span></Fragment>)}</b>
+            <p>Your note does not. Add it?</p>
+            <div className="df-actions">{notInNote.map(label => <button key={label} type="button" className="btn secondary" onClick={() => addAllergens(label)}><Plus size={14} aria-hidden="true" /><span>{label}</span></button>)}</div>
+          </div>}
+          {!seeNone && allergyPreview.filter(row => row.confirm).map(row => <p key={row.label} className="word-note">{row.confirm}</p>)}
+          <InfoRow info="Your name and today’s date are recorded, and refresh every time you save with this ticked."><label className="check-row">
             <input type="checkbox" name="allergens-reviewed" defaultChecked={!!item?.details?.reviewed_by} />
             <span>Allergens reviewed by me as a chef or manager</span>
           </label></InfoRow>
-          <label htmlFor="photo">
-            {item ? `${Noun} photo (optional replacement)` : formType === "wine" ? `${Noun} photo (optional)` : `${Noun} photo`}
-          </label>
-          <div className="mb-5 rounded-xl border border-dashed border-line bg-raised p-5">
-            {(preview || item?.photo_url) && (
-              <img
-                src={preview || item?.photo_url}
-                alt={`Your selected ${noun} photo`}
-                className="mb-4 h-48 w-full rounded-lg object-cover"
-              />
-            )}
-            <div className="mb-3 flex items-center gap-2 text-sm">
-              <ImagePlus size={19} />
-              JPG, PNG, or WebP · up to 5 MB{formType === "wine" ? " · optional for wine & sake" : ""}
-            </div>
-            <input
-              id="photo"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              required={!item && formType !== "wine"}
-              onChange={(event) => {
-                const selected = event.target.files?.[0];
-                setError("");
-                setFile(null);
-                setPreview("");
-                if (!selected) return;
-                const issue = validatePhoto(selected);
-                if (issue) {
-                  setError(issue);
-                  event.target.value = "";
-                  return;
-                }
-                setFile(selected);
-                setPreview(URL.createObjectURL(selected));
-              }}
-            />
-          </div>
+        </DishFormGroup>
+
+        <DishFormGroup {...group("video")} title="Video" summary={video.video_path ? "Added" : "None yet"}>
           {item ? <DishVideoEditor item={{...item, ...video}} onChanged={patch => { setVideo(patch); void onRefresh(); }} />
-            : <p className="muted mb-5 text-sm">Save the {noun} first, then you can add a video that explains it.</p>}
+            : <p className="muted text-sm">Save the {noun} first, then you can add a video that explains it.</p>}
+        </DishFormGroup>
+
+        <DishFormGroup {...group("more")} title="More" summary="Price label, observations, extra fields">
+          <CoreField id="price_label" name="Alternative price label" label="Price label (instead of the price)" ready={cards.ready} scope={scope}><input id="price-label" name="price-label" maxLength={40} defaultValue={item?.price_label ?? ""} placeholder="Market price, or $60 / $120" /></CoreField>
+          <CoreField id="observations" name="Observations" label="Observations (optional)" ready={cards.ready} scope={scope}><textarea id="observations" name="observations" maxLength={2000} defaultValue={item?.observations?.trim() || details.observation} placeholder={formType === "wine" ? "Service notes: pouring, storage, when to recommend it…" : formType === "cocktails" ? "Cocktail-specific service notes and preparation restrictions" : "Dish-specific service notes and preparation restrictions"} /></CoreField>
           <CardFieldInputs part="extra" restaurantId={restaurant.id} contentType={formType} rows={cards.rows} ready={cards.ready} items={items} many={many} values={item?.details} onRows={onCardRows} onDeleted={afterDelete} />
-          <label className="mb-6 flex items-start gap-3 font-normal">
-            <input className="mt-1 !w-4" type="checkbox" required />I have
-            checked the ingredients and allergen information with the kitchen.
-          </label>
-          <button className="btn w-full sm:w-auto" disabled={busy}>
-            {busy ? `Saving ${noun}…` : item ? "Save changes" : "Save menu item"}
-            <Check size={18} />
-          </button>
-        </fieldset>
-      </form>
-    </section>
+        </DishFormGroup>
+
+        <label className="check-row df-check">
+          <input type="checkbox" required /><span>I have checked the ingredients and allergens with the kitchen.</span>
+        </label>
+        <div className="df-save"><button className="btn" disabled={busy}>{busy ? `Saving ${noun}…` : item ? "Save changes" : "Save menu item"}</button></div>
+      </fieldset>
+    </form>
     </div>
   );
 }
