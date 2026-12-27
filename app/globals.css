@@ -6970,3 +6970,12 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-edit input { flex:1 1 180px; min-width:0; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-add { display:flex; align-items:center; gap:8px; margin-top:14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ls-add input { flex:1; min-width:0; }
+
+/* Desktop: every screen starts at the same left edge (Gaby, Dec 27; mockup design-improvements). Reading screens keep
+   their narrower column; the dashboard and Events share one width. Small centred messages stay centred.
+   To undo, revert the commit that added this block. */
+@media (min-width: 768px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .mx-auto:not(.max-w-lg) { margin-left:0; margin-right:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .arrange { margin-left:0; margin-right:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .max-w-4xl, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .max-w-5xl { max-width:1200px; }
+}
