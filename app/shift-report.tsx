@@ -2,7 +2,7 @@
 // The end-of-shift report: what used to be a free-text message to the GM, operations manager,
 // managers and owners. HEAT fills in what it already knows; the manager adds the night in a few taps,
 // and submitting saves it here and emails it (see app/api/shift-report/route.ts).
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { Restaurant } from "@/lib/menu";
@@ -658,14 +658,17 @@ function Recipients({restaurant}: {restaurant: Restaurant}) {
     if (error) setError(error.message); else setEmails((data ?? []).map(r => r.email as string));
   };
   useEffect(() => {void load();}, [restaurant.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const email = String(new FormData(form).get("recipient") ?? "").trim().toLowerCase();
-    setError("");
+  const box = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(false);
+  async function add() {
+    const input = box.current;
+    if (!input || adding || !input.reportValidity()) return;
+    const email = input.value.trim().toLowerCase();
+    setError(""); setAdding(true);
     const {error} = await supabase!.from("shift_report_recipients").insert({restaurant_id: restaurant.id, email});
+    setAdding(false);
     if (error) return setError(error.code === "23505" ? "That address is already on the list." : error.code === "23514" ? "That doesn't look like an email address." : error.message);
-    form.reset();
+    input.value = "";
     await load();
   }
   async function remove(email: string) {
@@ -679,11 +682,14 @@ function Recipients({restaurant}: {restaurant: Restaurant}) {
       <span className="min-w-0 flex-1">{email}</span>
       <button type="button" className="muted" aria-label={`Remove ${email}`} onClick={() => void remove(email)}><X size={16} /></button>
     </li>)}</ul>}
-    <form className="mt-4 flex gap-2" onSubmit={add}>
+    {/* Not a form: this sits inside the report's own form, and a form inside a form can't be sent. The box's
+        empty form="" keeps it out of the report, so Return adds the address and never submits the night. */}
+    <div className="mt-4 flex items-center gap-2">
       <label htmlFor="report-recipient" className="sr-only">Email address</label>
-      <input id="report-recipient" name="recipient" type="email" required maxLength={254} placeholder="name@restaurant.com" />
-      <button className="btn">Add</button>
-    </form>
+      <input ref={box} id="report-recipient" form="" type="email" required maxLength={254} placeholder="name@restaurant.com"
+        onKeyDown={event => {if (event.key === "Enter") {event.preventDefault(); void add();}}} />
+      <button type="button" className="btn" disabled={adding} onClick={() => void add()}>Add</button>
+    </div>
   </div>;
 }
 
