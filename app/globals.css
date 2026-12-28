@@ -7639,6 +7639,26 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-also { padding:14px 0 0; border-left:0; border-top:1px solid var(--c-line-5); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-also > b::before { content:""; display:inline-block; width:7px; height:7px; margin-right:8px; border-radius:50%; background:#c7f23a; vertical-align:2px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .files-folder-note { margin:0; font-size:12px; color:var(--c-muted); }
+
+/* Dish form (Dec 28): the same boxes with less empty space, closed and open; notes and both checkboxes at 13px.
+   Undo: delete this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card[data-group] { padding:10px 16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-head button { margin:-10px -16px; padding:10px 16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-head button > span { gap:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-head b { line-height:18px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-head small { line-height:17px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-body { gap:10px; margin-top:10px; padding-top:10px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-body[hidden] { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-body > * { margin-top:0; margin-bottom:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-body > p { margin:0; font-size:13px; line-height:1.4; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-body > p.text-xs { font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-body .check-row { margin:0; font-size:13px; line-height:1.35; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-body > .df-allergens { margin-top:-8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-allergen-row { min-height:44px; padding:5px 0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-allergen-what { gap:0; line-height:1.4; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-allergen-what small { line-height:1.35; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-also { gap:6px; padding-top:10px; }
+
 /* The "AI can make mistakes" line under the tutor, the assistant and the quiz AI (Diego, Dec 27).
    To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ai-note { margin:14px 0 0; color:var(--c-muted); font-size:12px; line-height:16px; text-align:center; }
