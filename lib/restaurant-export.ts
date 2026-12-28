@@ -59,7 +59,7 @@ function cell(value: unknown, names: ReadonlyMap<string, string>) {
     : typeof value === "object" ? JSON.stringify(value) : String(value);
   const text = named(plain, names);
   // A cell that starts like a formula would run in Excel; a quote mark in front keeps it as text.
-  return typeof value === "string" && /^[=+\-@\t\r]/.test(text) && !/^[+-]?[\d.,\s()-]+$/.test(text) ? `'${text}` : text;
+  return (typeof value === "string" || Array.isArray(value)) && /^[=+\-@\t\r]/.test(text) && !/^[+-]?[\d.,\s()-]+$/.test(text) ? `'${text}` : text;
 }
 
 export function toCsv(rows: readonly ExportRow[], names: ReadonlyMap<string, string>) {

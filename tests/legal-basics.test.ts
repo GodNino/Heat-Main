@@ -96,6 +96,12 @@ test("only the owner downloads everything, and never private chats", async () =>
     await as(2);
     await assert.rejects(db.query("select public.restaurant_export($1,'team')", [rid]), /Only the owner/);
     await root();
+    // Whoever owns the brand is an owner of its locations too (035).
+    const brand = (await rows<{id: string}>("insert into public.organizations(owner_id,name) values($1,'Osaka') returning id", [uid(4)]))[0].id;
+    await db.query("update public.restaurants set organization_id = $1 where id = $2", [brand, rid]);
+    await as(4);
+    await db.query("select public.restaurant_export($1,'team')", [rid]);
+    await root();
   } finally { await db.close(); }
 });
 

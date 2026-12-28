@@ -93,7 +93,7 @@ create or replace function public.restaurant_export(rid uuid, part text, skip in
 language plpgsql stable security definer set search_path = '' as $$
 declare source text; answer jsonb;
 begin
-  if not exists (select 1 from public.restaurants r where r.id = rid and r.owner_id = auth.uid()) then
+  if not public.is_restaurant_owner(rid) then
     raise exception 'Only the owner can download the restaurant''s data.';
   end if;
   source := case
