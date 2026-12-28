@@ -3,6 +3,7 @@
 //
 // As on every HEAT sheet, paper says it in words, not colour. Everything arrives already formatted;
 // this file only lays it out.
+import { say, sayParts, when } from "./print-lang.ts";
 import { Pdf, Sheet, measure, wrap, type SheetHeader } from "./pdf.ts";
 
 export type LaborSheetInput = {
@@ -34,7 +35,7 @@ export function plainLaborSheet(input: LaborSheetInput, header: SheetHeader): Ui
   const left = sheet.left;
   const right = sheet.right;
 
-  sheet.h1(input.person ? `${input.person} · ${input.range}` : input.range);
+  sheet.h1(input.person ? `${input.person} · ${when(input.range)}` : when(input.range));
   sheet.gap(6);
 
   // The figures sit side by side, one column each.
@@ -44,38 +45,39 @@ export function plainLaborSheet(input: LaborSheetInput, header: SheetHeader): Ui
   input.figures.forEach((figure, i) => {
     const x = left + i * col;
     pdf.text(figure.value, x, top + 20, "bold", 20, 0);
-    pdf.text(figure.label, x, top + 34, "bold", 8.5, 0.2);
-    if (figure.note) pdf.text(figure.note, x, top + 45, "regular", 8, 0.4);
+    pdf.text(say(figure.label), x, top + 34, "bold", 8.5, 0.2);
+    if (figure.note) pdf.text(say(figure.note), x, top + 45, "regular", 8, 0.4);
   });
   sheet.gap(figureHeight(input));
-  for (const note of input.notes) sheet.body(note, {size: 9, gray: 0.2});
+  for (const note of input.notes) sheet.body(say(note), {size: 9, gray: 0.2});
 
   if (input.person) {
-    sheet.section("Shifts");
-    if (!input.shifts.length) sheet.body(`${input.person} has no shifts in these dates.`, {gray: 0.4});
+    sheet.section(say("Shifts"));
+    if (!input.shifts.length) sheet.body(`${input.person} ${say("has no shifts in these dates.")}`, {gray: 0.4});
     else for (const row of input.shifts) {
-      const detail = wrap(row.detail, "regular", 8.5, right - left - 190);
+      const detail = wrap(sayParts(row.detail), "regular", 8.5, right - left - 190);
       const height = Math.max(ROW_H, detail.length * 11 + 9);
       sheet.need(height);
       const y = sheet.cursor;
       pdf.fill(left, y + height - 0.5, right - left, 0.5, RULE);
-      pdf.text(row.day, left, y + 13, "bold", 9.5, 0);
+      pdf.text(when(row.day), left, y + 13, "bold", 9.5, 0);
       detail.forEach((line, i) => pdf.text(line, left + 130, y + 13 + i * 11, "regular", 8.5, 0.25));
       pdf.text(row.hours, right - measure(row.hours, "bold", 9.5), y + 13, "bold", 9.5, 0);
       sheet.gap(height);
     }
-    return sheet.finish(`Labor ${input.range}`);
+    return sheet.finish(`${say("Labor")} ${when(input.range)}`);
   }
 
-  sheet.section("Hours by position");
-  if (!input.positions.length) sheet.body("No shifts in these dates.", {gray: 0.4});
+  sheet.section(say("Hours by position"));
+  if (!input.positions.length) sheet.body(say("No shifts in these dates."), {gray: 0.4});
   else {
     const head = () => {
       sheet.need(ROW_H);
       const y = sheet.cursor;
       pdf.fill(left, y, right - left, ROW_H, 0.13);
-      pdf.text("POSITION", left + 6, y + 13, "bold", 7.5, 1, 0.8);
-      for (const [label, edge] of [["PEOPLE", right - 6], ["HOURS", right - 86]] as const) {
+      pdf.text(say("POSITION"), left + 6, y + 13, "bold", 7.5, 1, 0.8);
+      for (const [name, edge] of [["PEOPLE", right - 6], ["HOURS", right - 86]] as const) {
+        const label = say(name);
         pdf.text(label, edge - measure(label, "bold", 7.5) - 0.8 * label.length, y + 13, "bold", 7.5, 1, 0.8);
       }
       sheet.gap(ROW_H);
@@ -87,7 +89,7 @@ export function plainLaborSheet(input: LaborSheetInput, header: SheetHeader): Ui
       if (sheet.cursor < before) head();
       const y = sheet.cursor;
       if (index % 2) pdf.fill(left, y, right - left, ROW_H, 0.95);
-      pdf.text(row.position, left + 6, y + 13, "bold", 9.5, 0);
+      pdf.text(say(row.position), left + 6, y + 13, "bold", 9.5, 0);
       const people = String(row.people);
       pdf.text(row.hours, right - 86 - measure(row.hours, "regular", 9.5), y + 13, "regular", 9.5, 0);
       pdf.text(people, right - 6 - measure(people, "regular", 9.5), y + 13, "regular", 9.5, 0);
@@ -97,10 +99,10 @@ export function plainLaborSheet(input: LaborSheetInput, header: SheetHeader): Ui
   }
 
   if (input.overtime.length) {
-    sheet.section("Keep an eye on");
-    for (const row of input.overtime) sheet.body(`${row.name} · ${row.detail}`, {size: 9.5});
+    sheet.section(say("Keep an eye on"));
+    for (const row of input.overtime) sheet.body(`${row.name} · ${say(row.detail)}`, {size: 9.5});
   }
-  return sheet.finish(`Labor ${input.range}`);
+  return sheet.finish(`${say("Labor")} ${when(input.range)}`);
 }
 
 function figureHeight(input: LaborSheetInput): number {

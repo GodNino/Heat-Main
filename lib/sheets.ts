@@ -14,6 +14,7 @@
 // without it, and the second date is how anybody finds that out.
 
 import { type Jpeg, type SheetHeader } from "./pdf.ts";
+import { say, startPrint, when, type PrintLang } from "./print-lang.ts";
 import { plainMenuCard, plainAllergySheet, plainWordsSheet, plainGuideSheet, plainStandardSheet, plainQuizSheet, plainEmployeeSheet, plainPreshiftSheet, plainStorySheet, type StoryTopicInput, type EmployeeSheetInput } from "./plain-sheets.ts";
 import type { MenuItem } from "./menu.ts";
 import type { CardFieldRow } from "./card-fields.ts";
@@ -32,6 +33,8 @@ export type SheetContext = {
   restaurant: string;
   /** When this was printed. Defaults to now. */
   printed?: Date;
+  /** The sheet's language. Left out, it is the one the app is in (English on the server). */
+  lang?: PrintLang;
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -75,14 +78,15 @@ export function slug(value: string): string {
 }
 
 function header(context: SheetContext, kind: string, updated?: string | Date | null): SheetHeader {
+  startPrint(context.lang);
   const printed = context.printed ?? new Date();
   // "Printed Mon, Dec 14, 2026 at 5:02 PM": a sheet in a binder needs the year, and the time tells
   // two copies printed on the same day apart.
   return {
     restaurant: context.restaurant,
-    kind,
-    printed: `${printDate(printed, true, printed)} at ${printTime(printed)}`,
-    updated: printDate(updated ?? null, false, printed) || undefined,
+    kind: say(kind),
+    printed: `${when(printDate(printed, true, printed))} ${say("at")} ${printTime(printed)}`,
+    updated: when(printDate(updated ?? null, false, printed)) || undefined,
   };
 }
 
@@ -187,13 +191,14 @@ export function preshiftSheet(input: PreshiftInput, context: SheetContext): Prin
   // Service dates are calendar dates, not UTC timestamps.
   const serviceDate = typeof input.serviceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.serviceDate)
     ? `${input.serviceDate}T12:00:00` : input.serviceDate;
+  const head = header(context, "Pre-shift board", input.updated);
   const date = printDate(serviceDate, false, context.printed ?? new Date());
   const stamp = typeof input.serviceDate === "string"
     ? input.serviceDate.slice(0, 10)
     : input.serviceDate.toISOString().slice(0, 10);
   return {
     filename: `preshift-${stamp}.pdf`,
-    bytes: plainPreshiftSheet(input, date, header(context, "Pre-shift board", input.updated)),
+    bytes: plainPreshiftSheet(input, when(date), head),
   };
 }
 
@@ -248,9 +253,10 @@ export function scheduleSheet(input: ScheduleSheetInput, context: SheetContext):
 
 /** The same week as an Excel file, to edit or print from Excel or Google Sheets. */
 export async function scheduleWorkbook(input: ScheduleSheetInput, context: SheetContext): Promise<PrintedSheet> {
+  startPrint(context.lang);
   return {
     filename: `${slug(context.restaurant)}-schedule-${input.start}.xlsx`,
-    bytes: await scheduleWorkbookBytes(input, `${context.restaurant} · Schedule · ${input.week}`),
+    bytes: await scheduleWorkbookBytes(input, `${context.restaurant} · ${say("Schedule")} · ${when(input.week)}`),
   };
 }
 
@@ -300,7 +306,7 @@ export type { QuoteSheetInput };
 export function quoteSheet(input: QuoteSheetInput & { startsAt: string }, context: SheetContext): PrintedSheet {
   return {
     filename: `quote-${slug(input.name)}-${input.startsAt.slice(0, 10)}.pdf`,
-    bytes: plainQuoteSheet(input, header(context, "Event quote")),
+    bytes: plainQuoteSheet(input, header({...context, lang: "en"}, "Event quote")),
   };
 }
 
