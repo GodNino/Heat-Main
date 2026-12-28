@@ -5194,7 +5194,7 @@ span.dash-name { text-decoration:none; }
 :root:root:root:root:root:root:root .as-line{color:var(--c-muted)}
 :root:root:root:root:root:root:root .as-line b{color:var(--c-text)}
 :root:root:root:root:root:root:root .as-verdict{margin:2px 0 0;padding-top:0;border-top:0}
-:root:root:root:root:root:root:root .as-by{margin:14px 0 0;padding-top:14px;border-top:1px solid var(--c-line-5);line-height:1.45}
+:root:root:root:root:root:root:root .as-by{margin:0;padding-top:14px;border-top:1px solid var(--c-line-5);line-height:1.45}
 :root:root:root:root:root:root:root .as-row .as-what{flex:1 1 auto;min-width:0}
 
 /* ===== Chat groups managers control (Dec 2026, 083). "New group" next to "New message", a pencil on a group's
@@ -7411,8 +7411,8 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-groups + nav { margin-top:8px; }
 @media (prefers-reduced-motion: reduce) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nav-item > .nav-fold { transition:none; } }
 
-/* Dish page, allergens: the agreed look, a thin box with a lime edge and white codes with a lime dot (Gaby, Dec 27). To undo, revert the commit that added this block. */
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens { border:1px solid var(--c-line-5); border-left:4px solid #c7f23a; }
+/* Dish page, allergens: a thin gray box and white codes with a lime dot; no lime edge, the dot is enough (Gaby, Dec 28). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens { border:1px solid var(--c-line-5); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens li strong { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens li strong::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:#c7f23a; }
 
