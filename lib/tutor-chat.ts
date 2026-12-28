@@ -4,6 +4,8 @@
 export type Part = {kind: "coach" | "scene" | "guest" | "tip"; text: string};
 const label = (words: string) => new RegExp(`^(?:\\*\\*(?:${words})(?::\\*\\*|\\*\\*:)|(?:${words}):)\\s*`, "i");
 const LABELS: [Part["kind"], RegExp][] = [["scene", label("scene|escena")], ["guest", label("guest|cliente|huésped")], ["tip", label("tip|consejo")]];
+// Does the text so far end in a list item?
+const LIST_LINE = /(?:^|\n)(?:•|\d+[.)]) [^\n]*$/;
 function splitParts(text: string): Part[] {
   const parts: Part[] = [];
   for (const raw of text.split("\n")) {
@@ -16,8 +18,16 @@ function splitParts(text: string): Part[] {
       continue;
     }
     const last = parts.at(-1);
+    // A list keeps one item per line; its dashes become dots (Gaby, Dec 28). Other lines are one paragraph.
+    const item = line.match(/^(?:[-–•]|\*(?!\*))\s+(.+)$/)?.[1];
+    const listed = item ? `• ${item}` : /^\d+[.)]\s/.test(line) ? line : "";
+    if (listed) {
+      if (last?.kind === "coach") last.text = `${last.text.trimEnd()}\n${listed}`;
+      else parts.push({kind: "coach", text: listed});
+      continue;
+    }
     if (!line) { if (last?.kind === "coach") last.text += "\n"; continue; }
-    if (last?.kind === "coach") last.text = `${last.text.trimEnd()}${last.text.endsWith("\n") ? "\n\n" : " "}${line}`;
+    if (last?.kind === "coach") last.text = `${last.text.trimEnd()}${last.text.endsWith("\n") ? "\n\n" : LIST_LINE.test(last.text) ? "\n" : " "}${line}`;
     else parts.push({kind: "coach", text: line});
   }
   return parts.map(part => ({...part, text: part.text.trim()})).filter(part => part.text);

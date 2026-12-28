@@ -3,11 +3,14 @@
 // It only finds dishes to offer; whatever is typed can always be sent to the coach as it is.
 import { allergensNamedIn } from "./allergies.ts";
 
-export type AskDish = {id: string; name: string};
+export type AskDish = {id: string; name: string; ingredients?: string[]};
 export type AskMatch<T extends AskDish> = {
   // "name": what is typed is (the start of) dish names. "question": anything else worth sending.
   kind: "empty" | "name" | "question";
   dishes: T[];
+  // Dishes whose ingredients have what is typed ("salmon"), and the words that found them.
+  within: T[];
+  withinWords: string;
   // The question is about an allergy or an allergen, so each dish shows what its card says.
   allergy: boolean;
   // The words typed that are in a dish's name, to mark them in the list.
@@ -27,6 +30,18 @@ const COMMON = new Set(("a an and are as at be best bottle bottles by can card c
 const single = (word: string) => word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word;
 const sameWord = (a: string, b: string) => a === b || single(a) === single(b);
 
+// "Which dishes have salmon?": a question that asks what has something in it.
+const HAS_IN = /\b(has|have|having|with|without|contains?|uses?|tienen?|llevan?|con|sin|traen?)\b/;
+const byName = (a: AskDish, b: AskDish) => a.name.localeCompare(b.name);
+function withIngredient<T extends AskDish>(words: readonly string[], items: readonly T[]) {
+  const asked = words.filter(word => word.length > 2 && !COMMON.has(word));
+  if (!asked.length) return [];
+  return items.filter(item => {
+    const parts = (item.ingredients ?? []).flatMap(wordsOf);
+    return asked.every(word => parts.some(part => sameWord(part, word) || (word.length > 3 && part.startsWith(word))));
+  }).sort(byName);
+}
+
 const ALLERGY = /\b(allerg\w*|alerg\w*|intoleran\w*|celiac\w*|coeliac\w*|cross[ -]?conta\w*|contaminacion|nuts?|nue(?:z|ces)|mani|cacahuates?|almendras?|lacteos?|lactose|lactosa|leche|queso|mariscos?|camaron(?:es)?|pescado|huevos?|trigo|soja|soya|ajonjoli|sesamo|ajo|cebollas?|hongos?|trufas?)\b/;
 /** Is this about an allergy? The dish's own name doesn't count ("the shrimp roll" isn't a shrimp question). */
 export function asksAllergy(text: string, nameWords: readonly string[] = []) {
@@ -36,7 +51,7 @@ export function asksAllergy(text: string, nameWords: readonly string[] = []) {
 
 export function matchAsk<T extends AskDish>(text: string, items: readonly T[]): AskMatch<T> {
   const typed = wordsOf(text);
-  if (typed.join("").length < 2) return {kind: "empty", dishes: [], allergy: false, words: []};
+  if (typed.join("").length < 2) return {kind: "empty", dishes: [], within: [], withinWords: "", allergy: false, words: []};
   const cards = items.map(item => ({item, name: wordsOf(item.name)}));
 
   // Only a dish name so far: every word typed starts a word of the name.
@@ -45,8 +60,12 @@ export function matchAsk<T extends AskDish>(text: string, items: readonly T[]): 
     if (named.length) {
       const first = ({name}: {name: string[]}) => name[0].startsWith(typed[0]) ? 0 : 1;
       named.sort((a, b) => first(a) - first(b) || a.item.name.localeCompare(b.item.name));
-      return {kind: "name", dishes: named.slice(0, 5).map(card => card.item), allergy: false, words: typed};
+      const dishes = named.map(card => card.item);
+      const within = withIngredient(typed, items).filter(item => !dishes.includes(item));
+      return {kind: "name", dishes, within, withinWords: text.trim(), allergy: false, words: typed};
     }
+    const within = withIngredient(typed, items);
+    if (within.length && typed.every(word => !COMMON.has(word))) return {kind: "name", dishes: [], within, withinWords: text.trim(), allergy: false, words: typed};
   }
 
   // A question: the dishes with the most of their name in it.
@@ -63,7 +82,11 @@ export function matchAsk<T extends AskDish>(text: string, items: readonly T[]): 
   if (found.length > 6) found = [];
   const words = [...new Set(found.flatMap(card => card.hit))];
   const spoken = typed.filter(word => words.some(part => sameWord(part, word)));
-  return {kind: "question", dishes: found.slice(0, 4).map(card => card.item), allergy: asksAllergy(text, spoken), words: spoken};
+  const dishes = found.map(card => card.item);
+  // No dish named: the dishes that have what is asked about. Never for an allergy question: the ingredients
+  // alone don't answer it (the Allergy check reads the allergens too).
+  const asked = !dishes.length && HAS_IN.test(typed.join(" ")) && !ALLERGY.test(typed.join(" ")) ? useful.filter(word => withIngredient([word], items).length) : [];
+  return {kind: "question", dishes, within: asked.length ? withIngredient(asked, items) : [], withinWords: asked.join(" "), allergy: asksAllergy(text, spoken), words: spoken};
 }
 
 /** Is this word of a dish's name one of the words typed? */
