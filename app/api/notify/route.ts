@@ -30,6 +30,7 @@ export async function POST(request: Request) {
   });
   // A study reminder goes to the same person a study assignment could: the database already knows that rule.
   const who = SCHEDULE_EVENTS.includes(event as string) ? await asCaller.rpc("schedule_audience", {event, ref})
+    : event === "dish_review" ? await asCaller.rpc("dish_review_audience", {ref})
     : await asCaller.rpc("push_audience", {event: event === "study_reminder" ? "study_assigned" : event, ref, target: target ?? null});
   // Our own refusals are 42501 with a plain sentence; anything else (a malformed id) is the request's fault.
   if (who.error) return who.error.code === "42501"
@@ -68,6 +69,10 @@ export async function POST(request: Request) {
     const msg = await server.from("chat_messages").select("channel, restaurant_id").eq("id", ref).maybeSingle();
     if (msg.data) { link.set("c", msg.data.channel); link.set("r", msg.data.restaurant_id); }
   } else if (event === "study_assigned" || event === "study_reminder") link.set("r", ref);
+  else if (event === "dish_review") {
+    const dish = await server.from("menu_items").select("restaurant_id").eq("id", ref).maybeSingle();
+    if (dish.data) link.set("r", dish.data.restaurant_id);
+  }
   const openUrl = `/app?${link}`;
 
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:hello@heatplatform.io", publicKey, privateKey);

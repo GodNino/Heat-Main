@@ -7428,7 +7428,7 @@ html.qz-open { overflow:hidden; }
 
 /* Error messages: a bar under the top bar, the same place on every screen, until its x is tapped; inside a pop-up it
    sits at the top of the pop-up (Gaby, Dec 28; mockup next-2-errors A). To undo, revert the commit that added this block. */
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #error-slot { position:sticky; top:14px; z-index:25; display:grid; gap:8px; max-width:896px; margin:0 auto; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #error-slot { position:sticky; top:14px; z-index:25; display:grid; gap:8px; max-width:768px; margin:0; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #error-slot:not(:empty) { margin-bottom:14px; }
 @media (max-width: 767px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #error-slot { top:calc(env(safe-area-inset-top) + 76px); } }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice.bad { position:static; transform:none; z-index:auto; display:flex; align-items:center; gap:10px; width:auto; max-width:none; margin:0 0 14px; padding:8px 14px; border:1px solid var(--c-fail); border-radius:14px; background:color-mix(in srgb, var(--c-fail) 14%, var(--c-surface)); color:var(--c-text); font-size:13px; font-weight:600; line-height:18px; text-align:left; box-shadow:none; cursor:auto; }
@@ -7449,3 +7449,15 @@ html.qz-open { overflow:hidden; }
 
 /* Sign-in: the selected EN / ES is dark, like every other selected choice (Gaby, Dec 28). To undo, revert the commit that added this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .lang-switch button[aria-pressed="true"] { background:var(--c-text); color:var(--c-bg); border-color:var(--c-text); }
+
+/* Edit dish: what kind of change it is, asked above Save when someone has a quiz result on the dish (Gaby, Dec 28).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind { display:grid; gap:8px; margin:0; padding:0; border:0; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind legend { margin-bottom:8px; padding:0 2px; font-size:13px; font-weight:600; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind label { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-surface); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind label:has(input:checked) { border-color:var(--c-text); box-shadow:0 0 0 1px var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind label:has(input:focus-visible) { outline:2px solid var(--c-text); outline-offset:2px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind input { flex:none; width:16px; height:16px; margin:2px 0 0; accent-color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind b { display:block; font-size:13px; font-weight:600; line-height:1.5; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind small { display:block; font-size:12px; line-height:1.45; color:var(--c-muted); }
+@media (min-width: 640px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind { grid-template-columns:1fr 1fr; } }

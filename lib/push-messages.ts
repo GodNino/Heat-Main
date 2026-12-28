@@ -2,7 +2,7 @@
 // device). Short enough for a lock screen: a title and one line.
 export const PUSH_EVENTS = ["preshift_posted", "study_assigned", "urgent_report", "retake_requested", "schedule_published", "time_off_requested", "time_off_decided",
   "shift_released", "shift_offered", "shift_change_pending", "shift_change_declined", "shift_change_decided", "sections_posted", "sidework_posted", "chat_message", "schedule_side_changed", "study_reminder", "team_notice",
-  "shift_removed", "open_shift_posted", "open_shift_wanted", "open_shift_decided"] as const;
+  "shift_removed", "open_shift_posted", "open_shift_wanted", "open_shift_decided", "dish_review"] as const;
 export type PushEvent = typeof PUSH_EVENTS[number];
 /** Announced through schedule_audience (100) instead of push_audience. */
 export const SCHEDULE_EVENTS: readonly string[] = ["shift_removed", "open_shift_posted", "open_shift_wanted", "open_shift_decided"];
@@ -77,6 +77,11 @@ const MESSAGES: Record<PushEvent, Record<"en" | "es", (place: string) => {title:
   study_reminder: {
     en: place => ({title: "Reminder: dishes to study", body: `Your manager at ${place} is reminding you to study your assigned dishes.`}),
     es: place => ({title: "Recordatorio: platos para estudiar", body: `Tu manager en ${place} te recuerda estudiar los platos asignados.`}),
+  },
+  // A manager changed a dish and chose "Ask the team to review" (101). Goes to whoever has a quiz result on it.
+  dish_review: {
+    en: place => ({title: "A dish changed", body: `Your manager at ${place} updated a dish you were quizzed on. Read it and take the quiz again.`}),
+    es: place => ({title: "Cambió un plato", body: `Tu manager en ${place} actualizó un plato de tus quizzes. Léelo y haz el quiz otra vez.`}),
   },
   shift_removed: {
     en: place => ({title: "A shift was removed", body: `Your manager at ${place} took one of your shifts off the schedule. Check your shifts.`}),

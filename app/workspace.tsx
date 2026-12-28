@@ -844,7 +844,7 @@ function AddDish({
   items: MenuItem[];
   onCardRows: (rows: CardFieldRow[]) => void;
   onRefresh: () => Promise<void>;
-  onSaved: (contentType: ContentType) => Promise<void>;
+  onSaved: (contentType: ContentType, kind: "review" | "small" | null) => Promise<void>;
   onCancel: () => void;
 }) {
   const details = dishDescription(item ? withoutDetailLines(item, cards.rows) : "");
@@ -866,6 +866,15 @@ function AddDish({
   // answers a block, every answered allergen is saved again with their name and today's date.
   const storedSources = useMemo(() => readSources(item?.details), [item?.details]);
   const [sourceList, setSourceList] = useState<AllergenSource[] | null>(null);
+  // How many people have a quiz result on this dish. With some, saving asks whether they should review it (101);
+  // with none, or before the database has 101, saving works as it always did.
+  const [learners, setLearners] = useState(0);
+  const editId = item?.id;
+  useEffect(() => {
+    let live = true;
+    if (editId) void supabase?.rpc("dish_edit_people", {mid: editId}).then(({data, error}) => { if (live && !error) setLearners(Number(data) || 0); });
+    return () => { live = false; };
+  }, [editId]);
   const [seeNone, setSeeNone] = useState(item?.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note)) ?? false);
   // The dish as the Allergy check would see it, from what is in the boxes right now.
   const allergyPreview = useMemo(() => {
@@ -997,6 +1006,11 @@ function AddDish({
     if (ingredients.length > 50 || allergens.length > 30)
       return setError("Use at most 50 ingredients and 30 allergens.");
     if (!file && !item && formType !== "wine") return setError("Choose a photo for this dish.");
+    // Set only when the form asked. Allergens are never a small fix (the database refuses it too).
+    const editKind = form.get("edit-kind") as "review" | "small" | null;
+    const same = (list: string[]) => [...list].sort().join("\n");
+    if (item && editKind === "small" && same(item.allergens) !== same(allergens))
+      return setError("The allergens changed, so this can’t be a small fix. Choose “Ask the team to review”.");
     if (file) {
       const photoError = validatePhoto(file);
       if (photoError) return setError(photoError);
@@ -1042,7 +1056,9 @@ function AddDish({
         throw new Error(
           "Editing setup is not ready. Apply database migration 002 and refresh the menu.",
         );
-      const result = item
+      const result = item && editKind
+        ? await supabase.rpc("save_dish_edit", {mid: item.id, seen: stamp!, changes: values, small: editKind === "small"})
+        : item
         ? await supabase
             .from("menu_items")
             .update(values)
@@ -1062,8 +1078,9 @@ function AddDish({
           `This ${noun} changed in another session. Go back, refresh the menu, and reopen it before saving.`,
         );
       saved = true;
+      if (item && editKind === "review") notify("dish_review", item.id);
       // Keep the previous photo: another open employee session may still display it.
-      await onSaved(formType);
+      await onSaved(formType, editKind);
     } catch (e) {
       if (uploaded && !saved)
         await supabase.storage.from("menu-photos").remove([path!]);
@@ -1186,6 +1203,11 @@ function AddDish({
         <label className="check-row df-check">
           <input type="checkbox" required /><span>I have checked the ingredients and allergens with the kitchen.</span>
         </label>
+        {item && learners > 0 && <fieldset className="df-kind">
+          <legend>{learners === 1 ? "1 person took this quiz. What kind of change is it?" : `${learners} people took this quiz. What kind of change is it?`}</legend>
+          <label><input type="radio" name="edit-kind" value="review" required /><span><b>Ask the team to review</b><small>They get a notification and take the quiz again.</small></span></label>
+          <label><input type="radio" name="edit-kind" value="small" /><span><b>Small fix</b><small>Everyone keeps their results. Nobody is notified.</small></span></label>
+        </fieldset>}
         <div className="df-save"><button className="btn" disabled={busy}>{busy ? `Saving ${noun}…` : item ? "Save changes" : "Save menu item"}</button></div>
       </fieldset>
     </form>
@@ -2174,7 +2196,7 @@ function Workspace({
     switch (link.open) {
       case "chat_message": navigate("chat"); if (link.chat) setChatStart(link.chat); break;
       case "study_assigned": void openNewStudy(rid); break;
-      case "study_reminder": navigate("progress"); break;
+      case "study_reminder": case "dish_review": navigate("progress"); break;
       case "schedule_published": case "schedule_side_changed": case "shift_released": case "shift_offered":
       case "shift_change_declined": case "shift_change_decided":
       case "shift_removed": case "open_shift_posted": case "open_shift_decided": openSchedule("mine"); break;
@@ -2834,14 +2856,14 @@ function Workspace({
                 setAdding(false);
                 setEditing(undefined);
               }}
-              onSaved={async (savedType) => {
+              onSaved={async (savedType, kind) => {
                 const changed = editing;
                 setAdding(false);
                 setEditing(undefined);
                 // The restaurant can ask the AI to write a changed dish's questions again (app/quiz-questions.tsx).
-                if (changed && restaurant) void redoQuizAfterEdit(changed.id, restaurant.id).then(note => { if (note) setMessage(note); });
+                if (changed && restaurant && kind !== "small") void redoQuizAfterEdit(changed.id, restaurant.id).then(note => { if (note) setMessage(note); });
                 setView("library"); setContentType(savedType); setCategory("All"); setQuery("");
-                setMessage("Menu item saved. Your employees can now view it.");
+                setMessage(kind === "small" ? "Small fix saved. Everyone keeps their quiz results." : kind === "review" ? "Saved. The people who took this quiz were asked to review it." : "Menu item saved. Your employees can now view it.");
                 window.scrollTo(0, 0);
                 await loadItems();
                 await loadProgress();
