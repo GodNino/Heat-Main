@@ -1783,6 +1783,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Hi (.+)$/, m => `Hola, ${m[1]}`],
   [/^Starts in (?:(\d+) h )?(\d+) min$/, m => `Empieza en ${m[1] ? `${m[1]} h ` : ""}${m[2]} min`],
   [/^(\d+) to review$/, m => `${m[1]} por repasar`],
+  [/^(\d+) new (?:person|people) to review$/, m => `${m[1]} ${m[1] === "1" ? "persona nueva" : "personas nuevas"} por repasar`],
   [/^See all (\d+) to review$/, m => `Ver los ${m[1]} por repasar`],
   [/^(\d+) of (\d+) right$/, m => `${m[1]} de ${m[2]} bien`],
   [/^Pick up where you left off: (\d+) still to learn\.$/, m => `Sigue donde lo dejaste: faltan ${m[1]}.`],
