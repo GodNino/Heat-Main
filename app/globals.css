@@ -7446,3 +7446,6 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .qz-hero.tr-hero { height:190px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .qz-hero img { object-fit:contain; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .qz-hero img.qz-fill { inset:-24px; width:calc(100% + 48px); height:calc(100% + 48px); max-width:none; object-fit:cover; filter:blur(18px) brightness(.8); }
+
+/* Sign-in: the selected EN / ES is dark, like every other selected choice (Gaby, Dec 28). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .lang-switch button[aria-pressed="true"] { background:var(--c-text); color:var(--c-bg); border-color:var(--c-text); }
