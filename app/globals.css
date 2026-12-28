@@ -7523,3 +7523,39 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation nav.mt-4 { margin-top:6px; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .theme-choice { margin-top:14px; }
 }
+
+
+/* ===== Tutor: asking comes first (Dec 28 2026, Gaby; mockups tutor-b and tutor-question). The ask card on top, the round in one row, the sections in two columns on a computer. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-ask { display:flex; flex-direction:column; gap:14px; padding:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-head, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-round { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-face { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:999px; background:var(--c-heat-bg); color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-title { margin:0; font-size:15px; font-weight:700; line-height:1.3; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-sub { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin:2px 0 0; font-size:12px; line-height:1.4; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-round { padding:14px 16px; margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-round-what { flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-round .btn { flex:none; gap:6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-input.tk-box { position:relative; bottom:auto; margin:0; padding:0; background:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-box-ico { position:absolute; left:16px; top:14px; color:var(--c-muted); pointer-events:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-input.tk-box textarea { padding-left:42px; }
+@media (hover:hover) and (pointer:fine) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-input.tk-box textarea { font-size:14px; } }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-chips { display:flex; flex-wrap:wrap; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-chip { display:inline-flex; align-items:center; justify-content:center; height:30px; padding:0 13px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); color:var(--c-text); font-size:12px; font-weight:600; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-chip:disabled { opacity:.5; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-chip[aria-pressed="true"] { background:var(--c-text); border-color:var(--c-text); color:var(--c-surface); }
+@media (max-width:480px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-ways { display:grid; grid-template-columns:1fr 1fr; } }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-found { display:flex; flex-direction:column; border-top:1px solid var(--c-line); margin-bottom:-6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-row { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:6px 0; background:none; border:0; color:var(--c-text); font-size:13px; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-row-ico { flex:none; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-row-what { flex:1; min-width:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-row-what b { font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-row-what small { margin-left:8px; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-row mark { background:none; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-dish + .tk-dish { border-top:1px solid var(--c-line); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-dish > .tk-chips { padding:2px 0 14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-row[aria-expanded="true"] .tk-chev { transform:rotate(90deg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-hint { margin:0; padding:10px 0 6px; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens.tk-allergens { margin:0 0 14px; }
+@media (min-width:760px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-sections { display:grid; grid-template-columns:1fr 1fr; column-gap:32px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-sections > .tutor-topic:nth-child(2) { border-top:0; }
+}
