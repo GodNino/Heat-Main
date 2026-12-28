@@ -5,6 +5,7 @@
 // Managers see how many have seen it, and can edit or remove it. Up to 3 at a time.
 import { Megaphone, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { DayPill, TimePill } from "./day-pill";
 import { daysAhead } from "@/lib/day-words";
 import { supabase } from "@/lib/supabase";
@@ -29,7 +30,9 @@ const eventAt = (day: string, time: string) => {
   return new Date(y, m - 1, d, h, min).toISOString();
 };
 
-export function TeamNotices({restaurantId, userId, canPost, setMessage}: {restaurantId: string; userId: string; canPost: boolean; setMessage: (text: string) => void}) {
+export function TeamNotices({restaurantId, userId, canPost, setMessage, buttonSlot}: {restaurantId: string; userId: string; canPost: boolean; setMessage: (text: string) => void;
+  /** Where the + Notice button goes when it isn't above the notices: beside the title on the manager's dashboard. */
+  buttonSlot?: HTMLElement | null}) {
   const [notices, setNotices] = useState<TeamNotice[] | null>(null);
   const [seenByMe, setSeenByMe] = useState<Set<string>>(new Set());
   const [seenCount, setSeenCount] = useState<Map<string, number>>(new Map());
@@ -97,11 +100,13 @@ export function TeamNotices({restaurantId, userId, canPost, setMessage}: {restau
   const shown = canPost ? notices : notices.filter(n => !seenByMe.has(n.id));
   if (!shown.length && !canPost) return null;
   const full = notices.length >= 3;
-  return <div className="team-notices">
-    {canPost && <div className="team-notices-head">
+  const post = <button type="button" className="btn secondary" disabled={full} title={full ? "There are already 3 notices up. Remove one first." : undefined}
+    onClick={() => { setError(""); setDraft({id: null, title: "", body: "", day: "", time: "", phones: true}); }}><Plus size={14} aria-hidden="true" />Notice</button>;
+  return <div className={`team-notices${shown.length || buttonSlot === undefined ? "" : " bare"}`}>
+    {canPost && buttonSlot && createPortal(post, buttonSlot)}
+    {canPost && buttonSlot === undefined && <div className="team-notices-head">
       {!shown.length && <span className="muted text-sm">Tell the whole team something important.</span>}
-      <button type="button" className="btn secondary" disabled={full} title={full ? "There are already 3 notices up. Remove one first." : undefined}
-        onClick={() => { setError(""); setDraft({id: null, title: "", body: "", day: "", time: "", phones: true}); }}><Plus size={14} aria-hidden="true" />Notice</button>
+      {post}
     </div>}
     {shown.map(n => {
       const at = n.event_at ? new Date(n.event_at) : null;

@@ -18,22 +18,24 @@ export function splitPending<T extends Pick<TimeOff, "status" | "ends_on">>(requ
   return {waiting: pending.filter(r => r.ends_on >= today), past: pending.filter(r => r.ends_on < today)};
 }
 
-// How many requests wait for this person. Asks for more (access, sides, roles) only when it has to.
-export async function countTimeOffWaiting(db: SupabaseClient, restaurantId: string) {
+// The requests waiting for this person. Asks for more (access, sides, roles) only when it has to.
+export type WaitingRequest = Pick<TimeOff, "user_id" | "starts_on" | "ends_on">;
+export async function timeOffWaiting(db: SupabaseClient, restaurantId: string): Promise<WaitingRequest[]> {
   const {data: session} = await db.auth.getSession();
   const userId = session.session?.user.id ?? "";
   const today = dayKey(new Date());
-  const {data, error} = await db.from("time_off_requests").select("user_id, status, ends_on")
+  const {data, error} = await db.from("time_off_requests").select("user_id, status, starts_on, ends_on")
     .eq("restaurant_id", restaurantId).eq("status", "pending").gte("ends_on", today).neq("user_id", userId);
-  if (error || !data?.length) return 0;
+  if (error || !data?.length) return [];
   const mine = await db.rpc("my_access", {rid: restaurantId});
   const list = (mine.data ?? []) as string[];
   const access: ScheduleAccess = {all: list.includes("team"), foh: list.includes("schedule_foh"), kitchen: list.includes("schedule_boh")};
-  if (access.all) return data.length;
+  if (access.all) return data as WaitingRequest[];
   const [settings, team] = await Promise.all([
     db.from("schedule_settings").select("kitchen_positions").eq("restaurant_id", restaurantId).maybeSingle(),
     db.rpc("schedule_team", {rid: restaurantId}),
   ]);
   const roles = new Map(((team.data ?? []) as {user_id: string; role: string}[]).map(p => [p.user_id, p.role]));
-  return decidable(data as Pick<TimeOff, "user_id">[], {userId, access, settings: {kitchen_positions: (settings.data?.kitchen_positions as string[] | null) ?? null}, roles}).length;
+  return decidable(data as WaitingRequest[], {userId, access, settings: {kitchen_positions: (settings.data?.kitchen_positions as string[] | null) ?? null}, roles});
 }
+export const countTimeOffWaiting = async (db: SupabaseClient, restaurantId: string) => (await timeOffWaiting(db, restaurantId)).length;

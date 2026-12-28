@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { needsFrom, partOfDay, type Facts } from "../lib/today-needs.ts";
+import { askWords, needsFrom, nightWords, partOfDay, type Facts } from "../lib/today-needs.ts";
 
 // A Thursday with a dinner from 5 PM to 11 PM, local time.
 const at = (h: number, m = 0) => new Date(2026, 10, 19, h, m);
 const dinner = [{user_id: "a", starts_at: at(17).toISOString(), ends_at: at(23).toISOString()}, {user_id: "b", starts_at: at(17).toISOString(), ends_at: at(23).toISOString()}];
-const base: Facts = {shifts: dinner, posted: false, sideJobs: 0, pending: 1, released: 1, timeOff: 1, positions: 0, retakes: 0, urgent: 0,
+const service: Facts["service"] = {name: "Dinner", opens: 17 * 60, firstIn: 17 * 60, people: 2, servers: 1, sas: 1, sections: true, side: "none"};
+const base: Facts = {shifts: dinner, service, servicesSaved: true, canSchedule: true, posted: false, pending: 1, released: 1, timeOff: [{name: "Lucas", from: "2026-11-22", to: "2026-11-22"}], positions: 0, retakes: 0, urgent: 0,
   order: "Yuzu, sesame oil", reportToday: false, events: [{id: "e", name: "Altamar", starts_at: at(18).toISOString(), unread: 2}]};
 const keys = (now: Date, f: Facts = base) => needsFrom(f, now).map(n => n.key);
 
@@ -30,7 +31,7 @@ test("before service: pre-shift, side work, the open shift and the BEO; no repor
   assert.deepEqual(list.slice(0, 4), ["preshift", "sidework", "released", "events"]);
   assert.ok(!list.includes("order") && !list.includes("write_report"));
   const first = needsFrom(base, at(16))[0];
-  assert.match(first.sub, /Service starts at 5p · 2 people will read it/);
+  assert.deepEqual([first.title, first.sub], ["Post the pre-shift", "Dinner starts at 5:00 PM"]);
 });
 
 test("after close: write the report, and the pre-shift no longer nags", () => {
@@ -42,7 +43,7 @@ test("after close: write the report, and the pre-shift no longer nags", () => {
 
 test("an urgent report always leads, and a quiet day has nothing", () => {
   assert.equal(keys(at(16), {...base, urgent: 1})[0], "urgent");
-  const quiet: Facts = {shifts: [], posted: null, sideJobs: null, pending: 0, released: 0, timeOff: 0, positions: 0, retakes: 0, urgent: 0, order: "", reportToday: false, events: []};
+  const quiet: Facts = {shifts: [], service: null, servicesSaved: true, canSchedule: true, posted: null, pending: 0, released: 0, timeOff: [], positions: 0, retakes: 0, urgent: 0, order: "", reportToday: false, events: []};
   assert.deepEqual(keys(at(16), quiet), []);
 });
 
@@ -51,24 +52,53 @@ test("the BEO stops asking once the event has started", () => {
   assert.ok(!keys(at(18, 30)).includes("events"));
 });
 
-test("an empty day, a missing report and slipping study say so, and only when they matter", () => {
-  const quiet: Facts = {...base, posted: null, sideJobs: null, pending: 0, released: 0, timeOff: 0, order: "", events: []};
-  // Nobody on today's schedule while last Thursday had people: the first thing on the list.
-  const empty = needsFrom({...quiet, shifts: [], lastWeek: {people: 12, hours: 71}}, at(10));
-  assert.equal(empty[0].key, "schedule");
-  assert.equal(empty[0].sub, "Last Thursday 12 people worked 71 h. Publish this week's schedule.");
-  // A day you're closed (nobody last week either) raises nothing.
-  assert.deepEqual(keys(at(10), {...quiet, shifts: [], lastWeek: {people: 0, hours: 0}}), []);
-  // Last night had people and no report.
-  const missed = needsFrom({...quiet, workedYesterday: 8, reportYesterday: false}, at(10));
-  assert.deepEqual(missed.map(n => [n.key, n.sub, n.hot]), [["missed_report", "Wednesday's covers, sales and issues are missing.", false]]);
-  assert.deepEqual(keys(at(10), {...quiet, workedYesterday: 0, reportYesterday: false}), [], "closed last night: nothing to report");
-  assert.deepEqual(keys(at(10), {...quiet, workedYesterday: 8, reportYesterday: true}), []);
-  // Study: under a quarter of the staff active this week, after everything else.
-  const study = needsFrom({...quiet, pending: 1, study: {active: 0, staff: 18, covered: 4}}, at(10));
+const calm: Facts = {...base, posted: null, pending: 0, released: 0, timeOff: [], order: "", events: [], service: {...service!, side: "sent"}};
+const nobody = {...service!, people: 0};
+
+test("nobody on the schedule leads the list, unless you're closed", () => {
+  const empty = needsFrom({...calm, shifts: [], service: nobody}, at(10));
+  assert.deepEqual(empty.map(n => [n.key, n.title, n.action]), [["schedule", "Nobody is scheduled today", "Open the schedule"]]);
+  // Lunch has people and dinner doesn't.
+  assert.equal(needsFrom({...calm, service: nobody}, at(16))[0].title, "Nobody is scheduled for dinner");
+  assert.deepEqual(keys(at(10), {...calm, shifts: [], service: null}), [], "closed today");
+  assert.deepEqual(keys(at(10), {...calm, shifts: [], service: nobody, canSchedule: false}), [], "not theirs to fix");
+  // Services not saved: only when the same day last week had people.
+  assert.deepEqual(keys(at(10), {...calm, servicesSaved: false, shifts: [], service: null, lastWeek: 12}), ["schedule"]);
+  assert.deepEqual(keys(at(10), {...calm, servicesSaved: false, shifts: [], service: null, lastWeek: 0}), []);
+});
+
+test("side work and sections are one line, and say which is missing", () => {
+  const of = (sections: boolean | null, side: "sent" | "started" | "none" | null) => needsFrom({...calm, service: {...service!, sections, side}}, at(16)).map(n => [n.title, n.sub]);
+  assert.deepEqual(of(false, "none"), [["Side work and sections not sent", "Give out the jobs for dinner"]]);
+  assert.deepEqual(of(true, "started"), [["Side work not sent", "Started, not sent yet"]]);
+  assert.deepEqual(of(false, "sent"), [["Sections not sent", "1 server and 1 S.A. for dinner"]]);
+  assert.deepEqual(of(true, "sent"), []);
+  assert.deepEqual(of(null, null), [], "couldn't be read: says nothing");
+});
+
+test("nights with no report", () => {
+  const one = (missed: string[]) => needsFrom({...calm, missed}, at(10)).map(n => [n.key, n.title, n.sub]);
+  assert.deepEqual(one(["2026-11-18"]), [["missed_report", "No report from last night", "Wednesday's covers, sales and issues are missing."]]);
+  assert.deepEqual(one(["2026-11-17"]), [["missed_report", "Tuesday has no report", "Tuesday's covers, sales and issues are missing."]]);
+  assert.deepEqual(one(["2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18"]), [["missed_reports", "4 nights have no report", "Sunday to Wednesday"]]);
+  assert.deepEqual(one([]), []);
+  assert.equal(nightWords(["2026-11-15", "2026-11-17"]), "Sunday, Tuesday");
+});
+
+test("a single time off request says who, which day and their shift", () => {
+  const shift = {starts_at: new Date(2026, 10, 22, 17).toISOString(), ends_at: new Date(2026, 10, 22, 23).toISOString()};
+  const [ask] = needsFrom({...calm, timeOff: [{name: "Lucas", from: "2026-11-22", to: "2026-11-22", shift}]}, at(10));
+  assert.deepEqual([ask.who, ask.title, ask.sub], ["Lucas", "asked for Sunday off", "On the schedule 5p–11p that day"]);
+  assert.equal(needsFrom({...calm, timeOff: [base.timeOff[0], base.timeOff[0]]}, at(10))[0].title, "2 time off requests");
+  assert.equal(askWords({from: "2026-11-19", to: "2026-11-19"}, at(10)), "asked for today off");
+  assert.equal(askWords({from: "2026-11-26", to: "2026-11-26"}, at(10)), "asked for Nov 26 off");
+  assert.equal(askWords({from: "2026-11-22", to: "2026-11-25"}, at(10)), "asked for Nov 22 – Nov 25 off");
+});
+
+test("study slipping comes after everything else", () => {
+  const study = needsFrom({...calm, pending: 1, study: {active: 0, staff: 18, covered: 4}}, at(10));
   assert.deepEqual(study.map(n => n.key), ["shift_changes", "assign_study"]);
-  assert.equal(study[1].title, "Nobody studied this week");
-  assert.equal(study[1].sub, "0 of 18 · menu covered 4%");
-  assert.equal(needsFrom({...quiet, study: {active: 3, staff: 18, covered: 4}}, at(10))[0].title, "Few people studied this week");
-  assert.deepEqual(keys(at(10), {...quiet, study: {active: 5, staff: 18, covered: 40}}), [], "a quarter or more is fine");
+  assert.deepEqual([study[1].title, study[1].sub], ["Nobody studied this week", "0 of 18 · menu covered 4%"]);
+  assert.equal(needsFrom({...calm, study: {active: 3, staff: 18, covered: 4}}, at(10))[0].title, "Few people studied this week");
+  assert.deepEqual(keys(at(10), {...calm, study: {active: 5, staff: 18, covered: 40}}), [], "a quarter or more is fine");
 });
