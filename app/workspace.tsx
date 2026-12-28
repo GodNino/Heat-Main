@@ -3130,6 +3130,24 @@ function MenuSearch({ items, initialText = "", onClose, onPick }: { items: MenuI
   const q = text.trim();
   const results = useMemo(() => (q ? filterContent(items, "All", q).slice(0, 15) : []), [items, q]);
   const field = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // The panel follows the visible screen and the page behind it stays put. The iPhone slides the page up when the
+  // keyboard opens, and the search box went off the top of the screen with it (Gaby, Dec 28).
+  useEffect(() => {
+    const root = document.documentElement, vv = window.visualViewport, el = panel.current;
+    if (!vv || !el) return;
+    const fit = () => {
+      if (vv.scale > 1.01) return; // zoomed in with two fingers: leave it alone
+      el.style.setProperty("--ms-top", `${Math.max(0, vv.offsetTop)}px`);
+      el.style.setProperty("--ms-height", `${vv.height}px`);
+    };
+    fit();
+    root.classList.add("menu-search-open");
+    vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
+    return () => { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); root.classList.remove("menu-search-open"); };
+  }, []);
+  // New words, new results: start again from the best match.
+  useEffect(() => { panel.current?.scrollTo(0, 0); }, [q]);
   useEffect(() => { field.current?.focus(); }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
@@ -3138,7 +3156,7 @@ function MenuSearch({ items, initialText = "", onClose, onPick }: { items: MenuI
   }, [onClose]);
   const typeName: Record<ContentType, string> = { food: "Food", cocktails: "Cocktails", wine: "Wine & Sake" };
   return (
-    <div className="menu-search" role="dialog" aria-label="Search the menu">
+    <div ref={panel} className="menu-search" role="dialog" aria-label="Search the menu">
       <div className="menu-search-bar">
         <div className="menu-search-field">
           <Search size={18} aria-hidden="true" className="menu-search-lens" />
