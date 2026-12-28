@@ -9,7 +9,7 @@ import { DayPill, TimePill } from "./day-pill";
 import { daysAhead } from "@/lib/day-words";
 import { supabase } from "@/lib/supabase";
 import { notify } from "./notifications";
-import { Field } from "./ui";
+import { Field, Notice } from "./ui";
 
 type TeamNotice = {id: string; title: string; body: string; event_at: string | null; expires_at: string; created_by: string; created_at: string};
 type Draft = {id: string | null; title: string; body: string; day: string; time: string; phones: boolean; created_at?: string};
@@ -145,7 +145,7 @@ export function TeamNotices({restaurantId, userId, canPost, setMessage}: {restau
           <p className="muted text-sm">{draft.day ? "It comes off by itself after that day." : "Without a date, it comes off by itself after 7 days."}</p>
         </div>
         <label className="team-notice-check"><input type="checkbox" checked={draft.phones} onChange={e => setDraft({...draft, phones: e.target.checked})} /><span>{draft.id ? "Tell everyone's phone again" : "Also tell everyone's phone"}</span></label>
-        {error && <p role="alert" className="notice bad">{error}</p>}
+        <Notice text={error} error />
         <button className="btn sched-wide" disabled={busy || !draft.title.trim()}>{busy ? "Saving…" : draft.id ? "Save" : "Post notice"}</button>
       </form>
     </div>}

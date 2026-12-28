@@ -3,6 +3,7 @@
 // from last week or a saved one, and open shifts the team can ask for. All three need database update 100.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
+import { Notice } from "./ui";
 import { supabase } from "@/lib/supabase";
 import { addDays, copiedWeek, dayKey, formatHours, newCopies, notOnTimeOff, shiftLabel, weekStart, type Shift, type StaffNeeds } from "@/lib/schedule";
 import { NEED_GROUPS, choiceFor, fromSaved, manyOf, needOf, ontoWeek, quickChoices, shiftsOn, toSaved, withNeed, type Half, type SavedShift, type Short } from "@/lib/schedule-easier";
@@ -37,7 +38,7 @@ export function NeedsSheet({restaurantId, needs, positions, at, onSaved, onClose
     </span>; };
   return <Pop title="How many you need" at={at} tall onClose={onClose}>
     <p className="muted wkg-note">Set it once. The week turns red when a shift is short.</p>
-    {error && <p role="alert" className="notice bad">{error}</p>}
+    <Notice text={error} error />
     <div className="category-tabs" role="group" aria-label="Days">{NEED_GROUPS.map(g => <button key={g.key} type="button" aria-pressed={g.key === group} onClick={() => setGroup(g.key)}>{g.label}</button>)}</div>
     <div className="wkg-needs">
       <p className="wkg-need wkg-need-head"><span /><span>Lunch</span><span>Dinner</span></p>
@@ -106,7 +107,7 @@ export function StartWeek({restaurantId, userId, start, week, mayPublish, weekOf
   };
   const row = (key: string, title: ReactNode, sub: ReactNode, end?: ReactNode) => <li key={key} className="wkg-pick"><label><input type="radio" name="start-from" checked={pick === key} onChange={() => { setPick(key); setError(""); }} /><span><b>{title}</b><small>{sub}</small></span></label>{end}</li>;
   return <Pop title="Start this week from" at={at} tall onClose={onClose}>
-    {error && <p role="alert" className="notice bad">{error}</p>}
+    <Notice text={error} error />
     <ul className="wkg-list">
       {row("last", "Last week", <><span>{weekHeading(addDays(start, -7))}</span>{" · "}<span>{last === null ? "Loading…" : countOf(onTeam(last).length)}</span></>)}
       {saved.map(s => row(s.id, <span data-no-translate>{s.name}</span>, <><span>{s.created_by === userId ? "Saved by you" : "Saved week"}</span>{" · "}<span>{countOf(s.shifts.length)}</span></>,

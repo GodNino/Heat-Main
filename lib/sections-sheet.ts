@@ -5,6 +5,7 @@
 // Paper has no colour: each section is one smooth, lightly shaded shape around its tables with its
 // number on the corner (lib/section-shapes.ts), and the servers' names are in the list beside the map.
 // Everything arrives already worked out; this file only lays it out.
+import { say, sayParts } from "./print-lang.ts";
 import { Pdf, Sheet, measure, wrap, type SheetHeader } from "./pdf.ts";
 import { sectionShapes } from "./section-shapes.ts";
 
@@ -37,7 +38,7 @@ export function plainSectionsSheet(input: SectionsSheetInput, header: SheetHeade
   const left = sheet.left;
   const right = sheet.right;
 
-  pdf.text(`Sections · ${input.title}`, left, sheet.cursor + 12, "bold", 16, 0);
+  pdf.text(`${say("Sections")} · ${sayParts(input.title)}`, left, sheet.cursor + 12, "bold", 16, 0);
   sheet.gap(28);
   const top = sheet.cursor;
   const bottom = pdf.height - 64;
@@ -84,26 +85,26 @@ export function plainSectionsSheet(input: SectionsSheetInput, header: SheetHeade
   const lx = right - LIST_W;
   let y = top;
   const heading = (text: string) => { pdf.text(text, lx, y + 8, "bold", 7.5, 0.2, 0.8); y += 14; pdf.fill(lx, y - 3, LIST_W, 0.6, 0.6); y += 6; };
-  heading("SERVERS");
-  if (!input.sections.length) { pdf.text("No sections yet.", lx, y + 8, "regular", 9, 0.35); y += 16; }
+  heading(say("SERVERS"));
+  if (!input.sections.length) { pdf.text(say("No sections yet."), lx, y + 8, "regular", 9, 0.35); y += 16; }
   for (const s of input.sections) {
     const n = String(s.n);
     pdf.circle(lx + 7, y + 5, 7, 0);
     pdf.text(n, lx + 7 - measure(n, "bold", 8) / 2, y + 7.8, "bold", 8, 1);
     pdf.text(s.server, lx + 20, y + 8.5, "bold", 10, 0);
     y += 14;
-    for (const line of wrap(s.where, "regular", 7.5, LIST_W - 20).slice(0, 2)) { pdf.text(line, lx + 20, y + 6, "regular", 7.5, 0.35); y += 9.5; }
+    for (const line of wrap(sayParts(s.where), "regular", 7.5, LIST_W - 20).slice(0, 2)) { pdf.text(line, lx + 20, y + 6, "regular", 7.5, 0.35); y += 9.5; }
     y += 6;
     if (y > bottom - 60) break;
   }
   y += 8;
-  heading("SERVER ASSISTANTS");
-  if (!input.helpers.length) { pdf.text("No S.A.s yet.", lx, y + 8, "regular", 9, 0.35); y += 16; }
+  heading(say("SERVER ASSISTANTS"));
+  if (!input.helpers.length) { pdf.text(say("No S.A.s yet."), lx, y + 8, "regular", 9, 0.35); y += 16; }
   for (const h of input.helpers) {
     pdf.text(h.name, lx, y + 8.5, "bold", 10, 0);
     pdf.text(h.covers, right - measure(h.covers, "regular", 9.5), y + 8.5, "regular", 9.5, 0.2);
     y += 16;
     if (y > bottom) break;
   }
-  return sheet.finish(`Sections · ${input.title}`);
+  return sheet.finish(`${say("Sections")} · ${sayParts(input.title)}`);
 }

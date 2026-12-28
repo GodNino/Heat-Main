@@ -10,7 +10,7 @@ import { ISSUE_KINDS, MOODS, SERVICES, URGENT_KINDS, change, compTotal, hasItem,
 import { chipsFor, readServices, servicesOn, serviceToReport, type ServiceSettings } from "@/lib/services";
 import type { Organization } from "./locations";
 import { shiftReportSheet } from "@/lib/sheets";
-import { Field, PageEyebrow, SectionInfo } from "./ui";
+import { Field, Notice, PageEyebrow, SectionInfo } from "./ui";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
 import { AttachFiles, ReportAttachments, listReportFiles, noFiles, removeReportFiles, saveReportFiles, type FileChanges, type StoredFile } from "./report-files";
@@ -209,7 +209,7 @@ function ReportForm({initial, choices, before, after, files, busy, error, submit
     {files}
 
     <div className="report-bar">
-      {error && <p role="alert" className="notice bad">{error}</p>}
+      <Notice text={error} error />
       {sendTo && <div className="report-sendto">{sendTo}</div>}
       <div className="flex gap-2">
         <button className="btn flex-1" disabled={busy}>{busy ? "Saving…" : submitText(v.label)}</button>
@@ -677,7 +677,7 @@ function Recipients({restaurant}: {restaurant: Restaurant}) {
   }
   return <div className="panel dash-panel">
     <SectionInfo heading="Who gets the report">Everyone who manages {restaurant.name} in HEAT gets it automatically: the owner, the brand owner, and anyone with Pre-shift or Team access. Add anyone else here, like an owner who doesn't use HEAT.</SectionInfo>
-    {error && <p role="alert" className="notice bad mt-3">{error}</p>}
+    <Notice text={error} error />
     {emails && emails.length > 0 && <ul className="report-recipients">{emails.map(email => <li key={email}>
       <span className="min-w-0 flex-1">{email}</span>
       <button type="button" className="muted" aria-label={`Remove ${email}`} onClick={() => void remove(email)}><X size={16} /></button>

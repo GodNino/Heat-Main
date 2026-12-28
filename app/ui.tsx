@@ -1,13 +1,19 @@
 "use client";
 // The small pieces every screen uses. They live here rather than in page.tsx so a screen
 // can be its own file without importing the page back — which would be a circular import.
-import { createContext, useContext, useEffect, useRef, useState, type InputHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactElement, type ReactNode } from "react";
 
+// A saved message is a small pill in the middle that fades by itself (globals.css). An error is a bar under the top
+// bar, the same place on every screen, and stays until its x is tapped (Gaby, Dec 28). Inside a pop-up it shows in the pop-up.
+export const ERROR_SLOT = "error-slot";
 export function Notice({ text, error = false }: { text: string; error?: boolean }) {
-  const box = useRef<HTMLParagraphElement>(null);
-  // The message that has been put away. A saved message puts itself away after about 3 seconds
-  // (the fade is in globals.css); an error stays until it is tapped.
+  // The message that has been put away.
   const [gone, setGone] = useState("");
+  const here = useRef<HTMLSpanElement>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [inPopup, setInPopup] = useState(false);
+  const showing = !!text && gone !== text;
   useEffect(() => {
     if (!text) setGone("");
   }, [text]);
@@ -16,19 +22,31 @@ export function Notice({ text, error = false }: { text: string; error?: boolean 
     const id = window.setTimeout(() => setGone(text), 3300);
     return () => window.clearTimeout(id);
   }, [text, error]);
-  return text && gone !== text ? (
-    <p
-      ref={box}
-      role={error ? "alert" : "status"}
-      className={`notice ${error ? "bad" : "good"}`}
-      onClick={error ? () => setGone(text) : undefined}
-    >
-      <span className="notice-check" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d={error ? "M18 6 6 18M6 6l12 12" : "M20 6 9 17l-5-5"} /></svg>
-      </span>
-      {text}
-    </p>
-  ) : null;
+  useLayoutEffect(() => {
+    if (!error || !showing) return;
+    const popup = !!here.current?.closest('[aria-modal="true"]');
+    setInPopup(popup);
+    setSlot(popup ? null : document.getElementById(ERROR_SLOT));
+  }, [error, showing]);
+  // In a pop-up the button that failed can be far below the message: bring the message into view.
+  useEffect(() => {
+    if (error && showing && inPopup) here.current?.nextElementSibling?.scrollIntoView({ block: "nearest" });
+  }, [error, showing, inPopup, text]);
+  if (!showing) return null;
+  if (!error) return <p role="status" className="notice good">
+    <span className="notice-check" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+    </span>
+    {text}
+  </p>;
+  const bar = <div role="alert" className="notice bad">
+    <span className="notice-check" aria-hidden="true">!</span>
+    <span className="notice-text">{text}</span>
+    <button type="button" className="notice-x" aria-label="Close message" onClick={() => setGone(text)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+    </button>
+  </div>;
+  return <><span ref={here} hidden />{slot ? createPortal(bar, slot) : bar}</>;
 }
 
 // The small (i) beside a label. What it explains stays hidden until it is tapped.

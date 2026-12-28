@@ -16,6 +16,8 @@
 // with `pnpm test` and knows nothing about React, the browser or Supabase.
 // The sheets themselves — what actually goes on the paper — are in `sheets.ts`.
 
+import { say } from "./print-lang.ts";
+
 const W_REGULAR = [
   278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,
   556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,
@@ -592,11 +594,11 @@ export class Sheet {
     const y = this.pdf.height - this.margin + 4;
     this.pdf.fill(this.margin, y - 12, this.right - this.margin, 0.5, GRAY.rule);
     const dates = updated
-      ? `Printed ${printed}  \u00b7  Content last updated ${updated}`
-      : `Printed ${printed}`;
+      ? `${say("Printed")} ${printed}  \u00b7  ${say("Content last updated")} ${updated}`
+      : `${say("Printed")} ${printed}`;
     this.pdf.text(dates, this.margin, y, "regular", SIZE.foot, GRAY.soft);
     {
-      const stamp = `Page ${page} of ${total}`;
+      const stamp = `${say("Page")} ${page} ${say("of")} ${total}`;
       this.pdf.text(
         stamp,
         this.right - measure(stamp, "regular", SIZE.foot),

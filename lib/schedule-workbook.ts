@@ -5,6 +5,7 @@
 //
 // An .xlsx is a zip of a few XML files. This writes the smallest set Excel, Numbers and Google Sheets all open,
 // with every text in the cell itself (no shared-strings table), and sets the page to print sideways on one page wide.
+import { say, sayParts, when } from "./print-lang.ts";
 import JSZip from "jszip";
 import type { ScheduleSheetInput } from "./schedule-sheet.ts";
 
@@ -27,8 +28,8 @@ function cell(col: number, row: number, value: string, style = PLAIN) {
 /** The day square's text: each shift on its own line, then any note (time off, unavailable). */
 function dayText(day: ScheduleSheetInput["rows"][number]["days"][number]) {
   return [
-    ...day.shifts.map(s => [s.time, s.detail, s.draft ? "DRAFT" : ""].filter(Boolean).join(" · ")),
-    ...day.notes,
+    ...day.shifts.map(s => [s.time, sayParts(s.detail), s.draft ? say("DRAFT") : ""].filter(Boolean).join(" · ")),
+    ...day.notes.map(sayParts),
   ].join("\n");
 }
 
@@ -38,17 +39,17 @@ function sheetXml(input: ScheduleSheetInput, title: string) {
   rows.push(`<row r="${r}">${cell(0, r, title, TITLE)}</row>`);
   r += 2;
   const headRow = r;
-  rows.push(`<row r="${r}">${["Name", "Hours", ...input.days].map((text, i) => cell(i, r, text, HEAD)).join("")}</row>`);
+  rows.push(`<row r="${r}">${[say("Name"), say("Hours"), ...input.days.map(when)].map((text, i) => cell(i, r, text, HEAD)).join("")}</row>`);
   for (const person of input.rows) {
     r += 1;
-    const hours = person.overtime ? `${person.hours} · Overtime` : person.hours;
+    const hours = person.overtime ? `${person.hours} · ${say("Overtime")}` : person.hours;
     rows.push(`<row r="${r}">${cell(0, r, person.name, BOLD)}${cell(1, r, hours, WRAP)}${person.days.map((day, i) => cell(i + 2, r, dayText(day), WRAP)).join("")}</row>`);
   }
   r += 1;
-  rows.push(`<row r="${r}">${cell(0, r, "Total", HEAD)}${cell(1, r, input.total, HEAD)}${input.totals.map((t, i) => cell(i + 2, r, `${t.people} ${t.people === 1 ? "person" : "people"} · ${t.hours}`, HEAD)).join("")}</row>`);
+  rows.push(`<row r="${r}">${cell(0, r, say("Total"), HEAD)}${cell(1, r, input.total, HEAD)}${input.totals.map((t, i) => cell(i + 2, r, `${t.people} ${say(t.people === 1 ? "person" : "people")} · ${t.hours}`, HEAD)).join("")}</row>`);
   if (input.drafts) {
     r += 2;
-    rows.push(`<row r="${r}">${cell(0, r, `${input.drafts} ${input.drafts === 1 ? "shift is a draft" : "shifts are drafts"}, not published yet.`)}</row>`);
+    rows.push(`<row r="${r}">${cell(0, r, `${input.drafts} ${say(input.drafts === 1 ? "shift is a draft, not published yet." : "shifts are drafts, not published yet.")}`)}</row>`);
   }
   const widths = [24, 12, ...input.days.map(() => 20)].map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

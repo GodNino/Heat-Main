@@ -72,7 +72,7 @@ import { dishCard, allergySheet, preshiftSheet, employeeSheet } from "@/lib/shee
 import { termsFor, mergeTerms, type Term, type CustomTerm } from "@/lib/glossary";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, filterContent, type ContentType } from "@/lib/categories";
 import { TaxonomyContext, useTaxonomy, namesIn, wordsIn, type SectionWords, type MenuCategoryRow, type Taxonomy } from "./taxonomy";
-import { Notice, Field, InfoRow, PasswordInput, PageEyebrow, PageGroup, ScreenHeader, SectionInfo } from "./ui";
+import { ERROR_SLOT, Notice, Field, InfoRow, PasswordInput, PageEyebrow, PageGroup, ScreenHeader, SectionInfo } from "./ui";
 import { AssignDishes, type DishScore } from "./assign-dishes";
 import { TodayFigures } from "./today";
 import { photoLinks, shrinkPhoto, forgetPhotoLinks } from "./photos";
@@ -110,8 +110,10 @@ import { type AttentionTarget } from "./home-cards";
 import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, type NeedTarget } from "./manager-today";
 
 // Every screen the workspace can show. Named once: it used to be spelled out in two places.
-type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files" | "binder" | "dashboard-edit";
+const VIEWS = ["tostudy", "home", "library", "allergy", "review", "progress", "team", "preshift", "words", "standards", "story", "library-settings", "checklists", "locations", "dashboard", "reports", "schedule", "tutor", "assistant", "chat", "events", "files", "binder", "dashboard-edit"] as const;
+type View = (typeof VIEWS)[number];
 import { supabase } from "@/lib/supabase";
+import { clearLastScreen, mayOpen, readLastScreen, saveLastScreen } from "@/lib/last-screen";
 import { useNotificationLinks, type NotificationLink } from "./notification-link";
 import { TeamNotices } from "./team-notices";
 import { BinderBar, BinderHome, binderName, useBinderCounts, type BinderOpen, type BinderPart } from "./binder";
@@ -842,7 +844,7 @@ function AddDish({
   items: MenuItem[];
   onCardRows: (rows: CardFieldRow[]) => void;
   onRefresh: () => Promise<void>;
-  onSaved: (contentType: ContentType) => Promise<void>;
+  onSaved: (contentType: ContentType, kind: "review" | "small" | null) => Promise<void>;
   onCancel: () => void;
 }) {
   const details = dishDescription(item ? withoutDetailLines(item, cards.rows) : "");
@@ -864,6 +866,15 @@ function AddDish({
   // answers a block, every answered allergen is saved again with their name and today's date.
   const storedSources = useMemo(() => readSources(item?.details), [item?.details]);
   const [sourceList, setSourceList] = useState<AllergenSource[] | null>(null);
+  // How many people have a quiz result on this dish. With some, saving asks whether they should review it (101);
+  // with none, or before the database has 101, saving works as it always did.
+  const [learners, setLearners] = useState(0);
+  const editId = item?.id;
+  useEffect(() => {
+    let live = true;
+    if (editId) void supabase?.rpc("dish_edit_people", {mid: editId}).then(({data, error}) => { if (live && !error) setLearners(Number(data) || 0); });
+    return () => { live = false; };
+  }, [editId]);
   const [seeNone, setSeeNone] = useState(item?.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note)) ?? false);
   // The dish as the Allergy check would see it, from what is in the boxes right now.
   const allergyPreview = useMemo(() => {
@@ -995,6 +1006,11 @@ function AddDish({
     if (ingredients.length > 50 || allergens.length > 30)
       return setError("Use at most 50 ingredients and 30 allergens.");
     if (!file && !item && formType !== "wine") return setError("Choose a photo for this dish.");
+    // Set only when the form asked. Allergens are never a small fix (the database refuses it too).
+    const editKind = form.get("edit-kind") as "review" | "small" | null;
+    const same = (list: string[]) => [...list].sort().join("\n");
+    if (item && editKind === "small" && same(item.allergens) !== same(allergens))
+      return setError("The allergens changed, so this can’t be a small fix. Choose “Ask the team to review”.");
     if (file) {
       const photoError = validatePhoto(file);
       if (photoError) return setError(photoError);
@@ -1040,7 +1056,9 @@ function AddDish({
         throw new Error(
           "Editing setup is not ready. Apply database migration 002 and refresh the menu.",
         );
-      const result = item
+      const result = item && editKind
+        ? await supabase.rpc("save_dish_edit", {mid: item.id, seen: stamp!, changes: values, small: editKind === "small"})
+        : item
         ? await supabase
             .from("menu_items")
             .update(values)
@@ -1060,8 +1078,9 @@ function AddDish({
           `This ${noun} changed in another session. Go back, refresh the menu, and reopen it before saving.`,
         );
       saved = true;
+      if (item && editKind === "review") notify("dish_review", item.id);
       // Keep the previous photo: another open employee session may still display it.
-      await onSaved(formType);
+      await onSaved(formType, editKind);
     } catch (e) {
       if (uploaded && !saved)
         await supabase.storage.from("menu-photos").remove([path!]);
@@ -1172,7 +1191,7 @@ function AddDish({
 
         <DishFormGroup {...group("video")} title="Video" summary={video.video_path ? "Added" : "None yet"}>
           {item ? <DishVideoEditor item={{...item, ...video}} onChanged={patch => { setVideo(patch); void onRefresh(); }} />
-            : <p className="muted text-sm">Save the {noun} first, then you can add a video that explains it.</p>}
+            : <p className="muted text-sm">{`Save the ${noun} first, then you can add a video that explains it.`}</p>}
         </DishFormGroup>
 
         <DishFormGroup {...group("more")} title="More" summary="Price label, observations, extra fields">
@@ -1184,6 +1203,11 @@ function AddDish({
         <label className="check-row df-check">
           <input type="checkbox" required /><span>I have checked the ingredients and allergens with the kitchen.</span>
         </label>
+        {item && learners > 0 && <fieldset className="df-kind">
+          <legend>{learners === 1 ? "1 person took this quiz. What kind of change is it?" : `${learners} people took this quiz. What kind of change is it?`}</legend>
+          <label><input type="radio" name="edit-kind" value="review" required /><span><b>Ask the team to review</b><small>They get a notification and take the quiz again.</small></span></label>
+          <label><input type="radio" name="edit-kind" value="small" /><span><b>Small fix</b><small>Everyone keeps their results. Nobody is notified.</small></span></label>
+        </fieldset>}
         <div className="df-save"><button className="btn" disabled={busy}>{busy ? `Saving ${noun}…` : item ? "Save changes" : "Save menu item"}</button></div>
       </fieldset>
     </form>
@@ -1880,7 +1904,9 @@ function Workspace({
 }) {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [selected, setSelected] = useState("");
+  // Where this tab was before a reload (lib/last-screen.ts); a fresh start has nothing kept and opens on Home.
+  const [lastScreen] = useState(() => readLastScreen(user.id));
+  const [selected, setSelected] = useState(lastScreen?.restaurant ?? "");
   const [items, setItems] = useState<MenuItem[]>([]);
   const [archivedItems, setArchivedItems] = useState<MenuItem[]>([]);
   const [detailItem, setDetailItem] = useState<MenuItem | null>(null);
@@ -1913,7 +1939,7 @@ function Workspace({
     user.user_metadata?.onboarding_role === "manager" && !invitation,
   );
   const [employeeView, setEmployeeView] = useState(false);
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>(() => VIEWS.find(one => one === lastScreen?.view) ?? "home");
   // Where a card was opened from, so its back button can return there instead of
   // always landing in the library. Null is the old behaviour: back goes to the menu.
   const [cameFrom, setCameFrom] = useState<{view: View; label: string; search?: boolean} | null>(null);
@@ -1924,7 +1950,7 @@ function Workspace({
   const [searchText, setSearchText] = useState("");
   const [searchMatches, setSearchMatches] = useState<MenuItem[] | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const [contentType, setContentType] = useState<ContentType>("food");
+  const [contentType, setContentType] = useState<ContentType>(() => CONTENT_TYPES.find(type => type === lastScreen?.type) ?? "food");
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
@@ -2033,7 +2059,7 @@ function Workspace({
   }
   // The Binder (app/binder.tsx): Our story, Standards and the Glossary behind one menu entry. Each part keeps
   // its own view, so links from readings and notifications still land in the right place.
-  const [wordsSide, setWordsSide] = useState<"words" | "guides">("words");
+  const [wordsSide, setWordsSide] = useState<"words" | "guides">(lastScreen?.side === "guides" ? "guides" : "words");
   const [binderTerm, setBinderTerm] = useState("");
   function openBinder(open: BinderOpen) {
     navigate(open.part === "home" ? "binder" : open.part === "guides" ? "words" : open.part);
@@ -2170,7 +2196,7 @@ function Workspace({
     switch (link.open) {
       case "chat_message": navigate("chat"); if (link.chat) setChatStart(link.chat); break;
       case "study_assigned": void openNewStudy(rid); break;
-      case "study_reminder": navigate("progress"); break;
+      case "study_reminder": case "dish_review": navigate("progress"); break;
       case "schedule_published": case "schedule_side_changed": case "shift_released": case "shift_offered":
       case "shift_change_declined": case "shift_change_decided":
       case "shift_removed": case "open_shift_posted": case "open_shift_decided": openSchedule("mine"); break;
@@ -2224,16 +2250,32 @@ function Workspace({
   // Access is per person, not a rank: holding an area means "can change things here".
   // The owner holds every area and has no stored access to take away.
   const [access, setAccess] = useState<string[]>([]);
+  // The restaurant whose access has arrived, so "no access" isn't mistaken for "not loaded yet".
+  const [accessFor, setAccessFor] = useState("");
   // Important notices (092): the owner or anyone with a manager access, the same people who send chat notices.
   const canPostNotices = !employeeView && (isOwner || access.length > 0);
   useEffect(() => {
     if (!supabase || !restaurant || isOwner) {setAccess([]); return;}
     let live = true;
     void supabase.rpc("my_access", {rid: restaurant.id}).then(({data}) => {
-      if (live) setAccess(Array.isArray(data) ? (data as string[]) : []);
+      if (!live) return;
+      setAccess(Array.isArray(data) ? (data as string[]) : []);
+      setAccessFor(restaurant.id);
     });
     return () => {live = false;};
   }, [restaurant?.id, isOwner]);
+  // After a reload: keep the screen only if this is still the same restaurant and this person may still open it.
+  const screenChecked = useRef(!lastScreen);
+  useEffect(() => {
+    if (screenChecked.current || !restaurant) return;
+    const sameRestaurant = restaurant.id === lastScreen?.restaurant;
+    if (sameRestaurant && !isOwner && accessFor !== restaurant.id) return;
+    screenChecked.current = true;
+    if (!sameRestaurant || !mayOpen(lastScreen.view, isOwner, access)) setView(now => (now === lastScreen?.view ? "home" : now));
+  }, [restaurant?.id, isOwner, access, accessFor, lastScreen]);
+  useEffect(() => {
+    if (restaurant) saveLastScreen({user: user.id, restaurant: restaurant.id, view, type: contentType, side: wordsSide});
+  }, [user.id, restaurant?.id, view, contentType, wordsSide]);
   // The manager home, its eyebrow and the employee-view preview belong to whoever runs the
   // content library. Somebody who only holds Pre-shift is a server with one extra tab, and
   // should still land on the employee home. manages ignores the employee-view toggle, so that
@@ -2669,6 +2711,7 @@ function Workspace({
         </aside>
         <main className="workspace-main min-w-0 p-4 md:p-9">
           <PageGroup.Provider value={pageGroup}>
+          <div id={ERROR_SLOT} />
           <Notice text={error} error />
           <Notice text={message} />
           {invitation && (
@@ -2813,14 +2856,14 @@ function Workspace({
                 setAdding(false);
                 setEditing(undefined);
               }}
-              onSaved={async (savedType) => {
+              onSaved={async (savedType, kind) => {
                 const changed = editing;
                 setAdding(false);
                 setEditing(undefined);
                 // The restaurant can ask the AI to write a changed dish's questions again (app/quiz-questions.tsx).
-                if (changed && restaurant) void redoQuizAfterEdit(changed.id, restaurant.id).then(note => { if (note) setMessage(note); });
+                if (changed && restaurant && kind !== "small") void redoQuizAfterEdit(changed.id, restaurant.id).then(note => { if (note) setMessage(note); });
                 setView("library"); setContentType(savedType); setCategory("All"); setQuery("");
-                setMessage("Menu item saved. Your employees can now view it.");
+                setMessage(kind === "small" ? "Small fix saved. Everyone keeps their quiz results." : kind === "review" ? "Saved. The people who took this quiz were asked to review it." : "Menu item saved. Your employees can now view it.");
                 window.scrollTo(0, 0);
                 await loadItems();
                 await loadProgress();
@@ -3168,6 +3211,7 @@ export default function Home() {
       });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") setRecovering(true);
+      if (event === "SIGNED_OUT") clearLastScreen();
       if (active) {
         setUser(session?.user ?? null);
         setReady(true);
