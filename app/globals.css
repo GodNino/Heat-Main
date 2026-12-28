@@ -7431,7 +7431,7 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ai-note { margin:14px 0 0; color:var(--c-muted); font-size:12px; line-height:16px; text-align:center; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.tr-phone-open .tr-chatting .tutor-input { padding-bottom:0; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.tr-phone-open .tr-chatting .ai-note { margin:0; padding:8px 0 max(8px, env(safe-area-inset-bottom, 0px)); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .qq-ways + .ai-note { margin:0; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root :is(.qq-ways, .qq-card) + .ai-note { margin:0; text-align:left; }
 
 /* The terms and privacy pages, the box that accepts them and the footer links (Diego, Dec 27).
    To undo, revert the commit that added this block. */
