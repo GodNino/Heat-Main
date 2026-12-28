@@ -7461,3 +7461,10 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind b { display:block; font-size:13px; font-weight:600; line-height:1.5; color:var(--c-text); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind small { display:block; font-size:12px; line-height:1.45; color:var(--c-muted); }
 @media (min-width: 640px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-kind { grid-template-columns:1fr 1fr; } }
+
+/* Search box stays in view (Dec 2026, Gaby). On phones the search panel is as tall as the visible screen, so the
+   keyboard can't push the box off the top; its results scroll inside it. To undo, revert the commit that added this block. */
+@media (max-width: 760px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search { inset:auto 0 auto 0; top:var(--ms-top, 0px); height:var(--ms-height, 100dvh); box-shadow:0 0 0 100vmax var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.menu-search-open, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.menu-search-open body { overflow:hidden; overscroll-behavior:none; }
+}
