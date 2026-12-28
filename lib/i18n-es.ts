@@ -1403,7 +1403,7 @@ const PHRASES: Record<string, string> = {
   "The grapes (or rice for sake), separated by commas. Used for search, quizzes and the Allergy check.": "Las uvas (o el arroz, si es sake), separadas por comas. Se usan en la búsqueda, los quizzes y la revisión de alergias.",
   "Pinot Noir, Chardonnay · or for sake: Yamada Nishiki rice": "Pinot Noir, Chardonnay · o para sake: arroz Yamada Nishiki",
   "Salmon, citrus sauce, sesame, scallions": "Salmón, salsa cítrica, ajonjolí, cebollín",
-  "Sauce name: ingredients and preparation Another sauce: ingredients and preparation": "Nombre de la salsa: ingredientes y preparación\nOtra salsa: ingredientes y preparación",
+  "Sauce name: description": "Nombre de la salsa: descripción",
   "Glass type, decanting, bottle presentation…": "Tipo de copa, decantado, presentación de la botella…",
   "Utensils and how to serve this item": "Cubiertos y cómo servir este plato",
   "Service notes: pouring, storage, when to recommend it…": "Notas de servicio: cómo servirlo, cómo guardarlo, cuándo recomendarlo…",
