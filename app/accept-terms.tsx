@@ -1,5 +1,5 @@
 "use client";
-// Accepting the terms of use (101). New accounts tick a box when they sign up; that choice travels with the
+// Accepting the terms of use (102). New accounts tick a box when they sign up; that choice travels with the
 // account and is saved the first time they come in. Anyone who hasn't accepted the current version sees this
 // screen once. Off until the texts are published (lib/legal.ts), and never for the demo's borrowed accounts.
 import { useEffect, useState } from "react";
@@ -32,7 +32,7 @@ export function AcceptTerms({user}: {user: User}) {
     let live = true;
     void (async () => {
       const {data, error: failed} = await db.from("legal_acceptances").select("version").eq("user_id", user.id).eq("version", VERSION).maybeSingle();
-      // Can't tell (offline, or 101 isn't running yet): never lock anyone out of their shift for this.
+      // Can't tell (offline, or 102 isn't running yet): never lock anyone out of their shift for this.
       if (failed || data || !live) return;
       if (signedUpWith === VERSION && !(await db.rpc("accept_legal", {terms_version: VERSION})).error) return;
       if (live) setAsk(true);

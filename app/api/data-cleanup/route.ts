@@ -1,4 +1,4 @@
-// Restaurants that left (101), once a day from Vercel Cron (vercel.json): 90 days after HEAT marks one closed,
+// Restaurants that left (102), once a day from Vercel Cron (vercel.json): 90 days after HEAT marks one closed,
 // or 60 days after a free trial ended with nobody signing in, its files and then all its records are deleted.
 //
 // Nothing is deleted until DATA_CLEANUP=on is set in Vercel: until then the answer only lists what is due, so

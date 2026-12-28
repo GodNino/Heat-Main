@@ -1,7 +1,7 @@
 "use client";
 // Settings → Your account: the email you sign in with, the terms and privacy links (once published), and
 // deleting your account. The owner also downloads everything the restaurant has in HEAT, as spreadsheets and
-// files in one .zip (lib/restaurant-export.ts, migration 101).
+// files in one .zip (lib/restaurant-export.ts, migration 102).
 import { ArrowLeft, Download } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -12,7 +12,7 @@ import { EXPORT_PARTS, PAGE, filesIn, readMe, toCsv, type ExportFile, type Expor
 import { Field, Notice, PasswordInput, ScreenHeader } from "./ui";
 import { listReportFiles } from "./report-files";
 
-const NEEDS_101 = /restaurant_export|delete_my_account|schema cache/;
+const NEEDS_102 = /restaurant_export|delete_my_account|schema cache/;
 
 export function AccountScreen({user, restaurant, isOwner, ownsAny, onBack}: {user: User; restaurant?: Restaurant; isOwner: boolean; ownsAny: boolean; onBack: () => void}) {
   return <section className="account mx-auto max-w-2xl">
@@ -49,7 +49,7 @@ function DownloadEverything({restaurant}: {restaurant: Restaurant}) {
           const page = await db.rpc("restaurant_export", {rid: restaurant.id, part, skip});
           if (!alive.current) return;
           if (page.error) {
-            if (NEEDS_101.test(page.error.message)) throw new Error("The download needs database update 101. Ask HEAT to run it.");
+            if (NEEDS_102.test(page.error.message)) throw new Error("The download needs database update 102. Ask HEAT to run it.");
             missing.push(file); break;
           }
           rows.push(...(page.data as ExportRow[]));
@@ -124,7 +124,7 @@ function DeleteAccount({user, ownsAny}: {user: User; ownsAny: boolean}) {
     const check = await supabase.auth.signInWithPassword({email: user.email ?? "", password});
     if (check.error) { setBusy(false); setError(/invalid/i.test(check.error.message) ? "That password isn't right. Try again." : check.error.message); return; }
     const gone = await supabase.rpc("delete_my_account");
-    if (gone.error) { setBusy(false); setError(NEEDS_101.test(gone.error.message) ? "Deleting accounts needs database update 101. Ask HEAT to run it."
+    if (gone.error) { setBusy(false); setError(NEEDS_102.test(gone.error.message) ? "Deleting accounts needs database update 102. Ask HEAT to run it."
       : /own a restaurant/.test(gone.error.message) ? gone.error.message : "Your account couldn't be deleted. Try again, or write to HEAT."); return; }
     await supabase.auth.signOut({scope: "local"}).catch(() => null);
     window.location.href = "/app?account=deleted";

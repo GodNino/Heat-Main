@@ -1,4 +1,4 @@
--- Run once, after 100. What the terms and the privacy policy promise (Diego, Dec 2026):
+-- Run once, after 101. What the terms and the privacy policy promise (Diego, Dec 2026):
 --
 --   1. legal_acceptances: who accepted which version of the terms, and when. Written only by accept_legal().
 --   2. delete_my_account(): someone deletes their own account. Their sign-in, chat messages, notes, tutor practice

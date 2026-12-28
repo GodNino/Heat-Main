@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 
-// What the terms and the privacy policy promise (101): accepting, deleting your account, downloading
+// What the terms and the privacy policy promise (102): accepting, deleting your account, downloading
 // everything, and erasing restaurants that left.
 const uid = (id: number) => `00000000-0000-0000-0000-${String(id).padStart(12, "0")}`;
 

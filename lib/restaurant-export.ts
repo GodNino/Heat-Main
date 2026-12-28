@@ -1,5 +1,5 @@
 // "Download everything": the restaurant's own records as spreadsheets (CSV) inside one .zip, for the owner.
-// The rows come from restaurant_export (migration 101), a page at a time; this turns them into files a person
+// The rows come from restaurant_export (migration 102), a page at a time; this turns them into files a person
 // can open in Excel or Google Sheets: names instead of ids, lists written out, one sheet per kind of record.
 export const PAGE = 1000;
 
