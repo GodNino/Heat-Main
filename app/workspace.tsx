@@ -110,8 +110,10 @@ import { type AttentionTarget } from "./home-cards";
 import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, type NeedTarget } from "./manager-today";
 
 // Every screen the workspace can show. Named once: it used to be spelled out in two places.
-type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files" | "binder" | "dashboard-edit";
+const VIEWS = ["tostudy", "home", "library", "allergy", "review", "progress", "team", "preshift", "words", "standards", "story", "library-settings", "checklists", "locations", "dashboard", "reports", "schedule", "tutor", "assistant", "chat", "events", "files", "binder", "dashboard-edit"] as const;
+type View = (typeof VIEWS)[number];
 import { supabase } from "@/lib/supabase";
+import { clearLastScreen, mayOpen, readLastScreen, saveLastScreen } from "@/lib/last-screen";
 import { useNotificationLinks, type NotificationLink } from "./notification-link";
 import { TeamNotices } from "./team-notices";
 import { BinderBar, BinderHome, binderName, useBinderCounts, type BinderOpen, type BinderPart } from "./binder";
@@ -1880,7 +1882,9 @@ function Workspace({
 }) {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [selected, setSelected] = useState("");
+  // Where this tab was before a reload (lib/last-screen.ts); a fresh start has nothing kept and opens on Home.
+  const [lastScreen] = useState(() => readLastScreen(user.id));
+  const [selected, setSelected] = useState(lastScreen?.restaurant ?? "");
   const [items, setItems] = useState<MenuItem[]>([]);
   const [archivedItems, setArchivedItems] = useState<MenuItem[]>([]);
   const [detailItem, setDetailItem] = useState<MenuItem | null>(null);
@@ -1913,7 +1917,7 @@ function Workspace({
     user.user_metadata?.onboarding_role === "manager" && !invitation,
   );
   const [employeeView, setEmployeeView] = useState(false);
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>(() => VIEWS.find(one => one === lastScreen?.view) ?? "home");
   // Where a card was opened from, so its back button can return there instead of
   // always landing in the library. Null is the old behaviour: back goes to the menu.
   const [cameFrom, setCameFrom] = useState<{view: View; label: string; search?: boolean} | null>(null);
@@ -1924,7 +1928,7 @@ function Workspace({
   const [searchText, setSearchText] = useState("");
   const [searchMatches, setSearchMatches] = useState<MenuItem[] | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const [contentType, setContentType] = useState<ContentType>("food");
+  const [contentType, setContentType] = useState<ContentType>(() => CONTENT_TYPES.find(type => type === lastScreen?.type) ?? "food");
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
@@ -2033,7 +2037,7 @@ function Workspace({
   }
   // The Binder (app/binder.tsx): Our story, Standards and the Glossary behind one menu entry. Each part keeps
   // its own view, so links from readings and notifications still land in the right place.
-  const [wordsSide, setWordsSide] = useState<"words" | "guides">("words");
+  const [wordsSide, setWordsSide] = useState<"words" | "guides">(lastScreen?.side === "guides" ? "guides" : "words");
   const [binderTerm, setBinderTerm] = useState("");
   function openBinder(open: BinderOpen) {
     navigate(open.part === "home" ? "binder" : open.part === "guides" ? "words" : open.part);
@@ -2224,16 +2228,32 @@ function Workspace({
   // Access is per person, not a rank: holding an area means "can change things here".
   // The owner holds every area and has no stored access to take away.
   const [access, setAccess] = useState<string[]>([]);
+  // The restaurant whose access has arrived, so "no access" isn't mistaken for "not loaded yet".
+  const [accessFor, setAccessFor] = useState("");
   // Important notices (092): the owner or anyone with a manager access, the same people who send chat notices.
   const canPostNotices = !employeeView && (isOwner || access.length > 0);
   useEffect(() => {
     if (!supabase || !restaurant || isOwner) {setAccess([]); return;}
     let live = true;
     void supabase.rpc("my_access", {rid: restaurant.id}).then(({data}) => {
-      if (live) setAccess(Array.isArray(data) ? (data as string[]) : []);
+      if (!live) return;
+      setAccess(Array.isArray(data) ? (data as string[]) : []);
+      setAccessFor(restaurant.id);
     });
     return () => {live = false;};
   }, [restaurant?.id, isOwner]);
+  // After a reload: keep the screen only if this is still the same restaurant and this person may still open it.
+  const screenChecked = useRef(!lastScreen);
+  useEffect(() => {
+    if (screenChecked.current || !restaurant) return;
+    const sameRestaurant = restaurant.id === lastScreen?.restaurant;
+    if (sameRestaurant && !isOwner && accessFor !== restaurant.id) return;
+    screenChecked.current = true;
+    if (!sameRestaurant || !mayOpen(lastScreen.view, isOwner, access)) setView(now => (now === lastScreen?.view ? "home" : now));
+  }, [restaurant?.id, isOwner, access, accessFor, lastScreen]);
+  useEffect(() => {
+    if (restaurant) saveLastScreen({user: user.id, restaurant: restaurant.id, view, type: contentType, side: wordsSide});
+  }, [user.id, restaurant?.id, view, contentType, wordsSide]);
   // The manager home, its eyebrow and the employee-view preview belong to whoever runs the
   // content library. Somebody who only holds Pre-shift is a server with one extra tab, and
   // should still land on the employee home. manages ignores the employee-view toggle, so that
@@ -3168,6 +3188,7 @@ export default function Home() {
       });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") setRecovering(true);
+      if (event === "SIGNED_OUT") clearLastScreen();
       if (active) {
         setUser(session?.user ?? null);
         setReady(true);
