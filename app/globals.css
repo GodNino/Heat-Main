@@ -7433,3 +7433,18 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-links { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-links a { text-decoration:underline; text-underline-offset:4px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-error { margin:14px 0 0; color:var(--c-fail); font-size:14px; }
+
+/* Settings, Your account: email, download everything, delete account, and their dialogs (Diego, Dec 27).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account > .back-btn { justify-self:start; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-card { display:grid; justify-items:start; gap:14px; padding:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-card h2 { margin:0; font-size:16px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-card p { margin:0; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-card .account-step { color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm { text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm .field { margin:14px 0 0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm .password-box input { height:40px; min-height:40px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-surface); font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm label { color:var(--c-muted); font-size:12px; font-weight:600; }
+@media (hover: none) and (pointer: coarse) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm .password-box input:focus { font-size:16px; } }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm .account-delete { color:var(--c-fail); }

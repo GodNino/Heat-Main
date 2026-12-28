@@ -6,6 +6,7 @@
 // already uses in English stays as it is: 86, CC, QUIZ ME.
 
 const PHRASES: Record<string, string> = {
+  "Sign-in email": "Correo para entrar",
   "Terms of use": "Términos de uso",
   "Privacy policy": "Política de privacidad",
   "Terms": "Términos",
@@ -15,6 +16,26 @@ const PHRASES: Record<string, string> = {
   "Please read and accept how HEAT works and how we take care of your information.": "Lee y acepta cómo funciona HEAT y cómo cuidamos tu información.",
   "I accept": "Acepto",
   "That couldn't be saved. Check your connection and try again.": "No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.",
+  "Your restaurant's data": "Los datos de tu restaurante",
+  "Menu, team, schedules, side work, events, reports and group chats, as spreadsheets you can open anywhere. Private chats are not included.": "Menú, equipo, horarios, side work, eventos, reportes y chats de grupo, en hojas de cálculo que abres donde quieras. Los chats privados no se incluyen.",
+  "Include photos and files (dish videos are not included)": "Incluir fotos y archivos (los videos de los platos no se incluyen)",
+  "Download everything": "Descargar todo",
+  "Getting your records…": "Buscando tus registros…",
+  "Preparing the file…": "Preparando el archivo…",
+  "The file downloaded, but some things are missing. READ ME.txt lists them. Try again to get them.": "El archivo se descargó, pero faltan algunas cosas. Están en READ ME.txt. Inténtalo de nuevo para tenerlas.",
+  "Nothing could be downloaded. Check your connection and try again.": "No se pudo descargar nada. Revisa tu conexión e inténtalo de nuevo.",
+  "The download didn't finish. Try again.": "La descarga no terminó. Inténtalo de nuevo.",
+  "The download needs database update 101. Ask HEAT to run it.": "La descarga necesita la actualización 101 de la base de datos. Pídele a HEAT que la active.",
+  "Delete your account": "Borrar tu cuenta",
+  "Delete my account": "Borrar mi cuenta",
+  "Delete your account?": "¿Borrar tu cuenta?",
+  "Your account couldn't be deleted. Try again, or write to HEAT.": "No se pudo borrar tu cuenta. Inténtalo de nuevo o escríbele a HEAT.",
+  "Your sign-in, messages, availability and practice are deleted for good. Your restaurant keeps past shifts and quiz results with your name, because it may need them by law.": "Tu acceso, mensajes, disponibilidad y práctica se borran para siempre. Tu restaurante conserva los turnos pasados y los resultados de quiz con tu nombre, porque la ley puede pedírselos.",
+  "You own a restaurant on HEAT. Write to HEAT to close it first, so your team isn't left without it.": "Eres dueño de un restaurante en HEAT. Escríbele a HEAT para cerrarlo primero, así tu equipo no se queda sin él.",
+  "This can't be undone. If you have shifts coming up, tell your manager: they stay on the schedule until someone changes them.": "Esto no se puede deshacer. Si tienes turnos próximos, avísale a tu manager: siguen en el horario hasta que alguien los cambie.",
+  "That password isn't right. Try again.": "Esa contraseña no es correcta. Inténtalo de nuevo.",
+  "Deleting accounts needs database update 101. Ask HEAT to run it.": "Borrar cuentas necesita la actualización 101 de la base de datos. Pídele a HEAT que la active.",
+  "Your account was deleted": "Tu cuenta fue borrada",
   "AI can make mistakes. For allergies, always confirm with the kitchen.": "La IA se puede equivocar. En alergias, confirma siempre con la cocina.",
   "AI can make mistakes. Check what matters before you act on it.": "La IA se puede equivocar. Revisa lo importante antes de actuar.",
   "AI can make mistakes. Read each question before you use it.": "La IA se puede equivocar. Lee cada pregunta antes de usarla.",
@@ -1423,6 +1444,7 @@ const ALLERGY_PREFIX = new RegExp(`^(${Object.keys(ALLERGENS).sort((a, b) => b.l
 const ALLERGY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // "Fish: <reason>": the allergy the reason belongs to, then the reason (a sentence below, or the manager's note).
   [ALLERGY_PREFIX, m => `${ALLERGENS[m[1]]}: ${translateCore(m[2]) ?? m[2]}`],
+  [/^Getting photos and files: (\d+) of (\d+)$/, m => `Bajando fotos y archivos: ${m[1]} de ${m[2]}`],
   [/^Possible (.+) source in the recorded ingredients or recipe; confirm the exact component with the kitchen\.$/, m => `Posible fuente de ${allergenEs(m[1])} en los ingredientes o la receta registrados; confirma el componente exacto con la cocina.`],
   [/^No (.+) match in the recorded notes or checked recipe terms\. This does not establish that the dish is safe\.$/, m => `Sin coincidencia de ${allergenEs(m[1])} en las notas registradas ni en la receta revisada. Esto no quiere decir que el plato sea seguro.`],
   [/^(.+) — nut type unspecified$/, m => `${translateCore(m[1]) ?? m[1]} — sin decir qué tipo de nuez`],

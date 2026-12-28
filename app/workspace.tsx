@@ -87,6 +87,7 @@ import { Tutor, TutorProgress } from "./tutor";
 import { Assistant } from "./assistant";
 import { Locations, setUpLibraries, type Organization } from "./locations";
 import { ArrangeToday, useTodayLayout } from "./dashboard-arrange";
+import { AccountScreen } from "./account";
 import { AcceptBox, AcceptTerms, acceptedAtSignup } from "./accept-terms";
 import { shownCards, type TodayCardKey } from "@/lib/dashboard-layout";
 import { BrandDashboard, ManagerDashboard } from "./dashboards";
@@ -111,7 +112,7 @@ import { type AttentionTarget } from "./home-cards";
 import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, type NeedTarget } from "./manager-today";
 
 // Every screen the workspace can show. Named once: it used to be spelled out in two places.
-type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files" | "binder" | "dashboard-edit";
+type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files" | "binder" | "dashboard-edit" | "account";
 import { supabase } from "@/lib/supabase";
 import { useNotificationLinks, type NotificationLink } from "./notification-link";
 import { TeamNotices } from "./team-notices";
@@ -246,7 +247,8 @@ function Auth({ invitation, trial }: { invitation: string; trial: boolean }) {
   const preview = invite && invite !== "gone" ? invite : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  // Back here right after deleting their account (app/account.tsx).
+  const [message, setMessage] = useState(() => new URLSearchParams(window.location.search).get("account") === "deleted" ? "Your account was deleted" : "");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || busy) return;
@@ -2649,9 +2651,9 @@ function Workspace({
           {(() => {
             const canCreate = !user.is_anonymous && !employeeView && restaurants.some((r) => r.owner_id === user.id);
             const here = (v: string) => view === v && !adding && !editing && !creating;
-            const settingsOpen = settingsExpanded || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView;
+            const settingsOpen = settingsExpanded || here("account") || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView;
             return <nav aria-label="Settings" className="mt-4 space-y-2">
-              <button type="button" className={`nav-item ${here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><span aria-hidden="true">{settingsOpen ? "⌃" : "⌄"}</span></button>
+              <button type="button" className={`nav-item ${here("account") || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><span aria-hidden="true">{settingsOpen ? "⌃" : "⌄"}</span></button>
               <div id="settings-options" hidden={!settingsOpen} className="ml-5 space-y-1 border-l border-line pl-3">
                 {can("library") && <button type="button" className={`category-nav ${here("library-settings") ? "active" : ""}`} aria-current={here("library-settings") ? "page" : undefined} onClick={() => navigate("library-settings")}>Library settings</button>}
                 {/* Settings → Edit dashboard (Gaby, Dec 19): each manager orders their own Today tab. */}
@@ -2663,6 +2665,7 @@ function Workspace({
                   {employeeView ? "Back to your view" : "Preview as a server"}
                 </button>}
                 {restaurant && <button type="button" data-tour="tour-button" className="category-nav" onClick={() => {setNavOpen(false); setTouring(true);}}>Take the tour</button>}
+                {!user.is_anonymous && <button type="button" className={`category-nav ${here("account") ? "active" : ""}`} aria-current={here("account") ? "page" : undefined} onClick={() => navigate("account")}>Your account</button>}
                 <NotificationSwitch variant="settings" />
               </div>
             </nav>;
@@ -2700,6 +2703,8 @@ function Workspace({
             <p role="status" className="muted py-12">
               Loading your workspace…
             </p>
+          ) : view === "account" && !creating && !user.is_anonymous ? (
+            <AccountScreen user={user} restaurant={restaurant} isOwner={isOwner && !employeeView} ownsAny={restaurants.some(r => r.owner_id === user.id)} onBack={() => navigate("home")} />
           ) : !restaurants.length && !creating ? (
             invitation ? null : (
               <section className="panel mx-auto max-w-lg p-7 md:mt-10">
