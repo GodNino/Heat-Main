@@ -7569,3 +7569,66 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-input textarea ~ .tutor-send { width:40px; min-width:40px; height:40px; min-height:40px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-box-ico { top:12px; }
 @media (hover: none) and (pointer: coarse) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-input textarea:focus { font-size:16px; } }
+
+/* ===== Dashboard, tonight first (Dec 28 2026, Gaby; mockup dashboard-tonight.html). The date and the day in one line at the top, then Needs you, Tonight and Last night. Every card title on the dashboard is the same plain 16px, and every number uses the app's own font. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-title { margin:0; font-size:16px; font-weight:700; line-height:1.3; letter-spacing:0; text-transform:none; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-top { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-top > div { min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-date { margin:0; font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-top h1 { margin:4px 0; font-size:24px; font-weight:700; line-height:1.2; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-line { margin:0; font-size:14px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-line b { font-weight:600; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-line i, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-row i { font-style:normal; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-action { flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .team-notices.bare { display:contents; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-cols { display:flex; flex-direction:column; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-col { display:contents; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-place { min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-place:empty { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-place > * { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-card { padding:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-head { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-card .dt-head { margin-bottom:4px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-head small { font-size:12px; color:var(--c-muted); white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-card ol, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-card ul, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-card dl { list-style:none; margin:0; padding:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-need { display:flex; align-items:center; gap:14px; padding:11px 0; border-top:1px solid var(--c-line); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-need:first-child, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-row:first-child { border-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-need:last-child, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-row:last-child { padding-bottom:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-need .btn { flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-text { flex:1; min-width:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-text b, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-row b { display:block; font-size:14px; font-weight:600; line-height:1.4; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-text small, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-row small { display:block; font-size:12px; line-height:1.4; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-row { display:grid; grid-template-columns:84px minmax(0, 1fr); gap:12px; padding:11px 0; border-top:1px solid var(--c-line); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-row dt { padding-top:2px; font-size:12px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-row dd { margin:0; min-width:0; font-size:14px; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-event + .dt-event { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-chips { display:flex; flex-wrap:wrap; gap:6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-event .dt-chips { margin-top:6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-chip { display:inline-flex; align-items:center; gap:6px; min-height:26px; padding:2px 10px; border:1px solid var(--c-line-5); border-radius:999px; font-size:12px; font-weight:600; line-height:1.3; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-chip.out { border-color:var(--c-fail); color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-chip.allergy::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; background:#c7f23a; box-shadow:0 0 0 1px #a9cf2c; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-card .dt-figs { display:flex; margin-top:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-figs li { flex:1; min-width:0; padding-left:14px; border-left:1px solid var(--c-line); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-figs li:first-child { padding-left:0; border-left:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-figs b { display:block; font-size:20px; font-weight:700; line-height:1.2; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-figs small { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-figs + .last-night-note { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-stats-row b, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-tile b { font-family:inherit; font-size:20px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-more { display:inline-flex; width:auto; justify-content:center; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-review .dash-review-name { font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-review .dash-review-name small { font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-fold > summary small { font-weight:400; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-panel { padding:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-review li + li { border-top:1px solid var(--c-line); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dash-review button { padding-left:0; padding-right:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .today .my-week .eyebrow { margin:0 0 4px; font-size:16px; font-weight:700; line-height:1.3; letter-spacing:0; text-transform:none; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .category-tabs[aria-label="Dashboard view"] { padding-bottom:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .today .section-chip { min-height:0; padding:0; border-radius:0; background:none; color:var(--c-text); font-size:16px; font-weight:700; line-height:1.3; letter-spacing:0; text-transform:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-line > span { white-space:nowrap; }
+@media (min-width:1100px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-cols { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:20px; align-items:start; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-cols.one { grid-template-columns:minmax(0, 1fr); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-col { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-col .my-week-days { display:flex; overflow-x:auto; margin:0 -16px; padding:0 16px 4px; scroll-padding-inline:16px; scrollbar-width:thin; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-col .my-week-day { flex:0 0 92px; }
+}

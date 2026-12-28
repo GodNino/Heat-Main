@@ -132,7 +132,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
   const libraryLine = CONTENT_TYPES.map(type => { const row = libs.find(l => l.content_type === type); return row && row.items ? `${labelFor(type).name} ${shown(percent(row.taken, row.items * row.learners))}` : ""; }).filter(Boolean).join(" · ");
   const loading = !libraries.data;
   return <section aria-label={`${restaurantName} dashboard`}>
-    {!sample && <div className="category-tabs mb-4" role="group" aria-label="Dashboard view">{([...(today ? [["today", "Today"]] : []), ["week", "This week"], ["training", "Training"]] as [OpsView | "today", string][]).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}{key === "training" && !loading && toReview.length > 0 && <span className="dash-badge" aria-label={`${toReview.length} ${toReview.length === 1 ? "person" : "people"} to review`}>{`${toReview.length} ${toReview.length === 1 ? "person" : "people"}`}</span>}</button>)}</div>}
+    {!sample && <div className="category-tabs mb-4" role="group" aria-label="Dashboard view">{([...(today ? [["today", "Today"]] : []), ["week", "This week"], ["training", "Training"]] as [OpsView | "today", string][]).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}{key === "training" && !loading && toReview.length > 0 && <span className="dash-badge" aria-label={`${toReview.length} ${toReview.length === 1 ? "person" : "people"} to review`}>{toReview.length}</span>}</button>)}</div>}
     {!sample && view === "today" && today}
     {!sample && view !== "today" && <OperationsDashboard restaurantId={restaurantId} restaurantName={restaurantName} onOpenSchedule={onOpenSchedule} onOpenReports={onOpenReports} view={view} />}
     {(sample || view === "training") && <>
@@ -147,7 +147,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
     {!sample && (training ?? (onAssignStudy && <button type="button" className="btn mb-4" onClick={onAssignStudy}>Assign study</button>))}
 
     {!loading && toReview.length > 0 && <div className="panel dash-panel">
-      <SectionInfo heading={`To review · ${toReview.length} ${toReview.length === 1 ? "person" : "people"}`}>Under 80% is a low latest score. Changed means the dish changed since the quiz, so it needs taking again. Tap a name to open them.</SectionInfo>
+      <SectionInfo headingClassName="dash-title" heading={`To review · ${toReview.length} ${toReview.length === 1 ? "person" : "people"}`}>Under 80% is a low latest score. Changed means the dish changed since the quiz, so it needs taking again. Tap a name to open them.</SectionInfo>
       <ul className="dash-review">{(showAllReview ? toReview : toReview.slice(0, 4)).map(p => <li key={p.user_id}><button type="button" onClick={() => onOpenMember(p.user_id)}><span className="dash-review-name">{p.name}<small>{reviewLine(p)}</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>)}</ul>
       {toReview.length > 4 && <button type="button" className="btn secondary dash-more" aria-expanded={showAllReview} onClick={() => setShowAllReview(v => !v)}>{showAllReview ? "Show fewer" : `+ ${toReview.length - 4} more`}</button>}
     </div>}
@@ -155,7 +155,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
     <details className="dash-fold">
       <summary><span><b>Quizzes per week</b><small>{weeks.data ? `${totalQuizzes} in ${weeks.data.length} weeks` : "…"}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
       <div className="panel dash-panel mt-4">
-        <SectionInfo heading="Quizzes per week">Completed quizzes by the staff, retakes included. Managers&apos; and the owner&apos;s own practice is left out.</SectionInfo>
+        <SectionInfo headingClassName="dash-title" heading="Quizzes per week">Completed quizzes by the staff, retakes included. Managers&apos; and the owner&apos;s own practice is left out.</SectionInfo>
         {weeks.error ? <p className="muted mt-3">{weeks.error}</p> : !weeks.data ? <p className="muted mt-3" role="status">Loading…</p> : <WeeksChart weeks={weeks.data} unit="team" />}
       </div>
     </details>
@@ -163,7 +163,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
     <details className="dash-fold">
       <summary><span><b>By library</b><small>{libraryLine || "…"}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
       <div className="panel dash-panel mt-4">
-        <SectionInfo heading="By library">How much of each library the staff has covered, and how well. Covered counts each person once per item.</SectionInfo>
+        <SectionInfo headingClassName="dash-title" heading="By library">How much of each library the staff has covered, and how well. Covered counts each person once per item.</SectionInfo>
         <table className="dash-table">
           <thead><tr><th scope="col">Library</th><th scope="col">Covered</th><th scope="col">Accuracy</th><th scope="col" className="num">Review</th></tr></thead>
           <tbody>{CONTENT_TYPES.map(type => {
@@ -184,7 +184,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
     <details className="dash-fold">
       <summary><span><b>By person</b><small>{roster.data ? `${people.length} ${people.length === 1 ? "person" : "people"}` : "…"}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
       <div className="panel dash-panel mt-4">
-        <SectionInfo heading="By person">Least covered first. Staff only: managers aren&apos;t counted. Tap a name to open their progress in Team.</SectionInfo>
+        <SectionInfo headingClassName="dash-title" heading="By person">Least covered first. Staff only: managers aren&apos;t counted. Tap a name to open their progress in Team.</SectionInfo>
         {roster.error ? <p className="muted mt-3">The team could not load: {roster.error}</p>
           : !roster.data ? <p className="muted mt-3" role="status">Loading…</p>
           : !people.length ? <p className="muted mt-3">Nobody on the staff yet. Invite your team from Team.</p>
@@ -219,7 +219,7 @@ export function BrandDashboard({organization, currentId, onOpen}: {organization:
       <Tile value={loading ? "…" : shown(accuracy)} label="Quiz accuracy" note="Latest results · target 80%" />
     </div>
     <div className="panel dash-panel">
-      <SectionInfo heading="Locations side by side">Each location against its own menu. Quizzes counts the last four weeks.</SectionInfo>
+      <SectionInfo headingClassName="dash-title" heading="Locations side by side">Each location against its own menu. Quizzes counts the last four weeks.</SectionInfo>
       {loading ? <p className="muted mt-3" role="status">Loading…</p> : <table className="dash-table">
         <thead><tr><th scope="col">Location</th><th scope="col">Covered</th><th scope="col">Accuracy</th><th scope="col" className="num">Active</th><th scope="col" className="num">Quizzes</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.restaurant_id}>
@@ -252,11 +252,11 @@ export function MyActivity({restaurantId, items, progress}: {restaurantId: strin
     .sort((a, b) => (a.accuracy ?? 0) - (b.accuracy ?? 0) || a.name.localeCompare(b.name));
   return <>
     {!weeks.error && <div className="panel dash-panel">
-      <SectionInfo heading="Your quizzes per week">Every quiz you finished, retakes included.</SectionInfo>
+      <SectionInfo headingClassName="dash-title" heading="Your quizzes per week">Every quiz you finished, retakes included.</SectionInfo>
       {!weeks.data ? <p className="muted mt-3" role="status">Loading…</p> : <WeeksChart weeks={weeks.data} unit="me" />}
     </div>}
     {sections.length > 0 && <div className="panel dash-panel">
-      <SectionInfo heading="Your sections">Weakest first: the place to study next. Only sections you have quizzed on.</SectionInfo>
+      <SectionInfo headingClassName="dash-title" heading="Your sections">Weakest first: the place to study next. Only sections you have quizzed on.</SectionInfo>
       <table className="dash-table">
         <thead><tr><th scope="col">Section</th><th scope="col">Covered</th><th scope="col">Accuracy</th></tr></thead>
         <tbody>{sections.map(s => <tr key={s.key}>

@@ -195,9 +195,10 @@ export function ProgressRing({percent, label}: {percent: number; label: string})
 // them: neutral, "pass" (a green dot) or "fail" (a red dot).
 export type Stat = {value: string; label: string; alert?: boolean; note?: string | null};
 export type StatNote = {text: ReactNode; tone?: "pass" | "fail"};
-export function Stats({items, notes = []}: {items: Stat[]; notes?: StatNote[]}) {
+export function Stats({items, notes = [], title, aside}: {items: Stat[]; notes?: StatNote[]; title?: string; aside?: string}) {
   return (
     <div className="panel dash-stats">
+      {title && <div className="dt-head"><h2 className="dash-title">{title}</h2>{aside && <small>{aside}</small>}</div>}
       <ul className="dash-stats-row">
         {items.map(item => <li key={item.label} className={item.alert ? "alert" : ""}><b>{item.value}</b><span>{item.label}</span>{item.note && <small>{item.note}</small>}</li>)}
       </ul>
