@@ -7504,3 +7504,22 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd:has(.tmd-assign) { display:block; max-width:768px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd:has(.tmd-assign) .tmd-side { display:none; }
 }
+
+
+/* ===== Menu: tabs closer together, so they all fit without scrolling (Dec 2026, Gaby; mockup menu-compact, A on a computer, B on a phone). Names, icons and text size stay the same. To undo, revert the commit that added this block. ===== */
+@media (min-width:768px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .nav-item { min-height:34px; padding-block:0; margin-block:0 2px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .nav-group { margin:14px 0 4px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .nav-groups > .nav-group:first-child { margin-top:10px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .nav-groups + nav { margin-top:0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation nav.mt-4 { margin-top:8px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .theme-choice { margin-top:14px; }
+}
+@media (max-width:767px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .nav-item { min-height:36px; padding-block:0; margin-block:0 0px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .nav-group { margin:12px 0 4px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .nav-groups > .nav-group:first-child { margin-top:8px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .nav-groups + nav { margin-top:0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation nav.mt-4 { margin-top:6px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #workspace-navigation .theme-choice { margin-top:14px; }
+}
