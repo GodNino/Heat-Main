@@ -16,6 +16,7 @@ import type { Organization } from "./locations";
 import { useTaxonomy } from "./taxonomy";
 import { SectionInfo, Stats } from "./ui";
 import { OperationsDashboard, type OpsView } from "./ops-dashboard";
+import { newToReview, readSeen, seenNow, settleSeen, writeSeen, type TrainingSeen } from "@/lib/training-seen";
 
 type Week = {week_start: string; quizzes: number; learners: number};
 // Training (079): staff only, with "needs review" split into a low score and a dish changed since the quiz.
@@ -98,7 +99,7 @@ function WeeksChart({weeks, unit}: {weeks: Week[]; unit: "team" | "me"}) {
   </figure>;
 }
 
-export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, onOpenSchedule, onOpenReports, onAssignStudy, today, jump, onJumped, training}: {training?: ReactNode; jump?: OpsView | null; onJumped?: () => void; onAssignStudy?: () => void; restaurantId: string; restaurantName: string; onOpenMember: (id: string) => void; onOpenSchedule?: () => void; onOpenReports?: () => void; today?: ReactNode}) {
+export function ManagerDashboard({restaurantId, restaurantName, userId = "", onOpenMember, onOpenSchedule, onOpenReports, onAssignStudy, today, jump, onJumped, training}: {training?: ReactNode; jump?: OpsView | null; onJumped?: () => void; onAssignStudy?: () => void; restaurantId: string; restaurantName: string; userId?: string; onOpenMember: (id: string) => void; onOpenSchedule?: () => void; onOpenReports?: () => void; today?: ReactNode}) {
   const {labelFor} = useTaxonomy();
   // The read-only previews supply sample training numbers only; operations need a real restaurant.
   const sample = useContext(DashboardSource);
@@ -111,6 +112,15 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
   const [view, setView] = useState<OpsView | "today">(today ? "today" : "week");
   useEffect(() => { if (jump) { setView(jump); onJumped?.(); } }, [jump, onJumped]);
   const [showAllReview, setShowAllReview] = useState(false);
+  // The badge on Training: opening the tab marks everyone in To review as seen, for this manager only.
+  const [seen, setSeen] = useState<TrainingSeen | null>(null);
+  useEffect(() => {
+    if (!roster.data || !userId) return;
+    const counts = roster.data.map(p => ({user_id: p.user_id, under80: Number(p.under80 ?? 0), changed: Number(p.changed ?? 0)}));
+    const next = view === "training" ? seenNow(counts) : settleSeen(counts, readSeen(restaurantId, userId));
+    writeSeen(restaurantId, userId, next);
+    setSeen(next);
+  }, [roster.data, view, restaurantId, userId]);
   if (libraries.error) return <p className="panel p-5 muted">{"The training numbers need database update 079. Ask whoever set up HEAT to apply it."}</p>;
   // Older sample rows have one "needs_review" count: read it as low scores.
   const libs = (libraries.data ?? []).map(l => ({...l, under80: Number(l.under80 ?? (l as unknown as LibraryStats).needs_review ?? 0), changed: Number(l.changed ?? 0)}));
@@ -124,6 +134,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
       covered: percent(Number(p.items_taken), items) ?? 0, accuracy: percent(Number(p.correct_sum), Number(p.total_sum))}))
     .sort((a, b) => a.covered - b.covered || a.name.localeCompare(b.name));
   const toReview = people.filter(p => p.under80 + p.changed > 0).sort((a, b) => (b.under80 + b.changed) - (a.under80 + a.changed) || a.name.localeCompare(b.name));
+  const fresh = seen && view !== "training" ? newToReview(toReview, seen).length : 0;
   const active = libs[0]?.active_7d ?? 0;
   const slipping = learners > 0 && active < learners / 4;
   const reviewLine = (p: {under80: number; changed: number}) => p.under80 && p.changed ? `${p.under80} under 80% · ${p.changed} changed`
@@ -132,7 +143,7 @@ export function ManagerDashboard({restaurantId, restaurantName, onOpenMember, on
   const libraryLine = CONTENT_TYPES.map(type => { const row = libs.find(l => l.content_type === type); return row && row.items ? `${labelFor(type).name} ${shown(percent(row.taken, row.items * row.learners))}` : ""; }).filter(Boolean).join(" · ");
   const loading = !libraries.data;
   return <section aria-label={`${restaurantName} dashboard`}>
-    {!sample && <div className="category-tabs mb-4" role="group" aria-label="Dashboard view">{([...(today ? [["today", "Today"]] : []), ["week", "This week"], ["training", "Training"]] as [OpsView | "today", string][]).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}{key === "training" && !loading && toReview.length > 0 && <span className="dash-badge" aria-label={`${toReview.length} ${toReview.length === 1 ? "person" : "people"} to review`}>{toReview.length}</span>}</button>)}</div>}
+    {!sample && <div className="category-tabs mb-4" role="group" aria-label="Dashboard view">{([...(today ? [["today", "Today"]] : []), ["week", "This week"], ["training", "Training"]] as [OpsView | "today", string][]).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}{key === "training" && !loading && fresh > 0 && <span className="dash-badge" aria-label={`${fresh} new ${fresh === 1 ? "person" : "people"} to review`}>{fresh}</span>}</button>)}</div>}
     {!sample && view === "today" && today}
     {!sample && view !== "today" && <OperationsDashboard restaurantId={restaurantId} restaurantName={restaurantName} onOpenSchedule={onOpenSchedule} onOpenReports={onOpenReports} view={view} />}
     {(sample || view === "training") && <>
