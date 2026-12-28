@@ -138,10 +138,10 @@ function DeleteAccount({user, ownsAny}: {user: User; ownsAny: boolean}) {
     </>}
     {open && <div className="confirm-scrim" onClick={close} onKeyDown={e => { if (e.key === "Escape") close(); }}>
       <form className="confirm-card account-confirm" role="dialog" aria-modal="true" aria-labelledby="delete-account-title" onClick={e => e.stopPropagation()} onSubmit={remove}>
+        <Notice text={error} error />
         <h2 id="delete-account-title">Delete your account?</h2>
         <p className="muted">This can&apos;t be undone. If you have shifts coming up, tell your manager: they stay on the schedule until someone changes them.</p>
         <Field label="Your password"><PasswordInput id="delete-password" name="password" autoComplete="current-password" required autoFocus maxLength={128} /></Field>
-        {error && <p className="account-error" role="alert">{error}</p>}
         <div className="confirm-actions">
           <button type="button" className="btn" disabled={busy} onClick={close}>Cancel</button>
           <button type="submit" className="btn secondary account-delete" disabled={busy}>{busy ? "Deleting…" : "Delete"}</button>

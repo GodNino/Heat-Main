@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { LEGAL_LIVE, VERSION } from "@/lib/legal";
+import { Notice } from "./ui";
 
 export function TermsLinks() {
   return <><a href="/terms" target="_blank" rel="noreferrer">Terms of use</a><span> · </span><a href="/privacy" target="_blank" rel="noreferrer">Privacy policy</a></>;
@@ -50,10 +51,10 @@ export function AcceptTerms({user}: {user: User}) {
   if (!ask) return null;
   return <div className="confirm-scrim accept-scrim">
     <div className="confirm-card" role="dialog" aria-modal="true" aria-labelledby="accept-title">
+      <Notice text={error} error />
       <h2 id="accept-title">Before you continue</h2>
       <p className="muted">Please read and accept how HEAT works and how we take care of your information.</p>
       <p className="account-links"><TermsLinks /></p>
-      {error && <p className="account-error" role="alert">{error}</p>}
       <div className="confirm-actions">
         <button type="button" className="btn secondary" disabled={busy} onClick={() => void supabase?.auth.signOut()}>Sign out</button>
         <button type="button" className="btn" autoFocus disabled={busy} onClick={() => void accept()}>{busy ? "Saving…" : "I accept"}</button>

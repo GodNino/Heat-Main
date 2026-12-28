@@ -7690,7 +7690,6 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .accept-box a { text-decoration:underline; text-underline-offset:4px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-links { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-links a { text-decoration:underline; text-underline-offset:4px; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-error { margin:14px 0 0; color:var(--c-fail); font-size:14px; }
 
 /* Settings, Your account: email, download everything, delete account, and their dialogs (Diego, Dec 27).
    To undo, revert the commit that added this block. */
