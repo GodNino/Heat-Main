@@ -1174,7 +1174,7 @@ function AddDish({
 
         <DishFormGroup {...group("video")} title="Video" summary={video.video_path ? "Added" : "None yet"}>
           {item ? <DishVideoEditor item={{...item, ...video}} onChanged={patch => { setVideo(patch); void onRefresh(); }} />
-            : <p className="muted text-sm">Save the {noun} first, then you can add a video that explains it.</p>}
+            : <p className="muted text-sm">{`Save the ${noun} first, then you can add a video that explains it.`}</p>}
         </DishFormGroup>
 
         <DishFormGroup {...group("more")} title="More" summary="Price label, observations, extra fields">

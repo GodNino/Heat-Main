@@ -181,3 +181,14 @@ test("the redesigned Events speaks Spanish", () => {
     ["Drafts show only to managers until you confirm them.", "Los borradores solo los ven los managers hasta que los confirmes."],
   ]) assert.equal(translateText(en), es, en);
 });
+
+test("the last English leftovers have Spanish, and side work is spelled one way", () => {
+  assert.equal(translateText("We email them a link to join "), "Le enviamos por correo un enlace para unirse a ");
+  assert.equal(translateText("JPG, PNG or WebP · up to 5 MB"), "JPG, PNG o WebP · hasta 5 MB");
+  assert.equal(translateText("The dish could not be saved. Please try again."), "No se pudo guardar el plato. Prueba otra vez.");
+  assert.equal(translateText("Enter a fire time between 1 and 240 minutes."), "Escribe un tiempo de salida entre 1 y 240 minutos.");
+  assert.equal(translateText("Next: Dinner · opens 5:00 PM. Its own three steps come after lunch."), "Después: Cena · abre a las 5:00 PM. Sus tres pasos vienen después del almuerzo.");
+  assert.equal(translateText("Search 75 dishes or an ingredient…"), "Buscar entre 75 platos o un ingrediente…");
+  assert.equal(translateText("Your side work tonight"), "Tu side work de esta noche");
+  assert.equal(translateText("Today’s side work"), "Side work de hoy");
+});
