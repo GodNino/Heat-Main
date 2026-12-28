@@ -1146,14 +1146,14 @@ function AddDish({
 
         <DishFormGroup {...group("read")} title="What servers read" summary={formType === "wine" ? "Description, grapes or rice, tasting notes, table setting" : formType === "cocktails" ? "Description, ingredients, spec, table setting" : "Description, ingredients, sauces, table setting"}>
           <Field label="Description">
-            <textarea id="description" name="description" defaultValue={details.intro} required maxLength={2000} placeholder={formType === "wine" ? "How would you describe this wine or sake to a guest?" : "How would you describe this dish to a guest?"} />
+            <textarea id="description" name="description" defaultValue={details.intro} required maxLength={2000} placeholder="How would you describe it to a guest?" />
           </Field>
           <Field label={formType === "wine" ? "Grapes or rice (and anything added)" : "Ingredients"} info={formType === "wine" ? "The grapes (or rice for sake), separated by commas. Used for search, quizzes and the Allergy check." : formType === "cocktails" ? "Separate ingredients with commas or new lines. The Allergy check reads these, not the spec, so whatever you list in the spec needs to be here too." : "Separate ingredients with commas or new lines."}>
-            <textarea id="ingredients" name="ingredients" defaultValue={item?.ingredients.join(", ")} onChange={event => setSeeIngredients(event.target.value)} required maxLength={5000} placeholder={formType === "wine" ? "Pinot Noir, Chardonnay · or for sake: Yamada Nishiki rice" : "Salmon, citrus sauce, sesame, scallions"} />
+            <textarea id="ingredients" name="ingredients" defaultValue={item?.ingredients.join(", ")} onChange={event => setSeeIngredients(event.target.value)} required maxLength={5000} placeholder={formType === "wine" ? "Pinot Noir, or Yamada Nishiki rice" : formType === "cocktails" ? "Pisco, lime, egg white" : "Salmon, citrus sauce, sesame"} />
           </Field>
           {formType !== "wine" && <CoreField id="sauce" name="Sauce breakdown" label="Sauce breakdown (optional)" info="Add each sauce on a new line as Name: details. The app keeps the section heading and design for you." ready={cards.ready} scope={scope}><textarea id="sauce-recipes" name="sauce-recipes" maxLength={2000} defaultValue={details.recipeText} placeholder="Sauce name: description"/></CoreField>}
           <CardFieldInputs part="shipped" restaurantId={restaurant.id} contentType={formType} rows={cards.rows} ready={cards.ready} items={items} many={many} values={item?.details} onRows={onCardRows} onDeleted={afterDelete} />
-          <CoreField id="table_setting" name="Table setting" label="Table setting (optional)" ready={cards.ready} scope={scope}><textarea id="table-setting" name="table-setting" maxLength={2000} defaultValue={item?.table_setting ?? ""} placeholder={formType === "wine" ? "Glass type, decanting, bottle presentation…" : "Utensils and how to serve this item"} /></CoreField>
+          <CoreField id="table_setting" name="Table setting" label="Table setting (optional)" ready={cards.ready} scope={scope}><textarea id="table-setting" name="table-setting" maxLength={2000} defaultValue={item?.table_setting ?? ""} placeholder={formType === "wine" ? "Glass type, decanting…" : "Utensils and how to serve this item"} /></CoreField>
         </DishFormGroup>
 
         <DishFormGroup {...group("allergens")} title="Allergens" summary={<>
@@ -1197,7 +1197,7 @@ function AddDish({
 
         <DishFormGroup {...group("more")} title="More" summary="Price label, observations, extra fields">
           <CoreField id="price_label" name="Alternative price label" label="Price label (instead of the price)" ready={cards.ready} scope={scope}><input id="price-label" name="price-label" maxLength={40} defaultValue={item?.price_label ?? ""} placeholder="Market price, or $60 / $120" /></CoreField>
-          <CoreField id="observations" name="Observations" label="Observations (optional)" ready={cards.ready} scope={scope}><textarea id="observations" name="observations" maxLength={2000} defaultValue={item?.observations?.trim() || details.observation} placeholder={formType === "wine" ? "Service notes: pouring, storage, when to recommend it…" : formType === "cocktails" ? "Cocktail-specific service notes and preparation restrictions" : "Dish-specific service notes and preparation restrictions"} /></CoreField>
+          <CoreField id="observations" name="Observations" label="Observations (optional)" ready={cards.ready} scope={scope}><textarea id="observations" name="observations" maxLength={2000} defaultValue={item?.observations?.trim() || details.observation} placeholder={formType === "wine" ? "Pouring, storage, when to offer it" : "Service notes and restrictions"} /></CoreField>
           <CardFieldInputs part="extra" restaurantId={restaurant.id} contentType={formType} rows={cards.rows} ready={cards.ready} items={items} many={many} values={item?.details} onRows={onCardRows} onDeleted={afterDelete} />
         </DishFormGroup>
 

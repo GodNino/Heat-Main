@@ -23,12 +23,12 @@ const COCKTAIL_FIELDS: DetailField[] = [
   // The build, with amounts. Shown behind a fold on the card: a bartender opens it every
   // time and a server never has to scroll past it. The ingredients field stays the list of
   // what is in the drink -- that is what the Allergy check reads, not this.
-  {id: 'spec', label: 'Spec', kind: 'text', max: 600, hint: '2 oz Pisco\n1 oz lime\n0.75 oz cardamom syrup\n1 oz egg white'},
+  {id: 'spec', label: 'Spec', kind: 'text', max: 600, hint: 'One per line: 2 oz Pisco'},
   {id: 'classification', label: 'Classification', kind: 'line', max: 80, hint: 'Aperitive, digestive, long drink…'},
   {id: 'method', label: 'Method', kind: 'line', max: 80, hint: 'Shaken, stirred, built…'},
   {id: 'glassware', label: 'Glassware', kind: 'line', max: 80},
   {id: 'notes', label: 'Notes', kind: 'text', max: 600},
-  {id: 'meaning', label: 'Meaning', kind: 'text', max: 600, hint: 'Where the name comes from — what a server tells the guest'},
+  {id: 'meaning', label: 'Meaning', kind: 'text', max: 600, hint: 'Where the name comes from'},
   {id: 'extra_fact', label: 'Extra fact', kind: 'text', max: 600},
 ];
 
@@ -41,8 +41,8 @@ const WINE_FIELDS: DetailField[] = [
   {id: 'polish', label: 'Rice polish', kind: 'line', max: 40, hint: 'Sake only: 50%'},
   {id: 'style', label: 'Dry or sweet', kind: 'line', max: 80, hint: 'Bone dry, off-dry, sweet…'},
   {id: 'body', label: 'Body', kind: 'line', max: 40, hint: 'Light, medium, full'},
-  {id: 'serve', label: 'Serve', kind: 'line', max: 80, hint: 'Well chilled, cellar temperature, warm (sake)…'},
-  {id: 'tasting', label: 'Tasting notes', kind: 'text', max: 600, hint: 'A few words a server can say at the table'},
+  {id: 'serve', label: 'Serve', kind: 'line', max: 80, hint: 'Well chilled, or warm (sake)'},
+  {id: 'tasting', label: 'Tasting notes', kind: 'text', max: 600, hint: 'A few words to say at the table'},
   {id: 'pairs', label: 'Pairs with', kind: 'text', max: 600, hint: 'Dishes from the menu'},
   {id: 'extra_fact', label: 'Extra fact', kind: 'text', max: 600},
 ];
