@@ -326,15 +326,17 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
 // The answer box: grows with what is written, up to 5 lines, then scrolls inside; Return sends (Gaby, Dec 18).
 function AnswerBox({value, setValue, placeholder, busy, onSend}: {value: string; setValue: (v: string) => void; placeholder: string; busy: boolean; onSend: () => void}) {
   const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
+  // As tall as its text, up to five lines. Measured again on tap: on a phone the text is bigger while typing.
+  const fit = () => {
     const el = box.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 5 * 22 + 22)}px`;
-  }, [value]);
+  };
+  useEffect(fit, [value]);
   return <>
     <textarea ref={box} rows={1} aria-label="Your message" maxLength={MAX_CHARS} value={value} placeholder={placeholder} enterKeyHint="send"
-      onChange={e => setValue(e.target.value)}
+      onChange={e => setValue(e.target.value)} onFocus={fit} onBlur={fit}
       onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy && value.trim()) onSend(); } }} />
     <button type="submit" className="tutor-send" disabled={busy || !value.trim()} aria-label="Send"><Send size={18} /></button>
   </>;

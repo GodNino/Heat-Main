@@ -7563,3 +7563,9 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-sections { display:grid; grid-template-columns:1fr 1fr; column-gap:32px; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-sections > .tutor-topic:nth-child(2) { border-top:0; }
 }
+
+/* ===== Tutor: smaller typing boxes (Dec 28 2026, Gaby; mockup tutor-box-smaller). The ask box and the coach chat box: 40px with 14px text, like the other boxes; 16px while typing on a phone, so the iPhone doesn't zoom. To undo, revert the commit that added this block. ===== */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-input textarea { min-height:40px; padding-top:8px; padding-bottom:8px; border-radius:20px; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-input textarea ~ .tutor-send { width:40px; min-width:40px; height:40px; min-height:40px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-box-ico { top:12px; }
+@media (hover: none) and (pointer: coarse) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tutor-input textarea:focus { font-size:16px; } }
