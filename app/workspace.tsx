@@ -87,6 +87,7 @@ import { Tutor, TutorProgress } from "./tutor";
 import { Assistant } from "./assistant";
 import { Locations, setUpLibraries, type Organization } from "./locations";
 import { ArrangeToday, useTodayLayout } from "./dashboard-arrange";
+import { AcceptBox, AcceptTerms, acceptedAtSignup } from "./accept-terms";
 import { shownCards, type TodayCardKey } from "@/lib/dashboard-layout";
 import { BrandDashboard, ManagerDashboard } from "./dashboards";
 import { Tour, tourSeen, tourSteps } from "./tour";
@@ -270,6 +271,7 @@ function Auth({ invitation, trial }: { invitation: string; trial: boolean }) {
             ...credentials,
             options: {
               data: {
+                ...acceptedAtSignup(),
                 display_name: String(data.get("display-name") || "").trim(),
                 onboarding_role: invitation
                   ? "employee"
@@ -412,6 +414,7 @@ function Auth({ invitation, trial }: { invitation: string; trial: boolean }) {
                   />
                 </Field>
                 {!signup && <p className="-mt-3 mb-5 text-right text-sm"><button type="button" className="btn secondary" onClick={() => {setForgot(true);setError("");setMessage("");}}>Forgot password?</button></p>}</>}
+                {signup && !forgot && <AcceptBox />}
                 <button className="btn w-full" disabled={busy}>
                   {busy
                     ? "Please wait…"
@@ -3190,6 +3193,7 @@ export default function Home() {
   return (
     <>
       {authError && <Notice text={authError} error />}
+      {user && !recovering && <AcceptTerms key={user.id} user={user} />}
       {user && recovering ? (
         <NewPassword onDone={() => {setRecovering(false);window.history.replaceState({}, "", "/app");}} />
       ) : user ? (

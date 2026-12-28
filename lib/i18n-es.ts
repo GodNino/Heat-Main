@@ -6,6 +6,15 @@
 // already uses in English stays as it is: 86, CC, QUIZ ME.
 
 const PHRASES: Record<string, string> = {
+  "Terms of use": "Términos de uso",
+  "Privacy policy": "Política de privacidad",
+  "Terms": "Términos",
+  "Privacy": "Privacidad",
+  "I accept the terms of use and have read the privacy policy.": "Acepto los términos de uso y leí la política de privacidad.",
+  "Before you continue": "Antes de seguir",
+  "Please read and accept how HEAT works and how we take care of your information.": "Lee y acepta cómo funciona HEAT y cómo cuidamos tu información.",
+  "I accept": "Acepto",
+  "That couldn't be saved. Check your connection and try again.": "No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.",
   "AI can make mistakes. For allergies, always confirm with the kitchen.": "La IA se puede equivocar. En alergias, confirma siempre con la cocina.",
   "AI can make mistakes. Check what matters before you act on it.": "La IA se puede equivocar. Revisa lo importante antes de actuar.",
   "AI can make mistakes. Read each question before you use it.": "La IA se puede equivocar. Lee cada pregunta antes de usarla.",
