@@ -15,6 +15,7 @@ import { Notice } from "./ui";
 import { RequestCard, requestPreview } from "./chat-request";
 import { useLiveTable } from "./live";
 import type { ShiftChange } from "@/lib/schedule";
+import { settlePage } from "./settle-page";
 
 type Msg = {id: string; channel: string; user_id: string; kind: "text" | "photo" | "voice" | "request"; change_id?: string | null; body: string; media_path: string | null; duration_s: number | null; is_notice: boolean; pinned: boolean; created_at: string};
 type Overview = {channel: string; last_at: string | null; last_user: string | null; last_kind: string | null; last_body: string | null; unread: number};
@@ -407,6 +408,7 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
     const root = document.documentElement, vv = window.visualViewport;
     if (!opened || !window.matchMedia("(max-width: 760px)").matches) return;
     const fit = () => {
+      settlePage();
       const offset = vv?.offsetTop ?? 0, visible = vv?.height ?? window.innerHeight;
       const head = document.querySelector(".app-header")?.getBoundingClientRect().bottom ?? 0;
       const top = Math.max(head, offset, 0);
@@ -416,7 +418,12 @@ export function TeamChat({restaurantId, userId, isManager, onUnread, start}: {re
     fit();
     root.classList.add("tc-phone-open");
     vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit); window.addEventListener("resize", fit);
+    // The keyboard takes a moment to slide away after the box lets go.
+    let later = 0;
+    const left = () => { window.clearTimeout(later); later = window.setTimeout(fit, 350); };
+    document.addEventListener("focusout", left);
     return () => {
+      window.clearTimeout(later); document.removeEventListener("focusout", left);
       vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); window.removeEventListener("resize", fit);
       root.classList.remove("tc-phone-open"); root.style.removeProperty("--tc-top"); root.style.removeProperty("--tc-height");
     };

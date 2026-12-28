@@ -326,7 +326,7 @@ function Auth({ invitation, trial }: { invitation: string; trial: boolean }) {
         </div>
       </aside>
       <main className="flex items-center justify-center px-6 py-12 lg:p-14">
-        <div className="w-full max-w-md enter">
+        <div className="w-full max-w-md enter sign-in">
           <div className="mb-6 flex justify-end"><div className="w-28"><LanguageSwitch compact /></div></div>
           <div className="mb-7 inline-flex rounded-2xl bg-surface p-4 text-heat shadow-sm">
             <HeatIcon />
@@ -468,7 +468,7 @@ function NewPassword({ onDone }: { onDone: () => void }) {
     onDone();
   }
   return <main className="flex min-h-screen items-center justify-center px-6 py-12">
-    <div className="w-full max-w-md enter">
+    <div className="w-full max-w-md enter sign-in">
       <p className="eyebrow muted mb-3">Your account</p>
       <h2 className="text-2xl font-semibold tracking-tight">Choose a new password</h2>
       <p className="muted mt-3 mb-8">You're almost back in. Pick a new password for your HEAT account.</p>
@@ -2634,7 +2634,7 @@ function Workspace({
             {(isOwner || access.length > 0) && !employeeView && <button className={`nav-item ${view === "assistant" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "assistant" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("assistant")}><Sparkles size={19} />Assistant</button>}
             {isManager && restaurant && <button className={`nav-item ${view === "files" && !adding && !editing && !creating ? "active" : ""}`} aria-current={view === "files" && !adding && !editing && !creating ? "page" : undefined} onClick={() => navigate("files")}><FolderOpen size={19} />Files</button>}
             <p className="nav-group">Menu &amp; training</p>
-            <button className={`nav-item ${view === "library" || adding || editing ? "active" : ""}`} aria-expanded={libraryExpanded} aria-controls="library-options" onClick={() => setLibraryExpanded(expanded => !expanded)}><BookOpen size={19} /><span className="flex-1">Content library</span><span aria-hidden="true">{libraryExpanded ? "⌃" : "⌄"}</span></button>
+            <button className={`nav-item ${view === "library" || adding || editing ? "active" : ""}`} aria-expanded={libraryExpanded} aria-controls="library-options" onClick={() => setLibraryExpanded(expanded => !expanded)}><BookOpen size={19} /><span className="flex-1">Content library</span><ChevronDown size={18} className="nav-fold" aria-hidden="true" /></button>
             <div id="library-options" hidden={!libraryExpanded} className="ml-5 space-y-1 border-l border-line pl-3" aria-label="Libraries">
               <button className={`category-nav ${view === "library" && contentType === "food" ? "active" : ""}`} aria-pressed={view === "library" && contentType === "food"} onClick={() => navigate("library", "All", "food")}>Food</button>
               <button className={`category-nav ${view === "library" && contentType === "cocktails" ? "active" : ""}`} aria-pressed={view === "library" && contentType === "cocktails"} onClick={() => navigate("library", "All", "cocktails")}>Cocktails</button>
@@ -2653,7 +2653,7 @@ function Workspace({
             const here = (v: string) => view === v && !adding && !editing && !creating;
             const settingsOpen = settingsExpanded || here("account") || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView;
             return <nav aria-label="Settings" className="mt-4 space-y-2">
-              <button type="button" className={`nav-item ${here("account") || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><span aria-hidden="true">{settingsOpen ? "⌃" : "⌄"}</span></button>
+              <button type="button" className={`nav-item ${here("account") || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><ChevronDown size={18} className="nav-fold" aria-hidden="true" /></button>
               <div id="settings-options" hidden={!settingsOpen} className="ml-5 space-y-1 border-l border-line pl-3">
                 {can("library") && <button type="button" className={`category-nav ${here("library-settings") ? "active" : ""}`} aria-current={here("library-settings") ? "page" : undefined} onClick={() => navigate("library-settings")}>Library settings</button>}
                 {/* Settings → Edit dashboard (Gaby, Dec 19): each manager orders their own Today tab. */}
