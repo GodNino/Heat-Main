@@ -22,6 +22,7 @@ import {
   Ellipsis,
   GripVertical,
   ChevronDown,
+  ChevronLeft,
   ChevronsLeft,
   Settings,
   RotateCcw,
@@ -73,14 +74,15 @@ import { termsFor, mergeTerms, type Term, type CustomTerm } from "@/lib/glossary
 import { CONTENT_TYPES, categoryOf, contentTypeOf, filterContent, type ContentType } from "@/lib/categories";
 import { TaxonomyContext, useTaxonomy, namesIn, wordsIn, type SectionWords, type MenuCategoryRow, type Taxonomy } from "./taxonomy";
 import { ERROR_SLOT, Notice, Field, InfoRow, PasswordInput, PageEyebrow, PageGroup, ScreenHeader, SectionInfo } from "./ui";
-import { AssignDishes, type DishScore } from "./assign-dishes";
+import { localDate } from "./floor-plan";
+import { AssignDishes, type DishScore, type Show } from "./assign-dishes";
 import { TodayFigures } from "./today";
 import { photoLinks, shrinkPhoto, forgetPhotoLinks } from "./photos";
 import { WordsManager } from "./words";
 import { Standards } from "./standards";
 import { Story } from "./story";
 import { Checklists } from "./checklists";
-import { MyProgressPage, ProgressSummary, daysUntil, dueDate, type PageKind } from "./my-progress";
+import { MyProgressPage, ProgressSummary, SectionProgress, daysUntil, dueDate, type PageKind } from "./my-progress";
 import { TeamStudy } from "./team-study";
 import { useStudyPages } from "./study-pages";
 import { Tutor, TutorProgress } from "./tutor";
@@ -1596,9 +1598,9 @@ function AccessPanel({restaurantId, member, current, myAccess, meId, busy, actio
   const firstName = member.name.trim().split(/\s+/)[0] || "They";
   const self = member.user_id === meId;
   const missing = ACCESS_AREAS.some(area => !canGive(area.key, myAccess));
-  if (member.is_owner) return <section className="panel my-5 p-5"><h3 className="text-lg font-semibold">Can change</h3><p className="muted mt-2 text-sm">Everything. The owner&rsquo;s access is not a setting, so there is nothing here to switch off.</p></section>;
+  if (member.is_owner) return <section className="panel my-5 p-5"><h3 className="text-lg font-semibold">What they can change</h3><p className="muted mt-2 text-sm">Everything. The owner&rsquo;s access is not a setting, so there is nothing here to switch off.</p></section>;
   return <section className="panel my-5 p-5">
-    <h3 className="text-lg font-semibold">Can change</h3>
+    <h3 className="text-lg font-semibold">What they can change</h3>
     <p className="muted mt-2 text-sm">{firstName} reads everything either way. Tick where they can add, edit and delete.</p>
     <div className="word-chips mt-4">{ACCESS_AREAS.map(area => {
       const held = picked.includes(area.key);
@@ -1703,9 +1705,31 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   const member = members.find(row => row.user_id === learnerId);
   if (loading || itemsLoading) return <p role="status" className="muted py-8">Loading team progress…</p>;
   if (error) return <section className="panel my-6 p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadRoster()}>Try again</button></section>;
-  if (member) return <TeamMemberDetail key={member.user_id} training={training.get(member.user_id)} reloadTraining={reloadTraining} restaurantId={restaurantId} restaurantName={restaurantName} member={member} needsPosition={unplaced.has(member.user_id)} items={items} busy={busy} action={action} setMessage={setMessage} onBack={() => openMember(null)} onReload={loadRoster} onRemoved={async () => {openMember(null);await loadRoster();}} onOpenItem={onOpenItem} access={member.is_owner ? ACCESS_AREAS.map(area => area.key) : (accessRows[member.user_id] || [])} myAccess={myAccess} meId={meId} />;
   const needle = teamQuery.trim().toLowerCase();
   const shown = needle ? members.filter(row => row.name.toLowerCase().includes(needle) || row.role.toLowerCase().includes(needle)) : members;
+  const statusOf = (row: TeamMember) => {
+    const late = overdue.get(row.user_id) ?? 0;
+    return unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : !items.length ? null : row.items_taken >= items.length && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : <span className="tm-meta">{row.items_taken > 0 ? `${Math.min(row.items_taken, items.length)} of ${items.length} passed` : "Not started"}</span>;
+  };
+  const initials = (text: string) => text.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase();
+  const go = (id: string) => {openMember(id);setMessage("");window.scrollTo(0, 0);};
+  // One person (Gaby, Dec 28; mockup team-options, D). On a computer the whole team stays on the left, A to Z, so you
+  // can go from person to person; on a phone the arrows at the top do that, in the order of the Team list.
+  if (member) {
+    const order = teamGroups(members, unplaced).flatMap(group => group.rows);
+    return <div className="tmd">
+      <aside className="tmd-side" aria-label="Your team">
+        <button type="button" className="btn secondary" disabled={busy} onClick={() => openMember(null)}><ArrowLeft size={16} />Team</button>
+        <div className="team-search"><Search size={18} aria-hidden="true" /><input type="text" aria-label="Search your team" placeholder="Search your team" autoComplete="off" value={teamQuery} onChange={e => setTeamQuery(e.target.value)} />{teamQuery && <button type="button" className="team-search-clear" aria-label="Clear the search" onClick={() => setTeamQuery("")}><X size={16} /></button>}</div>
+        {shown.length ? <ul className="panel tmd-list">{[...shown].sort((a, b) => a.name.localeCompare(b.name)).map(row => <li key={row.user_id}><button type="button" className="tmd-row" aria-current={row.user_id === member.user_id ? "true" : undefined} disabled={busy} onClick={() => {if (row.user_id !== member.user_id) go(row.user_id);}}>
+          <span className="ts-av" aria-hidden="true" data-no-translate>{initials(row.name)}</span>
+          <span className="tmd-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
+          {statusOf(row)}
+        </button></li>)}</ul> : <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}
+      </aside>
+      <TeamMemberDetail key={member.user_id} training={training.get(member.user_id)} reloadTraining={reloadTraining} restaurantId={restaurantId} restaurantName={restaurantName} member={member} needsPosition={unplaced.has(member.user_id)} items={items} busy={busy} action={action} setMessage={setMessage} onBack={() => openMember(null)} onReload={loadRoster} onRemoved={async () => {openMember(null);await loadRoster();}} onOpenItem={onOpenItem} access={member.is_owner ? ACCESS_AREAS.map(area => area.key) : (accessRows[member.user_id] || [])} myAccess={myAccess} meId={meId} place={order.findIndex(row => row.user_id === member.user_id)} count={order.length} onStep={by => {const next = order[order.findIndex(row => row.user_id === member.user_id) + by]; if (next) go(next.user_id);}} />
+    </div>;
+  }
   // One card of rows (Dec 2026, mockups/team-list-colour.html): owner first, then A to Z; name over position,
   // cobalt initials, red overdue, grey to review or how much of the menu is passed, green All passed.
   return <section className="mt-5 tm-roster" aria-label="Team roster">{!!members.length && <div className="team-search"><Search size={18} aria-hidden="true" /><input type="text" aria-label="Search your team" placeholder="Search your team" autoComplete="off" value={teamQuery} onChange={e => setTeamQuery(e.target.value)} />{teamQuery && <button type="button" className="team-search-clear" aria-label="Clear the search" onClick={() => setTeamQuery("")}><X size={16} aria-hidden="true" /></button>}</div>}{unplaced.size > 0 && <p className="notice mb-3">{unplaced.size === 1 ? "1 new person needs a position. Until you choose one, they show as Server on the schedule." : `${unplaced.size} new people need a position. Until you choose one, they show as Server on the schedule.`}</p>}
@@ -1716,21 +1740,21 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
       <span className="section-chip tm-group-chip"><span>{group.label}</span><span>{`\u00a0· ${group.rows.length}`}</span></span>
       <ChevronDown size={18} className="tm-group-chev" aria-hidden="true" />
     </button>
-    {open && <div id={`tm-group-${group.key.replace(/\W+/g, "-")}`} className="panel mp-card tm-card"><ul className="mp-list">{group.rows.map(row => { const late = overdue.get(row.user_id) ?? 0; return <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
+    {open && <div id={`tm-group-${group.key.replace(/\W+/g, "-")}`} className="panel mp-card tm-card"><ul className="mp-list">{group.rows.map(row => <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
       <span className="ts-av" aria-hidden="true" data-no-translate>{row.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span>
       <span className="mp-text tm-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
       <TrainingTag t={training.get(row.user_id)} />
-      {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : !items.length ? null : row.items_taken >= items.length && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : <span className="tm-meta">{row.items_taken > 0 ? `${Math.min(row.items_taken, items.length)} of ${items.length} passed` : "Not started"}</span>}
+      {statusOf(row)}
       <ChevronRight size={16} className="muted" aria-hidden="true" />
-    </button></li>; })}</ul></div>}</div>; })}
+    </button></li>)}</ul></div>}</div>; })}
     {!!members.length && !shown.length && <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}</section>;
 }
-function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantName, member, needsPosition = false, items, busy, action, setMessage, onBack, onReload, onRemoved, onOpenItem, access, myAccess, meId}: {training: Training | undefined; reloadTraining: () => Promise<void>; restaurantId: string; restaurantName: string; member: TeamMember; needsPosition?: boolean; items: MenuItem[]; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onBack: () => void; onReload: () => Promise<void>; onRemoved: () => Promise<void>; onOpenItem: (item: MenuItem) => void; access: string[]; myAccess: string[]; meId: string}) {
+function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantName, member, needsPosition = false, items, busy, action, setMessage, onBack, onReload, onRemoved, onOpenItem, access, myAccess, meId, place, count, onStep}: {place: number; count: number; onStep: (by: number) => void; training: Training | undefined; reloadTraining: () => Promise<void>; restaurantId: string; restaurantName: string; member: TeamMember; needsPosition?: boolean; items: MenuItem[]; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onBack: () => void; onReload: () => Promise<void>; onRemoved: () => Promise<void>; onOpenItem: (item: MenuItem) => void; access: string[]; myAccess: string[]; meId: string}) {
   const {namesFor, labelFor, rank} = useTaxonomy();
   const [name, setName] = useState(member.name);
   // Name & role and Can change start closed, so what this person studies is the first thing you see.
   // Someone new with no position yet opens straight on it, with nothing picked for them.
-  const [openPanel, setOpenPanel] = useState<"" | "profile" | "access" | "sidework">(needsPosition ? "profile" : "");
+  const [openPanel, setOpenPanel] = useState<"" | "profile" | "access" | "sidework" | "training">(needsPosition ? "profile" : "");
   // Side work for someone who doesn't usually get it (a host, a bartender…; 081). Servers, S.A.s, runners and
   // the kitchen don't get the box.
   const sidework = useMemberSidework(restaurantId, member.user_id);
@@ -1742,7 +1766,8 @@ function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantNam
   const [assignments, setAssignments] = useState<TeamAssignment[]>([]);
   const [confirmRemove, setConfirmRemove] = useState(false);
   // The Assign study picker, on its own screen.
-  const [assigning, setAssigning] = useState(false);
+  // Which dishes it opens on: To review, or one section (from Assign next to it).
+  const [assigning, setAssigning] = useState<Show | "">("");
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1803,9 +1828,9 @@ function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantNam
   const assignedIds = new Set(assignmentRows.filter(row => !row.status.done).map(row => row.assignment.menu_item_id));
   const scores = new Map(attempts.filter(row => row.total > 0).map(row => [row.menu_item_id, (row.needs_review ? {text: "Quiz changed", tone: "changed"} : {text: `${row.correct}/${row.total}`, tone: learningStatus(row) === "At target" ? "passed" : "practice"}) as DishScore] as const));
   // Assign study is its own screen (Dec 2026, mockups/person-page.html): the person page stays short.
-  if (assigning) return <section className="mt-7">
-    <div className="mb-5"><button type="button" className="btn secondary" disabled={busy} onClick={() => setAssigning(false)}><ArrowLeft size={16} /><span data-no-translate>{member.name}</span></button></div>
-      <AssignDishes title={<>Assign study to <span data-no-translate>{member.name}</span></>} items={items} pages={study.pages} practiceIds={new Set(review.map(row => row.menu_item_id))} quizzedIds={new Set(attempts.filter(row => row.total > 0).map(row => row.menu_item_id))} scores={scores} assignedIds={assignedIds} busy={busy} group={list => CONTENT_TYPES.map(type => ({key: type, heading: labelFor(type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesFor(type))})).filter(section => section.items.length)} onAssign={(ids, note, due, pages) => action(async () => {
+  if (assigning) return <section className="tmd-assign">
+    <div className="mb-5"><button type="button" className="btn secondary" disabled={busy} onClick={() => setAssigning("")}><ArrowLeft size={16} /><span data-no-translate>{member.name}</span></button></div>
+      <AssignDishes start={assigning} title={<>Assign study to <span data-no-translate>{member.name}</span></>} items={items} pages={study.pages} practiceIds={new Set(review.map(row => row.menu_item_id))} quizzedIds={new Set(attempts.filter(row => row.total > 0).map(row => row.menu_item_id))} scores={scores} assignedIds={assignedIds} busy={busy} group={list => CONTENT_TYPES.map(type => ({key: type, heading: labelFor(type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesFor(type))})).filter(section => section.items.length)} onAssign={(ids, note, due, pages) => action(async () => {
         if (!supabase) throw new Error("Please reconnect to your workspace.");
         if (ids.length) {
           const result = await supabase.rpc("assign_menu_items", {rid: restaurantId, learner_id: member.user_id, mids: ids, note, due: due || null});
@@ -1820,17 +1845,20 @@ function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantNam
         await loadDetail();await study.reload();
         const n = ids.length + pages.sops.length + pages.stories.length;
         setMessage(n === 1 ? "Study item assigned." : "Study items assigned.");
-        setAssigning(false);window.scrollTo(0, 0);
+        setAssigning("");window.scrollTo(0, 0);
       })} />
   </section>;
-  // The person page (Dec 2026, mockups/person-page.html): what they have to do, how they're doing, then settings.
-  return <section className="mt-7">
-    <div className="mb-5 flex items-center justify-between gap-3"><button className="btn secondary" disabled={busy} onClick={onBack}><ArrowLeft size={16} />Team</button>{!loading && !error && <DownloadSheet variant="button" buttonLabel="Summary" label="Download employee training summary" build={async () => employeeSheet({name: member.name, role: member.role, owner: member.is_owner, access: ACCESS_AREAS.filter(area => access.includes(area.key)).map(area => area.label), items, results: attempts, assignments}, {restaurant: restaurantName})} />}</div>
-    <div className="mb-5 flex items-start gap-3"><span className="ts-av pp-av" aria-hidden="true" data-no-translate>{member.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span><div className="min-w-0"><h2 className="text-xl font-semibold break-words">{member.name}</h2><p className="muted mt-1 text-sm">{[needsPosition ? "No position yet" : member.role, member.is_owner ? "Owner" : "", member.last_attempt_at ? `Last quiz ${teamLastActive(member.last_attempt_at).toLowerCase()}` : "No quizzes yet"].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && <span aria-hidden="true"> · </span>}<span>{part}</span></span>)}</p>{email && <p className="muted mt-1 text-sm">Signs in with <span className="break-all font-semibold" style={{color: "var(--c-text)"}}>{email}</span></p>}</div></div>
-    {!member.is_owner && <TrainingCard restaurantId={restaurantId} userId={member.user_id} t={training} reload={reloadTraining} busy={busy} action={action} setMessage={setMessage} />}
+  // Summary sits by the name on a computer, and in Settings on a phone, where the arrows take its place.
+  const summary = (label: string) => !loading && !error && <DownloadSheet variant="button" buttonLabel={label} label="Download employee training summary" build={async () => employeeSheet({name: member.name, role: member.role, owner: member.is_owner, access: ACCESS_AREAS.filter(area => access.includes(area.key)).map(area => area.label), items, results: attempts, assignments}, {restaurant: restaurantName})} />;
+  const offTraining = !member.is_owner && !(training && training.live_on > localDate());
+  // The person page (Gaby, Dec 28; mockup team-options, D): what they have to do, how they're doing, then settings.
+  return <section className="tmd-person">
+    <div className="tmd-top"><button className="btn secondary" disabled={busy} onClick={onBack}><ArrowLeft size={16} />Team</button>{count > 1 && place >= 0 && <div className="tmd-step"><button type="button" className="btn secondary" aria-label="Previous person" disabled={busy || place === 0} onClick={() => onStep(-1)}><ChevronLeft size={16} aria-hidden="true" /></button><span className="muted">{`${place + 1} of ${count}`}</span><button type="button" className="btn secondary" aria-label="Next person" disabled={busy || place === count - 1} onClick={() => onStep(1)}><ChevronRight size={16} aria-hidden="true" /></button></div>}</div>
+    <div className="tmd-head"><span className="ts-av pp-av" aria-hidden="true" data-no-translate>{member.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span><div className="min-w-0"><h2 className="text-xl font-semibold break-words">{member.name}</h2><p className="muted mt-1 text-sm">{[needsPosition ? "No position yet" : member.role, member.is_owner ? "Owner" : "", member.last_attempt_at ? `Last quiz ${teamLastActive(member.last_attempt_at).toLowerCase()}` : "No quizzes yet"].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && <span aria-hidden="true"> · </span>}<span>{part}</span></span>)}</p>{email && <p className="muted mt-1 text-sm">Signs in with <span className="break-all font-semibold" style={{color: "var(--c-text)"}}>{email}</span></p>}</div><div className="tmd-wide">{summary("Summary")}</div></div>
+    {!offTraining && !member.is_owner && <TrainingCard restaurantId={restaurantId} userId={member.user_id} t={training} reload={reloadTraining} busy={busy} action={action} setMessage={setMessage} />}
     {loading ? <p role="status" className="muted py-8">Loading member details…</p> : error ? <div className="panel p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadDetail()}>Try again</button></div> : <>
       <section className="panel mp-card ad-assigned pp-assigned" aria-label="Assigned study">
-        <div className="mp-head"><h2>Assigned study</h2>{assignmentsLate + readingsLate > 0 && <span className="mp-tag late">{`${assignmentsLate + readingsLate} overdue`}</span>}</div>
+        <div className="mp-head"><h2>Assigned study</h2>{assignmentsLate + readingsLate > 0 && <span className="mp-tag late">{`${assignmentsLate + readingsLate} overdue`}</span>}<button type="button" className="btn" disabled={busy} onClick={() => {setAssigning("practice");window.scrollTo(0, 0);}}><Plus size={14} aria-hidden="true" />Assign study</button></div>
         {assignments.length + study.readings.length ? <p className="muted text-xs">{`${assignmentsDone + readingsDone} of ${assignments.length + study.readings.length} done`}</p> : <p className="muted text-xs">Nothing assigned yet.</p>}
         {!!(assignments.length + study.readings.length) && <ul>{assignmentRows.map(({assignment, status}) => <li key={assignment.id}><div className="ad-assigned-text"><b>{assignment.item_name}</b><small>{status.label}{assignment.due_on ? ` · due ${dueDate(assignment.due_on)}` : ""}</small>{assignment.note && <small className="ad-note">{assignment.note}</small>}</div><span className={`ad-tag ${status.tone}`}>{status.tag}</span>{status.overdue && <button type="button" className="btn secondary" disabled={busy || reminded} onClick={() => {notify("study_reminder", restaurantId, member.user_id); setReminded(true); setMessage(`Reminder sent to ${member.name}.`);}}>{reminded ? "Reminded" : "Remind"}</button>}<button type="button" className="icon-chip" title="Remove" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
           if (!supabase) throw new Error("Please reconnect to your workspace.");
@@ -1850,15 +1878,17 @@ function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantNam
               await study.reload();setMessage("Assignment removed.");
             })}><X size={14} aria-hidden="true" /></button></li>;
         })}</ul>}
-        <div className="pp-foot"><button type="button" className="btn" disabled={busy} onClick={() => {setAssigning(true);window.scrollTo(0, 0);}}><Plus size={14} aria-hidden="true" />Assign study</button></div>
       </section>
-      <ProgressSummary items={items} progress={attempts} title="Menu knowledge" />
+      <ProgressSummary items={items} progress={attempts} title="Menu knowledge" footer={<SectionProgress items={items} progress={attempts} assignedIds={assignedIds} busy={busy} onOpen={onOpenItem} onAssign={key => {setAssigning(key);window.scrollTo(0, 0);}} />} />
     </>}
     <section className="panel mp-card pp-settings" aria-label="Settings"><div className="mp-head"><h2>Settings</h2></div><ul className="mp-list">
       <li><button type="button" className="mp-row" aria-expanded={openPanel === "profile"} onClick={() => setOpenPanel(openPanel === "profile" ? "" : "profile")}><span className="mp-text"><b>Name &amp; role</b></span><span className="tm-meta">{needsPosition ? "Choose position" : member.role}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>
-      <li><button type="button" className="mp-row" aria-expanded={openPanel === "access"} onClick={() => setOpenPanel(openPanel === "access" ? "" : "access")}><span className="mp-text"><b>Can change</b></span><span className="tm-meta">{accessSummary(member.is_owner ? ACCESS_AREAS.map(area => area.key) : access)}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>
-      {offersSidework && <li><button type="button" className="mp-row" aria-expanded={openPanel === "sidework"} onClick={() => setOpenPanel(openPanel === "sidework" ? "" : "sidework")}><span className="mp-text"><b>Side work</b></span><span className="tm-meta">{sidework.summary}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>}
+      <li><button type="button" className="mp-row" aria-expanded={openPanel === "access"} onClick={() => setOpenPanel(openPanel === "access" ? "" : "access")}><span className="mp-text"><b>What they can change</b></span><span className="tm-meta">{accessSummary(member.is_owner ? ACCESS_AREAS.map(area => area.key) : access)}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>
+      {offersSidework && <li><button type="button" className="mp-row" aria-expanded={openPanel === "sidework"} onClick={() => setOpenPanel(openPanel === "sidework" ? "" : "sidework")}><span className="mp-text"><b>Gets side work</b></span><span className="tm-meta">{sidework.summary}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>}
+      {offTraining && <li><button type="button" className="mp-row" aria-expanded={openPanel === "training"} onClick={() => setOpenPanel(openPanel === "training" ? "" : "training")}><span className="mp-text"><b>Training</b></span><span className="tm-meta">Not in training</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>}
+      <li className="tmd-narrow"><div className="mp-row"><span className="mp-text"><b>Training summary</b></span>{summary("Download")}</div></li>
     </ul></section>
+    {offTraining && openPanel === "training" && <TrainingCard restaurantId={restaurantId} userId={member.user_id} t={training} reload={reloadTraining} busy={busy} action={action} setMessage={setMessage} />}
     <div hidden={openPanel !== "profile"}>
     <form className="panel my-5 p-5" onSubmit={event => {event.preventDefault();void action(async () => {
       if (!supabase) throw new Error("Please reconnect to your workspace.");

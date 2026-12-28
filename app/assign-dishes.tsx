@@ -18,7 +18,7 @@ export type StudyPage = {id: string; name: string; section: string; tag?: DishSc
 export type PickedPages = {sops: string[]; stories: string[]};
 type Tab = "menu" | "standard" | "story";
 // A section chip (Ceviches, Brasa…) shows only that section; its key is the library and the section name.
-type Show = "practice" | "new" | "all" | `section:${string}`;
+export type Show = "practice" | "new" | "all" | `section:${string}`;
 // Past this many dishes at once, Assign asks once more, so a stray "Select all" cannot flood someone's phone.
 const CONFIRM_FROM = 8;
 

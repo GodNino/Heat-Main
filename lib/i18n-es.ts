@@ -394,6 +394,9 @@ const PHRASES: Record<string, string> = {
   "Share this link with your employees. It expires in 7 days. Replacing it disables the previous link.": "Comparte este enlace con tus empleados. Vence en 7 días. Si lo reemplazas, el anterior deja de funcionar.",
   "Links expire after 7 days. Creating a replacement disables the previous link.": "Los enlaces vencen en 7 días. Crear uno nuevo desactiva el anterior.",
   "Employee invitations are managed by your restaurant manager.": "Las invitaciones las maneja el manager del restaurante.", "Close invitation panel": "Cerrar invitación",
+  // Team, one person beside the team (Dec 28).
+  "What they can change": "Lo que puede cambiar", "Gets side work": "Recibe side work", "Training summary": "Resumen de training",
+  "Previous person": "Persona anterior", "Next person": "Persona siguiente",
   "Can change": "Puede cambiar", "Save access": "Guardar acceso", "Access saved.": "Acceso guardado.", "Full access": "Acceso completo", "Read only": "Solo lectura",
   "Words, Guides & Our story": "Palabras, guías y nuestra historia",
   "Dimmed areas are ones you do not hold yourself. You can only hand out access you have.": "Las áreas atenuadas son las que tú no tienes. Solo puedes dar el acceso que tienes.",
@@ -1622,6 +1625,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Reminder sent to (?!\d+ (?:people|person)\.)(.+)\.$/, m => `Recordatorio enviado a ${m[1]}.`],
   [/^(Remind|Reminded)$/, m => m[1] === "Remind" ? "Recordar" : "Recordado"],
   [/^Pick a section to tick all of it:$/, () => "Elige una sección para marcarla entera:"],
+  [/^See all (\d+) sections$/, m => `Ver las ${m[1]} secciones`],
   [/^(\d+) of (\d+) passed$/, m => `${m[1]} de ${m[2]} aprobados`],
   [/^of (\d+) passed$/, m => `de ${m[1]} aprobados`],
   [/^(To review|From your manager|Overdue|Tomorrow|By section|All passed|All done!|Quiz changed by your manager)$/, m => ({"To review": "Por repasar", "From your manager": "De tu manager", "Overdue": "Atrasado", "Tomorrow": "Mañana", "By section": "Por sección", "All passed": "Todo aprobado", "All done!": "¡Todo listo!", "Quiz changed by your manager": "Tu manager cambió el quiz"} as Record<string, string>)[m[1]]],
