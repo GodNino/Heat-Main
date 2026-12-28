@@ -63,9 +63,13 @@ test("dish videos: who uploads, who watches, and copies leave the video behind",
     const before = await stampOf();
     await db.query("update public.menu_items set video_seconds = 80, video_by = 'Kenji' where id = $1", [item]);
     assert.equal(await stampOf(), before, "a video change keeps the dish's time");
+    // The database's clock counts in milliseconds here: let it move on, or two quick edits share one time.
+    const tick = () => new Promise(done => setTimeout(done, 5));
+    await tick();
     await db.query("update public.menu_items set name = 'Tiradito clásico' where id = $1", [item]);
     const renamed = await stampOf();
     assert.notEqual(renamed, before, "a real edit still moves it");
+    await tick();
     await db.query("update public.menu_items set updated_at = clock_timestamp() where id = $1", [item]);
     assert.notEqual(await stampOf(), renamed, "a quiz edit's explicit new time still counts");
     await asUser(2);

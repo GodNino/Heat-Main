@@ -7632,3 +7632,10 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-col .my-week-days { display:flex; overflow-x:auto; margin:0 -16px; padding:0 16px 4px; scroll-padding-inline:16px; scrollbar-width:thin; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dt-col .my-week-day { flex:0 0 92px; }
 }
+
+/* Small cleanups (Dec 28): no lime line beside allergens, the dot is enough; Files says once who sees a folder.
+   Undo: delete this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ev-guests { border-left:1px solid var(--c-line); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-also { padding:14px 0 0; border-left:0; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .df-also > b::before { content:""; display:inline-block; width:7px; height:7px; margin-right:8px; border-radius:50%; background:#c7f23a; vertical-align:2px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .files-folder-note { margin:0; font-size:12px; color:var(--c-muted); }

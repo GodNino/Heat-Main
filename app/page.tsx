@@ -139,7 +139,7 @@ export default function Landing() {
             {title: "Private events", text: "The whole BEO on every phone working the event.", points: ["Menu by course, timeline, bar, setup and staff in one place", "Guest allergies seat by seat, with the plan for each", "A quote for the client, as a PDF by email"], visual: <EventVisual />},
             {title: "Team chat", text: "The floor, the kitchen and the bar, each with their own chat.", points: ["Direct messages, photos and voice notes", "Important notices on everyone's dashboard", "Cover and swap requests answered right in the chat"], visual: <ChatVisual />},
             {title: "Files", text: "Specs, price lists, BEOs and manuals, in folders.", points: ["Choose who sees each folder and each file: managers or the whole team", "Search finds words inside PDFs, Word and Excel", "Word and Excel open right in HEAT"], visual: <FilesVisual />},
-            {title: "End of shift", text: "Know how the night went, even when you weren't there.", points: ["Covers, sales, issues and what to order", "Urgent reports reach the owners right away"], visual: <DashboardVisual />},
+            {title: "Shift report", text: "Know how the night went, even when you weren't there.", points: ["Covers, sales, issues and what to order", "Urgent reports reach the owners right away"], visual: <DashboardVisual />},
             {title: "Manager assistant", text: "Ask your restaurant a question, or ask it to do the work.", points: ["Who's close to overtime, who needs to study", "“Add a training for the floor Thursday at 1” and it's on the schedule", "Nothing changes until you confirm"], visual: <AssistantVisual />},
           ]} /></div>
         </div>
