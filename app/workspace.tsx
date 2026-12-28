@@ -72,7 +72,7 @@ import { dishCard, allergySheet, preshiftSheet, employeeSheet } from "@/lib/shee
 import { termsFor, mergeTerms, type Term, type CustomTerm } from "@/lib/glossary";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, filterContent, type ContentType } from "@/lib/categories";
 import { TaxonomyContext, useTaxonomy, namesIn, wordsIn, type SectionWords, type MenuCategoryRow, type Taxonomy } from "./taxonomy";
-import { Notice, Field, InfoRow, PasswordInput, PageEyebrow, PageGroup, ScreenHeader, SectionInfo } from "./ui";
+import { ERROR_SLOT, Notice, Field, InfoRow, PasswordInput, PageEyebrow, PageGroup, ScreenHeader, SectionInfo } from "./ui";
 import { AssignDishes, type DishScore } from "./assign-dishes";
 import { TodayFigures } from "./today";
 import { photoLinks, shrinkPhoto, forgetPhotoLinks } from "./photos";
@@ -2689,6 +2689,7 @@ function Workspace({
         </aside>
         <main className="workspace-main min-w-0 p-4 md:p-9">
           <PageGroup.Provider value={pageGroup}>
+          <div id={ERROR_SLOT} />
           <Notice text={error} error />
           <Notice text={message} />
           {invitation && (

@@ -26,7 +26,7 @@ import { useLang } from "./language";
 import { CopyDays, FixList, GiveTo, QuickAdd, Review, ShiftActions, under, type Spot, type WeekData } from "./schedule-sheets";
 import { NeedsSheet, OpenForMe, OpenInfo, OpenRequests, PostOpen, StartWeek, needs100, useOpenShifts, weekHeading, type OpenShift } from "./schedule-extras";
 import { choiceFor, coverageOf, daytimeName, freeThatDay, halvesOf, manyOf, shortWords, type Half, type Short } from "@/lib/schedule-easier";
-import { Field, SectionInfo } from "./ui";
+import { Field, Notice, SectionInfo } from "./ui";
 import { TrainingTag, useTraining } from "./training";
 import { inTraining } from "@/lib/training";
 import { AUDIENCES, audienceText, invitedPeople, trainingExtraHours, trainingHoursByPerson, type Audience, type TeamTraining } from "@/lib/team-training";
@@ -727,7 +727,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
       {canManage && (drafts > 0 ? <button type="button" className="btn wkg-publish" disabled={busy} onClick={e => setSheet({kind: "review", at: under(e.currentTarget, true)})}><span className="wkg-wide">{`Review and publish · ${drafts}`}</span><span className="wkg-narrow">{`Publish · ${drafts}`}</span></button>
         : !!shifts?.length && <span className="wkg-done"><Check size={13} aria-hidden="true" /><span>Published</span></span>)}
     </div>
-    {error && <p role="alert" className="notice bad mb-4">{error}</p>}
+    <Notice text={error} error />
     {incoming.length > 0 && <section className="panel sched-incoming mb-3">
       <p className="sched-incoming-title">{incoming.every(s => isKitchen(s.position, settings)) ? "Changed by front of house" : incoming.every(s => !isKitchen(s.position, settings)) ? "Changed by the kitchen" : "Changed by the other side"}</p>
       <p className="muted text-sm">Drafts until you publish. Change them or publish them.</p>
@@ -1052,7 +1052,7 @@ function TrainingSheet({restaurantId, draft, setDraft, days, team, settings, pos
         <h2 id="training-title" className="text-lg font-semibold">Team training</h2>
         <button type="button" className="ml-auto muted" aria-label="Close" onClick={() => setDraft(null)}><X size={18} /></button>
       </div>
-      {error && <p role="alert" className="notice bad mb-4 text-sm">{error}</p>}
+      <Notice text={error} error />
       <fieldset disabled={busy}>
         <Field label="What it is"><input id="training-what" required maxLength={80} placeholder="Allergen training" value={draft.title} onChange={e => set({title: e.target.value})} /></Field>
         <div className="sched-when">
@@ -1419,7 +1419,7 @@ function MyShifts({restaurantId, userId, settings, changes, reloadChanges, setMe
   weeks.sort((a, b) => a.key - b.key);
 
   return <div>
-    {error && <p role="alert" className="notice bad mb-4">{error}</p>}
+    <Notice text={error} error />
     {removed.filter(r => !seenRemoved.includes(r.id)).map(r => <div key={r.id} className="panel ms-gone" role="status">
       <span><b>Your shift was removed</b><small>{`${when(r.starts_at, r.ends_at)} · ${r.position}`}</small><small>Ask your manager if you have questions.</small></span>
       <button type="button" className="btn secondary" onClick={() => okRemoved(r.id)}>OK</button>
@@ -1694,7 +1694,7 @@ function ChangeRequests({changes, reload, setMessage}: {changes: ShiftChange[]; 
   }
   const waiting = changes.filter(c => c.status === "pending");
   return <>
-    {error && <p role="alert" className="notice bad mb-4">{error}</p>}
+    <Notice text={error} error />
     <span className="section-chip">{waiting.length ? `Shift changes · ${waiting.length}` : "Shift changes"}</span>
     {waiting.length ? <ul className="sched-change-list">{waiting.map(c => <ChangeCard key={c.id} change={c}>
       <button type="button" className="btn" disabled={!!busy} onClick={() => void decide(c, true)}>Approve</button>
@@ -1857,7 +1857,7 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
   return <div className="max-w-2xl sched-reqs">
     <p className="muted text-sm sched-flat">When you can't work, every week. For a one-off day, ask for time off instead.</p>
     {(blocks ?? []).some(b => b.approved === false) && <p className="avail-note">A manager has to accept your availability. Talk to a manager directly so they can. Until then, you can still be put on the schedule.</p>}
-    {error && !editing && <p role="alert" className="notice bad">{error}</p>}
+    {!editing && <Notice text={error} error />}
     {blocks ? <ul className="avail-week">{order.map(d => {
       const mine = blocks.filter(b => b.weekday === d);
       return <li key={d}><button type="button" onClick={() => open(d)} aria-label={`Change ${WEEKDAYS[d]}`}>
@@ -1889,7 +1889,7 @@ function Availability({restaurantId, userId, setMessage}: {restaurantId: string;
         </div>}
         {editing.mode !== "free" && <p className="avail-note">A manager has to accept this. Talk to a manager directly so they can. Until then, you can still be put on the schedule.</p>}
         {editing.mode !== "free" && <Field label="Note (optional)"><input id="avail-note" maxLength={200} placeholder="e.g. Classes" value={editing.note} onChange={e => setEditing({...editing, note: e.target.value})} /></Field>}
-        {error && <p role="alert" className="notice bad">{error}</p>}
+        <Notice text={error} error />
         <button className="btn sched-wide" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
       </form>
     </div>}
@@ -1924,7 +1924,7 @@ function AvailabilityDecisions({restaurantId, userId, setMessage}: {restaurantId
   if (!rows.length) return null;
   const when = (b: Unavailability) => b.starts && b.ends ? `${timeText(b.starts.slice(0, 5))} – ${timeText(b.ends.slice(0, 5))}` : "All day";
   return <div className="avail-decide">
-    {error && <p role="alert" className="notice bad">{error}</p>}
+    <Notice text={error} error />
     <span className="section-chip">{`Availability to accept · ${rows.length}`}</span>
     <ul className="sched-change-list">{rows.map(b => <li key={b.id} className="panel sched-change-card">
       <span className="sched-change-body">
@@ -2002,7 +2002,7 @@ function TimeOffRequests({restaurantId, userId, setMessage, manager = false}: {r
     <DayRangeCalendar from={from} to={to} blocked={blocks.list} onChange={(f, t) => { setFrom(f); setTo(t); setError(""); }} />
     {clash.map(b => <p key={b.id} role="alert" className="notice bad">{`Blocked days: ${b.name}. Pick other days or talk to your manager.`}</p>)}
     <Field label="Reason (optional)"><input id="off-note" name="note" maxLength={300} placeholder="e.g. Family wedding" /></Field>
-    {error && <p role="alert" className="notice bad">{error}</p>}
+    <Notice text={error} error />
     <button className="btn sched-wide" disabled={busy || !from || clash.length > 0}>{busy ? "Sending…" : "Send request"}</button>
   </>;
   const list = requests && requests.length > 0 && <>
@@ -2077,7 +2077,7 @@ function TimeOffBlocks({restaurantId, setMessage, blocks}: {restaurantId: string
       <span className="section-chip">{blocks.list.length ? `Blocked days · ${blocks.list.length}` : "Blocked days"}</span>
       <button type="button" className="btn secondary" onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" />Block days</button>
     </div>
-    {error && !adding && <p role="alert" className="notice bad">{error}</p>}
+    {!adding && <Notice text={error} error />}
     {blocks.list.length ? <ul className="sched-change-list">{blocks.list.map(b => <li key={b.id} className="panel sched-change-card">
       <DateTile iso={`${b.starts_on}T12:00:00`} month />
       <span className="sched-change-body">
@@ -2095,7 +2095,7 @@ function TimeOffBlocks({restaurantId, setMessage, blocks}: {restaurantId: string
         <p className="muted text-sm">The team won't be able to ask for these days off.</p>
         <DayRangeCalendar from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setError(""); }} />
         <Field label="Name"><input id="block-name" value={name} maxLength={60} placeholder="e.g. Christmas" onChange={e => setName(e.target.value)} /></Field>
-        {error && <p role="alert" className="notice bad">{error}</p>}
+        <Notice text={error} error />
         <button className="btn sched-wide" disabled={busy || !from || !name.trim()}>{busy ? "Blocking…" : "Block"}</button>
       </form>
     </div>}
@@ -2182,7 +2182,7 @@ function TimeOffDecisions({restaurantId, userId, setMessage, access, settings, o
     </span>
   </li>;
   return <>
-    {error && <p role="alert" className="notice bad">{error}</p>}
+    <Notice text={error} error />
     <div className="sched-reqhead">
       <span className="section-chip">{waiting.length ? `Time off · ${waiting.length}` : "Time off"}</span>
       <button type="button" className="btn secondary" onClick={onAsk}><Plus size={14} aria-hidden="true" />Ask for days</button>

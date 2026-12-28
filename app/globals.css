@@ -7425,3 +7425,17 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sign-in .field :is(input, select):focus { border-color:var(--c-text); outline:none; box-shadow:0 0 0 1px var(--c-text); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sign-in .field label { font-size:12px; font-weight:600; color:var(--c-muted); }
 @media (hover: none) and (pointer: coarse) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sign-in .field :is(input, select):focus { font-size:16px; } }
+
+/* Error messages: a bar under the top bar, the same place on every screen, until its x is tapped; inside a pop-up it
+   sits at the top of the pop-up (Gaby, Dec 28; mockup next-2-errors A). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #error-slot { position:sticky; top:14px; z-index:25; display:grid; gap:8px; max-width:896px; margin:0 auto; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #error-slot:not(:empty) { margin-bottom:14px; }
+@media (max-width: 767px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #error-slot { top:calc(env(safe-area-inset-top) + 76px); } }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice.bad { position:static; transform:none; z-index:auto; display:flex; align-items:center; gap:10px; width:auto; max-width:none; margin:0 0 14px; padding:8px 14px; border:1px solid var(--c-fail); border-radius:14px; background:color-mix(in srgb, var(--c-fail) 14%, var(--c-surface)); color:var(--c-text); font-size:13px; font-weight:600; line-height:18px; text-align:left; box-shadow:none; cursor:auto; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root #error-slot .notice.bad { margin:0; box-shadow:0 6px 18px rgba(0,0,0,.12); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root [aria-modal="true"] .notice.bad:has(.notice-x) { position:sticky; top:0; z-index:5; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice.bad .notice-check { font-size:13px; font-weight:700; line-height:1; color:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice.bad .notice-text { flex:1; min-width:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice-x { position:relative; display:grid; place-items:center; flex:none; width:24px; height:24px; margin-right:-6px; padding:0; border:0; background:none; color:var(--c-text); cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice-x::after { content:""; position:absolute; inset:-10px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice-x svg { width:14px; height:14px; }
