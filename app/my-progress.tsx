@@ -47,6 +47,44 @@ export function ProgressSummary({items, progress, compact, title, aside, footer}
   </section>;
 }
 
+// The manager's view of one person, under their Menu knowledge (Gaby, Dec 28): every section, the ones furthest behind
+// first. A tap shows its dishes; Assign opens Assign study on that section.
+export function SectionProgress({items, progress, assignedIds, busy, onOpen, onAssign}: {items: MenuItem[]; progress: ProgressRow[]; assignedIds: ReadonlySet<string>; busy: boolean; onOpen: (item: MenuItem) => void; onAssign: (key: `section:${string}`) => void}) {
+  const {namesFor} = useTaxonomy();
+  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState("");
+  const sections = CONTENT_TYPES.flatMap(type => {
+    const inType = items.filter(i => contentTypeOf(i) === type), order = namesFor(type);
+    return [...new Set(inType.map(i => categoryOf(i)))].sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999))
+      .map(name => {
+        const list = inType.filter(i => categoryOf(i) === name);
+        return {key: `section:${type}\u0000${name}` as const, name, list, c: countStates(list, progress)};
+      });
+  }).sort((a, b) => a.c.passed / a.c.total - b.c.passed / b.c.total);
+  if (!sections.length) return null;
+  return <div className="tmd-sections">
+    <ul className="mp-list">{(all ? sections : sections.slice(0, 4)).map(({key, name, list, c}) => {
+      const isOpen = open === key;
+      const left = list.some(i => studyState(i, progress) !== "passed" && !assignedIds.has(i.id));
+      return <li key={key}>
+        <div className="tmd-section"><button type="button" className="mp-row mp-section" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? "" : key)}>
+          {isOpen ? <ChevronDown size={16} className="muted" aria-hidden="true" /> : <ChevronRight size={16} className="muted" aria-hidden="true" />}
+          <span className="mp-text"><b>{name}</b><StudyBar passed={c.passed} review={c.review} total={c.total} small /></span>
+          {c.passed === c.total ? <span className="mp-tag ok">All passed</span> : <small className="mp-of">{`${c.passed} of ${c.total}`}</small>}
+        </button>{c.passed < c.total && (left ? <button type="button" className="btn secondary" aria-label={`Assign ${name}`} disabled={busy} onClick={() => onAssign(key)}>Assign</button> : <span className="mp-tag">Assigned</span>)}</div>
+        {isOpen && <ul className="mp-dishes">{list.map(item => {
+          const s = studyState(item, progress);
+          return <li key={item.id}><button type="button" className="mp-row" onClick={() => onOpen(item)}>
+            <Photo item={item} /><span className="mp-text"><b>{item.name}</b></span>
+            {s === "passed" ? <span className="mp-tag ok">Passed</span> : s === "review" ? <span className="mp-tag">To review</span> : <span className="tm-meta">Not started</span>}
+          </button></li>;
+        })}</ul>}
+      </li>;
+    })}</ul>
+    {sections.length > 4 && <button type="button" className="mp-more" onClick={() => setAll(v => !v)}>{all ? "Show fewer" : `See all ${sections.length} sections`}</button>}
+  </div>;
+}
+
 // ---- What the manager asked for ----
 export type MyAssignment = {id: string; menu_item_id: string; item_name: string; note: string; due_on: string | null; created_at: string};
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

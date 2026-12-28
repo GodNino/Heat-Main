@@ -7468,3 +7468,39 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search { inset:auto 0 auto 0; top:var(--ms-top, 0px); height:var(--ms-height, 100dvh); box-shadow:0 0 0 100vmax var(--c-bg); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.menu-search-open, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.menu-search-open body { overflow:hidden; overscroll-behavior:none; }
 }
+
+/* Team, one person: the whole team beside them on a computer, arrows on a phone (Dec 2026, Gaby; mockup team-options, D).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-side, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-wide { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-top { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-step { display:flex; align-items:center; gap:8px; font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-step .btn { width:30px; min-width:30px; padding:0; justify-content:center; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-head > .min-w-0 { flex:1; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root :is(.tmd-head, .tmd-row) .ts-av { background:color-mix(in srgb, var(--lime) 14%, var(--c-surface)); color:var(--lime); border:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .pp-assigned .mp-head h2 { margin-right:auto; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-sections { margin-top:14px; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-sections .mp-list { margin-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-section { display:flex; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-section > .mp-row { flex:1; min-width:0; width:auto; min-height:48px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-section > .btn, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-section > .mp-tag { flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-person .trn-card { margin-bottom:14px; }
+@media (min-width: 1100px) {
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main .max-w-3xl:has(> .tmd) { max-width:1140px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd { display:grid; grid-template-columns:300px minmax(0,1fr); gap:20px; align-items:start; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-side { display:block; position:sticky; top:84px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-side .team-search { margin:16px 0 14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-list { list-style:none; margin:0; padding:8px; max-height:calc(100dvh - 240px); overflow-y:auto; overscroll-behavior:contain; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-row { display:flex; align-items:center; gap:10px; width:100%; padding:8px; border-radius:12px; background:none; text-align:left; font-size:13px; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-row:hover { background:var(--c-surface-hover); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-row[aria-current="true"] { background:color-mix(in srgb, var(--lime) 9%, var(--c-surface)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-row .ts-av { width:32px; height:32px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-name { flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-name b, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-name small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-name b { font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-name small { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-top, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-narrow { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd-wide { display:block; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd:has(.tmd-assign) { display:block; max-width:768px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tmd:has(.tmd-assign) .tmd-side { display:none; }
+}
