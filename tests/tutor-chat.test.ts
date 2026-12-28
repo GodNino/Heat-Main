@@ -14,3 +14,9 @@ test('Labels in bold or Spanish work, and a reply without labels is one coach li
   assert.deepEqual(partsOf('**Escena:** *(Se sientan)*\n**Cliente:** "¿Qué nos recomiendas?"').map(p => [p.kind, p.text]), [['scene', 'Se sientan'], ['guest', '¿Qué nos recomiendas?']]);
   assert.deepEqual(partsOf('The **Ceviche** has fish.\n\nWant to try?').map(p => p.kind), ['coach']);
 });
+
+test('A list keeps one item per line, and the paragraph after it stays apart', () => {
+  assert.deepEqual(partsOf('On the card:\n- Scallops\n- **Shiso** leaf\n\nWant to try?').map(p => p.text), ['On the card:\n• Scallops\n• **Shiso** leaf\n\nWant to try?']);
+  assert.deepEqual(partsOf('Steps:\n1. Greet\n2. Pour\nReady?').map(p => p.text), ['Steps:\n1. Greet\n2. Pour\nReady?']);
+  assert.deepEqual(partsOf('**Nice!** One line\nand another').map(p => p.text), ['**Nice!** One line and another']);
+});

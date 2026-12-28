@@ -7553,6 +7553,10 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-dish + .tk-dish { border-top:1px solid var(--c-line); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-dish > .tk-chips { padding:2px 0 14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-row[aria-expanded="true"] .tk-chev { transform:rotate(90deg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-more { align-self:center; min-height:36px; padding:0 12px; background:none; border:0; color:var(--c-heat-text); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tr-li { display:block; position:relative; padding-left:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tr-li::before { content:"•"; position:absolute; left:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tr-li + .tr-li { margin-top:2px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tk-hint { margin:0; padding:10px 0 6px; font-size:12px; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-allergens.tk-allergens { margin:0 0 14px; }
 @media (min-width:760px) {

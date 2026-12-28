@@ -44,3 +44,21 @@ test('Too little typed shows nothing, and typed words are marked', () => {
   assert.equal(isTyped('Salmon', ['salm'], true), false);
   assert.equal(isTyped('Nigiri', ['salmon'], false), false);
 });
+
+const kitchen = [{id: 'a', name: 'Sake Nigiri', ingredients: ['Salmon', 'sushi rice']}, {id: 'b', name: 'Osaka Roll', ingredients: ['smoked salmon', 'avocado']}, {id: 'c', name: 'Tuna Tartare', ingredients: ['tuna', 'soy']}, {id: 'd', name: 'Wagyu', ingredients: ['beef', 'tuna sauce']}];
+const has = (text: string) => { const m = matchAsk(text, kitchen); return [m.dishes.map(d => d.name), m.within.map(d => d.name)]; };
+
+test('An ingredient finds the dishes that have it, after the dishes named after it', () => {
+  assert.deepEqual(has('salmon'), [[], ['Osaka Roll', 'Sake Nigiri']]);
+  assert.deepEqual(has('tuna'), [['Tuna Tartare'], ['Wagyu']]);
+  assert.deepEqual(has('which dishes have salmon?'), [[], ['Osaka Roll', 'Sake Nigiri']]);
+  assert.deepEqual(has('how do I pour soy?'), [[], []]);
+});
+
+test('An allergy question is never answered with a list made from the ingredients', () => {
+  assert.deepEqual(has('which dishes have salmon for a fish allergy?'), [[], []]);
+});
+
+test('Every dish found is there, so the screen can say how many', () => {
+  assert.equal(matchAsk('dish', Array.from({length: 9}, (_, i) => ({id: String(i), name: `Dish ${i}`}))).dishes.length, 9);
+});

@@ -13,7 +13,7 @@ import { MAX_CHARS, MAX_TURNS, lastResults, toReview, type PracticeRow, type Tut
 import { pickRound, streakDays, type RoundCard, type RoundQuestion } from "@/lib/tutor-round";
 import { guestQuestion, type GuestQuestion } from "@/lib/tutor-guest";
 import { partsOf } from "@/lib/tutor-chat";
-import { isTyped, matchAsk } from "@/lib/tutor-ask";
+import { asksAllergy, isTyped, matchAsk } from "@/lib/tutor-ask";
 import { readSources } from "@/lib/allergen-sources";
 import type { ProgressRow } from "./quiz";
 import { studyState, type MyAssignment } from "./my-progress";
@@ -74,6 +74,8 @@ function usePractice(restaurantId: string, userId: string) {
 // The coach's **bold** shows as bold and *italics* (a scene in a role-play) as italics; a lone star left
 // over is dropped, so no stars ever show.
 function Rich({text}: {text: string}) {
+  // A list item sits on its own line, its wrapped lines under its text.
+  if (text.includes("• ")) return <>{text.split(/(?:^|\n)(• [^\n]*)\n?/).map((piece, i) => piece.startsWith("• ") ? <span key={i} className="tr-li"><Rich text={piece.slice(2)} /></span> : piece ? <Rich key={i} text={piece} /> : null)}</>;
   const parts = text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g);
   return <>{parts.map((part, i) => part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong>
     : part.startsWith("*") && part.endsWith("*") && part.length > 2 ? <em key={i}>{part.slice(1, -1)}</em>
@@ -559,13 +561,40 @@ function TutorHome({tutorPlan, busy, onRound, onAsk, onSection, items, draft, se
 
 // The ask box and what it finds while someone types (lib/tutor-ask.ts): dishes with ready questions, and for
 // an allergy question, the allergens exactly as the card has them, before the coach says anything.
+const SHOWN = 5;
 function AskCard({items, busy, draft, setDraft, onAsk, children}: {items: MenuItem[]; busy: boolean; draft: string; setDraft: (v: string) => void; onAsk: (text: string, label?: string, about?: Topic) => void; children: ReactNode}) {
   const found = useMemo(() => matchAsk(draft, items), [draft, items]);
   const [open, setOpen] = useState<string | null>(null);
   const [showing, setShowing] = useState<string | null>(null);
+  // Five of each list, then "See all".
+  const [all, setAll] = useState<"dishes" | "within" | "both" | null>(null);
   const about = (item: MenuItem): Topic => ({title: item.name, sub: categoryOf(item), dish: true});
   const send = () => { if (draft.trim() && !busy) onAsk(draft, undefined, found.dishes.length === 1 ? about(found.dishes[0]) : undefined); };
   const pick = (item: MenuItem, text: string, en: string, sp: string) => onAsk(text, es() ? sp : en, about(item));
+  const row = (item: MenuItem) => {
+    const on = open === item.id;
+    return <div key={item.id} className="tk-dish">
+      <button type="button" className="tk-row" aria-expanded={on} onClick={() => { setOpen(on ? null : item.id); setShowing(null); }}>
+        <span className="tk-row-what" data-no-translate><b>{item.name.split(/(\s+)/).map((word, i) => word.trim() && isTyped(word, found.words, found.kind === "question") ? <mark key={i}>{word}</mark> : word)}</b><small>{categoryOf(item)}</small></span>
+        <ChevronRight size={16} className="muted shrink-0 tk-chev" aria-hidden="true" />
+      </button>
+      {on && <div className="tk-chips">
+        <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, dishAsk("in", item.name, categoryOf(item)), "What's in it?", "¿Qué lleva?")}>What&apos;s in it?</button>
+        {!found.allergy && <button type="button" className="tk-chip" aria-pressed={showing === item.id} onClick={() => setShowing(showing === item.id ? null : item.id)}>Allergens</button>}
+        <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, dishAsk("describe", item.name, categoryOf(item)), "How do I describe it?", "¿Cómo lo describo?")}>How do I describe it?</button>
+        <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, dishAsk("with", item.name, categoryOf(item)), "What goes with it?", "¿Con qué va bien?")}>What goes with it?</button>
+        <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, practiceCard(item.name), "Practise it", "Practicarlo")}>Practise it</button>
+      </div>}
+      {(found.allergy || (on && showing === item.id)) && <CardAllergens item={item} />}
+    </div>;
+  };
+  const list = (which: "dishes" | "within") => {
+    const dishes = found[which], whole = all === which || all === "both";
+    return <>
+      {(whole ? dishes : dishes.slice(0, SHOWN)).map(row)}
+      {!whole && dishes.length > SHOWN && <button type="button" className="tk-more" onClick={() => setAll(all ? "both" : which)}>{`See all ${dishes.length} dishes`}</button>}
+    </>;
+  };
   return <section className="panel tk-ask" aria-label="Ask the coach">
     <div className="tk-head">
       <span className="tk-face" aria-hidden="true"><GraduationCap size={18} /></span>
@@ -573,7 +602,7 @@ function AskCard({items, busy, draft, setDraft, onAsk, children}: {items: MenuIt
     </div>
     <form className="tutor-input tk-box" onSubmit={event => { event.preventDefault(); send(); }}>
       <MessageCircle size={16} className="tk-box-ico" aria-hidden="true" />
-      <AnswerBox value={draft} setValue={text => { setDraft(text); setOpen(null); setShowing(null); }} busy={busy} placeholder="Ask about a dish or anything" onSend={send} />
+      <AnswerBox value={draft} setValue={text => { setDraft(text); setOpen(null); setShowing(null); setAll(null); }} busy={busy} placeholder="Ask about a dish or anything" onSend={send} />
     </form>
     {found.kind === "empty" ? children : <div className="tk-found">
       {found.kind === "question" && <button type="button" className="tk-row" disabled={busy} onClick={send}>
@@ -582,23 +611,9 @@ function AskCard({items, busy, draft, setDraft, onAsk, children}: {items: MenuIt
         <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
       </button>}
       {found.kind === "question" && found.dishes.length > 0 && <p className="tk-hint">{found.dishes.length === 1 ? "About this dish" : "About these dishes"}</p>}
-      {found.dishes.map(item => {
-        const on = open === item.id;
-        return <div key={item.id} className="tk-dish">
-          <button type="button" className="tk-row" aria-expanded={on} onClick={() => { setOpen(on ? null : item.id); setShowing(null); }}>
-            <span className="tk-row-what" data-no-translate><b>{item.name.split(/(\s+)/).map((word, i) => word.trim() && isTyped(word, found.words, found.kind === "question") ? <mark key={i}>{word}</mark> : word)}</b><small>{categoryOf(item)}</small></span>
-            <ChevronRight size={16} className="muted shrink-0 tk-chev" aria-hidden="true" />
-          </button>
-          {on && <div className="tk-chips">
-            <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, dishAsk("in", item.name, categoryOf(item)), "What's in it?", "¿Qué lleva?")}>What&apos;s in it?</button>
-            {!found.allergy && <button type="button" className="tk-chip" aria-pressed={showing === item.id} onClick={() => setShowing(showing === item.id ? null : item.id)}>Allergens</button>}
-            <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, dishAsk("describe", item.name, categoryOf(item)), "How do I describe it?", "¿Cómo lo describo?")}>How do I describe it?</button>
-            <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, dishAsk("with", item.name, categoryOf(item)), "What goes with it?", "¿Con qué va bien?")}>What goes with it?</button>
-            <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, practiceCard(item.name), "Practise it", "Practicarlo")}>Practise it</button>
-          </div>}
-          {(found.allergy || (on && showing === item.id)) && <CardAllergens item={item} />}
-        </div>;
-      })}
+      {list("dishes")}
+      {found.within.length > 0 && <><p className="tk-hint">{`Has “${found.withinWords}” in it`}</p>{list("within")}</>}
+      {found.within.length > 0 && asksAllergy(found.withinWords) && <p className="tk-hint">For a guest’s allergy, use the Allergy check: it reads the allergens too.</p>}
       {found.kind === "name" && <p className="tk-hint">Or finish your question and tap send.</p>}
     </div>}
   </section>;
