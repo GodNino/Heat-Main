@@ -10,7 +10,7 @@ import { ISSUE_KINDS, MOODS, SERVICES, URGENT_KINDS, change, compTotal, hasItem,
 import { chipsFor, readServices, servicesOn, serviceToReport, type ServiceSettings } from "@/lib/services";
 import type { Organization } from "./locations";
 import { shiftReportSheet } from "@/lib/sheets";
-import { Field, PageEyebrow, SectionInfo } from "./ui";
+import { Field, Notice, PageEyebrow, SectionInfo } from "./ui";
 import { notify } from "./notifications";
 import { DownloadSheet } from "./sheet-download";
 import { AttachFiles, ReportAttachments, listReportFiles, noFiles, removeReportFiles, saveReportFiles, type FileChanges, type StoredFile } from "./report-files";
@@ -36,7 +36,7 @@ export function ShiftReports({restaurant, restaurants, brand, ownsBrand, canWrit
   ];
   return <section className={`mx-auto max-w-3xl${tab === "past" ? " report-wide" : ""}`}>
     <PageEyebrow>{`Shift report · ${restaurant.name}`}</PageEyebrow>
-    <h1 className="mt-3 mb-5 text-2xl font-semibold">End of shift</h1>
+    <h1 className="mt-3 mb-5 text-2xl font-semibold">Shift report</h1>
     {tabs.length > 1 && <div className="category-tabs mb-5" role="group" aria-label="Shift report">
       {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
     </div>}
@@ -209,7 +209,7 @@ function ReportForm({initial, choices, before, after, files, busy, error, submit
     {files}
 
     <div className="report-bar">
-      {error && <p role="alert" className="notice bad">{error}</p>}
+      <Notice text={error} error />
       {sendTo && <div className="report-sendto">{sendTo}</div>}
       <div className="flex gap-2">
         <button className="btn flex-1" disabled={busy}>{busy ? "Saving…" : submitText(v.label)}</button>
@@ -420,6 +420,8 @@ function WeekStrip({reports, onPick}: {reports: ShiftReport[]; onPick: (report: 
   const coversOf = (list: ShiftReport[]) => list.reduce((sum, report) => sum + (report.covers ?? 0), 0);
   const most = Math.max(1, ...byDay.map(coversOf));
   const week = byDay.flat();
+  // A week without reports is only dashes: leave the room to the reports below.
+  if (!week.length) return null;
   const covers = coversOf(week), sales = week.reduce((sum, report) => sum + (Number(report.sales) || 0), 0), comps = week.reduce((sum, report) => sum + compTotal(report), 0);
   const label = (day: string) => { const [y, m, d] = day.split("-").map(Number); return [new Date(y, m - 1, d).toLocaleDateString("en-US", {weekday: "short"}), String(d)]; };
   return <div className="panel dash-panel report-week">
@@ -677,7 +679,7 @@ function Recipients({restaurant}: {restaurant: Restaurant}) {
   }
   return <div className="panel dash-panel">
     <SectionInfo heading="Who gets the report">Everyone who manages {restaurant.name} in HEAT gets it automatically: the owner, the brand owner, and anyone with Pre-shift or Team access. Add anyone else here, like an owner who doesn't use HEAT.</SectionInfo>
-    {error && <p role="alert" className="notice bad mt-3">{error}</p>}
+    <Notice text={error} error />
     {emails && emails.length > 0 && <ul className="report-recipients">{emails.map(email => <li key={email}>
       <span className="min-w-0 flex-1">{email}</span>
       <button type="button" className="muted" aria-label={`Remove ${email}`} onClick={() => void remove(email)}><X size={16} /></button>

@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { addDays, dayKey, formatHours, readSettings, shiftHours, weekDays, weekStart, type ScheduleSettings, type ShiftChange, type TimeOff } from "@/lib/schedule";
 import { ISSUE_KINDS, MOODS, money, type ShiftReport } from "@/lib/shift-report";
 import { mostOut, serviceSummary } from "@/lib/ops-stats";
+import { opensOn } from "@/lib/tonight-card";
 import { SectionInfo, Stats, type StatNote } from "./ui";
 import { LaborView } from "./labor-view";
 
@@ -96,12 +97,12 @@ export function OperationsDashboard({restaurantId, restaurantName, onOpenSchedul
     const lastPublished = before.filter(sh => sh.published);
     const lastHours = lastPublished.reduce((n, sh) => n + shiftHours(sh), 0), lastPeople = new Set(lastPublished.map(sh => sh.user_id)).size;
     const hoursDelta = published.length ? delta(hours, lastHours) : null;
-    const missingDays = service.byDay.filter(d => d.day < today && !d.reports);
+    // A day the restaurant doesn't open has no report to miss (the same rule as Needs you).
+    const missingDays = service.byDay.filter(d => d.day < today && !d.reports && opensOn(d.day, settings));
     const dayName = (day: string) => dateLabel(day).split(",")[0];
-    const strip = (d: {day: string; reports: number}) => d.reports ? "done" : d.day < today ? "missing" : d.day === today ? "today" : "later";
+    const strip = (d: {day: string; reports: number}) => d.reports ? "done" : d.day < today ? opensOn(d.day, settings) ? "missing" : "later" : d.day === today ? "today" : "later";
     return <div className="ops-dash">
-      <p className="eyebrow muted mb-3">{`This week · ${range(start)}`}</p>
-      <Stats items={[
+      <Stats title="This week" aside={range(start)} items={[
         {value: formatHours(hours), label: "On the schedule", note: published.length ? (hoursDelta ? `${hoursDelta} vs last week` : undefined) : drafts ? `Not published · ${drafts} ${drafts === 1 ? "draft" : "drafts"}` : "Not published yet"},
         {value: service.reports ? service.covers.toLocaleString("en-US") : "—", label: "Covers", note: service.reports ? (coversDelta ? `${coversDelta} vs the same days last week` : undefined) : "No reports yet"},
         ...(service.hasSales && service.reports ? [{value: money(service.sales) ?? "$0", label: "Sales", note: salesDelta ? `${salesDelta} vs the same days last week` : undefined}] : []),
@@ -113,7 +114,7 @@ export function OperationsDashboard({restaurantId, restaurantName, onOpenSchedul
       </div>}
 
       <div className="panel dash-panel">
-        <div className="week-head"><b className="text-sm">Reports this week</b>{onOpenReports && <button type="button" className="btn secondary" onClick={onOpenReports}>Shift reports<ArrowRight size={15} aria-hidden="true" /></button>}</div>
+        <div className="week-head"><h2 className="dash-title">Reports this week</h2>{onOpenReports && <button type="button" className="btn secondary" onClick={onOpenReports}>Shift reports<ArrowRight size={15} aria-hidden="true" /></button>}</div>
         <ol className="week-strip">{service.byDay.map(d => <li key={d.day} className={strip(d)}>
           <span>{dayName(d.day)}</span><b>{dateLabel(d.day).split(" ").pop()}</b>
           <i aria-label={strip(d) === "done" ? "Report in" : strip(d) === "missing" ? "No report" : undefined}>{strip(d) === "done" ? <Check size={12} aria-hidden="true" /> : null}</i>
@@ -124,7 +125,7 @@ export function OperationsDashboard({restaurantId, restaurantName, onOpenSchedul
 
       {service.reports > 0 ? <>
         <div className="panel dash-panel">
-          <SectionInfo heading="Covers by day">From each day's shift reports. A day without a report shows nothing, not zero guests.</SectionInfo>
+          <SectionInfo headingClassName="dash-title" heading="Covers by day">From each day's shift reports. A day without a report shows nothing, not zero guests.</SectionInfo>
           <figure className="dash-weeks">
             <div className="dash-weeks-plot">
               <span className="dash-weeks-max">{topCovers}</span>
@@ -139,16 +140,16 @@ export function OperationsDashboard({restaurantId, restaurantName, onOpenSchedul
         </div>
         <div className="ops-grid">
           <div className="panel dash-panel">
-            <SectionInfo heading="How the nights went">What managers chose in each report this week.</SectionInfo>
+            <SectionInfo headingClassName="dash-title" heading="How the nights went">What managers chose in each report this week.</SectionInfo>
             <ul className="ops-list">{(Object.keys(MOODS) as (keyof typeof MOODS)[]).map(mood => <li key={mood}><b>{MOODS[mood]}</b><span>{service.moods[mood]}</span></li>)}</ul>
           </div>
           <div className="panel dash-panel">
-            <SectionInfo heading="Issues">Everything flagged in this week's reports, by kind.</SectionInfo>
+            <SectionInfo headingClassName="dash-title" heading="Issues">Everything flagged in this week's reports, by kind.</SectionInfo>
             {service.issues.length ? <ul className="ops-list">{service.issues.map(i => <li key={i.kind} className={i.kind === "allergy" || i.kind === "injury" ? "warn" : ""}><b>{ISSUE_KINDS[i.kind]}</b><span>{i.count}</span></li>)}</ul>
               : <p className="muted mt-3">Nothing flagged this week.</p>}
           </div>
           {out.length > 0 && <div className="panel dash-panel">
-            <SectionInfo heading="What runs out">Dishes most often 86&apos;d or low in the last four weeks. Worth a look when ordering.</SectionInfo>
+            <SectionInfo headingClassName="dash-title" heading="What runs out">Dishes most often 86&apos;d or low in the last four weeks. Worth a look when ordering.</SectionInfo>
             <ul className="ops-list">{out.map(o => <li key={o.name}><b>{o.name}</b><span>{[o.out ? `86'd ${o.out}×` : "", o.low ? `low ${o.low}×` : ""].filter(Boolean).join(" · ")}</span></li>)}</ul>
           </div>}
         </div>
@@ -184,7 +185,7 @@ export function OperationsDashboard({restaurantId, restaurantName, onOpenSchedul
     ]} notes={serviceNotes} />
 
     <div className="panel dash-panel">
-      <SectionInfo heading="Covers by day">From each day's shift reports. A day without a report shows nothing, not zero guests.</SectionInfo>
+      <SectionInfo headingClassName="dash-title" heading="Covers by day">From each day's shift reports. A day without a report shows nothing, not zero guests.</SectionInfo>
       <figure className="dash-weeks">
         <div className="dash-weeks-plot">
           <span className="dash-weeks-max">{topCovers}</span>
@@ -200,17 +201,17 @@ export function OperationsDashboard({restaurantId, restaurantName, onOpenSchedul
 
     <div className="ops-grid">
       <div className="panel dash-panel">
-        <SectionInfo heading="How the nights went">What managers chose in each report this week.</SectionInfo>
+        <SectionInfo headingClassName="dash-title" heading="How the nights went">What managers chose in each report this week.</SectionInfo>
         {service.reports ? <ul className="ops-list">{(Object.keys(MOODS) as (keyof typeof MOODS)[]).map(mood => <li key={mood}><b>{MOODS[mood]}</b><span>{service.moods[mood]}</span></li>)}</ul>
           : <p className="muted mt-3">No reports this week yet.</p>}
       </div>
       <div className="panel dash-panel">
-        <SectionInfo heading="Issues">Everything flagged in this week's reports, by kind.</SectionInfo>
+        <SectionInfo headingClassName="dash-title" heading="Issues">Everything flagged in this week's reports, by kind.</SectionInfo>
         {service.issues.length ? <ul className="ops-list">{service.issues.map(i => <li key={i.kind} className={i.kind === "allergy" || i.kind === "injury" ? "warn" : ""}><b>{ISSUE_KINDS[i.kind]}</b><span>{i.count}</span></li>)}</ul>
           : <p className="muted mt-3">Nothing flagged this week.</p>}
       </div>
       <div className="panel dash-panel">
-        <SectionInfo heading="What runs out">Dishes most often 86&apos;d or low in the last four weeks. Worth a look when ordering.</SectionInfo>
+        <SectionInfo headingClassName="dash-title" heading="What runs out">Dishes most often 86&apos;d or low in the last four weeks. Worth a look when ordering.</SectionInfo>
         {out.length ? <ul className="ops-list">{out.map(o => <li key={o.name}><b>{o.name}</b><span>{[o.out ? `86'd ${o.out}×` : "", o.low ? `low ${o.low}×` : ""].filter(Boolean).join(" · ")}</span></li>)}</ul>
           : <p className="muted mt-3">Nothing ran out in the last four weeks.</p>}
       </div>

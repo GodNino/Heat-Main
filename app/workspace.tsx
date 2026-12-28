@@ -22,6 +22,7 @@ import {
   Ellipsis,
   GripVertical,
   ChevronDown,
+  ChevronLeft,
   ChevronsLeft,
   Settings,
   RotateCcw,
@@ -72,15 +73,15 @@ import { dishCard, allergySheet, preshiftSheet, employeeSheet } from "@/lib/shee
 import { termsFor, mergeTerms, type Term, type CustomTerm } from "@/lib/glossary";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, filterContent, type ContentType } from "@/lib/categories";
 import { TaxonomyContext, useTaxonomy, namesIn, wordsIn, type SectionWords, type MenuCategoryRow, type Taxonomy } from "./taxonomy";
-import { Notice, Field, InfoRow, PasswordInput, PageEyebrow, PageGroup, ScreenHeader, SectionInfo } from "./ui";
-import { AssignDishes, type DishScore } from "./assign-dishes";
-import { TodayFigures } from "./today";
+import { ERROR_SLOT, Notice, Field, InfoRow, PasswordInput, PageEyebrow, PageGroup, ScreenHeader, SectionInfo } from "./ui";
+import { localDate } from "./floor-plan";
+import { AssignDishes, type DishScore, type Show } from "./assign-dishes";
 import { photoLinks, shrinkPhoto, forgetPhotoLinks } from "./photos";
 import { WordsManager } from "./words";
 import { Standards } from "./standards";
 import { Story } from "./story";
 import { Checklists } from "./checklists";
-import { MyProgressPage, ProgressSummary, daysUntil, dueDate, type PageKind } from "./my-progress";
+import { MyProgressPage, ProgressSummary, SectionProgress, daysUntil, dueDate, type PageKind } from "./my-progress";
 import { TeamStudy } from "./team-study";
 import { useStudyPages } from "./study-pages";
 import { Tutor, TutorProgress } from "./tutor";
@@ -109,11 +110,13 @@ import { FOH_POSITIONS, KITCHEN_POSITIONS, POSITIONS } from "@/lib/schedule";
 import { isHelper, isServer } from "@/lib/sidework-plan";
 import { MemberSideworkPanel, useMemberSidework } from "./member-sidework";
 import { type AttentionTarget } from "./home-cards";
-import { NeedsYou, LastNightCard, EventTodayCard, TodayPlan, BeforeShiftCard, type NeedTarget } from "./manager-today";
+import { LastNightCard, NeedsYou, TodayData, TodayPlan, TodayTop, TonightCard, type NeedTarget } from "./manager-today";
 
 // Every screen the workspace can show. Named once: it used to be spelled out in two places.
-type View = "tostudy" | "home" | "library" | "allergy" | "review" | "progress" | "team" | "preshift" | "words" | "standards" | "story" | "library-settings" | "checklists" | "locations" | "dashboard" | "reports" | "schedule" | "tutor" | "assistant" | "chat" | "events" | "files" | "binder" | "dashboard-edit" | "account";
+const VIEWS = ["tostudy", "home", "library", "allergy", "review", "progress", "team", "preshift", "words", "standards", "story", "library-settings", "checklists", "locations", "dashboard", "reports", "schedule", "tutor", "assistant", "chat", "events", "files", "binder", "dashboard-edit", "account"] as const;
+type View = (typeof VIEWS)[number];
 import { supabase } from "@/lib/supabase";
+import { clearLastScreen, mayOpen, readLastScreen, saveLastScreen } from "@/lib/last-screen";
 import { useNotificationLinks, type NotificationLink } from "./notification-link";
 import { TeamNotices } from "./team-notices";
 import { BinderBar, BinderHome, binderName, useBinderCounts, type BinderOpen, type BinderPart } from "./binder";
@@ -847,7 +850,7 @@ function AddDish({
   items: MenuItem[];
   onCardRows: (rows: CardFieldRow[]) => void;
   onRefresh: () => Promise<void>;
-  onSaved: (contentType: ContentType) => Promise<void>;
+  onSaved: (contentType: ContentType, kind: "review" | "small" | null) => Promise<void>;
   onCancel: () => void;
 }) {
   const details = dishDescription(item ? withoutDetailLines(item, cards.rows) : "");
@@ -869,6 +872,15 @@ function AddDish({
   // answers a block, every answered allergen is saved again with their name and today's date.
   const storedSources = useMemo(() => readSources(item?.details), [item?.details]);
   const [sourceList, setSourceList] = useState<AllergenSource[] | null>(null);
+  // How many people have a quiz result on this dish. With some, saving asks whether they should review it (101);
+  // with none, or before the database has 101, saving works as it always did.
+  const [learners, setLearners] = useState(0);
+  const editId = item?.id;
+  useEffect(() => {
+    let live = true;
+    if (editId) void supabase?.rpc("dish_edit_people", {mid: editId}).then(({data, error}) => { if (live && !error) setLearners(Number(data) || 0); });
+    return () => { live = false; };
+  }, [editId]);
   const [seeNone, setSeeNone] = useState(item?.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note)) ?? false);
   // The dish as the Allergy check would see it, from what is in the boxes right now.
   const allergyPreview = useMemo(() => {
@@ -1000,6 +1012,11 @@ function AddDish({
     if (ingredients.length > 50 || allergens.length > 30)
       return setError("Use at most 50 ingredients and 30 allergens.");
     if (!file && !item && formType !== "wine") return setError("Choose a photo for this dish.");
+    // Set only when the form asked. Allergens are never a small fix (the database refuses it too).
+    const editKind = form.get("edit-kind") as "review" | "small" | null;
+    const same = (list: string[]) => [...list].sort().join("\n");
+    if (item && editKind === "small" && same(item.allergens) !== same(allergens))
+      return setError("The allergens changed, so this can’t be a small fix. Choose “Ask the team to review”.");
     if (file) {
       const photoError = validatePhoto(file);
       if (photoError) return setError(photoError);
@@ -1045,7 +1062,9 @@ function AddDish({
         throw new Error(
           "Editing setup is not ready. Apply database migration 002 and refresh the menu.",
         );
-      const result = item
+      const result = item && editKind
+        ? await supabase.rpc("save_dish_edit", {mid: item.id, seen: stamp!, changes: values, small: editKind === "small"})
+        : item
         ? await supabase
             .from("menu_items")
             .update(values)
@@ -1065,8 +1084,9 @@ function AddDish({
           `This ${noun} changed in another session. Go back, refresh the menu, and reopen it before saving.`,
         );
       saved = true;
+      if (item && editKind === "review") notify("dish_review", item.id);
       // Keep the previous photo: another open employee session may still display it.
-      await onSaved(formType);
+      await onSaved(formType, editKind);
     } catch (e) {
       if (uploaded && !saved)
         await supabase.storage.from("menu-photos").remove([path!]);
@@ -1177,7 +1197,7 @@ function AddDish({
 
         <DishFormGroup {...group("video")} title="Video" summary={video.video_path ? "Added" : "None yet"}>
           {item ? <DishVideoEditor item={{...item, ...video}} onChanged={patch => { setVideo(patch); void onRefresh(); }} />
-            : <p className="muted text-sm">Save the {noun} first, then you can add a video that explains it.</p>}
+            : <p className="muted text-sm">{`Save the ${noun} first, then you can add a video that explains it.`}</p>}
         </DishFormGroup>
 
         <DishFormGroup {...group("more")} title="More" summary="Price label, observations, extra fields">
@@ -1189,6 +1209,11 @@ function AddDish({
         <label className="check-row df-check">
           <input type="checkbox" required /><span>I have checked the ingredients and allergens with the kitchen.</span>
         </label>
+        {item && learners > 0 && <fieldset className="df-kind">
+          <legend>{learners === 1 ? "1 person took this quiz. What kind of change is it?" : `${learners} people took this quiz. What kind of change is it?`}</legend>
+          <label><input type="radio" name="edit-kind" value="review" required /><span><b>Ask the team to review</b><small>They get a notification and take the quiz again.</small></span></label>
+          <label><input type="radio" name="edit-kind" value="small" /><span><b>Small fix</b><small>Everyone keeps their results. Nobody is notified.</small></span></label>
+        </fieldset>}
         <div className="df-save"><button className="btn" disabled={busy}>{busy ? `Saving ${noun}…` : item ? "Save changes" : "Save menu item"}</button></div>
       </fieldset>
     </form>
@@ -1577,9 +1602,9 @@ function AccessPanel({restaurantId, member, current, myAccess, meId, busy, actio
   const firstName = member.name.trim().split(/\s+/)[0] || "They";
   const self = member.user_id === meId;
   const missing = ACCESS_AREAS.some(area => !canGive(area.key, myAccess));
-  if (member.is_owner) return <section className="panel my-5 p-5"><h3 className="text-lg font-semibold">Can change</h3><p className="muted mt-2 text-sm">Everything. The owner&rsquo;s access is not a setting, so there is nothing here to switch off.</p></section>;
+  if (member.is_owner) return <section className="panel my-5 p-5"><h3 className="text-lg font-semibold">What they can change</h3><p className="muted mt-2 text-sm">Everything. The owner&rsquo;s access is not a setting, so there is nothing here to switch off.</p></section>;
   return <section className="panel my-5 p-5">
-    <h3 className="text-lg font-semibold">Can change</h3>
+    <h3 className="text-lg font-semibold">What they can change</h3>
     <p className="muted mt-2 text-sm">{firstName} reads everything either way. Tick where they can add, edit and delete.</p>
     <div className="word-chips mt-4">{ACCESS_AREAS.map(area => {
       const held = picked.includes(area.key);
@@ -1684,9 +1709,31 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
   const member = members.find(row => row.user_id === learnerId);
   if (loading || itemsLoading) return <p role="status" className="muted py-8">Loading team progress…</p>;
   if (error) return <section className="panel my-6 p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadRoster()}>Try again</button></section>;
-  if (member) return <TeamMemberDetail key={member.user_id} training={training.get(member.user_id)} reloadTraining={reloadTraining} restaurantId={restaurantId} restaurantName={restaurantName} member={member} needsPosition={unplaced.has(member.user_id)} items={items} busy={busy} action={action} setMessage={setMessage} onBack={() => openMember(null)} onReload={loadRoster} onRemoved={async () => {openMember(null);await loadRoster();}} onOpenItem={onOpenItem} access={member.is_owner ? ACCESS_AREAS.map(area => area.key) : (accessRows[member.user_id] || [])} myAccess={myAccess} meId={meId} />;
   const needle = teamQuery.trim().toLowerCase();
   const shown = needle ? members.filter(row => row.name.toLowerCase().includes(needle) || row.role.toLowerCase().includes(needle)) : members;
+  const statusOf = (row: TeamMember) => {
+    const late = overdue.get(row.user_id) ?? 0;
+    return unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : !items.length ? null : row.items_taken >= items.length && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : <span className="tm-meta">{row.items_taken > 0 ? `${Math.min(row.items_taken, items.length)} of ${items.length} passed` : "Not started"}</span>;
+  };
+  const initials = (text: string) => text.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase();
+  const go = (id: string) => {openMember(id);setMessage("");window.scrollTo(0, 0);};
+  // One person (Gaby, Dec 28; mockup team-options, D). On a computer the whole team stays on the left, A to Z, so you
+  // can go from person to person; on a phone the arrows at the top do that, in the order of the Team list.
+  if (member) {
+    const order = teamGroups(members, unplaced).flatMap(group => group.rows);
+    return <div className="tmd">
+      <aside className="tmd-side" aria-label="Your team">
+        <button type="button" className="btn secondary" disabled={busy} onClick={() => openMember(null)}><ArrowLeft size={16} />Team</button>
+        <div className="team-search"><Search size={18} aria-hidden="true" /><input type="text" aria-label="Search your team" placeholder="Search your team" autoComplete="off" value={teamQuery} onChange={e => setTeamQuery(e.target.value)} />{teamQuery && <button type="button" className="team-search-clear" aria-label="Clear the search" onClick={() => setTeamQuery("")}><X size={16} /></button>}</div>
+        {shown.length ? <ul className="panel tmd-list">{[...shown].sort((a, b) => a.name.localeCompare(b.name)).map(row => <li key={row.user_id}><button type="button" className="tmd-row" aria-current={row.user_id === member.user_id ? "true" : undefined} disabled={busy} onClick={() => {if (row.user_id !== member.user_id) go(row.user_id);}}>
+          <span className="ts-av" aria-hidden="true" data-no-translate>{initials(row.name)}</span>
+          <span className="tmd-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
+          {statusOf(row)}
+        </button></li>)}</ul> : <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}
+      </aside>
+      <TeamMemberDetail key={member.user_id} training={training.get(member.user_id)} reloadTraining={reloadTraining} restaurantId={restaurantId} restaurantName={restaurantName} member={member} needsPosition={unplaced.has(member.user_id)} items={items} busy={busy} action={action} setMessage={setMessage} onBack={() => openMember(null)} onReload={loadRoster} onRemoved={async () => {openMember(null);await loadRoster();}} onOpenItem={onOpenItem} access={member.is_owner ? ACCESS_AREAS.map(area => area.key) : (accessRows[member.user_id] || [])} myAccess={myAccess} meId={meId} place={order.findIndex(row => row.user_id === member.user_id)} count={order.length} onStep={by => {const next = order[order.findIndex(row => row.user_id === member.user_id) + by]; if (next) go(next.user_id);}} />
+    </div>;
+  }
   // One card of rows (Dec 2026, mockups/team-list-colour.html): owner first, then A to Z; name over position,
   // cobalt initials, red overdue, grey to review or how much of the menu is passed, green All passed.
   return <section className="mt-5 tm-roster" aria-label="Team roster">{!!members.length && <div className="team-search"><Search size={18} aria-hidden="true" /><input type="text" aria-label="Search your team" placeholder="Search your team" autoComplete="off" value={teamQuery} onChange={e => setTeamQuery(e.target.value)} />{teamQuery && <button type="button" className="team-search-clear" aria-label="Clear the search" onClick={() => setTeamQuery("")}><X size={16} aria-hidden="true" /></button>}</div>}{unplaced.size > 0 && <p className="notice mb-3">{unplaced.size === 1 ? "1 new person needs a position. Until you choose one, they show as Server on the schedule." : `${unplaced.size} new people need a position. Until you choose one, they show as Server on the schedule.`}</p>}
@@ -1697,21 +1744,21 @@ function TeamWorkspace({restaurantId, restaurantName, items, itemsLoading, busy,
       <span className="section-chip tm-group-chip"><span>{group.label}</span><span>{`\u00a0· ${group.rows.length}`}</span></span>
       <ChevronDown size={18} className="tm-group-chev" aria-hidden="true" />
     </button>
-    {open && <div id={`tm-group-${group.key.replace(/\W+/g, "-")}`} className="panel mp-card tm-card"><ul className="mp-list">{group.rows.map(row => { const late = overdue.get(row.user_id) ?? 0; return <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
+    {open && <div id={`tm-group-${group.key.replace(/\W+/g, "-")}`} className="panel mp-card tm-card"><ul className="mp-list">{group.rows.map(row => <li key={row.user_id}><button type="button" className="mp-row" disabled={busy} onClick={() => {openMember(row.user_id);setMessage("");}}>
       <span className="ts-av" aria-hidden="true" data-no-translate>{row.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span>
       <span className="mp-text tm-name"><b data-no-translate>{row.name}</b><small>{unplaced.has(row.user_id) ? "No position yet" : row.is_owner ? "Owner" : row.role}</small></span>
       <TrainingTag t={training.get(row.user_id)} />
-      {unplaced.has(row.user_id) ? <span className="mp-tag">Choose position</span> : late ? <span className="mp-tag late">{`${late} overdue`}</span> : row.needs_review > 0 ? <span className="tm-meta">{`${row.needs_review} to review`}</span> : !items.length ? null : row.items_taken >= items.length && !(openStudy.get(row.user_id) ?? 0) ? <span className="tm-pass"><Check size={12} aria-hidden="true" />All passed</span> : <span className="tm-meta">{row.items_taken > 0 ? `${Math.min(row.items_taken, items.length)} of ${items.length} passed` : "Not started"}</span>}
+      {statusOf(row)}
       <ChevronRight size={16} className="muted" aria-hidden="true" />
-    </button></li>; })}</ul></div>}</div>; })}
+    </button></li>)}</ul></div>}</div>; })}
     {!!members.length && !shown.length && <p className="muted py-6 text-center">No one matches “{teamQuery.trim()}”.</p>}</section>;
 }
-function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantName, member, needsPosition = false, items, busy, action, setMessage, onBack, onReload, onRemoved, onOpenItem, access, myAccess, meId}: {training: Training | undefined; reloadTraining: () => Promise<void>; restaurantId: string; restaurantName: string; member: TeamMember; needsPosition?: boolean; items: MenuItem[]; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onBack: () => void; onReload: () => Promise<void>; onRemoved: () => Promise<void>; onOpenItem: (item: MenuItem) => void; access: string[]; myAccess: string[]; meId: string}) {
+function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantName, member, needsPosition = false, items, busy, action, setMessage, onBack, onReload, onRemoved, onOpenItem, access, myAccess, meId, place, count, onStep}: {place: number; count: number; onStep: (by: number) => void; training: Training | undefined; reloadTraining: () => Promise<void>; restaurantId: string; restaurantName: string; member: TeamMember; needsPosition?: boolean; items: MenuItem[]; busy: boolean; action: (work: () => Promise<void>) => Promise<void>; setMessage: (text: string) => void; onBack: () => void; onReload: () => Promise<void>; onRemoved: () => Promise<void>; onOpenItem: (item: MenuItem) => void; access: string[]; myAccess: string[]; meId: string}) {
   const {namesFor, labelFor, rank} = useTaxonomy();
   const [name, setName] = useState(member.name);
   // Name & role and Can change start closed, so what this person studies is the first thing you see.
   // Someone new with no position yet opens straight on it, with nothing picked for them.
-  const [openPanel, setOpenPanel] = useState<"" | "profile" | "access" | "sidework">(needsPosition ? "profile" : "");
+  const [openPanel, setOpenPanel] = useState<"" | "profile" | "access" | "sidework" | "training">(needsPosition ? "profile" : "");
   // Side work for someone who doesn't usually get it (a host, a bartender…; 081). Servers, S.A.s, runners and
   // the kitchen don't get the box.
   const sidework = useMemberSidework(restaurantId, member.user_id);
@@ -1723,7 +1770,8 @@ function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantNam
   const [assignments, setAssignments] = useState<TeamAssignment[]>([]);
   const [confirmRemove, setConfirmRemove] = useState(false);
   // The Assign study picker, on its own screen.
-  const [assigning, setAssigning] = useState(false);
+  // Which dishes it opens on: To review, or one section (from Assign next to it).
+  const [assigning, setAssigning] = useState<Show | "">("");
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1784,9 +1832,9 @@ function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantNam
   const assignedIds = new Set(assignmentRows.filter(row => !row.status.done).map(row => row.assignment.menu_item_id));
   const scores = new Map(attempts.filter(row => row.total > 0).map(row => [row.menu_item_id, (row.needs_review ? {text: "Quiz changed", tone: "changed"} : {text: `${row.correct}/${row.total}`, tone: learningStatus(row) === "At target" ? "passed" : "practice"}) as DishScore] as const));
   // Assign study is its own screen (Dec 2026, mockups/person-page.html): the person page stays short.
-  if (assigning) return <section className="mt-7">
-    <div className="mb-5"><button type="button" className="btn secondary" disabled={busy} onClick={() => setAssigning(false)}><ArrowLeft size={16} /><span data-no-translate>{member.name}</span></button></div>
-      <AssignDishes title={<>Assign study to <span data-no-translate>{member.name}</span></>} items={items} pages={study.pages} practiceIds={new Set(review.map(row => row.menu_item_id))} quizzedIds={new Set(attempts.filter(row => row.total > 0).map(row => row.menu_item_id))} scores={scores} assignedIds={assignedIds} busy={busy} group={list => CONTENT_TYPES.map(type => ({key: type, heading: labelFor(type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesFor(type))})).filter(section => section.items.length)} onAssign={(ids, note, due, pages) => action(async () => {
+  if (assigning) return <section className="tmd-assign">
+    <div className="mb-5"><button type="button" className="btn secondary" disabled={busy} onClick={() => setAssigning("")}><ArrowLeft size={16} /><span data-no-translate>{member.name}</span></button></div>
+      <AssignDishes start={assigning} title={<>Assign study to <span data-no-translate>{member.name}</span></>} items={items} pages={study.pages} practiceIds={new Set(review.map(row => row.menu_item_id))} quizzedIds={new Set(attempts.filter(row => row.total > 0).map(row => row.menu_item_id))} scores={scores} assignedIds={assignedIds} busy={busy} group={list => CONTENT_TYPES.map(type => ({key: type, heading: labelFor(type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesFor(type))})).filter(section => section.items.length)} onAssign={(ids, note, due, pages) => action(async () => {
         if (!supabase) throw new Error("Please reconnect to your workspace.");
         if (ids.length) {
           const result = await supabase.rpc("assign_menu_items", {rid: restaurantId, learner_id: member.user_id, mids: ids, note, due: due || null});
@@ -1801,17 +1849,20 @@ function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantNam
         await loadDetail();await study.reload();
         const n = ids.length + pages.sops.length + pages.stories.length;
         setMessage(n === 1 ? "Study item assigned." : "Study items assigned.");
-        setAssigning(false);window.scrollTo(0, 0);
+        setAssigning("");window.scrollTo(0, 0);
       })} />
   </section>;
-  // The person page (Dec 2026, mockups/person-page.html): what they have to do, how they're doing, then settings.
-  return <section className="mt-7">
-    <div className="mb-5 flex items-center justify-between gap-3"><button className="btn secondary" disabled={busy} onClick={onBack}><ArrowLeft size={16} />Team</button>{!loading && !error && <DownloadSheet variant="button" buttonLabel="Summary" label="Download employee training summary" build={async () => employeeSheet({name: member.name, role: member.role, owner: member.is_owner, access: ACCESS_AREAS.filter(area => access.includes(area.key)).map(area => area.label), items, results: attempts, assignments}, {restaurant: restaurantName})} />}</div>
-    <div className="mb-5 flex items-start gap-3"><span className="ts-av pp-av" aria-hidden="true" data-no-translate>{member.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span><div className="min-w-0"><h2 className="text-xl font-semibold break-words">{member.name}</h2><p className="muted mt-1 text-sm">{[needsPosition ? "No position yet" : member.role, member.is_owner ? "Owner" : "", member.last_attempt_at ? `Last quiz ${teamLastActive(member.last_attempt_at).toLowerCase()}` : "No quizzes yet"].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && <span aria-hidden="true"> · </span>}<span>{part}</span></span>)}</p>{email && <p className="muted mt-1 text-sm">Signs in with <span className="break-all font-semibold" style={{color: "var(--c-text)"}}>{email}</span></p>}</div></div>
-    {!member.is_owner && <TrainingCard restaurantId={restaurantId} userId={member.user_id} t={training} reload={reloadTraining} busy={busy} action={action} setMessage={setMessage} />}
+  // Summary sits by the name on a computer, and in Settings on a phone, where the arrows take its place.
+  const summary = (label: string) => !loading && !error && <DownloadSheet variant="button" buttonLabel={label} label="Download employee training summary" build={async () => employeeSheet({name: member.name, role: member.role, owner: member.is_owner, access: ACCESS_AREAS.filter(area => access.includes(area.key)).map(area => area.label), items, results: attempts, assignments}, {restaurant: restaurantName})} />;
+  const offTraining = !member.is_owner && !(training && training.live_on > localDate());
+  // The person page (Gaby, Dec 28; mockup team-options, D): what they have to do, how they're doing, then settings.
+  return <section className="tmd-person">
+    <div className="tmd-top"><button className="btn secondary" disabled={busy} onClick={onBack}><ArrowLeft size={16} />Team</button>{count > 1 && place >= 0 && <div className="tmd-step"><button type="button" className="btn secondary" aria-label="Previous person" disabled={busy || place === 0} onClick={() => onStep(-1)}><ChevronLeft size={16} aria-hidden="true" /></button><span className="muted">{`${place + 1} of ${count}`}</span><button type="button" className="btn secondary" aria-label="Next person" disabled={busy || place === count - 1} onClick={() => onStep(1)}><ChevronRight size={16} aria-hidden="true" /></button></div>}</div>
+    <div className="tmd-head"><span className="ts-av pp-av" aria-hidden="true" data-no-translate>{member.name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase()}</span><div className="min-w-0"><h2 className="text-xl font-semibold break-words">{member.name}</h2><p className="muted mt-1 text-sm">{[needsPosition ? "No position yet" : member.role, member.is_owner ? "Owner" : "", member.last_attempt_at ? `Last quiz ${teamLastActive(member.last_attempt_at).toLowerCase()}` : "No quizzes yet"].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && <span aria-hidden="true"> · </span>}<span>{part}</span></span>)}</p>{email && <p className="muted mt-1 text-sm">Signs in with <span className="break-all font-semibold" style={{color: "var(--c-text)"}}>{email}</span></p>}</div><div className="tmd-wide">{summary("Summary")}</div></div>
+    {!offTraining && !member.is_owner && <TrainingCard restaurantId={restaurantId} userId={member.user_id} t={training} reload={reloadTraining} busy={busy} action={action} setMessage={setMessage} />}
     {loading ? <p role="status" className="muted py-8">Loading member details…</p> : error ? <div className="panel p-5"><p role="alert">{error}</p><button className="btn secondary mt-3" onClick={() => void loadDetail()}>Try again</button></div> : <>
       <section className="panel mp-card ad-assigned pp-assigned" aria-label="Assigned study">
-        <div className="mp-head"><h2>Assigned study</h2>{assignmentsLate + readingsLate > 0 && <span className="mp-tag late">{`${assignmentsLate + readingsLate} overdue`}</span>}</div>
+        <div className="mp-head"><h2>Assigned study</h2>{assignmentsLate + readingsLate > 0 && <span className="mp-tag late">{`${assignmentsLate + readingsLate} overdue`}</span>}<button type="button" className="btn" disabled={busy} onClick={() => {setAssigning("practice");window.scrollTo(0, 0);}}><Plus size={14} aria-hidden="true" />Assign study</button></div>
         {assignments.length + study.readings.length ? <p className="muted text-xs">{`${assignmentsDone + readingsDone} of ${assignments.length + study.readings.length} done`}</p> : <p className="muted text-xs">Nothing assigned yet.</p>}
         {!!(assignments.length + study.readings.length) && <ul>{assignmentRows.map(({assignment, status}) => <li key={assignment.id}><div className="ad-assigned-text"><b>{assignment.item_name}</b><small>{status.label}{assignment.due_on ? ` · due ${dueDate(assignment.due_on)}` : ""}</small>{assignment.note && <small className="ad-note">{assignment.note}</small>}</div><span className={`ad-tag ${status.tone}`}>{status.tag}</span>{status.overdue && <button type="button" className="btn secondary" disabled={busy || reminded} onClick={() => {notify("study_reminder", restaurantId, member.user_id); setReminded(true); setMessage(`Reminder sent to ${member.name}.`);}}>{reminded ? "Reminded" : "Remind"}</button>}<button type="button" className="icon-chip" title="Remove" disabled={busy} aria-label={`Remove assignment for ${assignment.item_name}`} onClick={() => void action(async () => {
           if (!supabase) throw new Error("Please reconnect to your workspace.");
@@ -1831,15 +1882,17 @@ function TeamMemberDetail({training, reloadTraining, restaurantId, restaurantNam
               await study.reload();setMessage("Assignment removed.");
             })}><X size={14} aria-hidden="true" /></button></li>;
         })}</ul>}
-        <div className="pp-foot"><button type="button" className="btn" disabled={busy} onClick={() => {setAssigning(true);window.scrollTo(0, 0);}}><Plus size={14} aria-hidden="true" />Assign study</button></div>
       </section>
-      <ProgressSummary items={items} progress={attempts} title="Menu knowledge" />
+      <ProgressSummary items={items} progress={attempts} title="Menu knowledge" footer={<SectionProgress items={items} progress={attempts} assignedIds={assignedIds} busy={busy} onOpen={onOpenItem} onAssign={key => {setAssigning(key);window.scrollTo(0, 0);}} />} />
     </>}
     <section className="panel mp-card pp-settings" aria-label="Settings"><div className="mp-head"><h2>Settings</h2></div><ul className="mp-list">
       <li><button type="button" className="mp-row" aria-expanded={openPanel === "profile"} onClick={() => setOpenPanel(openPanel === "profile" ? "" : "profile")}><span className="mp-text"><b>Name &amp; role</b></span><span className="tm-meta">{needsPosition ? "Choose position" : member.role}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>
-      <li><button type="button" className="mp-row" aria-expanded={openPanel === "access"} onClick={() => setOpenPanel(openPanel === "access" ? "" : "access")}><span className="mp-text"><b>Can change</b></span><span className="tm-meta">{accessSummary(member.is_owner ? ACCESS_AREAS.map(area => area.key) : access)}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>
-      {offersSidework && <li><button type="button" className="mp-row" aria-expanded={openPanel === "sidework"} onClick={() => setOpenPanel(openPanel === "sidework" ? "" : "sidework")}><span className="mp-text"><b>Side work</b></span><span className="tm-meta">{sidework.summary}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>}
+      <li><button type="button" className="mp-row" aria-expanded={openPanel === "access"} onClick={() => setOpenPanel(openPanel === "access" ? "" : "access")}><span className="mp-text"><b>What they can change</b></span><span className="tm-meta">{accessSummary(member.is_owner ? ACCESS_AREAS.map(area => area.key) : access)}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>
+      {offersSidework && <li><button type="button" className="mp-row" aria-expanded={openPanel === "sidework"} onClick={() => setOpenPanel(openPanel === "sidework" ? "" : "sidework")}><span className="mp-text"><b>Gets side work</b></span><span className="tm-meta">{sidework.summary}</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>}
+      {offTraining && <li><button type="button" className="mp-row" aria-expanded={openPanel === "training"} onClick={() => setOpenPanel(openPanel === "training" ? "" : "training")}><span className="mp-text"><b>Training</b></span><span className="tm-meta">Not in training</span><ChevronRight size={16} className="muted pp-chev" aria-hidden="true" /></button></li>}
+      <li className="tmd-narrow"><div className="mp-row"><span className="mp-text"><b>Training summary</b></span>{summary("Download")}</div></li>
     </ul></section>
+    {offTraining && openPanel === "training" && <TrainingCard restaurantId={restaurantId} userId={member.user_id} t={training} reload={reloadTraining} busy={busy} action={action} setMessage={setMessage} />}
     <div hidden={openPanel !== "profile"}>
     <form className="panel my-5 p-5" onSubmit={event => {event.preventDefault();void action(async () => {
       if (!supabase) throw new Error("Please reconnect to your workspace.");
@@ -1885,7 +1938,9 @@ function Workspace({
 }) {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [selected, setSelected] = useState("");
+  // Where this tab was before a reload (lib/last-screen.ts); a fresh start has nothing kept and opens on Home.
+  const [lastScreen] = useState(() => readLastScreen(user.id));
+  const [selected, setSelected] = useState(lastScreen?.restaurant ?? "");
   const [items, setItems] = useState<MenuItem[]>([]);
   const [archivedItems, setArchivedItems] = useState<MenuItem[]>([]);
   const [detailItem, setDetailItem] = useState<MenuItem | null>(null);
@@ -1918,7 +1973,7 @@ function Workspace({
     user.user_metadata?.onboarding_role === "manager" && !invitation,
   );
   const [employeeView, setEmployeeView] = useState(false);
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>(() => VIEWS.find(one => one === lastScreen?.view) ?? "home");
   // Where a card was opened from, so its back button can return there instead of
   // always landing in the library. Null is the old behaviour: back goes to the menu.
   const [cameFrom, setCameFrom] = useState<{view: View; label: string; search?: boolean} | null>(null);
@@ -1929,7 +1984,7 @@ function Workspace({
   const [searchText, setSearchText] = useState("");
   const [searchMatches, setSearchMatches] = useState<MenuItem[] | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const [contentType, setContentType] = useState<ContentType>("food");
+  const [contentType, setContentType] = useState<ContentType>(() => CONTENT_TYPES.find(type => type === lastScreen?.type) ?? "food");
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
@@ -2038,7 +2093,7 @@ function Workspace({
   }
   // The Binder (app/binder.tsx): Our story, Standards and the Glossary behind one menu entry. Each part keeps
   // its own view, so links from readings and notifications still land in the right place.
-  const [wordsSide, setWordsSide] = useState<"words" | "guides">("words");
+  const [wordsSide, setWordsSide] = useState<"words" | "guides">(lastScreen?.side === "guides" ? "guides" : "words");
   const [binderTerm, setBinderTerm] = useState("");
   function openBinder(open: BinderOpen) {
     navigate(open.part === "home" ? "binder" : open.part === "guides" ? "words" : open.part);
@@ -2079,43 +2134,43 @@ function Workspace({
         : <WordsManager key={`${rid}-${part}-${binderTerm}`} embedded side={part} openTerm={binderTerm} restaurantId={rid} restaurantName={restaurant.name} custom={customTerms} onChanged={loadGlossary} canEdit={can("words")} />}
     </section>;
   }
+  // The + Notice button's place, beside the restaurant's name on the dashboard (null until it's on the screen).
+  const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null);
   function renderToday() {
     if (!restaurant) return null;
     const rid = restaurant.id;
     const canSchedule = can("team") || can("schedule_foh") || can("schedule_boh");
     const canReports = can("preshift") || can("team");
-    // v2 (docs/mockups/manager-today.html): what needs you first, then your own shift, the day in numbers,
-    // and the day itself beside the event and last night. Getting started waits at the bottom.
+    // Tonight first (Gaby, Dec 28; mockups/dashboard-tonight.html): what needs you, tonight, last night, then your
+    // own shift and the rest of the day under one fold. The data comes from TodayData, around the whole dashboard.
     const cards: Record<TodayCardKey, ReactNode> = {
       messages: <NewMessages key={`messages-${rid}`} restaurantId={rid} userId={user.id} onOpen={openChat} />,
-      before: can("preshift") ? <BeforeShiftCard key={`before-${rid}`} restaurantId={rid} onOpen={openNeed} onOpenSchedule={() => openSchedule("week")} /> : null,
+      tonight: <TonightCard />,
+      night: canReports ? <LastNightCard onOpen={openPastReports} /> : null,
       week: <MyWeek key={`week-${rid}`} restaurantId={rid} userId={user.id} onOpen={() => openSchedule("mine")} />,
-      figures: (can("preshift") || can("team") || canSchedule) ? <TodayFigures key={`figures-${rid}`} restaurantId={rid} canReports={canReports} /> : null,
-      event: <EventTodayCard key={`event-${rid}`} restaurantId={rid} onOpen={() => navigate("events")} />,
-      more: <>
-      {/* Calmer Today (mockups/dashboard-before-service.html): the timeline, who's working, the posted pre-shift,
-            last night and recent quizzes wait under one fold. */}
-        <details className="dash-fold">
-          <summary><span><b>More about today</b><small>Timeline · team · last night</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
-          <div className="today-columns">
-            <div className="today-col">
-              <TodayPlan key={`plan-${rid}`} restaurantId={rid} items={items} onOpenSchedule={() => openSchedule("week")} />
-              {can("preshift") && <PostedPreShiftCard key={`posted-${rid}`} restaurantId={rid} items={items} restaurantName={restaurant.name} />}
-            </div>
-            <div className="today-col">
-              {canReports && <LastNightCard key={`night-${rid}`} restaurantId={rid} onOpen={openPastReports} />}
-              {can("team") && !itemsLoading && <RecentCompletions key={`recent-${rid}`} restaurantId={rid} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} />}
-            </div>
-          </div>
-        </details>
-      </>,
+      more: <details className="dash-fold">
+        <summary><span><b>More about today</b><small>Timeline · team</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="today-col mt-4">
+          <TodayPlan key={`plan-${rid}`} restaurantId={rid} items={items} onOpenSchedule={() => openSchedule("week")} />
+          {can("preshift") && <PostedPreShiftCard key={`posted-${rid}`} restaurantId={rid} items={items} restaurantName={restaurant.name} />}
+          {can("team") && !itemsLoading && <RecentCompletions key={`recent-${rid}`} restaurantId={rid} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} />}
+        </div>
+      </details>,
     };
+    // Notices and Needs you (urgent reports) stay on top; the rest follow the manager's own order (Settings →
+    // Edit dashboard, Gaby Dec 19). On a computer Tonight has the right column to itself; on a phone the two
+    // columns become one and each card's place in the order decides.
+    const order = shownCards(todayLayout);
+    const place = (key: TodayCardKey) => <div key={key} className="dt-place" style={{order: order.indexOf(key) + 1}}>{cards[key]}</div>;
     return <div className="today">
-      <TeamNotices key={`notices-${rid}`} restaurantId={rid} userId={user.id} canPost={canPostNotices} setMessage={setMessage} />
-      {(can("team") || can("preshift") || can("library") || canSchedule) && <NeedsYou key={`needs-${rid}`} restaurantId={rid} canPreshift={can("preshift")} canSchedule={canSchedule} canTeam={can("team")} canReports={canReports} onOpen={openNeed} withBeforeShift={can("preshift")} />}
-      {/* Notices and Needs you (urgent reports) stay on top; the rest follow the manager's own order
-          (Settings → Edit dashboard, Gaby Dec 19). An employee always sees the usual order. */}
-      {(isManager ? shownCards(todayLayout) : (["messages", "before", "week", "figures", "event", "more"] as TodayCardKey[])).map(key => <Fragment key={key}>{cards[key]}</Fragment>)}
+      <TeamNotices key={`notices-${rid}`} restaurantId={rid} userId={user.id} canPost={canPostNotices} setMessage={setMessage} buttonSlot={noticeSlot} />
+      <div className={`dt-cols${order.includes("tonight") ? "" : " one"}`}>
+        <div className="dt-col">
+          <div className="dt-place"><NeedsYou onOpen={openNeed} /></div>
+          {order.filter(key => key !== "tonight").map(place)}
+        </div>
+        {order.includes("tonight") && <div className="dt-col">{place("tonight")}</div>}
+      </div>
       {itemsLoading ? <p role="status" className="muted py-10">Loading your library…</p> : <>
         {!can("preshift") && <>
           <h2 className="text-xl font-semibold">Explore your menu</h2>
@@ -2135,6 +2190,7 @@ function Workspace({
     else if (target === "sidework") navigate("checklists");
     else if (target === "events") navigate("events");
     else if (target === "write_report" || target === "missed_report") navigate("reports");
+    else if (target === "missed_reports") openPastReports();
     else if (target === "schedule") openSchedule("week");
     else if (target === "assign_study") { setDashJump("training"); window.scrollTo(0, 0); }
     else openAttention(target);
@@ -2175,7 +2231,7 @@ function Workspace({
     switch (link.open) {
       case "chat_message": navigate("chat"); if (link.chat) setChatStart(link.chat); break;
       case "study_assigned": void openNewStudy(rid); break;
-      case "study_reminder": navigate("progress"); break;
+      case "study_reminder": case "dish_review": navigate("progress"); break;
       case "schedule_published": case "schedule_side_changed": case "shift_released": case "shift_offered":
       case "shift_change_declined": case "shift_change_decided":
       case "shift_removed": case "open_shift_posted": case "open_shift_decided": openSchedule("mine"); break;
@@ -2229,16 +2285,32 @@ function Workspace({
   // Access is per person, not a rank: holding an area means "can change things here".
   // The owner holds every area and has no stored access to take away.
   const [access, setAccess] = useState<string[]>([]);
+  // The restaurant whose access has arrived, so "no access" isn't mistaken for "not loaded yet".
+  const [accessFor, setAccessFor] = useState("");
   // Important notices (092): the owner or anyone with a manager access, the same people who send chat notices.
   const canPostNotices = !employeeView && (isOwner || access.length > 0);
   useEffect(() => {
     if (!supabase || !restaurant || isOwner) {setAccess([]); return;}
     let live = true;
     void supabase.rpc("my_access", {rid: restaurant.id}).then(({data}) => {
-      if (live) setAccess(Array.isArray(data) ? (data as string[]) : []);
+      if (!live) return;
+      setAccess(Array.isArray(data) ? (data as string[]) : []);
+      setAccessFor(restaurant.id);
     });
     return () => {live = false;};
   }, [restaurant?.id, isOwner]);
+  // After a reload: keep the screen only if this is still the same restaurant and this person may still open it.
+  const screenChecked = useRef(!lastScreen);
+  useEffect(() => {
+    if (screenChecked.current || !restaurant) return;
+    const sameRestaurant = restaurant.id === lastScreen?.restaurant;
+    if (sameRestaurant && !isOwner && accessFor !== restaurant.id) return;
+    screenChecked.current = true;
+    if (!sameRestaurant || !mayOpen(lastScreen.view, isOwner, access)) setView(now => (now === lastScreen?.view ? "home" : now));
+  }, [restaurant?.id, isOwner, access, accessFor, lastScreen]);
+  useEffect(() => {
+    if (restaurant) saveLastScreen({user: user.id, restaurant: restaurant.id, view, type: contentType, side: wordsSide});
+  }, [user.id, restaurant?.id, view, contentType, wordsSide]);
   // The manager home, its eyebrow and the employee-view preview belong to whoever runs the
   // content library. Somebody who only holds Pre-shift is a server with one extra tab, and
   // should still land on the employee home. manages ignores the employee-view toggle, so that
@@ -2675,6 +2747,7 @@ function Workspace({
         </aside>
         <main className="workspace-main min-w-0 p-4 md:p-9">
           <PageGroup.Provider value={pageGroup}>
+          <div id={ERROR_SLOT} />
           <Notice text={error} error />
           <Notice text={message} />
           {invitation && (
@@ -2821,21 +2894,21 @@ function Workspace({
                 setAdding(false);
                 setEditing(undefined);
               }}
-              onSaved={async (savedType) => {
+              onSaved={async (savedType, kind) => {
                 const changed = editing;
                 setAdding(false);
                 setEditing(undefined);
                 // The restaurant can ask the AI to write a changed dish's questions again (app/quiz-questions.tsx).
-                if (changed && restaurant) void redoQuizAfterEdit(changed.id, restaurant.id).then(note => { if (note) setMessage(note); });
+                if (changed && restaurant && kind !== "small") void redoQuizAfterEdit(changed.id, restaurant.id).then(note => { if (note) setMessage(note); });
                 setView("library"); setContentType(savedType); setCategory("All"); setQuery("");
-                setMessage("Menu item saved. Your employees can now view it.");
+                setMessage(kind === "small" ? "Small fix saved. Everyone keeps their quiz results." : kind === "review" ? "Saved. The people who took this quiz were asked to review it." : "Menu item saved. Your employees can now view it.");
                 window.scrollTo(0, 0);
                 await loadItems();
                 await loadProgress();
               }}
             />
           ) : detailItem && restaurant ? (
-            <section className="mx-auto max-w-2xl item-detail" {...cardSwipe}><div className="mb-4 flex items-center justify-between gap-3"><button className="btn secondary" onClick={()=>{const back=cameFrom;setDetailItem(null);setCameFrom(null);if(back){setView(back.view);if(back.search)setSearchOpen(true);}else{setView("library");setContentType(contentTypeOf(detailItem));}window.scrollTo(0,0);if(back?.view==="allergy"){const y=allergyScroll.current;setTimeout(()=>window.scrollTo(0,y),80);}}}><ArrowLeft size={16} />{cameFrom ? cameFrom.label : "Menu"}</button></div><CardNavigation items={detailItems} current={detailItem} onOpen={openCard}/><DishCard item={detailItem} shift={shiftFlags[detailItem.id]} score={!progressLoading&&!progressError ? quizProgress.find(row => row.menu_item_id === detailItem.id) : undefined}/><CardNavigation items={detailItems} current={detailItem} onOpen={openCard}/><button className="btn quiz-cta mt-5" onClick={()=>{setQuizEditing(false);setQuizItem(detailItem);window.scrollTo(0,0);}}>QUIZ ME</button><button className="btn secondary tutor-cta mt-3" onClick={()=>{setTutorCard(detailItem);setDetailItem(null);setView("tutor");window.scrollTo(0,0);}}><GraduationCap size={16} />Practice with the tutor</button>{can("library")&&<div className="card-admin"><p className="eyebrow muted mb-3">Manager only</p>{detailItem.archived_at&&<p className="muted mb-3 text-sm">Archived: the team doesn&apos;t see this dish. Bring it back to put it on the menu again.</p>}<div className="card-admin-actions"><button className="btn secondary" onClick={()=>{setQuizEditing(true);setQuizItem(detailItem);window.scrollTo(0,0);}}>Edit quiz</button><button className="btn secondary" onClick={()=>{setEditing(detailItem);setDetailItem(null);window.scrollTo(0,0);}}>Edit {contentTypeOf(detailItem) === "wine" ? "wine" : contentTypeOf(detailItem) === "cocktails" ? "drink" : "dish"}</button><DownloadSheet variant="button" label="Download this card" build={async () => dishCard({item: detailItem, photo: await loadPhoto(detailItem.photo_url), cardFields: cards.rows}, {restaurant: restaurant?.name ?? "HEAT"})} /><DishRemoval key={detailItem.id} item={detailItem} busy={busy} onArchive={archived => action(async () => {
+            <section className="mx-auto max-w-2xl item-detail" {...cardSwipe}><div className="mb-4 flex items-center justify-between gap-3"><button className="btn secondary" onClick={()=>{const back=cameFrom;setDetailItem(null);setCameFrom(null);if(back){setView(back.view);if(back.search)setSearchOpen(true);}else{setView("library");setContentType(contentTypeOf(detailItem));}window.scrollTo(0,0);if(back?.view==="allergy"){const y=allergyScroll.current;setTimeout(()=>window.scrollTo(0,y),80);}}}><ArrowLeft size={16} />{cameFrom ? cameFrom.label : "Menu"}</button></div><CardNavigation items={detailItems} current={detailItem} onOpen={openCard}/><DishCard item={detailItem} shift={shiftFlags[detailItem.id]} score={!progressLoading&&!progressError ? quizProgress.find(row => row.menu_item_id === detailItem.id) : undefined}/><button className="btn quiz-cta mt-5" onClick={()=>{setQuizEditing(false);setQuizItem(detailItem);window.scrollTo(0,0);}}>QUIZ ME</button><button className="btn secondary tutor-cta mt-3" onClick={()=>{setTutorCard(detailItem);setDetailItem(null);setView("tutor");window.scrollTo(0,0);}}><GraduationCap size={16} />Practice with the tutor</button>{can("library")&&<div className="card-admin"><p className="eyebrow muted mb-3">Manager only</p>{detailItem.archived_at&&<p className="muted mb-3 text-sm">Archived: the team doesn&apos;t see this dish. Bring it back to put it on the menu again.</p>}<div className="card-admin-actions"><button className="btn secondary" onClick={()=>{setQuizEditing(true);setQuizItem(detailItem);window.scrollTo(0,0);}}>Edit quiz</button><button className="btn secondary" onClick={()=>{setEditing(detailItem);setDetailItem(null);window.scrollTo(0,0);}}>Edit {contentTypeOf(detailItem) === "wine" ? "wine" : contentTypeOf(detailItem) === "cocktails" ? "drink" : "dish"}</button><DownloadSheet variant="button" label="Download this card" build={async () => dishCard({item: detailItem, photo: await loadPhoto(detailItem.photo_url), cardFields: cards.rows}, {restaurant: restaurant?.name ?? "HEAT"})} /><DishRemoval key={detailItem.id} item={detailItem} busy={busy} onArchive={archived => action(async () => {
               if (!supabase || !restaurant || !can("library")) throw new Error("Manager access required.");
               const item = detailItem;
               const result = await supabase.from("menu_items").update({archived_at: archived ? new Date().toISOString() : null}).eq("id", item.id).eq("restaurant_id", restaurant.id).select("id");
@@ -2857,8 +2930,9 @@ function Workspace({
             })}/></div></div>}</section>
           ) : (
             restaurant && (view === "preshift" ? (can("preshift") ? <PreShiftManager key={restaurant.id} restaurant={restaurant} items={items} itemsLoading={itemsLoading} refreshItems={loadItems} startEditing={preshiftEdit} /> : null) : view === "dashboard-edit" ? (isManager ? <ArrangeToday userId={user.id} onDone={() => {navigate("dashboard"); window.scrollTo(0, 0);}} setMessage={setMessage} /> : null): view === "library-settings" ? (can("library") ? <LibrarySettings key={restaurant.id} restaurantId={restaurant.id} taxonomy={taxonomy} items={items} onChanged={loadTaxonomy} onItemsChanged={loadItems} onOpenQuiz={id => {const dish = items.find(one => one.id === id); if (dish) {setQuizEditing(true); setQuizItem(dish); window.scrollTo(0, 0);}}} /> : null) : (view === "dashboard" || (view === "home" && isManager)) ? ((can("team") || isManager) ? <section className="mx-auto max-w-4xl">
-              <PageEyebrow>Dashboard</PageEyebrow>
-              <h1 className="mt-3 mb-5 text-2xl font-semibold">{dashboardScope === "brand" && brand ? brand.name : restaurant.name}</h1>
+              <TodayData key={restaurant.id} restaurantId={restaurant.id} items={items} canPreshift={can("preshift")} canSchedule={can("team") || can("schedule_foh") || can("schedule_boh")} canTeam={can("team")} canReports={can("preshift") || can("team")}>
+              {dashboardScope === "brand" && brand ? <><PageEyebrow>Dashboard</PageEyebrow><h1 className="mt-3 mb-5 text-2xl font-semibold">{brand.name}</h1></>
+                : <TodayTop name={restaurant.name} action={<span className="dt-action" ref={setNoticeSlot} />} />}
               {/* The brand's owner can step back from one location to all of them. */}
               {ownsBrand && brand && <div className="library-switch mb-5" aria-label="Dashboard scope">
                 <button type="button" aria-pressed={dashboardScope === "location"} onClick={() => setDashboardScope("location")}>{restaurant.name}</button>
@@ -2867,6 +2941,7 @@ function Workspace({
               {dashboardScope === "brand" && ownsBrand && brand
                 ? <BrandDashboard key={brand.id} organization={brand} currentId={restaurant.id} onOpen={id => {setSelected(id);setDashboardScope("location");window.scrollTo(0, 0);}} />
                 : can("team") ? <ManagerDashboard key={restaurant.id} jump={dashJump} onJumped={() => setDashJump(null)} today={renderToday()} restaurantId={restaurant.id} restaurantName={restaurant.name} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} onOpenSchedule={() => openSchedule("week")} onOpenReports={openPastReports} onAssignStudy={() => navigate("team")} training={<TeamStudy key={`study-${restaurant.id}`} restaurantId={restaurant.id} items={items} group={list => CONTENT_TYPES.map(type => ({key: type, heading: wordsIn(taxonomy, type).heading, items: inMenuOrder(list.filter(item => contentTypeOf(item) === type), namesIn(taxonomy, type))})).filter(section => section.items.length)} onOpenMember={id => {setTeamOpenId(id);navigate("team");}} onMessage={setMessage} />} /> : renderToday()}
+              </TodayData>
             </section> : null) : view === "schedule" ? <Schedule key={`${restaurant.id}-${scheduleTab ?? ""}`} initialTab={scheduleTab} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={(can("team") || can("schedule_foh") || can("schedule_boh")) && !employeeView} access={{all: can("team"), foh: can("schedule_foh"), kitchen: can("schedule_boh")}} setMessage={setMessage} onOpenChat={() => navigate("chat")} /> : view === "reports" ? (can("preshift") || can("team") ? <ShiftReports key={`${restaurant.id}-${reportsTab ?? ""}`} initialTab={reportsTab ?? undefined} restaurant={restaurant} restaurants={restaurants} brand={brand} ownsBrand={ownsBrand} canWrite={can("preshift")} canManageRecipients={can("team")} setMessage={setMessage} /> : null) : view === "locations" ? (can("library") ? <Locations key={restaurant.id} userId={user.id} restaurant={restaurant} restaurants={restaurants} organizations={organizations} items={items} canImport={can("library")} busy={busy} action={action} setMessage={setMessage} onChanged={loadRestaurants} onItemsChanged={loadItems} onOpen={id => {setDetailItem(null);setSelected(id);setCategory("All");setQuery("");setNavOpen(false);setEmployeeView(false);setInviteLink("");window.scrollTo(0, 0);}} /> : null) : inBinder ? renderBinder() : view === "assistant" ? ((isOwner || access.length > 0) && !employeeView ? <Assistant key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} /> : null) : view === "tutor" ? <Tutor key={`${restaurant.id}-${tutorCard?.id ?? ""}`} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} card={tutorCard ? {name: tutorCard.name, onBack: () => openCard(tutorCard)} : undefined} items={items} progress={quizProgress} onQuiz={item => {navigate("library", "All", contentTypeOf(item));setDetailItem(item);setQuizEditing(false);setQuizItem(item);window.scrollTo(0, 0);}} onOpen={item => {navigate("library", "All", contentTypeOf(item));setCameFrom({view: "tutor", label: "Tutor"});openCard(item);}} /> : view === "chat" ? <TeamChat key={`${restaurant.id}-${chatStart}`} start={chatStart} restaurantId={restaurant.id} userId={user.id} isManager={isOwner || access.length > 0} onUnread={setLiveUnread} /> : view === "files" ? <Files key={restaurant.id} restaurantId={restaurant.id} userId={user.id} isManager={(isOwner || access.length > 0) && !employeeView} /> : view === "events" ? <Events key={restaurant.id} restaurantId={restaurant.id} restaurantName={restaurant.name} userId={user.id} canManage={can("preshift") && !employeeView} items={items} /> : view === "checklists" ? <Checklists key={restaurant.id} restaurantId={restaurant.id} canManage={can("preshift")} onOpenSchedule={can("team") ? () => navigate("schedule") : undefined} onMessage={id => openChat(dmKey(user.id, id))} /> : view === "team" ? (can("team") ? <section className="mx-auto max-w-3xl">{!viewingMember && <ScreenHeader eyebrow="Team" title="Team" info="Everyone on your team: their role, what they can change and what they study. Bring someone new in from Invite." />}{!viewingMember && <div className="category-tabs team-tabs" role="group" aria-label="Team view"><button type="button" aria-pressed={teamTab === "team"} onClick={() => setTeamTab("team")}>{teamCount ? `Your team · ${teamCount}` : "Your team"}</button><button type="button" data-tour="invite" aria-pressed={teamTab === "invite"} onClick={() => setTeamTab("invite")}>Invite</button></div>}{!viewingMember && teamTab === "invite" && <><EmailInvites key={`invites-${restaurant.id}`} restaurantId={restaurant.id} restaurantName={restaurant.name} /><section className="panel mt-5 mb-5 p-5"><InfoRow info={<>Create an invitation link and share it through WhatsApp, text, or email. Employees can create an account or sign in to join {restaurant.name}.<br /><br />Links expire after 7 days. Creating a replacement disables the previous link.</>}><h2 className="text-xl font-semibold">Or share a link (WhatsApp, text)</h2></InfoRow>                    {can("team") && (
                       <button
                         disabled={busy}
@@ -3095,6 +3170,24 @@ function MenuSearch({ items, initialText = "", onClose, onPick }: { items: MenuI
   const q = text.trim();
   const results = useMemo(() => (q ? filterContent(items, "All", q).slice(0, 15) : []), [items, q]);
   const field = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // The panel follows the visible screen and the page behind it stays put. The iPhone slides the page up when the
+  // keyboard opens, and the search box went off the top of the screen with it (Gaby, Dec 28).
+  useEffect(() => {
+    const root = document.documentElement, vv = window.visualViewport, el = panel.current;
+    if (!vv || !el) return;
+    const fit = () => {
+      if (vv.scale > 1.01) return; // zoomed in with two fingers: leave it alone
+      el.style.setProperty("--ms-top", `${Math.max(0, vv.offsetTop)}px`);
+      el.style.setProperty("--ms-height", `${vv.height}px`);
+    };
+    fit();
+    root.classList.add("menu-search-open");
+    vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
+    return () => { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); root.classList.remove("menu-search-open"); };
+  }, []);
+  // New words, new results: start again from the best match.
+  useEffect(() => { panel.current?.scrollTo(0, 0); }, [q]);
   useEffect(() => { field.current?.focus(); }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
@@ -3103,7 +3196,7 @@ function MenuSearch({ items, initialText = "", onClose, onPick }: { items: MenuI
   }, [onClose]);
   const typeName: Record<ContentType, string> = { food: "Food", cocktails: "Cocktails", wine: "Wine & Sake" };
   return (
-    <div className="menu-search" role="dialog" aria-label="Search the menu">
+    <div ref={panel} className="menu-search" role="dialog" aria-label="Search the menu">
       <div className="menu-search-bar">
         <div className="menu-search-field">
           <Search size={18} aria-hidden="true" className="menu-search-lens" />
@@ -3176,6 +3269,7 @@ export default function Home() {
       });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") setRecovering(true);
+      if (event === "SIGNED_OUT") clearLastScreen();
       if (active) {
         setUser(session?.user ?? null);
         setReady(true);

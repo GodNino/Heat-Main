@@ -54,7 +54,7 @@ export function tourSteps({manager, demo, restaurantName}: {manager: boolean; de
       ? "This is your own copy of a sample restaurant. Change anything you like: it's yours for 7 days. This short tour shows you around."
       : `A short tour of the things you'll use every day at ${restaurantName}. Skip it now and replay it any time.`},
     {title: "Everything is here", body: "The menu takes you to the schedule, the library, the allergy check, pre-shift, side work, your team and more.", view: "home", target: '[data-tour="nav"]'},
-    {title: "Today at a glance", body: "Who's working, the hours scheduled and the requests waiting for you, then whether pre-shift and side work are out yet. Tap a row to go straight to it.", view: "dashboard", target: ".today-status"},
+    {title: "Today at a glance", body: "Needs you lists everything waiting for you, most urgent first, with a button to go straight to it. Tonight shows who's working, events, what's out and side work.", view: "dashboard", target: ".dt-needs"},
     {title: "Ask the assistant", body: "Ask in your own words: who works tonight, who is close to overtime, who hasn't studied the new dishes, what the last shift reports said. When it can change something for you, like a shift, it shows you the change first and only does it when you confirm.", view: "assistant", target: ".assistant"},
     {title: "Add a dish", body: "Every dish, cocktail and wine lives in the library. Tap Add menu item: a name, ingredients, allergens and a photo is all it takes.", view: "library", target: '[data-tour="add-item"]'},
     {title: "Open any dish", body: "Tap a dish to see the card your team studies, with a QUIZ ME button at the end. The quiz writes itself from the card.", view: "library", target: ".menu-list > .compact-menu-row:first-child"},
@@ -69,7 +69,7 @@ export function tourSteps({manager, demo, restaurantName}: {manager: boolean; de
     {title: "Side work setup", body: "Setup is where the jobs live: opening, during the shift and closing, for servers and S.A.s, and the running side work list, most important first. Nothing is handed out on its own; you give it out on Tonight.", view: "checklists"},
     {title: "Invite your team", body: "Open Invite and send the invitation by email, or copy a link for WhatsApp. Pick their position; whoever opens it joins this restaurant, ready to study. Each person's access decides what they can change, schedules included.", view: "team", target: '[data-tour="invite"]'},
     {title: "See how it's going", body: "Labor shows hours and overtime by person and position; Service, the covers, sales and issues from shift reports; Training, who knows the menu. Each next to the period before.", view: "dashboard", target: '[aria-label="Dashboard view"]'},
-    {title: "End-of-shift report", body: "After service, send the night's report from here. HEAT fills in the 86 list and checklists; you add covers, issues and notes, and it goes to the GM, managers and owners. Reports can be edited, printed or deleted, and show who wrote and changed them.", view: "reports", target: '[data-tour="nav-reports"]'},
+    {title: "Shift report", body: "After service, send the night's report from here. HEAT fills in the 86 list and checklists; you add covers, issues and notes, and it goes to the GM, managers and owners. Reports can be edited, printed or deleted, and show who wrote and changed them.", view: "reports", target: '[data-tour="nav-reports"]'},
     replay,
     finish,
   ];

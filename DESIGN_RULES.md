@@ -27,7 +27,7 @@ Source: HEAT UI/UX Style Guide v2 plus the changes agreed since. If a rule here 
 | Spacing | Only 14 px between blocks, 16 px padding inside cards, 20 px for the biggest breaks. No fourth value. |
 | Dividers | Solid, 1 px, line color. Never dotted or dashed. |
 | Saved message | Green pill with a check, centered on screen, fades after about 3 seconds. |
-| Error message | Red pill with an x, centered, stays until tapped. Says what happened and what to do. |
+| Error message | Red bar right under the top bar, with an x to close it; it never covers the middle of the screen. In a pop-up it sits at the top of the pop-up. Use `<Notice text={error} error />`. Says what happened and what to do. |
 | Help text | Behind a round (i) next to the title. One sentence. Never hide a safety warning behind it. |
 | Allergens | Always lime (in every theme, even though the main colour is cobalt), always with codes (GLU, SHL, SES...) and the "confirm with the kitchen" line. Lime is a small dot, never a filled block (agreed Dec 2026): codes are white chips with a lime dot, allergen labels are the dark section chip with a lime dot, boxes are white with a lime edge. On event menus a dish shows "N allergens" (tap for the codes); a dish a guest is allergic to is flagged red and never hidden. |
 | Back button | Top-left, same place every time. |
@@ -70,7 +70,7 @@ Known, intentional exceptions: the round arrows that move between dishes are rou
 4. Spacing uses only 14 / 16 / 20 px.
 5. Section names use the section chip (or the bold card label inside cards).
 6. Dividers are solid and thin.
-7. Saved and error use the centered pills.
+7. Saved uses the centered pill; errors use the bar under the top bar.
 8. Help text is behind an (i); safety warnings stay visible.
 9. Colors come from tokens. Checked in light and dark.
 10. Checked at phone width and on desktop. Nothing overflows.

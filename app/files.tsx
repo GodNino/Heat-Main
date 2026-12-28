@@ -273,11 +273,12 @@ export function Files({restaurantId, userId, isManager}: {restaurantId: string; 
     </> : <>
       {starred.length > 0 && <><p className="section-chip">Starred</p><div className="files-list">{starred.map(f => row(f))}</div></>}
       <div className="files-folders-head"><p className="section-chip">Folders</p>{isManager && <button type="button" className="btn secondary" onClick={() => { setNewFolder(""); setNewShare([]); }}><FolderPlus size={14} />New folder</button>}</div>
+      {isManager && <p className="files-folder-note">Only managers see a folder, unless it says who else can.</p>}
       {newFolder !== null && <div className="files-new"><Field label="Folder name"><input id="files-new-folder" maxLength={60} value={newFolder} onChange={e => setNewFolder(e.target.value)} placeholder="Specials 2027" /></Field>
         <WhoPicker title="Who sees it?" hint="You can change it later inside the folder." share={newShare} busy={false} onChange={next => setNewShare(next ?? [])} />
         <div className="files-actions"><button type="button" className="btn secondary" disabled={!newFolder.trim()} onClick={() => void addFolder()}>Create</button><button type="button" className="btn secondary" onClick={() => setNewFolder(null)}>Cancel</button></div></div>}
       {folders.length ? <div className="files-folders">{folders.map(d => { const count = files.filter(f => f.folder_id === d.id).length; return <button key={d.id} type="button" className="files-folder" onClick={() => setOpenFolder(d.id)}>
-        <b>{d.name}</b><small>{`${count} ${count === 1 ? "file" : "files"}`}</small>{isManager && <WhoTag share={d.share} />}</button>; })}</div>
+        <b>{d.name}</b><small>{`${count} ${count === 1 ? "file" : "files"}`}</small>{isManager && d.share.length > 0 && <WhoTag share={d.share} />}</button>; })}</div>
         : <p className="muted">{isManager ? "No folders yet." : "Nothing has been shared with you yet."}</p>}
       {files.length > 0 && <><p className="section-chip">Recent</p><div className="files-list">{files.slice(0, 5).map(f => row(f))}</div></>}
     </>}
