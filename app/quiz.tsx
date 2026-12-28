@@ -91,7 +91,7 @@ export function QuizPanel({item,onClose,onMenu,onSaved,items=[],progress=[],rest
    {leaving&&<div className="qz-card" role="alertdialog" aria-label="Leave this quiz?"><p className="qz-text">Leave this quiz? Your try stays open and you can pick it up later.</p><div className="qz-two"><button type="button" className="btn secondary" onClick={onClose}>Leave quiz</button><button type="button" className="btn secondary" onClick={()=>setLeaving(false)}>Keep going</button></div></div>}
 
    {!session ? <>
-    <div className="qz-hero">{item.photo_url&&<img src={item.photo_url} alt="" />}{item.category&&<span>{item.category}</span>}</div>
+    <div className="qz-hero">{item.photo_url&&<><img className="qz-fill" src={item.photo_url} alt="" aria-hidden="true" /><img src={item.photo_url} alt="" /></>}{item.category&&<span>{item.category}</span>}</div>
     <div className="qz-head"><p className="qz-eyebrow">Dish quiz</p><h1 className="qz-big">{item.name}</h1></div>
     <div className="qz-facts">
      <div className="qz-fact"><small>Questions</small><b>{count}</b></div>

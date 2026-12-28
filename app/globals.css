@@ -7439,3 +7439,10 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice-x { position:relative; display:grid; place-items:center; flex:none; width:24px; height:24px; margin-right:-6px; padding:0; border:0; background:none; color:var(--c-text); cursor:pointer; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice-x::after { content:""; position:absolute; inset:-10px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .notice-x svg { width:14px; height:14px; }
+
+/* Quiz and Tutor: the whole dish shows, over a soft blur of the same photo, instead of a thin strip of it (Gaby, Dec 28).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .qz-hero { height:240px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .qz-hero.tr-hero { height:190px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .qz-hero img { object-fit:contain; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .qz-hero img.qz-fill { inset:-24px; width:calc(100% + 48px); height:calc(100% + 48px); max-width:none; object-fit:cover; filter:blur(18px) brightness(.8); }

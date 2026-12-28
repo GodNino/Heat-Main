@@ -418,7 +418,7 @@ function RoundView({round, byId, progress, error, onAnswer, onNext, onClose, onC
   return <>{top}
     <Notice text={error} error />
     {step.kind === "card" ? <>
-      {item?.photo_url && <div className="qz-hero tr-hero"><img src={item.photo_url} alt="" /></div>}
+      {item?.photo_url && <div className="qz-hero tr-hero"><img className="qz-fill" src={item.photo_url} alt="" aria-hidden="true" /><img src={item.photo_url} alt="" /></div>}
       <p className="tr-eyebrow"><span data-no-translate>{item?.name}</span>{` · ${round.at + 1} of ${total}`}</p>
       <h1 className="qz-q" data-no-translate>{step.q.prompt}</h1>
     </> : <>
