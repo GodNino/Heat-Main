@@ -1094,6 +1094,11 @@ const PHRASES: Record<string, string> = {
   "Allergens in this section": "Alérgenos de esta sección", "All practised": "Todo practicado",
   // Tutor as a coach (Dec 2026): the round, the coach and the end of a round.
   "Your 2-minute round": "Tu ronda de 2 minutos", "Includes your assigned study": "Incluye lo que te asignaron", "Continue": "Continuar",
+  // The ask card on top of Tutor (Dec 28).
+  "What do you want to know?": "¿Qué quieres saber?", "Ask about any dish, our story or how we serve.": "Pregunta por un plato, nuestra historia o cómo servimos.",
+  "Ask about a dish or anything": "Pregunta lo que quieras", "Ask the coach:": "Preguntar al coach:", "About this dish": "Sobre este plato", "About these dishes": "Sobre estos platos",
+  "What's in it?": "¿Qué lleva?", "How do I describe it?": "¿Cómo lo describo?", "What goes with it?": "¿Con qué va bien?", "Practise it": "Practicarlo",
+  "Or finish your question and tap send.": "O termina tu pregunta y toca enviar.", "Allergens on the card": "Alérgenos en la ficha", "Practise a section": "Practicar una sección",
   "Or pick a section": "O elige una sección", "Talk with the coach": "Habla con el coach",
   "Ask the coach anything": "Pregúntale lo que quieras al coach", "Ask the coach": "Preguntarle al coach", "Coach": "Coach",
   "Your round": "Tu ronda", "Leave the round": "Salir de la ronda",

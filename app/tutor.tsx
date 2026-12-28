@@ -4,8 +4,8 @@
 // about the menu, the story, the standards and the words (app/api/tutor, lib/tutor.ts). How each card
 // went is remembered (tutor_practice, migration 057): rounds start with what the person missed, and
 // TutorProgress shows it on My progress. None of it is a quiz score: the quiz is what counts.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, BookOpen, Check, ChevronRight, Flame, GraduationCap, Handshake, ListChecks, MessageCircle, Pin, Play, Send, ShieldCheck, Smile, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, Check, ChevronRight, Flame, GraduationCap, MessageCircle, Pin, Play, Send, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { MenuItem } from "@/lib/menu";
 import { CONTENT_TYPES, categoryOf, contentTypeOf, type ContentType } from "@/lib/categories";
@@ -13,9 +13,12 @@ import { MAX_CHARS, MAX_TURNS, lastResults, toReview, type PracticeRow, type Tut
 import { pickRound, streakDays, type RoundCard, type RoundQuestion } from "@/lib/tutor-round";
 import { guestQuestion, type GuestQuestion } from "@/lib/tutor-guest";
 import { partsOf } from "@/lib/tutor-chat";
+import { isTyped, matchAsk } from "@/lib/tutor-ask";
+import { readSources } from "@/lib/allergen-sources";
 import type { ProgressRow } from "./quiz";
 import { studyState, type MyAssignment } from "./my-progress";
 import { Notice, ScreenHeader } from "./ui";
+import { AllergenList } from "./allergen-sources";
 import { currentLang } from "./language";
 import { useTaxonomy } from "./taxonomy";
 import { settlePage } from "./settle-page";
@@ -42,6 +45,15 @@ const dishPrompt = (mode: "guest" | "allergens", dish: string, section: string) 
   ? (es() ? `Quiero practicar vender "${dish}" (${section}): haz de cliente en mi mesa, déjame describir, recomendar y vender, y luego dime qué haría mi venta aún mejor.` : `I want to practise selling the "${dish}" (${section}): be a guest at my table, let me describe, recommend and sell it, then tell me what would make my sale even better.`)
   : (es() ? `Pregúntame los alérgenos de "${dish}" (${section}).` : `Quiz me on the allergens of "${dish}" (${section}).`);
 const practiceCard = (name: string) => es() ? `Quiero practicar la ficha "${name}". Hazme preguntas sobre ella.` : `I want to practice the card "${name}". Ask me about it.`;
+// The ready questions about a dish found in the ask box.
+// What a conversation is about, for its header. A dish keeps its name as the menu writes it.
+type Topic = {title: string; sub?: string; dish?: boolean};
+type DishAsk = "in" | "describe" | "with";
+const dishAsk = (what: DishAsk, dish: string, section: string) => what === "in"
+  ? (es() ? `¿Qué lleva "${dish}" (${section})?` : `What's in the "${dish}" (${section})?`)
+  : what === "describe"
+    ? (es() ? `¿Cómo le describo "${dish}" (${section}) a un cliente?` : `How do I describe the "${dish}" (${section}) to a guest?`)
+    : (es() ? `¿Qué recomiendo para acompañar "${dish}" (${section})?` : `What can I recommend to go with the "${dish}" (${section})?`);
 const FAILED = "Couldn't reach the tutor. Check your connection and try again.";
 
 // This person's practice in this restaurant, newest first. Null until loaded, or when migration 057
@@ -91,7 +103,7 @@ type Round = {
 export function Tutor({restaurantId, restaurantName, userId, items, card, progress, onQuiz, onOpen}: {restaurantId: string; restaurantName: string; userId: string; items: MenuItem[]; card?: {name: string; onBack: () => void}; progress: ProgressRow[]; onQuiz: (item: MenuItem) => void; onOpen: (item: MenuItem) => void}) {
   const [turns, setTurns] = useState<(TutorTurn & {label?: string})[]>([]);
   // What the conversation is about, for its header: "Practise selling · Ceviches".
-  const [topic, setTopic] = useState<{title: string; sub?: string}>({title: "Coach"});
+  const [topic, setTopic] = useState<Topic>({title: "Coach"});
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -107,7 +119,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
   const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
   const tutorPlan = useTutorPlan(restaurantId, items, practice ?? [], progress);
 
-  async function ask(text: string, label?: string, about?: {title: string; sub?: string}) {
+  async function ask(text: string, label?: string, about?: Topic) {
     const content = text.trim().slice(0, MAX_CHARS);
     if (!content || busy || !supabase) return;
     if (!turns.length) setTopic(about ?? {title: "Coach"});
@@ -293,7 +305,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
     {turns.length > 0 ? <div className="tr-chat-head">
       <button type="button" className="btn secondary back-btn" disabled={busy} onClick={() => {setTurns([]); setError("");}}><ArrowLeft size={16} aria-hidden="true" />Tutor</button>
       <span className="tr-coach-face" aria-hidden="true"><GraduationCap size={15} /></span>
-      <span className="tr-chat-title"><b>{topic.title}</b>{topic.sub && <small data-no-translate>{topic.sub}</small>}</span>
+      <span className="tr-chat-title"><b data-no-translate={topic.dish || undefined}>{topic.title}</b>{topic.sub && <small data-no-translate>{topic.sub}</small>}</span>
     </div> : openSection ? null : <ScreenHeader
       eyebrow={restaurantName}
       title="Tutor"
@@ -304,11 +316,8 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
     <Notice text={error} error />
     {!turns.length && !off && openSection && <SectionView section={openSection} tutorPlan={tutorPlan} practice={practice ?? []} progress={progress} busy={busy}
       onBack={() => { setOpenSection(null); window.scrollTo(0, 0); }} onRound={ids => void startRound(ids)} onOpen={onOpen} />}
-    {!turns.length && !off && !openSection && <TutorHome tutorPlan={tutorPlan} busy={busy} onSection={(type, name) => { setOpenSection({type, name}); window.scrollTo(0, 0); }} onRound={ids => void startRound(ids)} onAsk={(text, label, about) => void ask(text, label, about)} />}
+    {!turns.length && !off && !openSection && <TutorHome tutorPlan={tutorPlan} busy={busy} onSection={(type, name) => { setOpenSection({type, name}); window.scrollTo(0, 0); }} onRound={ids => void startRound(ids)} onAsk={(text, label, about) => void ask(text, label, about)} items={items} draft={draft} setDraft={setDraft} />}
     {turns.length > 0 && coach}
-    {!turns.length && !off && !openSection && <form className="tutor-input mt-4" onSubmit={send}>
-      <AnswerBox value={draft} setValue={setDraft} busy={busy} placeholder="Ask the coach anything" onSend={() => send()} />
-    </form>}
   </section>;
 }
 
@@ -488,7 +497,7 @@ function useTutorPlan(restaurantId: string, items: MenuItem[], practice: Practic
 }
 type TutorPlan = ReturnType<typeof useTutorPlan>;
 
-function TutorHome({tutorPlan, busy, onRound, onAsk, onSection}: {tutorPlan: TutorPlan; busy: boolean; onSection: (type: ContentType, name: string) => void; onRound: (ids: string[]) => void; onAsk: (text: string, label?: string, about?: {title: string; sub?: string}) => void}) {
+function TutorHome({tutorPlan, busy, onRound, onAsk, onSection, items, draft, setDraft}: {items: MenuItem[]; draft: string; setDraft: (v: string) => void; tutorPlan: TutorPlan; busy: boolean; onSection: (type: ContentType, name: string) => void; onRound: (ids: string[]) => void; onAsk: (text: string, label?: string, about?: Topic) => void}) {
   const {labelFor} = useTaxonomy();
   const {libraries, sectionsOf, plan, includesAssigned} = tutorPlan;
   const [picked, setPicked] = useState<ContentType | null>(null);
@@ -509,32 +518,32 @@ function TutorHome({tutorPlan, busy, onRound, onAsk, onSection}: {tutorPlan: Tut
         const label = `${es() ? (choosing === "guest" ? "Practicar vender" : "Alérgenos") : title}: ${dish ?? section}`;
         onAsk(dish ? dishPrompt(choosing, dish, section) : choosing === "guest" ? topicPrompt("guest", section) : allergenPrompt("ask", section), label, {title, sub});
       }} />}
-    {plan.ids.length > 0 && <section className="panel tr-lead" aria-label="Your round">
-      <div className="tr-lead-row"><span className="tr-coach-face on-main" aria-hidden="true"><GraduationCap size={20} /></span><div>
-        <h2 className="tr-lead-title">Your 2-minute round</h2>
-        <p className="tr-lead-sub">{summary}{plan.theme && fresh > 0 && oneSection ? <> · <span data-no-translate>{plan.theme}</span></> : null}</p>
-      </div></div>
-      {includesAssigned && <p className="tr-lead-sub"><Pin size={13} aria-hidden="true" /> Includes your assigned study</p>}
-      <button type="button" className="btn tr-go" disabled={busy} onClick={() => onRound(plan.ids)}>Continue<Play size={13} aria-hidden="true" /></button>
+    {/* Asking comes first: the box used to sit under everything else (Gaby, Dec 28; mockup tutor-b). */}
+    <AskCard items={items} busy={busy} draft={draft} setDraft={setDraft} onAsk={onAsk}>
+      <div className="tk-chips tk-ways" role="group" aria-label="Talk with the coach">
+        <button type="button" className="tk-chip" disabled={busy || !sections.length} onClick={() => setChoosing("guest")}>Practise selling</button>
+        <button type="button" className="tk-chip" disabled={busy} onClick={() => setChoosing("allergens")}>Allergens</button>
+        <button type="button" className="tk-chip" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "story"), es() ? "Nuestra historia" : "Our story", {title: "Our story"})}>Our story</button>
+        <button type="button" className="tk-chip" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "standards"), es() ? "Estándares" : "Standards", {title: "Standards"})}>Standards</button>
+      </div>
+    </AskCard>
+
+    {plan.ids.length > 0 && <section className="panel tk-round" aria-label="Your round">
+      <span className="tk-face" aria-hidden="true"><GraduationCap size={18} /></span>
+      <div className="tk-round-what">
+        <h2 className="tk-title">Your 2-minute round</h2>
+        <p className="tk-sub">{summary}{plan.theme && fresh > 0 && oneSection ? <> · <span data-no-translate>{plan.theme}</span></> : null}</p>
+        {includesAssigned && <p className="tk-sub"><Pin size={12} aria-hidden="true" /> Includes your assigned study</p>}
+      </div>
+      <button type="button" className="btn" disabled={busy} onClick={() => onRound(plan.ids)}>Continue<Play size={13} aria-hidden="true" /></button>
     </section>}
 
-    {/* The ways to talk with the coach sit right under the round, as buttons (Gaby, Dec 19). */}
-    <section className="tutor-step" aria-label="Talk with the coach">
-      <p className="tutor-ask-label">Talk with the coach</p>
-      <div className="tr-coach-options">
-        <button type="button" disabled={busy || !sections.length} onClick={() => setChoosing("guest")}><span className="tr-opt-ico" aria-hidden="true"><Handshake size={16} /></span><span><b>Practise selling</b><small>Sell to a guest</small></span></button>
-        <button type="button" disabled={busy} onClick={() => setChoosing("allergens")}><span className="tr-opt-ico" aria-hidden="true"><ShieldCheck size={16} /></span><span><b>Allergens</b><small>A dish or a section</small></span></button>
-        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "story"), es() ? "Nuestra historia" : "Our story", {title: "Our story"})}><span className="tr-opt-ico" aria-hidden="true"><BookOpen size={16} /></span><span><b>Our story</b><small>The restaurant</small></span></button>
-        <button type="button" disabled={busy} onClick={() => onAsk(restaurantPrompt("ask", "standards"), es() ? "Estándares" : "Standards", {title: "Standards"})}><span className="tr-opt-ico" aria-hidden="true"><ListChecks size={16} /></span><span><b>Standards</b><small>How we serve</small></span></button>
-      </div>
-    </section>
-
     <section className="tutor-step" aria-label="Pick a section">
-      <p className="section-chip">Or pick a section</p>
+      <h2 className="tk-title">Practise a section</h2>
       {libraries.length > 1 && <div className="category-tabs" role="group" aria-label="Menu">
         {libraries.map(type => <button key={type} type="button" aria-pressed={library === type} onClick={() => setPicked(type)}><span data-no-translate>{labelFor(type).name}</span></button>)}
       </div>}
-      {sections.length > 0 && <div className="panel tutor-topics">
+      {sections.length > 0 && <div className="panel tutor-topics tk-sections">
         {sections.map(section => <button key={section.name} type="button" className="tutor-topic" disabled={busy} onClick={() => onSection(library, section.name)}>
           <span className="tutor-topic-body">
             <span className="tutor-topic-line"><span className="font-semibold" data-no-translate>{section.name}</span><span className="muted text-xs">{section.done === 0 ? "Not practised" : `${section.done} of ${section.total}`}</span></span>
@@ -546,6 +555,63 @@ function TutorHome({tutorPlan, busy, onRound, onAsk, onSection}: {tutorPlan: Tut
     </section>
 
   </div>;
+}
+
+// The ask box and what it finds while someone types (lib/tutor-ask.ts): dishes with ready questions, and for
+// an allergy question, the allergens exactly as the card has them, before the coach says anything.
+function AskCard({items, busy, draft, setDraft, onAsk, children}: {items: MenuItem[]; busy: boolean; draft: string; setDraft: (v: string) => void; onAsk: (text: string, label?: string, about?: Topic) => void; children: ReactNode}) {
+  const found = useMemo(() => matchAsk(draft, items), [draft, items]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [showing, setShowing] = useState<string | null>(null);
+  const about = (item: MenuItem): Topic => ({title: item.name, sub: categoryOf(item), dish: true});
+  const send = () => { if (draft.trim() && !busy) onAsk(draft, undefined, found.dishes.length === 1 ? about(found.dishes[0]) : undefined); };
+  const pick = (item: MenuItem, text: string, en: string, sp: string) => onAsk(text, es() ? sp : en, about(item));
+  return <section className="panel tk-ask" aria-label="Ask the coach">
+    <div className="tk-head">
+      <span className="tk-face" aria-hidden="true"><GraduationCap size={18} /></span>
+      <div><h2 className="tk-title">What do you want to know?</h2><p className="tk-sub">Ask about any dish, our story or how we serve.</p></div>
+    </div>
+    <form className="tutor-input tk-box" onSubmit={event => { event.preventDefault(); send(); }}>
+      <MessageCircle size={16} className="tk-box-ico" aria-hidden="true" />
+      <AnswerBox value={draft} setValue={text => { setDraft(text); setOpen(null); setShowing(null); }} busy={busy} placeholder="Ask about a dish or anything" onSend={send} />
+    </form>
+    {found.kind === "empty" ? children : <div className="tk-found">
+      {found.kind === "question" && <button type="button" className="tk-row" disabled={busy} onClick={send}>
+        <MessageCircle size={16} className="tk-row-ico" aria-hidden="true" />
+        <span className="tk-row-what"><b>Ask the coach:</b> <span data-no-translate>{draft.trim()}</span></span>
+        <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
+      </button>}
+      {found.kind === "question" && found.dishes.length > 0 && <p className="tk-hint">{found.dishes.length === 1 ? "About this dish" : "About these dishes"}</p>}
+      {found.dishes.map(item => {
+        const on = open === item.id;
+        return <div key={item.id} className="tk-dish">
+          <button type="button" className="tk-row" aria-expanded={on} onClick={() => { setOpen(on ? null : item.id); setShowing(null); }}>
+            <span className="tk-row-what" data-no-translate><b>{item.name.split(/(\s+)/).map((word, i) => word.trim() && isTyped(word, found.words, found.kind === "question") ? <mark key={i}>{word}</mark> : word)}</b><small>{categoryOf(item)}</small></span>
+            <ChevronRight size={16} className="muted shrink-0 tk-chev" aria-hidden="true" />
+          </button>
+          {on && <div className="tk-chips">
+            <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, dishAsk("in", item.name, categoryOf(item)), "What's in it?", "¿Qué lleva?")}>What&apos;s in it?</button>
+            {!found.allergy && <button type="button" className="tk-chip" aria-pressed={showing === item.id} onClick={() => setShowing(showing === item.id ? null : item.id)}>Allergens</button>}
+            <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, dishAsk("describe", item.name, categoryOf(item)), "How do I describe it?", "¿Cómo lo describo?")}>How do I describe it?</button>
+            <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, dishAsk("with", item.name, categoryOf(item)), "What goes with it?", "¿Con qué va bien?")}>What goes with it?</button>
+            <button type="button" className="tk-chip" disabled={busy} onClick={() => pick(item, practiceCard(item.name), "Practise it", "Practicarlo")}>Practise it</button>
+          </div>}
+          {(found.allergy || (on && showing === item.id)) && <CardAllergens item={item} />}
+        </div>;
+      })}
+      {found.kind === "name" && <p className="tk-hint">Or finish your question and tap send.</p>}
+    </div>}
+  </section>;
+}
+
+// The allergens saved on the card, word for word; never the coach's own words.
+function CardAllergens({item}: {item: MenuItem}) {
+  const none = item.allergens.some(note => /^\s*(none|no allergens?)\s*$/i.test(note));
+  return <section className="dish-allergens tk-allergens" aria-label="Allergen notes">
+    <h3>Allergens on the card</h3>
+    {none ? <p className="text-sm">No allergens recorded.</p> : item.allergens.length ? <AllergenList item={item} /> : <p className="text-sm">Allergen information not yet provided.</p>}
+    {(none || !readSources(item.details, item.allergens).list.length) && <p className="dish-allergen-help">Always confirm with the kitchen before answering a guest.</p>}
+  </section>;
 }
 
 // A section's bar: cobalt for right, red for missed or partly right, grey for not practised yet.
