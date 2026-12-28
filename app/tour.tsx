@@ -69,7 +69,7 @@ export function tourSteps({manager, demo, restaurantName}: {manager: boolean; de
     {title: "Side work setup", body: "Setup is where the jobs live: opening, during the shift and closing, for servers and S.A.s, and the running side work list, most important first. Nothing is handed out on its own; you give it out on Tonight.", view: "checklists"},
     {title: "Invite your team", body: "Open Invite and send the invitation by email, or copy a link for WhatsApp. Pick their position; whoever opens it joins this restaurant, ready to study. Each person's access decides what they can change, schedules included.", view: "team", target: '[data-tour="invite"]'},
     {title: "See how it's going", body: "Labor shows hours and overtime by person and position; Service, the covers, sales and issues from shift reports; Training, who knows the menu. Each next to the period before.", view: "dashboard", target: '[aria-label="Dashboard view"]'},
-    {title: "End-of-shift report", body: "After service, send the night's report from here. HEAT fills in the 86 list and checklists; you add covers, issues and notes, and it goes to the GM, managers and owners. Reports can be edited, printed or deleted, and show who wrote and changed them.", view: "reports", target: '[data-tour="nav-reports"]'},
+    {title: "Shift report", body: "After service, send the night's report from here. HEAT fills in the 86 list and checklists; you add covers, issues and notes, and it goes to the GM, managers and owners. Reports can be edited, printed or deleted, and show who wrote and changed them.", view: "reports", target: '[data-tour="nav-reports"]'},
     replay,
     finish,
   ];

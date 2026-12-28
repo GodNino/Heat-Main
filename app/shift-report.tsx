@@ -36,7 +36,7 @@ export function ShiftReports({restaurant, restaurants, brand, ownsBrand, canWrit
   ];
   return <section className={`mx-auto max-w-3xl${tab === "past" ? " report-wide" : ""}`}>
     <PageEyebrow>{`Shift report · ${restaurant.name}`}</PageEyebrow>
-    <h1 className="mt-3 mb-5 text-2xl font-semibold">End of shift</h1>
+    <h1 className="mt-3 mb-5 text-2xl font-semibold">Shift report</h1>
     {tabs.length > 1 && <div className="category-tabs mb-5" role="group" aria-label="Shift report">
       {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
     </div>}
@@ -420,6 +420,8 @@ function WeekStrip({reports, onPick}: {reports: ShiftReport[]; onPick: (report: 
   const coversOf = (list: ShiftReport[]) => list.reduce((sum, report) => sum + (report.covers ?? 0), 0);
   const most = Math.max(1, ...byDay.map(coversOf));
   const week = byDay.flat();
+  // A week without reports is only dashes: leave the room to the reports below.
+  if (!week.length) return null;
   const covers = coversOf(week), sales = week.reduce((sum, report) => sum + (Number(report.sales) || 0), 0), comps = week.reduce((sum, report) => sum + compTotal(report), 0);
   const label = (day: string) => { const [y, m, d] = day.split("-").map(Number); return [new Date(y, m - 1, d).toLocaleDateString("en-US", {weekday: "short"}), String(d)]; };
   return <div className="panel dash-panel report-week">
