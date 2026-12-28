@@ -465,6 +465,7 @@ const PHRASES: Record<string, string> = {
   "Nothing new to import: those are already here.": "No hay nada nuevo para importar: ya están aquí.",
 
   // ── Shift report ──
+  "Only managers see a folder, unless it says who else can.": "Solo los managers ven una carpeta, a menos que diga quién más puede.",
   "Tonight's report": "Reporte de hoy", "Past reports": "Reportes anteriores", "Who gets it": "Quién lo recibe",
   "Already in HEAT tonight": "Ya está en HEAT hoy", "Taken from tonight's pre-shift, checklists and quizzes when you submit. Nothing to type.": "Se toma del pre-turno, los checklists y los quizzes de hoy al enviarlo. No hay que escribir nada.",
   "No pre-shift, checklists or quizzes recorded today.": "Hoy no hay pre-turno, checklists ni quizzes registrados.", "Service": "Servicio", "Covers": "Cubiertos", "Sales (optional)": "Ventas (opcional)",
