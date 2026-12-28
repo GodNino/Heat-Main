@@ -8,6 +8,7 @@
 //
 // QuizAiPanel is the whole-menu version, in Library settings; redoQuizAfterEdit runs after a dish is
 // saved, when the restaurant asked for it.
+import { AiNote } from "./ai-note";
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "./language";
 import { useCardRows } from "./card-fields-editor";
@@ -249,6 +250,7 @@ export function QuizQuestions({item, restaurantId, restaurantName, onClose, onSa
         <button type="button" className="btn secondary" disabled={!!busy} onClick={() => setScreen({name: "form", index: list.length, from: "list"})}><Plus size={14} />Add question</button>
       </div>
     </div>
+    <AiNote about="quiz" />
     <span className="section-chip">{`In the quiz · ${total}`}</span>
     <ul className="qq-list">
       {allergen && <li className="qq-row is-locked">
@@ -497,6 +499,7 @@ export function QuizAiPanel({restaurantId, onOpenDish}: {restaurantId: string; o
       {busy && <p role="status" className="qq-hint">{progress}</p>}
       {todo > 0 && <button type="button" className="btn" disabled={busy} onClick={() => void writeAll()}><Sparkles size={14} aria-hidden="true" />{busy ? "Writing…" : `Make with AI for the ${todo}`}</button>}
     </div>
+    <AiNote about="quiz" />
     <div className="qq-card">
       <button type="button" role="switch" aria-checked={settings.review_first} className="qq-switch" onClick={() => void change({review_first: !settings.review_first})}>
         <span className="qq-text"><b>Review before publishing</b><small>The AI&apos;s questions wait as drafts until someone saves them.</small></span><i aria-hidden="true" />

@@ -88,6 +88,8 @@ import { Tutor, TutorProgress } from "./tutor";
 import { Assistant } from "./assistant";
 import { Locations, setUpLibraries, type Organization } from "./locations";
 import { ArrangeToday, useTodayLayout } from "./dashboard-arrange";
+import { AccountScreen } from "./account";
+import { AcceptBox, AcceptTerms, acceptedAtSignup } from "./accept-terms";
 import { shownCards, type TodayCardKey } from "@/lib/dashboard-layout";
 import { BrandDashboard, ManagerDashboard } from "./dashboards";
 import { Tour, tourSeen, tourSteps } from "./tour";
@@ -111,7 +113,7 @@ import { type AttentionTarget } from "./home-cards";
 import { LastNightCard, NeedsYou, TodayData, TodayPlan, TodayTop, TonightCard, type NeedTarget } from "./manager-today";
 
 // Every screen the workspace can show. Named once: it used to be spelled out in two places.
-const VIEWS = ["tostudy", "home", "library", "allergy", "review", "progress", "team", "preshift", "words", "standards", "story", "library-settings", "checklists", "locations", "dashboard", "reports", "schedule", "tutor", "assistant", "chat", "events", "files", "binder", "dashboard-edit"] as const;
+const VIEWS = ["tostudy", "home", "library", "allergy", "review", "progress", "team", "preshift", "words", "standards", "story", "library-settings", "checklists", "locations", "dashboard", "reports", "schedule", "tutor", "assistant", "chat", "events", "files", "binder", "dashboard-edit", "account"] as const;
 type View = (typeof VIEWS)[number];
 import { supabase } from "@/lib/supabase";
 import { clearLastScreen, mayOpen, readLastScreen, saveLastScreen } from "@/lib/last-screen";
@@ -248,7 +250,8 @@ function Auth({ invitation, trial }: { invitation: string; trial: boolean }) {
   const preview = invite && invite !== "gone" ? invite : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  // Back here right after deleting their account (app/account.tsx).
+  const [message, setMessage] = useState(() => new URLSearchParams(window.location.search).get("account") === "deleted" ? "Your account was deleted" : "");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || busy) return;
@@ -273,6 +276,7 @@ function Auth({ invitation, trial }: { invitation: string; trial: boolean }) {
             ...credentials,
             options: {
               data: {
+                ...acceptedAtSignup(),
                 display_name: String(data.get("display-name") || "").trim(),
                 onboarding_role: invitation
                   ? "employee"
@@ -415,6 +419,7 @@ function Auth({ invitation, trial }: { invitation: string; trial: boolean }) {
                   />
                 </Field>
                 {!signup && <p className="-mt-3 mb-5 text-right text-sm"><button type="button" className="btn secondary" onClick={() => {setForgot(true);setError("");setMessage("");}}>Forgot password?</button></p>}</>}
+                {signup && !forgot && <AcceptBox />}
                 <button className="btn w-full" disabled={busy}>
                   {busy
                     ? "Please wait…"
@@ -2718,9 +2723,9 @@ function Workspace({
           {(() => {
             const canCreate = !user.is_anonymous && !employeeView && restaurants.some((r) => r.owner_id === user.id);
             const here = (v: string) => view === v && !adding && !editing && !creating;
-            const settingsOpen = settingsExpanded || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView;
+            const settingsOpen = settingsExpanded || here("account") || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView;
             return <nav aria-label="Settings" className="mt-4 space-y-2">
-              <button type="button" className={`nav-item ${here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><ChevronDown size={18} className="nav-fold" aria-hidden="true" /></button>
+              <button type="button" className={`nav-item ${here("account") || here("library-settings") || here("dashboard-edit") || here("locations") || creating || employeeView ? "active" : ""}`} aria-expanded={settingsOpen} aria-controls="settings-options" onClick={() => setSettingsExpanded(open => !open)}><Settings size={19} /><span className="flex-1">Settings</span><ChevronDown size={18} className="nav-fold" aria-hidden="true" /></button>
               <div id="settings-options" hidden={!settingsOpen} className="ml-5 space-y-1 border-l border-line pl-3">
                 {can("library") && <button type="button" className={`category-nav ${here("library-settings") ? "active" : ""}`} aria-current={here("library-settings") ? "page" : undefined} onClick={() => navigate("library-settings")}>Library settings</button>}
                 {/* Settings → Edit dashboard (Gaby, Dec 19): each manager orders their own Today tab. */}
@@ -2732,6 +2737,7 @@ function Workspace({
                   {employeeView ? "Back to your view" : "Preview as a server"}
                 </button>}
                 {restaurant && <button type="button" data-tour="tour-button" className="category-nav" onClick={() => {setNavOpen(false); setTouring(true);}}>Take the tour</button>}
+                {!user.is_anonymous && <button type="button" className={`category-nav ${here("account") ? "active" : ""}`} aria-current={here("account") ? "page" : undefined} onClick={() => navigate("account")}>Your account</button>}
                 <NotificationSwitch variant="settings" />
               </div>
             </nav>;
@@ -2770,6 +2776,8 @@ function Workspace({
             <p role="status" className="muted py-12">
               Loading your workspace…
             </p>
+          ) : view === "account" && !creating && !user.is_anonymous ? (
+            <AccountScreen user={user} restaurant={restaurant} isOwner={isOwner && !employeeView} ownsAny={restaurants.some(r => r.owner_id === user.id)} onBack={() => navigate("home")} />
           ) : !restaurants.length && !creating ? (
             invitation ? null : (
               <section className="panel mx-auto max-w-lg p-7 md:mt-10">
@@ -3284,6 +3292,7 @@ export default function Home() {
   return (
     <>
       {authError && <Notice text={authError} error />}
+      {user && !recovering && <AcceptTerms key={user.id} user={user} />}
       {user && recovering ? (
         <NewPassword onDone={() => {setRecovering(false);window.history.replaceState({}, "", "/app");}} />
       ) : user ? (

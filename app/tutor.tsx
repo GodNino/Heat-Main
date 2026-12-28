@@ -4,6 +4,7 @@
 // about the menu, the story, the standards and the words (app/api/tutor, lib/tutor.ts). How each card
 // went is remembered (tutor_practice, migration 057): rounds start with what the person missed, and
 // TutorProgress shows it on My progress. None of it is a quiz score: the quiz is what counts.
+import { AiNote } from "./ai-note";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronRight, Flame, GraduationCap, MessageCircle, Pin, Play, Send, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -292,6 +293,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       onCoach={() => setSheet(true)} onQuiz={onQuiz}
       onAgain={() => void startRound(round.steps.flatMap(s => s.kind === "card" && !s.again && round.firstTry.get(s.q.menu_item_id) === false ? [s.q.menu_item_id] : []))}
       onNew={() => tutorPlan.plan.ids.length ? void startRound(tutorPlan.plan.ids) : setRound(null)} />
+    {round.status === "ready" && <AiNote about="food" />}
     {round.status === "ready" && <p className="tr-keys" aria-hidden="true"><span><kbd>1</kbd>–<kbd>4</kbd> answer</span><span><kbd>Enter</kbd> next</span><span><kbd>/</kbd> ask the coach</span></p>}
     </div>
     {sheet && <div className="tr-sheet-wrap" onClick={() => setSheet(false)}>
@@ -320,6 +322,7 @@ export function Tutor({restaurantId, restaurantName, userId, items, card, progre
       onBack={() => { setOpenSection(null); window.scrollTo(0, 0); }} onRound={ids => void startRound(ids)} onOpen={onOpen} />}
     {!turns.length && !off && !openSection && <TutorHome tutorPlan={tutorPlan} busy={busy} onSection={(type, name) => { setOpenSection({type, name}); window.scrollTo(0, 0); }} onRound={ids => void startRound(ids)} onAsk={(text, label, about) => void ask(text, label, about)} items={items} draft={draft} setDraft={setDraft} />}
     {turns.length > 0 && coach}
+    {!turns.length && !off && !openSection && <AiNote about="food" />}
   </section>;
 }
 
@@ -378,6 +381,7 @@ function CoachChat({turns, waiting, busy, draft, setDraft, send, off, endRef, hi
     {!off && <form className="tutor-input" onSubmit={send}>
       <AnswerBox value={draft} setValue={setDraft} busy={busy} placeholder={hint ?? (guestWaits ? "Answer the guest" : "Type your answer or question")} onSend={() => send()} />
     </form>}
+    {!off && <AiNote about="food" />}
   </div>;
 }
 

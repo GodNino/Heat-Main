@@ -2,6 +2,7 @@
 // Same colours, type and pieces as the app, so moving from here into it feels like one product.
 // Every picture on this page is the app's own screens drawn in HTML, not a screenshot: they stay
 // sharp, follow light and dark, and translate with the rest of the page.
+import { LEGAL_LIVE } from "@/lib/legal";
 import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarOff, Check, FileText, Globe, GraduationCap, Languages, LayoutDashboard, ListChecks, MapPin, MessageCircle, Play, Search, Store, Users } from "lucide-react";
 import { HeatLogo } from "./heat-logo";
 import { AuthForward } from "./auth-forward";
@@ -284,7 +285,10 @@ export default function Landing() {
       <div className="site-wrap site-footer-inner">
         <span className="site-logo site-logo-small"><HeatLogo /></span>
         <span className="muted text-xs">Know your menu.</span>
-        <a href="/app" className="muted ml-auto text-xs underline underline-offset-4">Sign in</a>
+        <span className="site-footer-links">
+          {LEGAL_LIVE && <><a href="/terms">Terms</a><a href="/privacy">Privacy</a></>}
+          <a href="/app">Sign in</a>
+        </span>
       </div>
     </footer>
   </div>;

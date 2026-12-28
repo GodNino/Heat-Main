@@ -7658,3 +7658,50 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-allergen-what { gap:0; line-height:1.4; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-allergen-what small { line-height:1.35; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .dish-form .df-card .df-also { gap:6px; padding-top:10px; }
+
+/* The "AI can make mistakes" line under the tutor, the assistant and the quiz AI (Diego, Dec 27).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .ai-note { margin:14px 0 0; color:var(--c-muted); font-size:12px; line-height:16px; text-align:center; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.tr-phone-open .tr-chatting .tutor-input { padding-bottom:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.tr-phone-open .tr-chatting .ai-note { margin:0; padding:8px 0 max(8px, env(safe-area-inset-bottom, 0px)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root :is(.qq-ways, .qq-card) + .ai-note { margin:0; text-align:left; }
+
+/* The terms and privacy pages, the box that accepts them and the footer links (Diego, Dec 27).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .site-footer-links { display:flex; gap:16px; margin-left:auto; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .site-footer-links a { position:relative; color:var(--c-muted); font-size:12px; text-decoration:underline; text-underline-offset:4px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .site-footer-links a::after { content:""; position:absolute; inset:-14px -8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal { max-width:720px; padding-top:20px; padding-bottom:20px; color:var(--c-text); font-size:16px; line-height:1.55; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal h1 { margin:0; font-size:24px; font-weight:700; line-height:1.25; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal h2 { margin:20px 0 0; font-size:16px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal p { margin:14px 0 0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal .legal-date { margin-top:4px; color:var(--c-muted); font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal .legal-draft { margin:0 0 14px; padding:14px 16px; border:1px solid var(--c-fail); border-radius:14px; color:var(--c-fail); font-size:14px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal ul { display:grid; gap:8px; margin:14px 0 0; padding-left:20px; list-style:disc; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal .legal-table { margin-top:14px; overflow-x:auto; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal table { width:100%; border-collapse:collapse; font-size:14px; line-height:1.45; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal :is(th, td) { padding:8px 14px; text-align:left; vertical-align:top; overflow-wrap:break-word; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal th { color:var(--c-muted); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal td { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal .legal-other { padding-top:14px; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .legal .legal-other a { text-decoration:underline; text-underline-offset:4px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .accept-box { margin:0 0 20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .accept-box p { margin:8px 0 0 26px; color:var(--c-muted); font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .accept-box a { text-decoration:underline; text-underline-offset:4px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-links { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-links a { text-decoration:underline; text-underline-offset:4px; }
+
+/* Settings, Your account: email, download everything, delete account, and their dialogs (Diego, Dec 27).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account { display:grid; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account > .back-btn { justify-self:start; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-card { display:grid; justify-items:start; gap:14px; padding:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-card h2 { margin:0; font-size:16px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-card p { margin:0; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-card .account-step { color:var(--c-muted); font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm { text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm .field { margin:14px 0 0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm .password-box input { height:40px; min-height:40px; border:1px solid var(--c-line-5); border-radius:14px; background:var(--c-surface); font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm label { color:var(--c-muted); font-size:12px; font-weight:600; }
+@media (hover: none) and (pointer: coarse) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm .password-box input:focus { font-size:16px; } }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .account-confirm .account-delete { color:var(--c-fail); }
