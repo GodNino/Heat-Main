@@ -150,9 +150,9 @@ export function TodayTop({name, action}: {name: string; action?: ReactNode}) {
     <div>
       <p className="dt-date">{new Date().toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"})}</p>
       <h1 data-no-translate>{name}</h1>
-      <p className="dt-line">{line ? <><b>{line[0]}</b>{line.slice(1).map(part => <span key={part}><i aria-hidden="true">{" · "}</i><span>{part}</span></span>)}</> : "\u00a0"}</p>
     </div>
     {action}
+    <p className="dt-line">{line ? line.map((part, i) => i ? <span key={part}>{" · "}<span>{part}</span></span> : <b key={part}>{part}</b>) : "\u00a0"}</p>
   </header>;
 }
 
