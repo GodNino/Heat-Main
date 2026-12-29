@@ -7736,7 +7736,10 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-group-in b { font-size:13px; font-weight:700; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-group-in .muted { margin-left:-2px; font-weight:400; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-none { font-weight:400; color:color-mix(in srgb, var(--c-muted) 75%, var(--c-surface)); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-shift:has(> .wkg-double) { gap:3px; padding-right:5px; }
+/* "Double" shows whole or not at all: with no room it wraps to a second line, which is hidden. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-shift:has(> .wkg-double) { flex-wrap:wrap; align-content:flex-start; gap:0 3px; padding-right:5px; overflow:hidden; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-shift:has(> .wkg-double) > * { line-height:30px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-shift > .wkg-double { flex:none; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .category-tabs.wkg-wide { gap:0; align-items:center; height:30px; padding:2px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .category-tabs.wkg-wide button { height:24px; min-height:24px; border:0; border-radius:999px; background:none; box-shadow:none; color:var(--c-muted); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .category-tabs.wkg-wide button:hover { color:var(--c-text); }
