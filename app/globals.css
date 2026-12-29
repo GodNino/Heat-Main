@@ -7881,3 +7881,48 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-status .swk-actions:empty { display:none; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-status .swk-actions .btn { flex:1; }
 }
+
+/* Floor plan, one thing at a time (Dec 29, mockup section-edit). Beside the map there's a short list, or the section
+   that's open in its place: server, S.A. and tables on a line each; names to pick from only after Change. The names
+   on the map are small and sit above the tables. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-panel .tn-card { gap:14px; padding:16px; border:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-top, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-foot { justify-content:space-between; gap:8px 16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-back { gap:4px; padding-left:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-title { display:flex; align-items:center; gap:10px; margin:0; font-size:20px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-title .tn-n { font-size:13px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-field { display:flex; align-items:center; gap:14px; min-height:48px; padding:8px 0; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-label { flex:none; min-width:64px; max-width:104px; font-size:12px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-value { display:grid; gap:4px; flex:1; min-width:0; font-size:14px; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-value b { font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-person { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-person .tn-closer, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-opt .tn-closer { margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-field .btn { flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-link { display:inline-flex; align-items:center; gap:6px; width:auto; min-height:30px; padding:0; border:0; background:none; box-shadow:none; color:var(--c-text); font-size:12px; font-weight:600; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-link:hover { text-decoration:underline; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-delete { color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-opts { display:grid; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-opt { display:flex; align-items:center; gap:8px; width:100%; min-height:40px; height:auto; padding:6px 0; border:0; border-top:1px solid var(--c-line-5); border-radius:0; background:none; box-shadow:none; color:var(--c-text); font-size:14px; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-opt b { font-weight:600; min-width:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-opt small { font-size:12px; font-weight:400; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-check { flex:none; display:grid; place-items:center; width:16px; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-list { display:grid; padding:0 16px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-row { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; height:auto; padding:9px 0; border:0; border-top:1px solid var(--c-line-5); border-radius:0; background:none; box-shadow:none; color:var(--c-text); text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-row:first-child { border-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-row > svg { flex:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-who { display:grid; flex:1; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-who b { font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-row small { font-size:12px; font-weight:400; color:var(--c-muted); overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-end { flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-row:hover b, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-opt:hover b { text-decoration:underline; text-underline-offset:3px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-tag rect { fill:var(--sec-line); stroke:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-tag text { fill:var(--c-surface); font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-top .tn-space, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-opt .tn-space { display:block; flex:1; }
+
+/* Job picker (Dec 29): a check marks a job somebody already has; an empty circle, one nobody has taken.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-mark { flex:none; display:grid; place-items:center; width:20px; height:20px; border:1.5px solid var(--c-fail); border-radius:999px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-mark.on { border-color:var(--c-heat); background:var(--c-heat-bg); color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-option[aria-pressed="true"] { opacity:1; cursor:default; background:var(--c-surface-hover); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-status p.swk-bad { color:var(--c-fail); font-weight:600; }

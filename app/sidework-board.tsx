@@ -3,12 +3,12 @@
 // everyone on tonight with what they do before service, during it and after close. At the top, one button: Approve
 // and post. Until then the team sees nothing.
 //
-// Tap a job to change it: pick another one and, if somebody has it, the two trade. Runners start empty: "Give a job"
+// Tap a job to change it: a check marks the ones somebody has, and two people can share one. Runners start empty: "Give a job"
 // is there if the manager wants. Jobs nobody has are listed above the table; tap one to give it. Before and After
 // are jobs to finish, so once posted each shows how far it is. During is a reminder for the whole shift: it never
 // has a check, isn't late and isn't counted.
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { ArrowLeftRight, Check, Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import type { OnShift, Phase, Role } from "@/lib/sidework-plan";
 import { PHASE_TITLES, doorsOpenIn, isLate, ownTime, phaseTime } from "@/lib/sidework-times";
 import type { BoardJob, TonightSidework } from "./floor-sections";
@@ -65,17 +65,11 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
     setPick(next); };
   const run = async (work: () => Promise<void>) => { if (busy) return; setBusy(true); setProblem(""); try { await work(); } finally { setBusy(false); } };
 
-  // Give `next` to this person. Changing a job: theirs goes to whoever had the new one (they trade), or back to free.
-  // A reminder is shared by several people, so nobody loses theirs. A job already started stays with its person.
+  // Give `next` to this person, in place of `from` when changing a job. People can share a job, so whoever already
+  // has it keeps it (Gaby, Dec 29); if nobody is left with the old one, it goes to Not taken yet.
   const choose = (user: string, next: BoardJob, from?: BoardJob) => run(async () => {
-    const others = sidework.holders(next.key).map(h => h.user_id).filter(id => id !== user);
-    const trade = from && next.phase !== "during" && others.length === 1 && !started(next, others[0]) ? others[0] : null;
     await sidework.toggle(next, user);
     if (from) await sidework.toggle(from, user);
-    if (from && trade) {
-      await sidework.toggle(next, trade);
-      if (!holds(from, trade)) await sidework.toggle(from, trade);
-    }
     setPick(null);
   });
   const takeOff = (c: BoardJob, user: string, sure = false) => run(async () => {
@@ -109,8 +103,15 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
     // Jobs for their role first, then the rest; jobs nobody has come before the others.
     const role = servers.some(x => x.user_id === user) ? "server" : sas.some(x => x.user_id === user) ? "sa" : null;
     const fits = (c: BoardJob) => !role || c.who === "both" || c.who === role;
-    const list = cards.filter(c => c.phase === phase && !holds(c, user))
-      .sort((a, b) => Number(fits(b)) - Number(fits(a)) || Number(!!sidework.holders(a.key).length) - Number(!!sidework.holders(b.key).length));
+    const list = cards.filter(c => c.phase === phase).sort((a, b) => Number(fits(b)) - Number(fits(a)));
+    const untaken = list.filter(c => !sidework.holders(c.key).length), taken = list.filter(c => sidework.holders(c.key).length);
+    // A check says somebody already has the job, and who. It can be given again: they share it.
+    const choice = (c: BoardJob) => { const has = sidework.holders(c.key).map(h => h.user_id), own = has.includes(user);
+      return <button key={c.key} type="button" className="swj-person sn-option" aria-pressed={own} disabled={busy || own} onClick={() => void choose(user, c, swapping)}>
+        <span className={`sn-mark${has.length ? " on" : ""}`} aria-hidden="true">{has.length > 0 && <Check size={13} strokeWidth={3} />}</span>
+        <span className="min-w-0 flex-1"><b data-no-translate>{c.title}</b>
+          <small>{has.length ? <span data-no-translate>{has.map(short).join(", ")}</span> : <span className="sn-nobody">Nobody has it</span>}</small></span>
+      </button>; };
     const name = <b data-no-translate>{from ? from.title : p ? nameOf(p) : ""}</b>;
     return <div className="swj-pick" role="dialog" aria-label={from ? `Change ${from.title}` : `Give ${short(user)} a job`}>
       {head(name, [...(from ? [short(user)] : []), titleOf(phase)])}
@@ -130,14 +131,9 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
         <button type="submit" className="btn swj-done" disabled={busy || !newName.trim()}>{`Add and give to ${short(user)}`}</button>
       </form> : <>
         {from && confirmBox(from, user)}
-        {list.length > 0 && <p className="swj-sub">{swapping ? "Change it to" : "Give them"}</p>}
-        {list.map(c => { const has = sidework.holders(c.key).map(h => h.user_id);
-          const trades = swapping && phase !== "during" && has.length === 1 && !started(c, has[0]);
-          return <button key={c.key} type="button" className="swj-person sn-option" disabled={busy} onClick={() => void choose(user, c, swapping)}>
-            <span className="min-w-0 flex-1"><b data-no-translate>{c.title}</b>
-              <small>{has.length ? <><span>{trades ? "Trades with" : "Has it now:"}</span>{" "}<span data-no-translate>{has.map(short).join(", ")}</span></> : <span className="sn-nobody">Nobody has it</span>}</small></span>
-            {trades ? <ArrowLeftRight size={16} className="muted" aria-hidden="true" /> : <Plus size={16} className="muted" aria-hidden="true" />}
-          </button>; })}
+        <p className="swj-note">{swapping ? "Tap a job to change it. Two people can share one." : "Tap a job to give it. Two people can share one."}</p>
+        {untaken.length > 0 && <><p className="swj-sub">Not taken yet</p>{untaken.map(choice)}</>}
+        {taken.length > 0 && <><p className="swj-sub">Already taken</p>{taken.map(choice)}</>}
         <button type="button" className="swj-more" onClick={() => setPick({user, phase, key, making: true})}><Plus size={14} aria-hidden="true" /><span>New job</span></button>
         {problem && <p className="tn-sw-err" role="alert">{problem}</p>}
         {from && <div className="sn-foot">
@@ -169,10 +165,12 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
     const done = !!h?.done, late = sent && !reminder && isLate(c.phase, done, opens, now, today, c.dueBy);
     const detail = [c.oneOff ? "Just tonight" : "", sent && !reminder ? late ? "Late" : done ? "" : h?.stepsDone ? (c.steps ? `${h.stepsDone} of ${c.steps} steps` : "Started") : "" : "", done ? "" : ownTime(c.phase, opens, c.dueBy)].filter(Boolean);
     const isOpen = !!pick && "user" in pick && pick.user === p.user_id && pick.phase === c.phase && pick.key === c.key;
+    const mates = reminder ? [] : sidework.holders(c.key).map(x => x.user_id).filter(id => id !== p.user_id).map(short);
     return <button key={c.key} type="button" className="sn-job" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => open(isOpen ? null : {user: p.user_id, phase: c.phase, key: c.key})}>
       {sent && !reminder && <span className={`swj-state${done ? " done" : late ? " late" : h?.stepsDone ? " started" : ""}`} aria-label={done ? "Done" : late ? "Late" : h?.stepsDone ? "Started" : "Not started"}>{done && <Check size={12} strokeWidth={3} aria-hidden="true" />}</span>}
       <span className="min-w-0"><span className="sn-title" data-no-translate>{c.title}</span>
-        {detail.length > 0 && <small className={late ? "late" : ""}>{detail.map((d, i) => <span key={d}>{i > 0 && " · "}<span>{d}</span></span>)}</small>}</span>
+        {detail.length > 0 && <small className={late ? "late" : ""}>{detail.map((d, i) => <span key={d}>{i > 0 && " · "}<span>{d}</span></span>)}</small>}
+        {mates.length > 0 && <small><span>Shared with</span>{" "}<span data-no-translate>{mates.join(", ")}</span></small>}</span>
     </button>;
   };
   const line = (p: OnShift) => <div key={p.user_id} className="sn-row" role="row">
@@ -207,6 +205,7 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
         {sent ? <p>{[...(before.n ? [`Before: ${before.done} of ${before.n} done`] : []), ...(after.n ? [`After: ${after.done} of ${after.n} done`] : [])].map((t, i) => <span key={t}>{i > 0 && " · "}<span>{t}</span></span>)}
             {lateN > 0 && <span className="swk-bad">{" · "}<span>{`${lateN} late`}</span></span>}</p>
           : sidework.waiting && <p><span>The team doesn’t see it until you approve.</span>{sections > 0 && <>{" "}<span>It sends your sections too.</span></>}</p>}
+        {sidework.upcoming && free.length > 0 && <p className="swk-bad">{free.length === 1 ? "1 job isn’t taken yet" : `${free.length} jobs aren’t taken yet`}</p>}
       </div>
       <div className="swk-actions">
         {sidework.changed && <button type="button" className="btn secondary" disabled={busy || sending} onClick={() => { setPick(null); sidework.startOver(); }}>Start over</button>}
@@ -230,7 +229,7 @@ export function SideworkBoard({sidework, servers, sas, runners = [], extras = []
       {onOpenSetup && <div><button type="button" className="btn secondary" onClick={onOpenSetup}>Open Setup</button></div>}</div> : <>
       {(missing.length > 0 || (free.length > 0 && sidework.upcoming)) && <div className="swb-card sn-free">
         {missing.map(m => <p key={m} className="sn-missing"><span>{m}</span>{onOpenSetup && <button type="button" className="btn secondary" onClick={onOpenSetup}>Add them</button>}</p>)}
-        {free.length > 0 && sidework.upcoming && <><p className="section-chip">Nobody has these</p>
+        {free.length > 0 && sidework.upcoming && <><div className="sn-free-head"><p className="section-chip">Not taken yet</p><span className="muted text-xs">Tap one to give it to somebody</span></div>
           <div className="sn-free-list">{free.map(c => { const isOpen = !!pick && "job" in pick && pick.job === c.key;
             return <Fragment key={c.key}><button type="button" className="fs-chip" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => open(isOpen ? null : {job: c.key})}>
               <span data-no-translate>{c.title}</span><small>{titleOf(c.phase)}</small></button>{isOpen && freePicker(c)}</Fragment>; })}</div></>}
