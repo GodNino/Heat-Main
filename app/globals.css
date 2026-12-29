@@ -7771,3 +7771,7 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-row .text-xs { font-size:11px; letter-spacing:.03em; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-thumb { width:38px; height:38px; border-radius:10px; }
 }
+
+/* Dish card in the middle of the page (Dec 29): pages line up on the left, which left half the screen empty here.
+   Undo: delete this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .mx-auto.item-detail:has(> .dish-card) { margin-left:auto; margin-right:auto; }
