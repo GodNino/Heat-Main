@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
-import { defaultService, localDate, mainList, type SideworkList, type Working } from "./floor-plan";
+import { defaultService, localDate, mainList, namedPeople, type SideworkList, type Working } from "./floor-plan";
 import { chipsFor, readServices, serviceAt } from "@/lib/services";
 import { extraOn, opensAt, realSteps } from "@/lib/sidework-times";
 import { closers, peopleIn, roleOf, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
@@ -25,6 +25,24 @@ type Sent = {id: string; title: string; user_id: string | null; phase: Phase; do
 type Line = {key: string; title: string; user_id: string; phase: Phase; jobId: string | null; started?: boolean};
 // A job someone can be given: a saved job for their role and weekday, or a job only the assignments still name.
 type Card = {key: string; title: string; phase: Phase; jobId: string | null; running?: boolean; oneOff?: boolean; dueBy?: string | null};
+
+// A manager hands out side work before sending it. That draft is kept in the tab, per shift, so leaving the
+// screen and coming back doesn't lose it (nothing goes to the team until Send). Cleared once it is sent.
+const draftKey = (rid: string, day: string, service: string) => `heat-sidework:${rid}:${day}:${service}`;
+const readDraft = (key: string): Line[] => {
+  try {
+    const raw = typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(key);
+    const value = raw ? JSON.parse(raw) : null;
+    return Array.isArray(value) ? value.filter((l: unknown): l is Line =>
+      !!l && typeof (l as Line).key === "string" && typeof (l as Line).title === "string" && typeof (l as Line).user_id === "string") : [];
+  } catch { return []; }
+};
+const writeDraft = (key: string, lines: Line[]) => {
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    if (lines.length) sessionStorage.setItem(key, JSON.stringify(lines)); else sessionStorage.removeItem(key);
+  } catch { /* storage off: the draft just lives in memory */ }
+};
 
 const JOB_COLUMNS = "id, name, group_name, steps, sort_order, phase, role, who, days, due_by";
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
@@ -56,6 +74,8 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
   // Who doesn't usually get side work but is on for a while (Team › Side work, 081): user id → last day or null.
   const [extraPeople, setExtraPeople] = useState<Record<string, string | null>>({});
   const drafted = useRef(0);
+  // Which day and service the draft on screen belongs to, so changing the day never saves it under another one.
+  const draftOf = useRef("");
 
   const explain = (e: unknown) => {
     const text = e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e);
@@ -86,7 +106,7 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
         supabase.from("running_sidework_lists").select("id, name, tasks").eq("restaurant_id", restaurantId),
       ]);
       for (const r of [people, savedJobs, shift]) if (r.error) throw r.error;
-      setWorking((people.data ?? []) as Working[]);
+      setWorking(namedPeople(people.data));
       setJobs((savedJobs.data ?? []) as RuledJob[]);
       // Without the list (or before its table exists) only the saved jobs show.
       const tasks = lists.error ? [] : mainList((lists.data ?? []) as SideworkList[])?.tasks ?? [];
@@ -103,7 +123,14 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
       setSent(given.filter(g => !g.removed_at));
       setSentAt(given.length ? shiftRow?.posted_at ?? null : null);
       setAnySent(given.length > 0);
-      setDraft([]);
+      // Nothing sent for this shift yet: bring back any draft the manager left here before. Keep the key
+      // counter ahead of the restored keys so a new hand-out never reuses one.
+      // Someone taken off the schedule since then is left out.
+      const on = new Set(((people.data ?? []) as Working[]).map(p => p.user_id));
+      const restored = given.length ? [] : readDraft(draftKey(restaurantId, day, service)).filter(l => on.has(l.user_id));
+      drafted.current = restored.reduce((max, l) => { const n = Number(/draft-(\d+)/.exec(l.key)?.[1]); return Number.isFinite(n) ? Math.max(max, n) : max; }, drafted.current);
+      draftOf.current = draftKey(restaurantId, day, service);
+      setDraft(restored);
     } catch (e) { setError(explain(e)); }
     finally { setLoading(false); }
   }, [restaurantId, day, service]);
@@ -151,6 +178,11 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
   const people = useMemo(() => peopleIn(service, working, roles), [working, service, roles]);
   const roleOfPerson = (id: string) => roleOf(working.find(p => p.user_id === id)?.shift_position ?? "", roles);
   const isSent = sent.length > 0 || anySent;
+  // Keep the unsent draft in the tab as it changes, so navigating away and back doesn't lose it.
+  useEffect(() => {
+    const key = draftKey(restaurantId, day, service);
+    if (!loading && !isSent && draftOf.current === key) writeDraft(key, draft);
+  }, [draft, isSent, loading, restaurantId, day, service]);
   const lines: Line[] = isSent
     ? sent.filter(s => s.user_id).map(s => ({key: s.id, title: s.title, user_id: s.user_id!, phase: s.phase, jobId: s.job_id, started: !!s.done_at || s.steps_done.length > 0}))
     : draft;
@@ -265,6 +297,7 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
       if (floorPeople.length) await supabase.from("checklist_floor").upsert(floorPeople, {onConflict: "shift_id,user_id", ignoreDuplicates: true});
       // Everyone given a job gets a notification on their phone (062).
       if (id) notify("sidework_posted", id);
+      writeDraft(draftKey(restaurantId, day, service), []);
       await load(true);
       return true;
     } catch (e) { setError(explain(e)); return false; }

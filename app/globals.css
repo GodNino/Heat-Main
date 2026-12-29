@@ -7776,6 +7776,14 @@ html.qz-open { overflow:hidden; }
    Undo: delete this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .mx-auto.item-detail:has(> .dish-card) { margin-left:auto; margin-right:auto; }
 
+/* Schedule on a phone (Dec 29 fix): the block above hides the toolbar's buttons on a phone and shows the compact
+   week card instead, but its ".sched-actions > .btn" selector also hid the Save / Add shift / Add training button
+   inside the add-and-edit forms, so a manager on a phone couldn't save a shift. Show the form buttons again; the
+   toolbar ones (not inside .sched-form) stay hidden. To undo, revert the commit that added this block. */
+@media (max-width: 760px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-form .sched-actions > .btn { display:inline-flex !important; }
+}
+
 /* Section card (Dec 29): the same card to make a section and to change one. Discard or Delete sits on the left and
    the button that finishes on the right; on a computer the card is taller, so Delete's question fits.
    To undo, revert the commit that added this block. */
