@@ -7720,3 +7720,30 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .report-box .report-box-body p.mt-3 { margin-top:8px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .report-box .report-folds { margin-top:10px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .report-box .report-fold-head { min-height:40px; padding:0; font-size:13px; font-weight:700; }
+
+/* Schedule cleanup (Dec 29): softer lines, taller boxes, positions in bold and names regular, a light dash
+   for zero, one light filter for Everyone / FOH / BOH, a thinner empty-week line. Computer week only,
+   except the empty-week line.
+   Undo: delete this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-scroll { border-color:color-mix(in srgb, var(--c-line-5) 70%, var(--c-surface)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid :is(th, td) { border-color:color-mix(in srgb, var(--c-line-5) 45%, var(--c-surface)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid tfoot tr > * { border-top-color:color-mix(in srgb, var(--c-line-5) 45%, var(--c-surface)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid tbody td { border-left-color:color-mix(in srgb, var(--c-line-5) 24%, var(--c-surface)); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid :is(thead, tfoot) tr > * { border-left-color:transparent; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-row > * { height:40px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid :is(.wkg-shift, .wkg-block) { height:32px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-row .wkg-person b { font-weight:400; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-group-in b { font-size:13px; font-weight:700; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-group-in .muted { margin-left:-2px; font-weight:400; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-none { font-weight:400; color:color-mix(in srgb, var(--c-muted) 75%, var(--c-surface)); }
+/* "Double" shows whole or not at all: with no room it wraps to a second line, which is hidden. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-shift:has(> .wkg-double) { flex-wrap:wrap; align-content:flex-start; gap:0 3px; padding-right:5px; overflow:hidden; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-shift:has(> .wkg-double) > * { line-height:30px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-grid .wkg-shift > .wkg-double { flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .category-tabs.wkg-wide { gap:0; align-items:center; height:30px; padding:2px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .category-tabs.wkg-wide button { height:24px; min-height:24px; border:0; border-radius:999px; background:none; box-shadow:none; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .category-tabs.wkg-wide button:hover { color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .wkg-bar .category-tabs.wkg-wide button[aria-pressed="true"] { background:color-mix(in srgb, var(--c-text) 10%, var(--c-surface)); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main .wkg-bar .wkg-search input[type="search"]::placeholder { font-size:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .panel.wkg-empty { padding:5px 6px 5px 14px; margin-bottom:12px; border-radius:16px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .panel.wkg-empty p { font-size:13px; }

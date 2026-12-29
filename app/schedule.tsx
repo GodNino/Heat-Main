@@ -664,6 +664,10 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
     .sort((a, b) => Number(isKitchen(a, settings)) - Number(isKitchen(b, settings)) || positionRank(a) - positionRank(b) || a.localeCompare(b));
   const askShort = (day: Date, half: Half, short: Short[], el: Element) => { if (dayKey(day) >= today && short.some(s => mayPublish(s.position))) setSheet({kind: "post", day, half, short, at: under(el)}); };
   const openTag = (o: OpenShift) => o.asks.length > 0 && <small className="wkg-tag">{o.asks.length === 1 ? "1 asked" : `${o.asks.length} asked`}</small>;
+  // One long shift through lunch and dinner. Two shifts on one day show as two boxes, one under the other.
+  const isDouble = (shift: Shift) => halvesOf(shift, settings).length === 2;
+  // Nobody and no hours read as a light dash, so the real numbers stand out (screen readers still hear the number).
+  const orDash = (n: number, words: string) => n > 0 ? words : <span className="wkg-none"><span aria-hidden="true">–</span><span className="sr-only">{words}</span></span>;
   // One word on the right of a shift; the whole story is in its tooltip.
   const tagOf = (shift: Shift, warnings: Warning[]) => {
     const own = people.find(p => p.user_id === shift.user_id)?.role ?? "";
@@ -674,11 +678,12 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
       : !shift.published ? <small className="wkg-tag">Draft</small>
       : shift.on_call ? <small className="wkg-tag">On call</small>
       : inTraining(training.get(shift.user_id), dayKey(new Date(shift.starts_at))) ? <small className="wkg-tag">Training</small>
-      : own.trim() && !samePosition(own, shift.position) ? <small className="wkg-tag">{shift.position}</small> : null;
+      : own.trim() && !samePosition(own, shift.position) ? <small className="wkg-tag">{shift.position}</small>
+      : isDouble(shift) ? <small className="wkg-tag wkg-double">Double</small> : null;
   };
   const storyOf = (shift: Shift, warnings: Warning[]) => {
     const by = changedFromOtherSide(shift, people, userId, settings);
-    return [shift.position, kindOf(shift.shift_kind) ? KIND_LABEL[kindOf(shift.shift_kind)!] : "", onCallText(shift), shift.published ? "" : "Draft", by ? `Changed by ${firstName(by.name)}` : "", ...warnings.map(w => WARNING_TEXT[w])].filter(Boolean).join(" · ");
+    return [shift.position, kindOf(shift.shift_kind) ? KIND_LABEL[kindOf(shift.shift_kind)!] : "", isDouble(shift) ? "Double" : "", onCallText(shift), shift.published ? "" : "Draft", by ? `Changed by ${firstName(by.name)}` : "", ...warnings.map(w => WARNING_TEXT[w])].filter(Boolean).join(" · ");
   };
   const shiftClass = (shift: Shift, warnings: Warning[]) => `wkg-shift ${paint(shift.position, settings)} ${shift.published ? "" : "draft"} ${shift.on_call ? `oncall-${shift.on_call_status ?? "waiting"}` : ""} ${warnings.length ? "warn" : ""}`;
   const download = (choice: string) => { setMoreOpen(false); void act(async () => { saveSheet(await downloadWeek(choice)); }); };
@@ -754,7 +759,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
             {canManage && halves.map(([half, names]) => <tr key={half} className="wkg-cover">
               <th scope="row">{names.map((name, i) => <Fragment key={name}>{i > 0 && " / "}<span>{name}</span></Fragment>)}</th>
               {days.map((day, i) => { const short = coverage[i].short.filter(s => s.half === half), n = coverage[i].people[half];
-                return <td key={day.toISOString()} className={short.length ? "short" : ""} title={short.length ? shortWords(short, true).join(" · ") : undefined}>{short.length ? (dayKey(day) >= today ? <button type="button" aria-haspopup="dialog" onClick={e => askShort(day, half, short, e.currentTarget)}>{shortWords(short)[0]}</button> : <span>{shortWords(short)[0]}</span>) : <><span>{n === 1 ? "1 person" : `${n} people`}</span>{needsSet(day, half) && <Check size={12} aria-label="Enough people" />}</>}</td>; })}
+                return <td key={day.toISOString()} className={short.length ? "short" : ""} title={short.length ? shortWords(short, true).join(" · ") : undefined}>{short.length ? (dayKey(day) >= today ? <button type="button" aria-haspopup="dialog" onClick={e => askShort(day, half, short, e.currentTarget)}>{shortWords(short)[0]}</button> : <span>{shortWords(short)[0]}</span>) : <><span>{n === 1 ? "1 person" : orDash(n, `${n} people`)}</span>{needsSet(day, half) && <Check size={12} aria-label="Enough people" />}</>}</td>; })}
             </tr>)}
           </thead>
           <tbody>
@@ -767,12 +772,12 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
             {days.map(day => <td key={day.toISOString()}>{openOn(day).map(o => <button key={o.id} type="button" className={`wkg-shift draft ${paint(o.position, settings)}`} title={o.position} onClick={e => setSheet({kind: "open", id: o.id, at: under(e.currentTarget)})}><b>{shiftLabel(o)}</b>{openTag(o) || <small className="wkg-tag">{o.position}</small>}</button>)}</td>)}
           </tr>}
           {rows.length ? groups.map((group, g) => <Fragment key={`${group.key}-${g}`}>
-            {group.label && <tr className={`wkg-group ${group.color ? `pos pos-${group.color}` : ""}`}><th scope="rowgroup" colSpan={8}><span className="wkg-group-in"><i aria-hidden="true" /><b>{group.label}</b><span className="muted">{group.people.length === 1 ? "1 person" : `${group.people.length} people`}</span></span></th></tr>}
+            {group.label && <tr className={`wkg-group ${group.color ? `pos pos-${group.color}` : ""}`}><th scope="rowgroup" colSpan={8}><span className="wkg-group-in"><i aria-hidden="true" /><b>{group.label}</b><span className="muted">{`(${group.people.length})`}</span></span></th></tr>}
             {group.people.map(person => {
               const theirHours = hours.get(person.user_id) ?? 0;
               const t = training.get(person.user_id), first = days.map(dayKey).find(d => inTraining(t, d));
               return <tr key={person.user_id} className="wkg-row">
-                <th scope="row"><span className="wkg-person"><b data-no-translate>{person.name}</b>{first && <TrainingTag t={t} day={first} until />}{theirHours > settings.overtime_weekly ? <small className="bad" title="Overtime">{formatHours(theirHours)}</small> : <small>{formatHours(theirHours)}</small>}</span></th>
+                <th scope="row"><span className="wkg-person"><b data-no-translate>{person.name}</b>{first && <TrainingTag t={t} day={first} until />}{theirHours > settings.overtime_weekly ? <small className="bad" title="Overtime">{formatHours(theirHours)}</small> : <small>{orDash(theirHours, formatHours(theirHours))}</small>}</span></th>
                 {days.map(day => {
                   const key = cellKey(person.user_id, day);
                   const theirs = theirsOn(person, day);
@@ -798,7 +803,7 @@ function WeekView({restaurantId, restaurantName, userId, canManage, setMessage, 
             })}
           </Fragment>) : <tr><td colSpan={8} className="muted">Nobody matches that search.</td></tr>}
           </tbody>
-          <tfoot><tr><th scope="row"><span className="wkg-person"><b>Hours</b><small>{formatHours(total)}</small></span></th>{days.map(day => <td key={day.toISOString()}>{formatHours(dayTotals(sideShifts, day).hours)}</td>)}</tr></tfoot>
+          <tfoot><tr><th scope="row"><span className="wkg-person"><b>Hours</b><small>{orDash(total, formatHours(total))}</small></span></th>{days.map(day => { const h = dayTotals(sideShifts, day).hours; return <td key={day.toISOString()}>{orDash(h, formatHours(h))}</td>; })}</tr></tfoot>
         </table>
       </div>
       {/* Phone: one day at a time, or everyone's week in small boxes. */}
