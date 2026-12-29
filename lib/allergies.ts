@@ -12,7 +12,7 @@ import type { MenuItem } from './menu.ts';
 const definitions: [string, RegExp][] = [
   ['Tree nuts', /\b(tree[ -]?nuts?|almonds?|cashews?|walnuts?|pecans?|pistachios?|hazelnuts?|macadamias?|brazil nuts?|pine nuts?|nuez(?! moscada)|nueces|almendras?|anacardos?|maranon|maranones|castanas?|pecanas?|pistachos?|avellanas?|pinon|pinones)\b/i],
   ['Peanuts', /\b(peanuts?|groundnuts?|mani|manies|manis|cacahuates?|cacahuetes?)\b/i],
-  ['Fish', /\b(fin ?fish|fish|whitefish|salmon|tuna|hamachi|hondashi|bonito|anchov\w*|sea bass|black cod|pescados?|salmones|atun|atunes|anchoas?|anchovetas?|boqueron|boquerones|sardinas?|lubinas?|corvinas?|lenguados?|bacalao|merluzas?|truchas?)\b|^\s*doradas?\s*$/im],
+  ['Fish', /\b(fin ?fish|fish|whitefish|salmon|tuna|hamachi|(?:hon ?)?dashi|katsuobushi|bonito|anchov\w*|sea bass|black cod|pescados?|salmones|atun|atunes|anchoas?|anchovetas?|boqueron|boquerones|sardinas?|lubinas?|corvinas?|lenguados?|bacalao|merluzas?|truchas?)\b|^\s*doradas?\s*$/im],
   ['Shellfish', /\b(shellfish|shrimp|prawns?|lobster|crab|scallops?|clams?|mussels?|oysters?|squid|octopus|mariscos?|frutos? del? mar|crustaceos?|moluscos?|camaron|camarones|gambas?|langostas?|langostinos?|cangrejos?|centollas?|jaibas?|conchas?|vieiras?|almejas?|mejillon|mejillones|choros?|ostras?|ostion|ostiones|calamar|calamares|pulpos?)\b/i],
   ['Dairy', /\b(dairy|milk|butter|cream|cheese|yogurt|lacteos?|leche(?! de tigre)|mantequilla|cremas?|nata|quesos?|yogur|yogures)\b/i],
   ['Egg', /\b(eggs?|mayonnaise|mayo|kewpie|huevo|huevos|mayonesa)\b/i],

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { assessAllergy, assessAllergies, menuAllergies } from '../lib/allergies.ts';
+import { allergensNamedIn, assessAllergy, assessAllergies, menuAllergies } from '../lib/allergies.ts';
 import type { MenuItem } from '../lib/menu.ts';
 const dish = (allergens: string[], ingredients = ['Rice'], description = 'Rice dish'): MenuItem => ({id:'1',restaurant_id:'1',name:'Dish',description,ingredients,allergens,photo_path:'photo.jpg'});
 test('allergen aliases and cross-contamination remain blocked, including modifiable notes', () => {
@@ -111,4 +111,8 @@ test('ponzu counts as soy and togarashi as sesame, in the ingredients or in a no
   assert.equal(assessAllergy(dish(['Fish'], ['Togarashi']), 'Sesame').status, 'avoid');
   assert.equal(assessAllergy(dish(['Fish'], ['Togarashi']), 'Capsaicin / peppers').status, 'avoid', 'still a chile blend');
   assert.equal(assessAllergy(dish(['Fish'], ['Lime']), 'Soy').status, 'no-match');
+});
+
+test('dashi and katsuobushi count as fish, on their own or as hondashi', () => {
+  for (const words of ['dried dashi', 'Dashi', 'hondashi', 'hon dashi', 'katsuobushi']) assert.deepEqual(allergensNamedIn(words), ['Fish'], words);
 });
