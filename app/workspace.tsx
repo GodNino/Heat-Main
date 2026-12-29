@@ -58,6 +58,7 @@ import {
 } from "lucide-react";
 import { allergenBadge, serviceSummary, dishDescription, composeDishDescription } from "@/lib/menu-summary";
 import { AllergenList, AllergenRows } from "./allergen-sources";
+import { AllergenPicker } from "./allergen-picker";
 import { DishFormGroup } from "./dish-form-group";
 import { flushSync } from "react-dom";
 import { madeWithout, readSources, writeSources, SOURCES_KEY, type AllergenSource } from "@/lib/allergen-sources";
@@ -911,10 +912,9 @@ function AddDish({
     for (const note of listFromText(text)) if (!next.some(have => have.toLowerCase() === note.toLowerCase())) next.push(note);
     setSeeAllergens(next.join(", "));
   };
-  // The box behind "Add an allergen". What is typed there is saved even without tapping Add.
+  // The search behind "Add an allergen". Saving with something typed but not picked stops and asks.
   const [adding, setAdding] = useState(false);
   const [newAllergen, setNewAllergen] = useState("");
-  const addTyped = () => { if (!newAllergen.trim()) return; addAllergens(newAllergen); setNewAllergen(""); setAdding(false); };
   // Which groups are open. A new item starts with the one it can't be saved without.
   const [groups, setGroups] = useState<Set<string>>(() => new Set(item ? [] : ["read"]));
   const flip = (id: string) => setGroups(now => { const next = new Set(now); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -969,10 +969,15 @@ function AddDish({
       missing.reportValidity();
       return;
     }
+    // Never drop a half-typed allergen in silence, and never save it misspelled.
+    if (adding && !seeNone && newAllergen.trim()) {
+      setGroups(now => new Set(now).add("allergens"));
+      return setError("Pick the allergen from the list or clear the search, then save.");
+    }
     const form = new FormData(event.currentTarget);
     const ingredients = listFromText(String(form.get("ingredients")));
     // The "No allergens" tick replaces the list with one explicit note, so the app can tell "checked" from "blank".
-    const allergens = form.get("no-allergens") ? ["None"] : listFromText([form.get("allergens"), form.get("new-allergen")].filter(Boolean).join(", "));
+    const allergens = form.get("no-allergens") ? ["None"] : listFromText(String(form.get("allergens") ?? ""));
     // Signed at save, every save. The date can never describe ingredients that were changed later.
     let review: Record<string, string> = {};
     if (form.get("allergens-reviewed")) {
@@ -1171,10 +1176,7 @@ function AddDish({
             : allergenNotes.length ? <AllergenRows notes={allergenNotes} ingredients={listFromText(seeIngredients)} description={item?.description ?? ""} initial={storedSources} answers={formType === "food"} onChange={setSourceList} onRemove={note => setSeeAllergens(allergenNotes.filter(have => have !== note).join(", "))} />
             : <p className="df-none">Nothing here yet. Until you add them, the team sees that a review is needed.</p>}
           {!seeNone && allergenNotes.length > 0 && formType === "food" && <p className="muted text-xs">Tap one to say where it comes from and if it can be left out. Only answered ones show that to the team.</p>}
-          {adding && !seeNone && <div className="df-add">
-            <input name="new-allergen" autoFocus aria-label="New allergen" value={newAllergen} maxLength={200} placeholder="e.g. Fish, sesame" onChange={event => setNewAllergen(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addTyped(); } }} />
-            <button type="button" className="btn secondary" onClick={addTyped}>Add</button>
-          </div>}
+          {adding && !seeNone && <AllergenPicker notes={allergenNotes} text={newAllergen} onText={setNewAllergen} onAdd={addAllergens} onDone={() => { setAdding(false); setNewAllergen(""); }} />}
           <div className="df-actions">
             {seeNone ? <button type="button" className="btn secondary" onClick={() => setSeeNone(false)}>It has allergens</button> : <>
               {!adding && <button type="button" className="btn secondary" onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" />Add an allergen</button>}
