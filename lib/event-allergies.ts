@@ -1,7 +1,7 @@
 // Guest allergies on a BEO against the dishes on its menu (Gaby, Dec 27; mockup event-allergy-flag.html).
 // A guest note like "Shellfish" becomes the same code the dishes carry (SHL), so a dish with that code
 // is flagged. Diets with no code ("vegetarian", "no pork" when not coded) are notes only: nothing to match.
-import { allergenCode } from "./allergies.ts";
+import { allergenCode, allergenCodes } from "./allergies.ts";
 
 export type GuestAllergy = {who: string; what: string; plan: string};
 
@@ -15,8 +15,9 @@ export function guestCode(a: GuestAllergy): string {
 export function clashesFor(dishCodes: string[], allergies: GuestAllergy[]): {index: number; code: string; allergy: GuestAllergy}[] {
   const out: {index: number; code: string; allergy: GuestAllergy}[] = [];
   allergies.forEach((allergy, index) => {
-    const code = guestCode(allergy);
-    if (code && dishCodes.includes(code)) out.push({index, code, allergy});
+    // A note can name more than one ("Shellfish and nuts"): any of them on the dish flags it.
+    const code = allergenCodes(allergy.what).find(c => dishCodes.includes(c));
+    if (code) out.push({index, code, allergy});
   });
   return out;
 }

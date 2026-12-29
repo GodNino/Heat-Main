@@ -9,7 +9,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, Plus, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { allergenCode } from "@/lib/allergies";
+import { allergenCode, allergenCodes } from "@/lib/allergies";
 import { clashesFor, flagWords, guestCode } from "@/lib/event-allergies";
 import type { MenuItem } from "@/lib/menu";
 import { Field, Notice, ScreenHeader } from "./ui";
@@ -63,7 +63,7 @@ function toDraft(e: EventRow, pay: Payment | null): Draft {
     bar: e.bar.join("\n"), setup: e.setup.join("\n"), staff: e.staff, notes: e.notes, pay: pay ?? {minimum_spend: null, deposit: null, deposit_paid: false, gratuity: "", notes: ""}};
 }
 
-const codesOf = (item: MenuItem | undefined) => [...new Set((item?.allergens ?? []).map(allergenCode).filter(c => c !== "NOTE" && c !== "NONE"))];
+const codesOf = (item: MenuItem | undefined) => [...new Set((item?.allergens ?? []).flatMap(allergenCodes))];
 const sentLabel = (at: string) => {
   const d = new Date(at), today = new Date();
   return d.toDateString() === today.toDateString() ? hour(at) : `${d.toLocaleDateString("en-US", {month: "short", day: "numeric"})}, ${hour(at)}`;
@@ -505,7 +505,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
           <section className="panel ev-card ev-guests" aria-label="Guests' allergies">
             <div className="ev-label-row"><p className="ev-label">Guests' allergies and diets</p>{open.allergies.length > 0 && <small>{`${open.allergies.length} ${open.allergies.length === 1 ? "note" : "notes"}`}</small>}</div>
             {open.allergies.length ? <div className="ev-rows">{open.allergies.map((a, i) => {
-              const code = guestCode(a), dishes = code ? menuDishes.filter(x => x.codes.includes(code)).map(x => x.name) : [];
+              const code = guestCode(a), dishes = code ? menuDishes.filter(x => clashesFor(x.codes, [a]).length > 0).map(x => x.name) : [];
               return <Fragment key={i}>
                 <div className="ev-row"><span><b>{a.who || "Guest"}</b><small>{a.plan.trim() ? `${a.what} · Plan: ${a.plan}` : a.what}</small></span>{code && <span className="ev-dish-codes"><i>{code}</i></span>}</div>
                 {dishes.length > 0 && (a.plan.trim() ? <small className="muted">{`In ${dishes.join(" · ")}`}</small>
