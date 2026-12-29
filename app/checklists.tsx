@@ -30,7 +30,7 @@ const TABS: Array<[Tab, string]> = [["tonight", "Tonight"], ["setup", "Setup"], 
 // Setup lists the jobs in the order of a shift, the same three parts the team sees on Side work.
 const GROUPS: Array<{phase: Phase; title: string; hint: string}> = [
   {phase: "opening", title: "Before service", hint: "Due half an hour before the doors open, or at the time you set on the job."},
-  {phase: "during", title: "During service", hint: "Servers and S.A.s both see these."},
+  {phase: "during", title: "During service", hint: "Reminders for the whole shift, for servers and S.A.s. Nobody checks them off."},
   {phase: "closing", title: "After close", hint: "Once the last tables are done."},
 ];
 const WHEN: Array<[Phase | "", string]> = [["opening", "Before service"], ["during", "During"], ["closing", "After close"], ["", "By hand"]];
@@ -128,7 +128,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
           <Field label="Name"><input id="job-name" maxLength={80} value={draft.name} onChange={e => setDraft({...draft, name: e.target.value})} placeholder="Silverware" required /></Field>
           <div className="field"><label id="job-when-label">When</label>
             <div className="category-tabs" role="group" aria-labelledby="job-when-label">{WHEN.map(([value, label]) => <button key={label} type="button" aria-pressed={draft.phase === value} onClick={() => setDraft({...draft, phase: value})}>{label}</button>)}</div>
-            <p className="muted mt-1 text-xs">{draft.phase === "opening" ? "Done before the doors open." : draft.phase === "during" ? "From when the doors open." : draft.phase === "closing" ? "After close." : "Not on Tonight. You give it for a day."}</p>
+            <p className="muted mt-1 text-xs">{draft.phase === "opening" ? "Done before the doors open." : draft.phase === "during" ? "A reminder for the whole shift. It has no check." : draft.phase === "closing" ? "After close." : "Not on Tonight. You give it for a day."}</p>
           </div>
           {draft.phase === "opening" && <div className="field"><label htmlFor="job-due">Due by</label>
             <div className="job-due"><TimePill id="job-due" label="Due by" value={draft.dueBy} blank="No time" step={5} onChange={dueBy => setDraft({...draft, dueBy})} />
@@ -155,7 +155,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
 
   // Everyone else sees their own job and the floor, nothing to set up.
   if (!canManage) return <section className="mx-auto max-w-3xl">
-    <ScreenHeader eyebrow="Know the floor" title="Side work" info="Your jobs for this shift, in order: before service, during, after close. Tap the circle when a job is done." />
+    <ScreenHeader eyebrow="Know the floor" title="Side work" info="Your jobs for this shift, in order: before service, during, after close. Tap the circle when a job is done. During service is a reminder for the whole shift, with nothing to tap." />
     <MySidework restaurantId={restaurantId} />
   </section>;
 
@@ -172,40 +172,35 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
       {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => {setTab(key); setError(""); setMessage("");}}>{label}</button>)}
     </div>}
     <div><Notice text={error} error /><Notice text={message} /></div>
-    {tab === "tonight" && <Tonight menuSlot={menuSlot} restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} onMessage={onMessage} />}
+    {tab === "tonight" && <Tonight menuSlot={menuSlot} restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} onOpenSetup={() => setTab("setup")} onMessage={onMessage} />}
     {tab === "today" && <Today restaurantId={restaurantId} jobs={rows} onOpenSaved={() => setTab("setup")} onSavedJobsChanged={() => void load()} onDeep={setDeep} />}
     {tab === "history" && <History restaurantId={restaurantId} />}
     {tab === "setup" && editingList && <SideworkLists restaurantId={restaurantId} lists={lists} initial={editingList} onBack={() => {setEditingList(null); void load();}} />}
     {tab === "setup" && !editingList && (loading ? <p className="muted py-6" role="status">Loading jobs…</p> : <div className={`mt-4${panel ? " setup-split" : ""}`}><div className="setup-list">
-      <p className="muted mb-4 text-sm">Set up the jobs once. Every night, on Tonight, you give each one out with “Give to…”.</p>
+      <p className="muted mb-4 text-sm">Write the jobs once. HEAT hands them out every day, different for each person, and you approve them on Tonight.</p>
       {/* One group per part of the shift, side by side on a computer, each with its own New job. */}
       <div className="setup-groups">{GROUPS.map(group => {
         const list = sorted.filter(row => row.phase === group.phase && row.role);
+        // During service also has the running list: names only, edited all together.
+        const main = group.phase === "during" ? mainList(lists) : null;
+        const tasks = main?.tasks ?? [];
         return <section key={group.phase} className="setup-section" aria-labelledby={`setup-${group.phase}`}>
           <div className="setup-section-head">
             <div><h3 id={`setup-${group.phase}`}>{group.title}</h3><p className="muted text-xs">{group.hint}</p></div>
-            <span className="setup-count">{list.length}</span>
+            <span className="setup-count">{list.length + tasks.length}</span>
           </div>
-          {list.length ? <div className="setup-rows">{list.map(row => <button key={row.id} type="button" className={`setup-job${form?.row?.id === row.id ? " on" : ""}`} onClick={() => openForm(row)}>
+          {list.length || tasks.length ? <div className="setup-rows">{list.map(row => <button key={row.id} type="button" className={`setup-job${form?.row?.id === row.id ? " on" : ""}`} onClick={() => openForm(row)}>
             <span className="min-w-0 flex-1"><b>{row.name}</b><small>{whoText(row)}</small></span>
             <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
+          </button>)}{tasks.map((task, i) => <button key={`t${i}`} type="button" className="setup-job" onClick={() => setEditingList(main ?? "new")}>
+            <span className="min-w-0 flex-1"><b data-no-translate>{task}</b><small>Servers and S.A.s · Every day</small></span>
+            <ChevronRight size={16} className="muted shrink-0" aria-hidden="true" />
           </button>)}</div> : <p className="muted text-xs">Nothing here yet.</p>}
+          {group.phase === "during" && lists.length > 1 && main && <p className="muted text-xs">{`HEAT uses your longest list (${main.name}). The other ${lists.length - 1 === 1 ? "list is" : "lists are"} kept but not used.`}</p>}
+          {group.phase === "closing" && !list.some(row => row.role === "server") && <p className="muted text-xs">Servers have nothing here yet. Tap New job to add their closing side work.</p>}
           <button type="button" className="btn secondary setup-add" onClick={() => openForm(undefined, {phase: group.phase, role: "server"})}><Plus size={14} />New job</button>
         </section>;
       })}</div>
-      {(() => {
-        // One running side work list, most important first; tonight uses the top N for N servers.
-        const main = mainList(lists);
-        return <section className="setup-section" aria-labelledby="setup-running">
-          <div className="setup-section-head">
-            <div><h3 id="setup-running">Running side work</h3><p className="muted text-xs">Most important first.</p></div>
-            <span className="setup-count">{main?.tasks.length ?? 0}</span>
-          </div>
-          {main ? <ol className="running-list">{main.tasks.map((task, i) => <li key={i}><b>{i + 1}</b>{task}</li>)}</ol> : <p className="muted text-xs">Nothing here yet.</p>}
-          {lists.length > 1 && <p className="muted text-xs">{`HEAT uses your longest list (${main!.name}). The other ${lists.length - 1 === 1 ? "list is" : "lists are"} kept but not used.`}</p>}
-          <button type="button" className="btn secondary setup-add" onClick={() => setEditingList(main ?? "new")}>{main ? "Edit the list" : <><Plus size={14} />Write the list</>}</button>
-        </section>;
-      })()}
       {(() => {
         const byHand = sorted.filter(row => !row.phase || !row.role);
         return <section className="setup-section" aria-labelledby="setup-hand">

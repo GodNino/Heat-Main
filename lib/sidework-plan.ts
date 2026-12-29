@@ -32,6 +32,12 @@ export const roleOf = (position: string, roles: SideRoles = {}): Role | null => 
   return sa ? "sa" : null;
 };
 
+// The same for tonight's side work and floor plan: runners are their own group, not S.A.s, so they get no side work
+// unless a manager gives them some (Gaby, Dec 2026). A restaurant that saved its own S.A. positions in Schedule
+// settings still decides for itself.
+export const nightRole = (position: string, roles: SideRoles = {}): Role | null =>
+  !roles.sa_positions && /runner/i.test(position) && !isServer(position) ? null : roleOf(position, roles);
+
 // Lunch is anything starting before 4pm; the rest is dinner.
 // dinnerStarts is the restaurant's own hour (schedule_settings.dinner_starts, 063); 4pm unless set.
 export const DINNER_STARTS = 16;
@@ -147,6 +153,61 @@ export function planRunning(tasks: string[], servers: {user_id: string}[], day: 
   }));
   matchJobs(cost).forEach((c, t) => plan.set(servers[c].user_id, list[t]));
   return plan;
+}
+
+// Tonight's side work, ready for the manager to approve (Dec 2026): everyone gets something before service,
+// something to keep an eye on during it and something after close, and not what they had the last few days.
+//   * Before and after: each role's own jobs. Nobody gets a second one before everyone has one.
+//   * During is a reminder for the whole shift, not a job to finish: everyone gets one, so when there are more
+//     people than reminders the list starts again from the top.
+//   * "Everyone" and "closer" jobs (Setup) work as they always did.
+// The same day, people and history always give the same answer, so nothing has to be saved until it's approved.
+export type NightJob = {key: string; phase: Phase; who: Role | "both"; rule?: Who};
+export type NightGiven = {key: string; user_id: string};
+export function planNight(jobs: NightJob[], servers: OnShift[], sas: OnShift[], day: string, history: (NightGiven & {day: string})[] = []): NightGiven[] {
+  const today = dayNumber(day);
+  const lastDid = new Map<string, number>();
+  for (const h of history) {
+    const when = dayNumber(h.day), id = `${h.key}|${h.user_id}`;
+    if (when <= today && when > (lastDid.get(id) ?? -Infinity)) lastDid.set(id, when);
+  }
+  const given: NightGiven[] = [];
+  const count = new Map<string, number>();
+  const give = (key: string, user_id: string) => {
+    if (given.some(g => g.key === key && g.user_id === user_id)) return;
+    given.push({key, user_id});
+    count.set(user_id, (count.get(user_id) ?? 0) + 1);
+  };
+  const deal = (list: NightJob[], people: OnShift[], everyoneGetsOne: boolean) => {
+    if (!list.length || !people.length) return;
+    const team = [...people].sort((a, b) => a.name.localeCompare(b.name) || a.user_id.localeCompare(b.user_id));
+    const one: NightJob[] = [];
+    for (const job of list) {
+      if (job.rule === "all") for (const p of team) give(job.key, p.user_id);
+      else if (job.rule === "closer") for (const id of closers(team)) give(job.key, id);
+      else one.push(job);
+    }
+    if (!one.length) return;
+    const dealt = everyoneGetsOne ? Array.from({length: Math.max(one.length, team.length)}, (_, i) => one[i % one.length]) : one;
+    const slots = Math.ceil(dealt.length / team.length), n = team.length;
+    // What each choice costs: a second job costs the most, then having more than the others already, then how
+    // recently they had this job. The tiny last part moves the list one person along each day.
+    const cost = dealt.map((job, t) => Array.from({length: n * slots}, (_, c) => {
+      const p = team[c % n], ago = today - (lastDid.get(`${job.key}|${p.user_id}`) ?? -Infinity);
+      return 1000 * Math.floor(c / n) + 10 * (count.get(p.user_id) ?? 0) + Math.max(0, 8 - ago) + 1e-4 * ((((c % n) - (t + today)) % n + n) % n);
+    }));
+    matchJobs(cost).forEach((c, t) => give(dealt[t].key, team[c % n].user_id));
+  };
+  for (const phase of ["opening", "during", "closing"] as Phase[]) {
+    const here = jobs.filter(j => j.phase === phase);
+    if (phase === "during") deal(here, [...servers, ...sas], true);
+    else {
+      deal(here.filter(j => j.who === "server"), servers, false);
+      deal(here.filter(j => j.who === "sa"), sas, false);
+      deal(here.filter(j => j.who === "both"), [...servers, ...sas], false);
+    }
+  }
+  return given;
 }
 
 // The cheapest way to give each job (row) its own person (column), with no fewer people than

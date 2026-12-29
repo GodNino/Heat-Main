@@ -8,7 +8,7 @@ import { clock } from "./checklist-mine";
 
 type Person = {user_id: string; name: string};
 type Shift = {id: string; label: string; shift_date: string};
-type Row = {shift_id: string; title: string; steps: string[]; user_id: string | null; steps_done: number[]; done_at: string | null; note: string; sort_order: number; removed_at?: string | null; removed_by?: string | null};
+type Row = {shift_id: string; title: string; steps: string[]; user_id: string | null; steps_done: number[]; done_at: string | null; note: string; sort_order: number; phase?: string | null; removed_at?: string | null; removed_by?: string | null};
 
 const localDate = () => {
   const d = new Date();
@@ -78,7 +78,8 @@ export function History({restaurantId}: {restaurantId: string}) {
     <div className="space-y-2">{days.map(shift => {
       const jobs = rows.filter(row => row.shift_id === shift.id);
       // A job a manager removed (082) is listed for the record but doesn't count.
-      const kept = jobs.filter(row => !row.removed_at);
+      // During service is a reminder with no check, so it doesn't count either.
+      const kept = jobs.filter(row => !row.removed_at && row.phase !== "during");
       const done = kept.filter(row => row.done_at).length;
       const all = kept.length > 0 && done === kept.length;
       const shown = open === shift.id;
@@ -89,7 +90,7 @@ export function History({restaurantId}: {restaurantId: string}) {
         </button>
         {shown && <div style={{padding: "0 16px 16px"}}>
           <div className="space-y-2">{jobs.map((row, i) => <div key={i}>
-            <div className="flex items-baseline justify-between gap-3 text-sm"><span><b>{row.title}</b> · {nameOf(row.user_id)}</span><span className="muted shrink-0 text-xs">{row.done_at ? clock(row.done_at) : row.steps_done.length + " of " + row.steps.length + " steps"}</span></div>
+            <div className="flex items-baseline justify-between gap-3 text-sm"><span><b>{row.title}</b> · {nameOf(row.user_id)}</span><span className="muted shrink-0 text-xs">{row.phase === "during" ? "Reminder" : row.done_at ? clock(row.done_at) : row.steps_done.length + " of " + row.steps.length + " steps"}</span></div>
             {row.removed_at && <p className="history-removed mt-1 text-xs">{`Removed by ${nameOf(row.removed_by ?? null)} at ${clock(row.removed_at)}`}</p>}
             {!!row.note.trim() && <p className="muted mt-1 text-xs">Note from {nameOf(row.user_id)}: {row.note}</p>}
           </div>)}</div>

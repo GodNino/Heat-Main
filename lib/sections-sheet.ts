@@ -24,8 +24,10 @@ export type SectionsSheetInput = {
   /** Each section's name tag on the map, where the screen shows it. Not printed: names are in the list. */
   tags: {n: number; name: string; x: number; y: number}[];
   sections: {n: number; server: string; sas: string[]; where: string}[];
-  /** The S.A.s and what they cover: "1/2", "Hot runner". */
+  /** The S.A.s and the sections they cover: "1/2". */
   helpers: {name: string; covers: string}[];
+  /** Who runs the food: "Hot runner", "Cold runner". */
+  runners?: {name: string; covers: string}[];
 };
 
 const LIST_W = 190;
@@ -38,7 +40,7 @@ export function plainSectionsSheet(input: SectionsSheetInput, header: SheetHeade
   const left = sheet.left;
   const right = sheet.right;
 
-  pdf.text(`${say("Sections")} · ${sayParts(input.title)}`, left, sheet.cursor + 12, "bold", 16, 0);
+  pdf.text(`${say("Floor plan")} · ${sayParts(input.title)}`, left, sheet.cursor + 12, "bold", 16, 0);
   sheet.gap(28);
   const top = sheet.cursor;
   const bottom = pdf.height - 64;
@@ -100,11 +102,14 @@ export function plainSectionsSheet(input: SectionsSheetInput, header: SheetHeade
   y += 8;
   heading(say("SERVER ASSISTANTS"));
   if (!input.helpers.length) { pdf.text(say("No S.A.s yet."), lx, y + 8, "regular", 9, 0.35); y += 16; }
-  for (const h of input.helpers) {
-    pdf.text(h.name, lx, y + 8.5, "bold", 10, 0);
-    pdf.text(h.covers, right - measure(h.covers, "regular", 9.5), y + 8.5, "regular", 9.5, 0.2);
-    y += 16;
+  const people = (list: {name: string; covers: string}[]) => { for (const h of list) {
     if (y > bottom) break;
-  }
-  return sheet.finish(`${say("Sections")} · ${sayParts(input.title)}`);
+    pdf.text(h.name, lx, y + 8.5, "bold", 10, 0);
+    const covers = say(h.covers);
+    pdf.text(covers, right - measure(covers, "regular", 9.5), y + 8.5, "regular", 9.5, 0.2);
+    y += 16;
+  } };
+  people(input.helpers);
+  if (input.runners?.length && y + 36 < bottom) { y += 8; heading(say("RUNNERS")); people(input.runners); }
+  return sheet.finish(`${say("Floor plan")} · ${sayParts(input.title)}`);
 }

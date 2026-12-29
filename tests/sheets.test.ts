@@ -448,3 +448,15 @@ test('the side work sheet lists every job by part of the shift, with who has it 
  assert.ok(pages(sheet.bytes)>1);
  assert.equal((body.match(/AFTER CLOSE/g)||[]).length,pages(sheet.bytes),'the part of the shift repeats on the next page');
 });
+
+test('side work: a full night stays on one page, a huge one takes two',()=>{
+ const pages=(n:number)=>{
+  const jobs=(k:number,reminder=false)=>Array.from({length:k},(_,i)=>({title:`Job ${i+1}`,time:'',who:['Sample Person'],done:false,tonightOnly:false,reminder}));
+  const sheet=sideworkSheet({day:'2026-12-29',service:'Dinner',title:'Tue, Dec 29 · Dinner',doors:'6:00',sent:true,phases:[
+   {title:'Before service',time:'by 5:30',jobs:jobs(n)},{title:'During service',time:'',jobs:jobs(5,true)},{title:'After close',time:'',jobs:jobs(n)}]},{restaurant:'Osaka'});
+  return Number(/\/Count (\d+)/.exec(Buffer.from(sheet.bytes).toString('latin1'))![1]);
+ };
+ assert.equal(pages(3),1);
+ assert.equal(pages(10),1);
+ assert.equal(pages(16),2);
+});

@@ -16,12 +16,13 @@ test("tonight's sections print sideways with the map, the servers and the S.A.s"
     ],
     tags: [{n: 1, name: "Segundo", x: 270, y: 200}],
     sections: [{n: 1, server: "Segundo", sas: ["Jack"], where: "23, 22"}, {n: 2, server: "Pick-up", sas: [], where: "805"}],
-    helpers: [{name: "Jack", covers: "1/2"}, {name: "Gonzalo", covers: "Hot runner"}],
+    helpers: [{name: "Jack", covers: "1/2"}],
+    runners: [{name: "Gonzalo", covers: "Hot runner"}],
   }, ctx);
   const body = text(sheet.bytes);
-  assert.equal(sheet.filename, "osaka-miami-sections-2026-11-03-dinner.pdf");
+  assert.equal(sheet.filename, "osaka-miami-floor-plan-2026-11-03-dinner.pdf");
   assert.match(body, /\/MediaBox \[0 0 792 612\]/, "US Letter, landscape");
-  for (const words of ["SERVERS", "SERVER ASSISTANTS", "Segundo", "Pick-up", "1/2", "Hot runner", "805", "23, 22"]) assert.ok(body.includes(words), `missing "${words}"`);
+  for (const words of ["SERVERS", "SERVER ASSISTANTS", "RUNNERS", "Segundo", "Pick-up", "1/2", "Hot runner", "805", "23, 22"]) assert.ok(body.includes(words), `missing "${words}"`);
   assert.match(body, / c [\d.]+ [\d.]+ m| B 0 g| f 0 g/, "round tables are drawn as circles");
   assert.equal(Number(/\/Type \/Pages \/Count (\d+)/.exec(body)![1]), 1);
 });

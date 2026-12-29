@@ -48,6 +48,7 @@ export const PRINT_ES: Record<string, string> = {
   "Pre-shift": "Pre-turno", "Tonight": "Hoy", "Posted by": "Publicado por", "From the manager": "Del manager", "Tonight's focus": "El foco de hoy", "Nothing is on the board for this service.": "No hay nada en el pre-turno de este servicio.",
   "TEAM": "EQUIPO", "DRAFT": "BORRADOR", "OVERTIME": "HORAS EXTRA", "Overtime": "Horas extra", "Hours": "Horas", "People": "Personas", "person": "persona", "people": "personas", "scheduled.": "programadas.", "Published shifts.": "Turnos publicados.", "Includes": "Incluye", "shift not published yet, marked DRAFT.": "turno sin publicar, marcado BORRADOR.", "shifts not published yet, marked DRAFT.": "turnos sin publicar, marcados BORRADOR.",
   "shift is a draft, not published yet.": "turno es un borrador, sin publicar.", "shifts are drafts, not published yet.": "turnos son borradores, sin publicar.", "Total": "Total",
+  "RUNNERS": "RUNNERS",
   "SERVERS": "MESEROS", "SERVER ASSISTANTS": "ASISTENTES", "No sections yet.": "Todavía no hay secciones.", "No S.A.s yet.": "Todavía no hay S.A.", "Pick-up": "Pick-up",
   "Shifts": "Turnos", "has no shifts in these dates.": "no tiene turnos en estas fechas.", "Hours by position": "Horas por puesto", "No shifts in these dates.": "No hay turnos en estas fechas.", "POSITION": "PUESTO", "PEOPLE": "PERSONAS", "HOURS": "HORAS", "Keep an eye on": "Para tener en cuenta",
 };

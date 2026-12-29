@@ -1,20 +1,19 @@
 "use client";
 // Tonight: one screen for the night (app/floor-sections.tsx draws it). This file owns the day and service,
-// and the side work: who does which opening, during-the-shift and closing job. The jobs a person can be
-// given show in their cells of the side work grid; tap one and it's theirs. Nothing is handed out on its
-// own, except when the manager copies last week's: then each free job goes to whoever had it a week ago.
+// and the side work: who does which job before, during and after service.
 //
-// Until it's sent, the side work is only on this screen. Sending gives every job to its people, the same
-// assignments side work has always used (checklist_assignments, one row per person on a job), so each
-// person's phone shows theirs. After that, changes go out as they're made. A job someone already
-// started can't be taken off them.
+// HEAT prepares the side work every day (planNight: everyone on tonight gets something, and not what they had the
+// last few days). The manager looks it over, changes what they want and approves it. Until then it is only on this
+// screen and nobody on the team sees it. Approving gives every job to its people, the same assignments side work
+// has always used (checklist_assignments, one row per person on a job), so each person's phone shows theirs.
+// After that, changes go out as they're made.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { defaultService, localDate, mainList, namedPeople, type SideworkList, type Working } from "./floor-plan";
 import { chipsFor, readServices, serviceAt } from "@/lib/services";
 import { extraOn, opensAt, realSteps } from "@/lib/sidework-times";
-import { closers, peopleIn, roleOf, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
+import { closers, nightRole, peopleIn, planNight, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
 import { DayPill } from "./day-pill";
 import { FloorSections, type TonightJob, type TonightSidework } from "./floor-sections";
 import { notify } from "./notifications";
@@ -26,28 +25,32 @@ type Line = {key: string; title: string; user_id: string; phase: Phase; jobId: s
 // A job someone can be given: a saved job for their role and weekday, or a job only the assignments still name.
 type Card = {key: string; title: string; phase: Phase; jobId: string | null; running?: boolean; oneOff?: boolean; dueBy?: string | null};
 
-// A manager hands out side work before sending it. That draft is kept in the tab, per shift, so leaving the
-// screen and coming back doesn't lose it (nothing goes to the team until Send). Cleared once it is sent.
+// What a manager changed before approving is kept in the tab, per shift, so leaving the screen and coming back
+// doesn't lose it (nothing goes to the team until it's approved). Cleared once it is posted. Nothing kept (null)
+// means the manager hasn't changed anything, and the screen shows what HEAT prepared.
 const draftKey = (rid: string, day: string, service: string) => `heat-sidework:${rid}:${day}:${service}`;
-const readDraft = (key: string): Line[] => {
+const readDraft = (key: string): Line[] | null => {
   try {
     const raw = typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(key);
     const value = raw ? JSON.parse(raw) : null;
     return Array.isArray(value) ? value.filter((l: unknown): l is Line =>
-      !!l && typeof (l as Line).key === "string" && typeof (l as Line).title === "string" && typeof (l as Line).user_id === "string") : [];
-  } catch { return []; }
+      !!l && typeof (l as Line).key === "string" && typeof (l as Line).title === "string" && typeof (l as Line).user_id === "string") : null;
+  } catch { return null; }
 };
-const writeDraft = (key: string, lines: Line[]) => {
+const writeDraft = (key: string, lines: Line[] | null) => {
   try {
     if (typeof sessionStorage === "undefined") return;
-    if (lines.length) sessionStorage.setItem(key, JSON.stringify(lines)); else sessionStorage.removeItem(key);
+    if (lines) sessionStorage.setItem(key, JSON.stringify(lines)); else sessionStorage.removeItem(key);
   } catch { /* storage off: the draft just lives in memory */ }
 };
+// How many days back the rotation looks.
+const LOOK_BACK = 8;
+const daysBefore = (day: string, n: number) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() - n); return localDate(d); };
 
 const JOB_COLUMNS = "id, name, group_name, steps, sort_order, phase, role, who, days, due_by";
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
 
-export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {restaurantId: string; menuSlot: HTMLElement | null; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
+export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, menuSlot}: {restaurantId: string; onOpenSetup?: () => void; menuSlot: HTMLElement | null; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
   const [day, setDay] = useState(localDate);
   const [service, setService] = useState<string>(defaultService);
   // Once the manager taps a service chip, the screen stops picking one for them.
@@ -63,8 +66,12 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
   const [sent, setSent] = useState<Sent[]>([]);
   // Sent tonight even if every job was removed since (082): the board stays in its sent state.
   const [anySent, setAnySent] = useState(false);
-  // What the manager has given out on this screen, before it's sent.
-  const [draft, setDraft] = useState<Line[]>([]);
+  // What the manager changed on this screen before approving; null while it's still as HEAT prepared it.
+  const [draft, setDraft] = useState<Line[] | null>(null);
+  // Who had which job the last few days, so tonight's is different.
+  const [history, setHistory] = useState<{key: string; user_id: string; day: string}[]>([]);
+  // The restaurant's own positions and services are in: the plan waits for them, so it never shows one and then another.
+  const [rolesReady, setRolesReady] = useState(false);
   const [loading, setLoading] = useState(true);
   // Side work or Sections: kept here so changing the day or service doesn't jump back to side work.
   const [view, setView] = useState<"sidework" | "sections">("sidework");
@@ -96,14 +103,17 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
         .then(({data, error}) => {
           const saved: SideRoles = error || !data ? {} : {...data as SideRoles, services: readServices((data as {services?: unknown}).services)};
           setRoles(saved);
+          setRolesReady(true);
           // Today, start on the service the restaurant's Services say is on now (078).
           if (!picked.current && day === localDate()) setService(serviceAt(new Date(), saved));
         });
-      const [people, savedJobs, shift, lists] = await Promise.all([
+      const [people, savedJobs, shift, lists, before] = await Promise.all([
         supabase.rpc("floor_plan_people", {rid: restaurantId, day}),
         supabase.from("checklist_jobs").select(JOB_COLUMNS).eq("restaurant_id", restaurantId).eq("archived", false),
         supabase.from("checklist_shifts").select("id, posted_at").eq("restaurant_id", restaurantId).eq("shift_date", day).eq("label", service).maybeSingle(),
         supabase.from("running_sidework_lists").select("id, name, tasks").eq("restaurant_id", restaurantId),
+        // The last few days' side work. A lunch the same day counts too, so a double doesn't repeat it at dinner.
+        supabase.from("checklist_shifts").select("id, shift_date, label").eq("restaurant_id", restaurantId).gte("shift_date", daysBefore(day, LOOK_BACK)).lte("shift_date", day),
       ]);
       for (const r of [people, savedJobs, shift]) if (r.error) throw r.error;
       setWorking(namedPeople(people.data));
@@ -111,6 +121,13 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
       // Without the list (or before its table exists) only the saved jobs show.
       const tasks = lists.error ? [] : mainList((lists.data ?? []) as SideworkList[])?.tasks ?? [];
       setRunning([...new Set(tasks.map(t => t.trim()).filter(Boolean))]);
+      const past = ((before.data ?? []) as {id: string; shift_date: string; label: string}[]).filter(p => p.shift_date !== day || p.label !== service);
+      // Read day by day at once: together they can be more rows than one answer holds.
+      const pastRows = await Promise.all(past.map(async p => {
+        const {data} = await supabase!.from("checklist_assignments").select("title, user_id, job_id").eq("shift_id", p.id).not("phase", "is", null).is("removed_at", null);
+        return ((data ?? []) as {title: string; user_id: string | null; job_id: string | null}[]).filter(a => a.user_id).map(a => ({key: a.job_id ?? `title-${a.title}`, user_id: a.user_id!, day: p.shift_date}));
+      }));
+      setHistory(pastRows.flat());
       const shiftRow = shift.data as {id: string; posted_at: string | null} | null;
       setShiftId(shiftRow?.id ?? null);
       let given: Sent[] = [];
@@ -123,14 +140,11 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
       setSent(given.filter(g => !g.removed_at));
       setSentAt(given.length ? shiftRow?.posted_at ?? null : null);
       setAnySent(given.length > 0);
-      // Nothing sent for this shift yet: bring back any draft the manager left here before. Keep the key
-      // counter ahead of the restored keys so a new hand-out never reuses one.
-      // Someone taken off the schedule since then is left out.
+      // Not posted yet: bring back what the manager changed here before, without anyone taken off the schedule since.
       const on = new Set(((people.data ?? []) as Working[]).map(p => p.user_id));
-      const restored = given.length ? [] : readDraft(draftKey(restaurantId, day, service)).filter(l => on.has(l.user_id));
-      drafted.current = restored.reduce((max, l) => { const n = Number(/draft-(\d+)/.exec(l.key)?.[1]); return Number.isFinite(n) ? Math.max(max, n) : max; }, drafted.current);
+      const kept = given.length ? null : readDraft(draftKey(restaurantId, day, service));
       draftOf.current = draftKey(restaurantId, day, service);
-      setDraft(restored);
+      setDraft(kept && kept.filter(l => on.has(l.user_id)));
     } catch (e) { setError(explain(e)); }
     finally { setLoading(false); }
   }, [restaurantId, day, service]);
@@ -143,7 +157,7 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
     if (!supabase || loading) return;
     const shift = await supabase.from("checklist_shifts").select("id, posted_at").eq("restaurant_id", restaurantId).eq("shift_date", day).eq("label", service).maybeSingle();
     const row = shift.data as {id: string; posted_at: string | null} | null;
-    if (shift.error || !row || (row.id !== shiftId && draftNow.current.length)) return;
+    if (shift.error || !row || (row.id !== shiftId && draftNow.current)) return;
     const a = await supabase.from("checklist_assignments").select("id, title, user_id, phase, done_at, job_id, steps_done, removed_at").eq("shift_id", row.id).not("phase", "is", null).order("sort_order");
     if (a.error) return;
     const given = (a.data ?? []) as Sent[];
@@ -176,20 +190,37 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
   }, [restaurantId, day, service]);
 
   const people = useMemo(() => peopleIn(service, working, roles), [working, service, roles]);
-  const roleOfPerson = (id: string) => roleOf(working.find(p => p.user_id === id)?.shift_position ?? "", roles);
+  const roleOfPerson = (id: string) => nightRole(working.find(p => p.user_id === id)?.shift_position ?? "", roles);
   const isSent = sent.length > 0 || anySent;
   // Keep the unsent draft in the tab as it changes, so navigating away and back doesn't lose it.
   useEffect(() => {
     const key = draftKey(restaurantId, day, service);
     if (!loading && !isSent && draftOf.current === key) writeDraft(key, draft);
   }, [draft, isSent, loading, restaurantId, day, service]);
+  const weekday = weekdayOf(day);
+  // Today or later: a night that's over isn't prepared.
+  const upcoming = day >= localDate();
+  // What HEAT prepared for this shift: the saved jobs for each role on this weekday and the running list.
+  const prepared = useMemo<Line[]>(() => {
+    if (loading || !rolesReady || isSent || !upcoming) return [];
+    const ready = jobs.filter(j => j.phase && (j.phase === "during" || j.role) && (!j.days?.length || j.days.includes(weekday)))
+      .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+      .map(j => ({key: j.id, title: j.name, phase: j.phase!, who: j.phase === "during" ? "both" as const : j.role!, rule: j.who, jobId: j.id as string | null}));
+    for (const task of running) if (!ready.some(c => c.title === task)) ready.push({key: `title-${task}`, title: task, phase: "during", who: "both", rule: "one", jobId: null});
+    const inRole = (role: Role) => people.filter(p => nightRole(p.shift_position, roles) === role);
+    return planNight(ready, inRole("server"), inRole("sa"), day, history).map(g => {
+      const job = ready.find(c => c.key === g.key)!;
+      return {key: `draft-${g.key}-${g.user_id}`, title: job.title, user_id: g.user_id, phase: job.phase, jobId: job.jobId};
+    });
+  }, [loading, rolesReady, isSent, upcoming, jobs, running, people, roles, day, weekday, history]);
   const lines: Line[] = isSent
     ? sent.filter(s => s.user_id).map(s => ({key: s.id, title: s.title, user_id: s.user_id!, phase: s.phase, jobId: s.job_id, started: !!s.done_at || s.steps_done.length > 0}))
-    : draft;
+    : draft ?? prepared;
+  // A change by the manager starts from what's on screen.
+  const edit = (change: (now: Line[]) => Line[]) => setDraft(d => change(d ?? prepared));
 
   // The jobs for one role: saved jobs for it on tonight's weekday, plus any job its assignments still name.
   // "During the shift" is the same work for servers and S.A.s, so both get every during job and the running list.
-  const weekday = weekdayOf(day);
   const cardsOf = (role: Role | null): Card[] => {
     if (role !== "server" && role !== "sa") return [];
     const cards: Card[] = jobs.filter(j => j.phase && (j.role === role || j.phase === "during") && (!j.days?.length || j.days.includes(weekday)))
@@ -211,7 +242,6 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
     if (!byKey.has(key)) byKey.set(key, {key, title: l.title, phase: l.phase, jobId: l.jobId, oneOff: !l.jobId});
   }
   const allCards = [...byKey.values()];
-  const named = allCards.filter(c => lines.some(l => keyOfLine(l) === c.key)).length;
   const unruled = jobs.filter(j => !j.phase).length;
 
   // Give a job to a person; a job can have several people and a person several jobs.
@@ -219,7 +249,7 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
   async function giveTo(card: Card, userId: string, savedJob?: RuledJob) {
     setError("");
     if (lines.some(l => keyOfLine(l) === card.key && l.user_id === userId)) return;
-    if (!isSent) { setDraft(d => [...d, {key: `draft-${++drafted.current}`, title: card.title, user_id: userId, phase: card.phase, jobId: card.jobId}]); return; }
+    if (!isSent) { edit(d => [...d, {key: `draft-${card.key}-${userId}`, title: card.title, user_id: userId, phase: card.phase, jobId: card.jobId}]); return; }
     const job = savedJob ?? jobs.find(j => j.id === card.jobId);
     const made = await supabase!.from("checklist_assignments").insert({shift_id: shiftId, restaurant_id: restaurantId, job_id: card.jobId, title: card.title, group_name: job?.group_name ?? "", steps: job?.steps ?? [], user_id: userId, locked: true, phase: card.phase, sort_order: (job?.sort_order ?? 0) * 100 + 50 + ++drafted.current}).select("id, title, user_id, phase, done_at, job_id, steps_done").single();
     if (made.error) { setError(explain(made.error)); return; }
@@ -231,7 +261,7 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
   async function takeOff(line: Line, remove = false) {
     setError("");
     if (line.started && !remove) { setError("They already started this job. Tap Remove to take it off anyway."); return; }
-    if (!isSent) { setDraft(d => d.filter(l => l.key !== line.key)); return; }
+    if (!isSent) { edit(d => d.filter(l => l.key !== line.key)); return; }
     if (line.started) {
       const me = (await supabase!.auth.getUser()).data.user?.id ?? null;
       const marked = await supabase!.from("checklist_assignments").update({removed_at: new Date().toISOString(), removed_by: me}).eq("id", line.key);
@@ -244,8 +274,8 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
     setSent(s => s.filter(a => a.id !== line.key));
   }
 
-  // Copy from the same service a week ago: each job still free tonight goes to whoever had it then, if they
-  // work tonight. Nothing is sent; it's given like any other tap.
+  // Copy from the same service a week ago: each job goes to whoever had it then, if they work tonight. Not posted
+  // yet, it takes the place of what HEAT prepared; once posted, only the jobs still free are given.
   async function copyLastWeek() {
     if (!supabase) return 0;
     setError("");
@@ -257,6 +287,17 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
     const a = await supabase.from("checklist_assignments").select("title, user_id, phase, job_id").eq("shift_id", (shift.data as {id: string}).id).not("phase", "is", null).is("removed_at", null).order("sort_order");
     if (a.error) { setError(explain(a.error)); return 0; }
     const here = new Set(people.map(p => p.user_id));
+    if (!isSent) {
+      const seen = new Set<string>(), copy: Line[] = [];
+      for (const r of (a.data ?? []) as {title: string; user_id: string | null; phase: Phase; job_id: string | null}[]) {
+        const jobKey = r.job_id ?? `title-${r.title}`, key = `draft-${jobKey}-${r.user_id}`;
+        if (!r.user_id || !here.has(r.user_id) || seen.has(key) || !allCards.some(c => c.key === jobKey)) continue;
+        seen.add(key);
+        copy.push({key, title: r.title, user_id: r.user_id, phase: r.phase, jobId: r.job_id});
+      }
+      if (copy.length) setDraft(copy);
+      return copy.length;
+    }
     const taken = new Set(lines.map(keyOfLine));
     let given = 0;
     for (const r of (a.data ?? []) as {title: string; user_id: string | null; phase: Phase; job_id: string | null}[]) {
@@ -271,7 +312,7 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
     return given;
   }
 
-  // Sending: open (or reuse) the service's side work and save who does what, for everyone.
+  // Approved: open (or reuse) the service's side work and save who does what, for everyone.
   async function send() {
     if (!supabase) return false;
     setError("");
@@ -285,7 +326,7 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
         const live = await supabase.from("checklist_shifts").update({status: "posted", posted_at: new Date().toISOString()}).eq("id", id);
         if (live.error) throw live.error;
       }
-      const insert = draft.map((l, i) => {
+      const insert = lines.map((l, i) => {
         const job = jobs.find(j => j.id === l.jobId);
         return {shift_id: id, restaurant_id: restaurantId, job_id: l.jobId, title: l.title, group_name: job?.group_name ?? "", steps: job?.steps ?? [], user_id: l.user_id, locked: true, phase: l.phase, sort_order: (job?.sort_order ?? 0) * 100 + i};
       });
@@ -297,7 +338,8 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
       if (floorPeople.length) await supabase.from("checklist_floor").upsert(floorPeople, {onConflict: "shift_id,user_id", ignoreDuplicates: true});
       // Everyone given a job gets a notification on their phone (062).
       if (id) notify("sidework_posted", id);
-      writeDraft(draftKey(restaurantId, day, service), []);
+      writeDraft(draftKey(restaurantId, day, service), null);
+      setDraft(null);
       await load(true);
       return true;
     } catch (e) { setError(explain(e)); return false; }
@@ -378,9 +420,12 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
     },
     open: allCards.filter(c => !lines.some(l => keyOfLine(l) === c.key)).map(c => ({...asJob(c), who: serverKeys.has(c.key) && saKeys.has(c.key) ? "both" as const : serverKeys.has(c.key) ? "server" as const : "sa" as const})),
     total: allCards.length,
-    waiting: !isSent && draft.length > 0,
-    status: isSent && sentAt ? `Side work sent at ${clock(sentAt)}. Changes go out as you make them.`
-      : allCards.length ? `${named} of ${allCards.length} jobs named, not sent yet.` : "",
+    waiting: !isSent && upcoming && lines.length > 0,
+    upcoming,
+    postedAt: isSent && sentAt ? clock(sentAt) : "",
+    changed: !isSent && draft !== null,
+    startOver: () => setDraft(null),
+    status: isSent && sentAt ? `Side work posted at ${clock(sentAt)}. Changes go out as you make them.` : "",
     note: unruled ? `${unruled} ${unruled === 1 ? "job has" : "jobs have"} no time yet: set it in Setup.` : "",
     copyLastWeek,
     handOut,
@@ -397,7 +442,7 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
 
   return <div className="tonight mt-4">
     <Notice text={error} error />
-    {loading ? <><div className="tn-bar">{toolbar}</div><p className="muted py-6" role="status">Loading tonight…</p></>
-      : <FloorSections menuSlot={menuSlot} restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} onMessage={onMessage} toolbar={toolbar} sidework={sidework} view={view} onView={setView} />}
+    {loading || !rolesReady ? <><div className="tn-bar">{toolbar}</div><p className="muted py-6" role="status">Loading tonight…</p></>
+      : <FloorSections menuSlot={menuSlot} restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} onOpenSetup={onOpenSetup} onMessage={onMessage} toolbar={toolbar} sidework={sidework} view={view} onView={setView} />}
   </div>;
 }

@@ -83,13 +83,13 @@ export function TodayCard({restaurantId, userId, items, onBoard, onSideWork, onE
   const out = posted ? b!.entries.filter(e => e.status === "86" || e.status === "low") : [];
   const outNames = out.map(e => items.find(i => i.id === e.menu_item_id)?.name).filter((n): n is string => !!n);
   return <TodayView next={next} posted={posted} event={event} outNames={outNames}
-    floor={{service: floor.service, section: floor.row ? floor.section : "", jobs: floor.jobs.length, done: floor.jobs.filter(j => j.done_at).length}}
+    floor={{service: floor.service, section: floor.row ? floor.section : "", jobs: floor.jobs.filter(j => j.phase !== "during").length, done: floor.jobs.filter(j => j.done_at && j.phase !== "during").length, reminders: floor.jobs.filter(j => j.phase === "during").length}}
     onBoard={onBoard} onSideWork={onSideWork} onEvents={onEvents} onSchedule={onSchedule} />;
 }
 
 export type TodayData = {
   next: Shift | null; posted: boolean; event: {event: NextEvent; confirmed: boolean} | null; outNames: string[];
-  floor: {service: string | null; section: string; jobs: number; done: number};
+  floor: {service: string | null; section: string; jobs: number; done: number; reminders?: number};
 };
 
 /** What the Today card shows, from data already loaded (kept apart so it can be checked with sample data). */
@@ -133,6 +133,7 @@ export function TodayView({next, posted, event, outNames, floor, onBoard, onSide
       {floor.section ? <Row tone="ok" label="My section" value={floor.section} onOpen={onSideWork} />
         : shiftToday && !kitchen && !floor.service && <Row tone="wait" label="My section" pill={{tone: "wait", text: "Not sent yet"}} />}
       {floor.jobs > 0 ? <Row tone={done === floor.jobs ? "ok" : "go"} label="Side work" value={`${done} of ${floor.jobs} done`} onOpen={onSideWork} />
+        : floor.reminders ? <Row tone="ok" label="Side work" pill={{tone: "go", text: "Posted"}} onOpen={onSideWork} />
         : shiftToday && !kitchen && !floor.service && <Row tone="wait" label="Side work" pill={{tone: "wait", text: "Not sent yet"}} />}
       {showEvent && event && <Row tone={event.confirmed ? "ok" : "no"} label={`${event.event.name} BEO`} pill={event.confirmed ? {tone: "ok", text: "Confirmed"} : {tone: "no", text: "Confirm"}} onOpen={onEvents} />}
       {outText && <Row tone="no" label="86 board" value={outText} onOpen={onBoard} />}
