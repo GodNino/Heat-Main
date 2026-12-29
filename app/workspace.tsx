@@ -3180,6 +3180,12 @@ function MenuSearch({ items, initialText = "", onClose, onPick }: { items: MenuI
       if (vv.scale > 1.01) return; // zoomed in with two fingers: leave it alone
       el.style.setProperty("--ms-top", `${Math.max(0, vv.offsetTop)}px`);
       el.style.setProperty("--ms-height", `${vv.height}px`);
+      // On a computer it is a small panel under the search button (Gaby, Dec 29).
+      const buttons = document.querySelector(".app-header-actions")?.getBoundingClientRect();
+      if (buttons) {
+        el.style.setProperty("--ms-under", `${Math.max(0, Math.round(buttons.bottom)) + 4}px`);
+        el.style.setProperty("--ms-right", `${Math.max(12, Math.round(root.clientWidth - buttons.right))}px`);
+      }
     };
     fit();
     root.classList.add("menu-search-open");
@@ -3195,7 +3201,8 @@ function MenuSearch({ items, initialText = "", onClose, onPick }: { items: MenuI
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const typeName: Record<ContentType, string> = { food: "Food", cocktails: "Cocktails", wine: "Wine & Sake" };
-  return (
+  return (<>
+    <div className="menu-search-away" aria-hidden="true" onClick={onClose} />
     <div ref={panel} className="menu-search" role="dialog" aria-label="Search the menu">
       <div className="menu-search-bar">
         <div className="menu-search-field">
@@ -3232,7 +3239,7 @@ function MenuSearch({ items, initialText = "", onClose, onPick }: { items: MenuI
         </div>
       </>}
     </div>
-  );
+  </>);
 }
 
 export default function Home() {

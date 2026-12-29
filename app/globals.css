@@ -7466,7 +7466,7 @@ html.qz-open { overflow:hidden; }
    keyboard can't push the box off the top; its results scroll inside it. To undo, revert the commit that added this block. */
 @media (max-width: 760px) {
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search { inset:auto 0 auto 0; top:var(--ms-top, 0px); height:var(--ms-height, 100dvh); box-shadow:0 0 0 100vmax var(--c-bg); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.menu-search-open, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.menu-search-open body { overflow:hidden; overscroll-behavior:none; }
+@media (max-width: 767px) { :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.menu-search-open, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root.menu-search-open body { overflow:hidden; overscroll-behavior:none; } }
 }
 
 /* Team, one person: the whole team beside them on a computer, arrows on a phone (Dec 2026, Gaby; mockup team-options, D).
@@ -7747,3 +7747,27 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main .wkg-bar .wkg-search input[type="search"]::placeholder { font-size:12px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .panel.wkg-empty { padding:5px 6px 5px 14px; margin-bottom:12px; border-radius:16px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .panel.wkg-empty p { font-size:13px; }
+
+/* Search on the computer (Dec 29): a small panel under the search button instead of the whole screen; a click
+   outside closes it. The phone keeps the full screen. One X when typing, everywhere.
+   Undo: delete this block and the .menu-search-away line in workspace.tsx. */
+.menu-search-away { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-field input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; display:none; }
+@media (min-width: 768px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-away { position:fixed; inset:0; z-index:59; display:block; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search { inset:auto; top:var(--ms-under, 64px); right:var(--ms-right, 36px); width:420px; height:auto; max-height:min(600px, calc(var(--ms-height, 100vh) - var(--ms-under, 64px) - 16px)); border:1px solid var(--c-line-5); border-radius:18px; background:var(--c-surface); box-shadow:0 16px 44px rgb(0 0 0 / .22); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-bar { padding:12px 14px; background:var(--c-surface); border-bottom:1px solid color-mix(in srgb, var(--c-line-5) 45%, var(--c-surface)); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-field input[type="search"] { height:40px; min-height:40px; border:1px solid var(--c-line-5); font-size:14px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-field input[type="search"]:focus { border-color:var(--c-heat); outline:none; box-shadow:none; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-field input[type="search"]::placeholder { font-size:14px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-cancel { padding:8px 4px; font-size:12px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-hint { margin:0; padding:14px 16px; font-size:13px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-count { margin:0; padding:12px 16px 4px; font-size:11px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-results { margin:0; border:0; border-radius:0; background:none; box-shadow:none; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-row { padding:8px 16px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-row + .menu-search-row { border-top:1px solid color-mix(in srgb, var(--c-line-5) 30%, var(--c-surface)); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-row:is(:hover, :focus-visible) { background:var(--c-surface-hover); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-row .font-semibold { font-size:13px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-row .text-xs { font-size:11px; letter-spacing:.03em; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .menu-search-thumb { width:38px; height:38px; border-radius:10px; }
+}
