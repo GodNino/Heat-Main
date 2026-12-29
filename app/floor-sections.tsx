@@ -1,8 +1,7 @@
 "use client";
 // Tonight: one screen for the night, with two views. Sections is the floor map, each section's tables in its
-// own soft colour (tables in no section stay grey). Tap a section's table and a small card opens beside it:
-// who works it, whether they close, and their side work; Change shows the chips to change it. Tap free tables
-// (they turn lime) and the card becomes the new section. An S.A. can cover two sections ("1/2"). Under the
+// own soft colour (tables in no section stay grey). Tap free tables and a card opens for the new section, or tap a
+// section's table and the same card opens beside it: its server, its S.A.s and Delete, all in one place. An S.A. can cover two sections ("1/2"). Under the
 // map, a thin line names who isn't on it yet and the posts without tables (hot and cold runner). One Send
 // gives the team both the sections and the side work.
 // The map zooms (− 100% + in its head, pinch, or Ctrl + scroll) from 50% (smaller, centred) to 300%; drag to move.
@@ -172,6 +171,9 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   // What's open under the list: a section ("3"), a post ("post-Hot runner"), a server with no section
   // ("srv-<id>") or an S.A. ("sa-<id>").
   const [selected, setSelected] = useState<string | null>(null);
+  // The S.A.s picked for the section being drawn; they're saved with it when it's created.
+  const [drawingSAs, setDrawingSAs] = useState<Person[]>([]);
+  useEffect(() => { if (!drawing.size) setDrawingSAs([]); }, [drawing]);
   // A runner post's "+ Not a runner? Add someone else" opened.
   const [postOthers, setPostOthers] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -182,8 +184,6 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   // When tonight's sections were sent to the team (059); until then nobody sees them in My shift.
   const [postedAt, setPostedAt] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  // True when the open section's card shows the chips to change it (Change), not only who works it.
-  const [changing, setChanging] = useState(false);
   // Tonight shows side work (the grid) or sections (the map and Tonight's team), one at a time.
   // Tonight keeps it (view, onView) so it stays put when the day or service changes.
   const [ownView, setOwnView] = useState<"sidework" | "sections">("sidework");
@@ -365,7 +365,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   }, []);
   // Escape closes the section card.
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !menu) { setSelected(null); setDrawing(new Set()); setChanging(false); setConfirming(null); } };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !menu) { setSelected(null); setDrawing(new Set()); setConfirming(null); } };
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [menu]);
@@ -448,7 +448,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const pickedServer = selected?.startsWith("srv-") ? servers.find(p => `srv-${p.user_id}` === selected) ?? null : null;
   const pickedSA = selected?.startsWith("sa-") ? [...sas, ...runners].find(p => `sa-${p.user_id}` === selected) ?? null : null;
   const nameOf = (p: {name: string}) => p.name || "Team member";
-  const choose = (key: string) => { setFocus(null); setDrawing(new Set()); setSaved(""); setConfirming(null); setChanging(false); setPostOthers(false); setSelected(x => x === key ? null : key); };
+  const choose = (key: string) => { setFocus(null); setDrawing(new Set()); setSaved(""); setConfirming(null); setPostOthers(false); setSelected(x => x === key ? null : key); };
 
   // A free table goes into the section being drawn. A table already in a section can't be picked again:
   // tapping it opens its section instead (delete that section to draw its tables again). The bar and the host
@@ -459,7 +459,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     if (!t || isFixture(t)) return;
     setFocus(null);
     const own = sectionOf(id);
-    if (own) { setDrawing(new Set()); setChanging(false); setConfirming(null); setSelected(x => x === String(own.n) ? null : String(own.n)); return; }
+    if (own) { setDrawing(new Set()); setConfirming(null); setSelected(x => x === String(own.n) ? null : String(own.n)); return; }
     setDrawing(d => { const next = new Set(d); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
   // A new section takes the tables being drawn; when a server without a section is open, it's theirs.
@@ -467,7 +467,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     if (!drawing.size) return;
     const taken = [...drawing];
     const next = sections.map(s => ({...s, tables: s.tables.filter(t => !drawing.has(t))})).filter(s => isPost(s) || s.tables.length);
-    next.push({n: nextNumber, name: "", tables: taken, server: pickedServer ? {id: pickedServer.user_id, name: nameOf(pickedServer)} : null, sas: []});
+    next.push({n: nextNumber, name: "", tables: taken, server: pickedServer ? {id: pickedServer.user_id, name: nameOf(pickedServer)} : null, sas: drawingSAs});
     next.sort((a, b) => (isPost(a) ? 1 : 0) - (isPost(b) ? 1 : 0) || a.n - b.n);
     setDrawing(new Set()); setSelected(String(nextNumber));
     await save(next);
@@ -481,6 +481,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     // A server works one section: giving them this one takes them off any other.
     await save(sections.map(x => x === s ? {...x, server: p} : p && x.server?.id === p.id ? {...x, server: null} : x));
   }
+  const toggleDrawingSA = (p: Person) => setDrawingSAs(list => list.some(h => h.id === p.id) ? list.filter(h => h.id !== p.id) : [...list, p]);
   async function toggleSA(s: Section, p: Person) {
     await save(sections.map(x => x === s ? {...x, sas: x.sas.some(h => h.id === p.id) ? x.sas.filter(h => h.id !== p.id) : [...x.sas, p]} : x));
   }
@@ -580,9 +581,8 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const free = layout ? layout.tables.filter(t => !isFixture(t) && !sectionOf(t.id)).length : 0;
   const total = layout ? layout.tables.filter(t => !isFixture(t)).length : 0;
 
-  // Sections: the map is the whole screen. Tap a table in a section and a small card opens next to it with
-  // who works it and their side work; Change shows the chips to change it. Tap free tables and the card
-  // becomes the new section. Under the map, a thin line names the servers and S.A.s not on it yet and the runners.
+  // Sections: the map is the whole screen. Tap a table in a section and a small card opens next to it to
+  // change its server and S.A.s or delete it. Tap free tables and the same card makes the new section. Under the map, a thin line names the servers and S.A.s not on it yet and the runners.
   const [stageW, stageH] = layout ? [layout.width, layout.height] : [1, 1];
   // Where the card goes, in % of the map: beside the tables (left of them when they're on the right half).
   const anchorOf = (ids: string[]): CSSProperties => {
@@ -599,15 +599,20 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
       .map(j => <div key={j.key}><span data-no-translate>{j.title}</span>{" · "}<span className="muted">{label}</span></div>))
       : <div className="muted">No side work yet</div>}</div>;
   };
-  const closeCard = () => { setSelected(null); setDrawing(new Set()); setChanging(false); setConfirming(null); };
-  const person = (id: string, name: string) => <div className="tn-card-who"><b data-no-translate>{name || "Team member"}</b>{closerTag(id)}</div>;
+  const closeCard = () => { setSelected(null); setDrawing(new Set()); setConfirming(null); };
 
-  const saChips = (s: Section) => <div className="fs-people">
-    <span className="fs-plabel">S.A. (one can cover two sections)</span>
+  // Where someone already is, in words, so a tap is never a surprise: "Section 1", "Sections 1/2", "Hot runner".
+  const placeText = (list: Section[]) => { const ns = list.filter(x => !isPost(x)).map(x => x.n).sort((a, b) => a - b);
+    return [...(ns.length ? [`${ns.length > 1 ? "Sections" : "Section"} ${ns.join("/")}`] : []), ...list.filter(isPost).map(x => x.name)]; };
+  // The S.A.s of a section (each tap is saved), or of the section being drawn (null: kept until it's created).
+  const saChips = (s: Section | null) => <div className="fs-people">
+    <span className="fs-plabel">{sas.length ? "S.A. (one can cover two sections)" : "S.A."}</span>
     <div className="fs-chips">
-      {sas.map(p => { const theirs = covers(p.user_id).filter(x => x !== s);
-        return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={s.sas.some(h => h.id === p.user_id)} onClick={() => void toggleSA(s, {id: p.user_id, name: nameOf(p)})}>
-          <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{theirs.length ? theirs.map(x => isPost(x) ? x.name : String(x.n)).join("/") : clock(p.starts_at)}</small></button>; })}
+      {sas.map(p => { const theirs = placeText(covers(p.user_id).filter(x => x !== s)), who = {id: p.user_id, name: nameOf(p)};
+        const on = (s ? s.sas : drawingSAs).some(h => h.id === p.user_id);
+        return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={on}
+          onClick={() => s ? void toggleSA(s, who) : toggleDrawingSA(who)}>
+          <span data-no-translate>{nameOf(p)}</span>{theirs.length ? theirs.map(t => <small key={t}>{t}</small>) : <small data-no-translate>{clock(p.starts_at)}</small>}{inTraining(training.get(p.user_id), day) && <small className="trn-chip">Training</small>}</button>; })}
     </div>
     {!sas.length && <p className="muted text-xs">No S.A.s on the published schedule for this service.</p>}
   </div>;
@@ -639,7 +644,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
         const on = s ? s.server?.id === p.user_id : pickedServer?.user_id === p.user_id;
         return <button key={p.user_id} type="button" className="fs-chip" aria-pressed={on}
           onClick={() => s ? void setServer(s, on ? null : {id: p.user_id, name: nameOf(p)}) : setSelected(on ? null : `srv-${p.user_id}`)}>
-          <span data-no-translate>{nameOf(p)}</span><small data-no-translate>{other ? String(other.n) : clock(p.starts_at)}</small>{inTraining(training.get(p.user_id), day) && <small className="trn-chip">Training</small>}</button>; })}
+          <span data-no-translate>{nameOf(p)}</span>{other ? <small>{`Section ${other.n}`}</small> : <small data-no-translate>{clock(p.starts_at)}</small>}{inTraining(training.get(p.user_id), day) && <small className="trn-chip">Training</small>}</button>; })}
       <button type="button" className="fs-chip" aria-pressed={s ? !s.server : !pickedServer} onClick={() => s ? void setServer(s, null) : setSelected(null)}>Pick-up</button>
     </div>
     {!servers.length && <p className="muted text-xs">No servers on the published schedule for this service. Which positions count as servers is set in Schedule, Settings.</p>}
@@ -651,37 +656,27 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     const close = <button type="button" className="tn-card-x" aria-label="Close" onClick={closeCard}><X size={16} aria-hidden="true" /></button>;
     if (drawing.size) return <div className="tn-card tn-card-inline" role="dialog" aria-label={`New section ${nextNumber}`}>
       {close}
-      <h3 className="tn-card-title">{`New section ${nextNumber}`}</h3>
+      <h3 className="tn-card-title"><span className={`tn-n tone-${sectionTone(nextNumber)}`} data-no-translate>{nextNumber}</span><span>{`New section ${nextNumber}`}</span></h3>
       <p className="muted text-xs"><span>Tables</span>{" "}<span data-no-translate>{whereOf(layout, [...drawing])}</span></p>
       {serverChips(null)}
-      <div className="fs-actions"><button type="button" className="btn secondary" onClick={() => setDrawing(new Set())}>Cancel</button>
-        <button type="button" className="btn" onClick={() => void createSection()}>{pickedServer ? `Create section ${nextNumber} for ${nameOf(pickedServer)}` : `Create section ${nextNumber}`}</button></div>
+      {saChips(null)}
+      <div className="fs-actions tn-card-foot"><button type="button" className="btn secondary" onClick={() => setDrawing(new Set())}><Trash2 size={14} aria-hidden="true" />Discard</button>
+        <button type="button" className="btn" onClick={() => void createSection()}>{`Create section ${nextNumber}`}</button></div>
     </div>;
     if (current && !isPost(current)) return <div className="tn-card" style={anchorOf(current.tables)} role="dialog" aria-label={`Section ${current.n}`}>
       {close}
       <h3 className="tn-card-title"><span className={`tn-n tone-${sectionTone(current.n)}`} data-no-translate>{current.n}</span><span>{`Section ${current.n}`}</span></h3>
-      {changing ? <>
-        {serverChips(current)}
-        {saChips(current)}
-        {confirming === current.n
-          ? <div className="tn-confirm" role="alertdialog" aria-label={`Delete section ${current.n}?`}>
-              <p>{`Delete section ${current.n}? Its tables go back to free and nobody works it.`}</p>
-              <div className="fs-actions"><button type="button" className="btn secondary" onClick={() => setConfirming(null)}>Keep the section</button>
-                <button type="button" className="btn secondary tn-danger" onClick={() => void deleteSection(current)}><Trash2 size={14} aria-hidden="true" />Delete</button></div>
-            </div>
-          : <div className="fs-actions"><button type="button" className="btn secondary" onClick={() => setChanging(false)}>Done</button>
-              <button type="button" className="btn secondary" onClick={() => setConfirming(current.n)}><Trash2 size={14} aria-hidden="true" />{`Delete section ${current.n}`}</button></div>}
-      </> : <>
-        <div>
-          <div className="tn-card-head"><span className="fs-plabel">Server</span><button type="button" className="tn-link" onClick={() => setChanging(true)}>Change</button></div>
-          {current.server ? <>{person(current.server.id, current.server.name)}{jobsLineOf(current.server.id)}</> : <div className="tn-card-who"><b>Pick-up</b></div>}
-        </div>
-        <div>
-          <span className="fs-plabel">S.A.</span>
-          {current.sas.length ? current.sas.map(h => <div key={h.id}>{person(h.id, h.name)}{jobsLineOf(h.id)}</div>) : <p className="muted text-sm">No S.A.</p>}
-        </div>
-        <p className="muted text-xs"><span>Tables</span>{" "}<span data-no-translate>{tablesOf(current)}</span></p>
-      </>}
+      <p className="muted text-xs"><span>Tables</span>{" "}<span data-no-translate>{tablesOf(current)}</span></p>
+      {serverChips(current)}
+      {saChips(current)}
+      {confirming === current.n
+        ? <div className="tn-confirm" role="alertdialog" aria-label={`Delete section ${current.n}?`}>
+            <p>{`Delete section ${current.n}? Its tables go back to free and nobody works it.`}</p>
+            <div className="fs-actions"><button type="button" className="btn secondary" onClick={() => setConfirming(null)}>Keep the section</button>
+              <button type="button" className="btn secondary tn-danger" onClick={() => void deleteSection(current)}><Trash2 size={14} aria-hidden="true" />Delete</button></div>
+          </div>
+        : <div className="fs-actions tn-card-foot"><button type="button" className="btn secondary" onClick={() => setConfirming(current.n)}><Trash2 size={14} aria-hidden="true" />{`Delete section ${current.n}`}</button>
+            <button type="button" className="btn secondary" onClick={closeCard}>Done</button></div>}
     </div>;
     if (current && isPost(current)) return <div className="tn-card" style={anchorOf([])} role="dialog" aria-label={current.name}>
       {close}<h3 className="tn-card-title"><span>{current.name}</span></h3>{postChips(current)}
@@ -769,7 +764,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
       <span className="tn-meter" aria-hidden="true"><i style={{width: `${(p.done / p.total) * 100}%`}} /></span></span>;
   };
   const changeSection = (s: Section) => {
-    setFocus(null); setDrawing(new Set()); setConfirming(null); setSelected(String(s.n)); setChanging(true);
+    setFocus(null); setDrawing(new Set()); setConfirming(null); setSelected(String(s.n));
     window.setTimeout(() => document.querySelector(".tn-card")?.scrollIntoView({block: "nearest", behavior: "smooth"}), 60);
   };
   const noServer = onMap.filter(s => !s.server);
@@ -788,7 +783,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
         const open = focus === s.n, crew = crewOf(s);
         const jobs = crew.flatMap(p => jobsOfPerson(p.id));
         return <li key={s.n} className={`tn-sum-row${open ? " open" : ""}`}>
-          <button type="button" className="tn-sum-btn" aria-expanded={open} onClick={() => { setSelected(null); setChanging(false); setConfirming(null); setDrawing(new Set()); setFocus(open ? null : s.n); }}>
+          <button type="button" className="tn-sum-btn" aria-expanded={open} onClick={() => { setSelected(null); setConfirming(null); setDrawing(new Set()); setFocus(open ? null : s.n); }}>
             <span className={`tn-n tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>
             <span className="tn-sum-who">
               <span className="tn-sum-name">{s.server ? <b data-no-translate>{nameOf(s.server)}</b> : <b>Pick-up</b>}{s.server && closerTag(s.server.id)}

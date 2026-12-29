@@ -7775,3 +7775,11 @@ html.qz-open { overflow:hidden; }
 /* Dish card in the middle of the page (Dec 29): pages line up on the left, which left half the screen empty here.
    Undo: delete this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .mx-auto.item-detail:has(> .dish-card) { margin-left:auto; margin-right:auto; }
+
+/* Section card (Dec 29): the same card to make a section and to change one. Discard or Delete sits on the left and
+   the button that finishes on the right; on a computer the card is taller, so Delete's question fits.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root .tn-card-foot { justify-content:space-between; gap:14px; }
+@media (min-width:701px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root .tn-card:not(.tn-card-inline) { max-height:min(640px, 80vh); }
+}
