@@ -661,7 +661,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
       <p className="muted text-xs"><span>Tables</span>{" "}<span data-no-translate>{whereOf(layout, [...drawing])}</span></p>
       {serverChips(null)}
       {saChips(null)}
-      <div className="fs-actions tn-card-foot"><button type="button" className="btn secondary" onClick={() => setDrawing(new Set())}><Trash2 size={14} aria-hidden="true" />Discard</button>
+      <div className="fs-actions tn-card-foot"><button type="button" className="btn secondary" onClick={closeCard}><Trash2 size={14} aria-hidden="true" />Discard</button>
         <button type="button" className="btn" onClick={() => void createSection()}>{`Create section ${nextNumber}`}</button></div>
     </div>;
     if (current && !isPost(current)) return <div className="tn-card" style={anchorOf(current.tables)} role="dialog" aria-label={`Section ${current.n}`}>
