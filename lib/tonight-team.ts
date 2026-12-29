@@ -55,3 +55,9 @@ export function sasOf<T extends {id: string}>(own: T[], rows: {section: string; 
   const all = rows.filter(r => r.section === WHOLE_FLOOR).flatMap(r => r.sa);
   return [...own, ...all.filter(h => !own.some(o => o.id === h.id))];
 }
+
+/** Give section s to server p (null: Pick-up). A server works one section, so if p already had another, the two
+ *  sections trade servers. */
+export function swapServer<T extends {id: string}, S extends {server: T | null}>(sections: S[], s: S, p: T | null): S[] {
+  return sections.map(x => x === s ? {...x, server: p} : p && x.server?.id === p.id ? {...x, server: s.server} : x);
+}

@@ -23,7 +23,7 @@ import { SideworkBoard } from "./sidework-board";
 import { isKitchen } from "@/lib/schedule";
 import { untilText } from "@/lib/sidework-times";
 import { closers, isServer, roleOf, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
-import { WHOLE_FLOOR, byTableNumber, firstName, freeTablesText, PHASES, progressOf, sectionTone, tagText } from "@/lib/tonight-team";
+import { WHOLE_FLOOR, swapServer, byTableNumber, firstName, freeTablesText, PHASES, progressOf, sectionTone, tagText } from "@/lib/tonight-team";
 import { useLiveTable } from "./live";
 import { localDate, type FloorRow } from "./floor-plan";
 import { DownloadSheet } from "./sheet-download";
@@ -500,8 +500,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     await save(sections.filter(x => x !== s));
   }
   async function setServer(s: Section, p: Person | null) {
-    // A server works one section: giving them this one takes them off any other.
-    await save(sections.map(x => x === s ? {...x, server: p} : p && x.server?.id === p.id ? {...x, server: null} : x));
+    await save(swapServer(sections, s, p));
   }
   const toggleDrawingSA = (p: Person) => setDrawingSAs(list => list.some(h => h.id === p.id) ? list.filter(h => h.id !== p.id) : [...list, p]);
   // An S.A. helps the whole floor or their own sections, not both: picking one takes them off the other. A runner
@@ -806,7 +805,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
         <span>{freeLabels.length > 6 ? `${freeLabels.length} tables aren't in any section.` : freeTablesText(freeLabels)}</span></p>}
     </div>}
     {waitingList}
-    {onMap.length > 0 && <><div className="tn-sum-head"><p className="section-chip">Sections tonight</p><span className="tn-space" />
+    {(onMap.length > 0 || !!floorPost?.sas.length) && <><div className="tn-sum-head"><p className="section-chip">Sections tonight</p><span className="tn-space" />
       {live ? <span className="tn-live"><i aria-hidden="true" /><span>Live</span></span> : sidework && <span className="muted text-xs">Side work done</span>}</div>
     <ul className="tn-sum-rows">
       {floorPost && (sas.length > 0 || floorPost.sas.length > 0) && <li className="tn-sum-row">

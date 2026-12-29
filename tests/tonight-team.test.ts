@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WHOLE_FLOOR, sasOf, byTableNumber, freeTablesText, jobsByPhase, jobsLine, progressOf, sectionTone, SECTION_TONES, tagText } from "../lib/tonight-team.ts";
+import { WHOLE_FLOOR, sasOf, swapServer, byTableNumber, freeTablesText, jobsByPhase, jobsLine, progressOf, sectionTone, SECTION_TONES, tagText } from "../lib/tonight-team.ts";
 
 test("each section gets its own colour, and section 8 starts the colours again", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(sectionTone), [1, 2, 3, 4, 5, 6, 7]);
@@ -50,4 +50,14 @@ test("a server's S.A.s: their section's, then the whole floor's, each once", () 
   assert.deepEqual(sasOf([], [{section: "1", sa: [luis]}, {section: WHOLE_FLOOR, sa: [ana]}]), [ana]);
   assert.deepEqual(sasOf([luis], [{section: "1", sa: [luis]}, {section: WHOLE_FLOOR, sa: [ana, luis]}]), [luis, ana]);
   assert.deepEqual(sasOf([luis], [{section: "Hot runner", sa: [ana]}]), [luis], "runner posts don't count");
+});
+
+test("changing a section's server: two sections trade, a free server just takes it", () => {
+  const ana = {id: "a"}, luis = {id: "l"}, sam = {id: "s"};
+  const one = {n: 1, server: ana}, two = {n: 2, server: luis}, open = {n: 3, server: null};
+  const servers = (list: {server: {id: string} | null}[]) => list.map(x => x.server?.id ?? null);
+  assert.deepEqual(servers(swapServer([one, two, open], one, luis)), ["l", "a", null], "they trade");
+  assert.deepEqual(servers(swapServer([one, two, open], one, sam)), ["s", "l", null], "a free server");
+  assert.deepEqual(servers(swapServer([one, two, open], one, null)), [null, "l", null], "Pick-up");
+  assert.deepEqual(servers(swapServer([one, two, open], open, ana)), [null, "l", "a"], "from Pick-up, the server moves");
 });
