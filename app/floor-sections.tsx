@@ -805,7 +805,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
         <span>{freeLabels.length > 6 ? `${freeLabels.length} tables aren't in any section.` : freeTablesText(freeLabels)}</span></p>}
     </div>}
     {waitingList}
-    {onMap.length > 0 && <><div className="tn-sum-head"><p className="section-chip">Sections tonight</p><span className="tn-space" />
+    {(onMap.length > 0 || !!floorPost?.sas.length) && <><div className="tn-sum-head"><p className="section-chip">Sections tonight</p><span className="tn-space" />
       {live ? <span className="tn-live"><i aria-hidden="true" /><span>Live</span></span> : sidework && <span className="muted text-xs">Side work done</span>}</div>
     <ul className="tn-sum-rows">
       {floorPost && (sas.length > 0 || floorPost.sas.length > 0) && <li className="tn-sum-row">
