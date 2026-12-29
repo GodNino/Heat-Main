@@ -7775,3 +7775,10 @@ html.qz-open { overflow:hidden; }
 /* Dish card in the middle of the page (Dec 29): pages line up on the left, which left half the screen empty here.
    Undo: delete this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .mx-auto.item-detail:has(> .dish-card) { margin-left:auto; margin-right:auto; }
+
+/* Shift and team training pop-ups on a phone: their Save, Add and Remove buttons. "Build the week" hides the
+   toolbar's buttons on a phone, and that rule also reached these forms, so nothing could be saved.
+   To undo, revert the commit that added this block. */
+@media (max-width: 760px) {
+  :root:root:root:root:root:root:root:root:root:root .sched-form .sched-actions > .btn:not(.sched-more-btn) { display:inline-flex !important; }
+}
