@@ -18,6 +18,8 @@ export type Helper = {id: string; name: string};
 export type FloorRow = {server_id: string | null; server_name: string; sa: Helper[]; section: string; task: string; tables?: string[]; where?: string};
 export type SideworkList = {id: string; name: string; tasks: string[]};
 export type Working = {user_id: string; name: string; shift_position: string; starts_at: string};
+// Someone who deleted their account keeps their shifts until a manager changes them, but has no name left.
+export const namedPeople = (rows: unknown): Working[] => ((rows ?? []) as (Omit<Working, "name"> & {name: string | null})[]).map(p => ({...p, name: p.name?.trim() || "Team member"}));
 export type Plan = {id: string; service_date: string; service: string; list_id: string | null; rows: FloorRow[]; updated_at: string};
 
 export const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -84,7 +86,7 @@ export function FloorPlan({restaurantId, initialDay, initialService, onBack}: {r
       if (people.error) throw people.error;
       if (saved.error) throw saved.error;
       if (current.error) throw current.error;
-      const team = (people.data ?? []) as Working[];
+      const team = namedPeople(people.data);
       const savedLists = (saved.data ?? []) as SideworkList[];
       setWorking(team);
       setLists(savedLists);

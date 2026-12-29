@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
-import { defaultService, localDate, mainList, type SideworkList, type Working } from "./floor-plan";
+import { defaultService, localDate, mainList, namedPeople, type SideworkList, type Working } from "./floor-plan";
 import { chipsFor, readServices, serviceAt } from "@/lib/services";
 import { extraOn, opensAt, realSteps } from "@/lib/sidework-times";
 import { closers, peopleIn, roleOf, weekdayOf, type Phase, type Role, type RuledJob, type SideRoles } from "@/lib/sidework-plan";
@@ -74,6 +74,8 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
   // Who doesn't usually get side work but is on for a while (Team › Side work, 081): user id → last day or null.
   const [extraPeople, setExtraPeople] = useState<Record<string, string | null>>({});
   const drafted = useRef(0);
+  // Which day and service the draft on screen belongs to, so changing the day never saves it under another one.
+  const draftOf = useRef("");
 
   const explain = (e: unknown) => {
     const text = e instanceof Error ? e.message : String((e as {message?: string})?.message ?? e);
@@ -104,7 +106,7 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
         supabase.from("running_sidework_lists").select("id, name, tasks").eq("restaurant_id", restaurantId),
       ]);
       for (const r of [people, savedJobs, shift]) if (r.error) throw r.error;
-      setWorking((people.data ?? []) as Working[]);
+      setWorking(namedPeople(people.data));
       setJobs((savedJobs.data ?? []) as RuledJob[]);
       // Without the list (or before its table exists) only the saved jobs show.
       const tasks = lists.error ? [] : mainList((lists.data ?? []) as SideworkList[])?.tasks ?? [];
@@ -123,8 +125,11 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
       setAnySent(given.length > 0);
       // Nothing sent for this shift yet: bring back any draft the manager left here before. Keep the key
       // counter ahead of the restored keys so a new hand-out never reuses one.
-      const restored = given.length ? [] : readDraft(draftKey(restaurantId, day, service));
+      // Someone taken off the schedule since then is left out.
+      const on = new Set(((people.data ?? []) as Working[]).map(p => p.user_id));
+      const restored = given.length ? [] : readDraft(draftKey(restaurantId, day, service)).filter(l => on.has(l.user_id));
       drafted.current = restored.reduce((max, l) => { const n = Number(/draft-(\d+)/.exec(l.key)?.[1]); return Number.isFinite(n) ? Math.max(max, n) : max; }, drafted.current);
+      draftOf.current = draftKey(restaurantId, day, service);
       setDraft(restored);
     } catch (e) { setError(explain(e)); }
     finally { setLoading(false); }
@@ -174,7 +179,10 @@ export function Tonight({restaurantId, onOpenSchedule, onMessage, menuSlot}: {re
   const roleOfPerson = (id: string) => roleOf(working.find(p => p.user_id === id)?.shift_position ?? "", roles);
   const isSent = sent.length > 0 || anySent;
   // Keep the unsent draft in the tab as it changes, so navigating away and back doesn't lose it.
-  useEffect(() => { if (!loading && !isSent) writeDraft(draftKey(restaurantId, day, service), draft); }, [draft, isSent, loading, restaurantId, day, service]);
+  useEffect(() => {
+    const key = draftKey(restaurantId, day, service);
+    if (!loading && !isSent && draftOf.current === key) writeDraft(key, draft);
+  }, [draft, isSent, loading, restaurantId, day, service]);
   const lines: Line[] = isSent
     ? sent.filter(s => s.user_id).map(s => ({key: s.id, title: s.title, user_id: s.user_id!, phase: s.phase, jobId: s.job_id, started: !!s.done_at || s.steps_done.length > 0}))
     : draft;
