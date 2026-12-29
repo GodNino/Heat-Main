@@ -18,3 +18,7 @@ test("no clash, no flag; two clashes say +1", () => {
   assert.equal(clashesFor(["SES"], guests).length, 0);
   assert.equal(flagWords(clashesFor(["SHL", "GLU"], guests), false), "Shellfish +1");
 });
+test("a guest allergy written in Spanish flags the dish too", () => {
+  assert.equal(guestCode({who: "Carla", what: "Mariscos", plan: ""}), "SHL");
+  assert.deepEqual(clashesFor(["NUT"], [{who: "Carla", what: "Nueces", plan: ""}]).map(h => h.code), ["NUT"]);
+});

@@ -39,6 +39,39 @@ const definitions: [string, RegExp][] = [
   // Wine and sake: almost all of it contains sulfites, so it gets its own tag.
   ['Sulfites', /\b(sulfites?|sulphites?|sulfur dioxide|so2)\b/i],
 ];
+// The same allergens as a Spanish-speaking manager types them ("Mariscos", "Camarón"). Text is compared without
+// accents, so these have none. Without them "Mariscos" became a second allergy of its own on the Allergy screen,
+// and dishes saved as "Shellfish" came back with no allergen found. "Leche de tigre" is citrus, not milk.
+const SPANISH: Record<string, string> = {
+  'Tree nuts': 'frutos? de(?: los)? arbol|nuez(?! moscada)|nueces(?! moscadas)|almendras?|anacardos?|maranon(?:es)?|avellanas?|pistachos?|pacanas?|castanas?(?! de agua)|pinon(?:es)?',
+  'Peanuts': 'mani(?:es)?|cacahuates?|cacahuetes?',
+  'Fish': 'pescados?|pez|corvina|atun|bacalao|lubina|mero|pargo|trucha|lenguado|merluza|tilapia|caballa|anguila|anchoas?|boqueron(?:es)?|sardinas?|robalo|huachinango',
+  'Shellfish': 'mariscos?|frutos? del? mar|crustaceos?|moluscos?|camaron(?:es)?|gambas?|langostinos?|langostas?|cangrejos?|jaibas?|centollas?|vieiras?|conchas? (?:de abanico|negras?)|almejas?|mejillon(?:es)?|ostras?|ostion(?:es)?|calamar(?:es)?|chipiron(?:es)?|pulpos?',
+  'Dairy': 'lacteos?|lactosa|leches?(?! de tigre)|mantequilla|cremas?|nata|quesos?|requeson|yogur',
+  'Egg': 'huevos?|yemas?|mayonesa',
+  'Gluten': 'trigo|cebada|centeno|harinas?|pan rallado|celiac[ao]s?',
+  'Soy': 'sojas?',
+  'Sesame': 'sesamo|ajonjoli',
+  'Allium': 'ajos?|cebollas?|cebollitas?|cebollin(?:es)?|cebolletas?|puerros?|chalotas?',
+  'Garlic': 'ajos?',
+  'Onion': 'cebollas?|cebollitas?|cebollin(?:es)?|cebolletas?|puerros?|chalotas?',
+  'Mushroom / truffle': 'hongos?|champinon(?:es)?|setas?|trufas?',
+  'Sunflower': 'girasol',
+  'Coconut': 'cocos?',
+  'Mustard': 'mostaza',
+  'Avocado': 'aguacates?|paltas?',
+  'Ginger': 'jengibre',
+  'Nightshade': 'solanaceas?',
+  'Capsaicin / peppers': 'capsaicina|pimientos?|locoto|guindillas?',
+  'Spice': 'picantes?',
+  'Pork': 'cerdo|puerco|jamon|tocino|tocineta|panceta|lechon',
+  'Pineapple': 'pinas?',
+  'Cucumber': 'pepinos?',
+  'Honey': 'miel',
+  'Cinnamon': 'canela',
+  'Sulfites': 'sulfitos?',
+};
+for (const row of definitions) if (SPANISH[row[0]]) row[1] = new RegExp(`${row[1].source}|\\b(${SPANISH[row[0]]})\\b`, 'i');
 // Three-letter codes for the card badges. When a note names several allergens, the
 // first in this order wins (the card shows the full note on tap).
 const CODES: [string, string][] = [
@@ -49,13 +82,16 @@ const CODES: [string, string][] = [
   ['Nightshade', 'NSH'], ['Pineapple', 'PIN'], ['Cucumber', 'CUC'], ['Honey', 'HON'], ['Cinnamon', 'CIN'], ['Sulfites', 'SUL'],
 ];
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// A manager's own "there are none", in either language.
+const NONE = /^\s*(none|no allergens?|ninguno|sin alergenos?)\s*$/;
 // A note marked (CC) means shared equipment, not a recorded ingredient.
-export const isCC = (s: string) => /\bCC\b|cross[ -](?:contamination|contact)/i.test(s);
+export const isCC = (s: string) => /\bCC\b|cross[ -](?:contamination|contact)|(?:contaminacion|contacto) cruzad[ao]/i.test(normalize(s));
 // "modifiable" arrived with the imported menu notes and means nothing on the floor. Strip the word, keep the rest of the note.
 const tidy = (s: string) => s.replace(/\s*[,;]?\s*\bmodifiable\b\s*[,;]?\s*/gi, ' ').replace(/\(\s*\)/g, '').replace(/\s+([),.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
-const genericNuts = (s: string) => /\bnuts?\b/i.test(s) && !/\btree[ -]?nuts?\b/i.test(s);
+// "Frutos secos" is the Spanish "nuts": it can mean tree nuts or peanuts.
+const genericNuts = (s: string) => /\bfrutos? secos?\b/i.test(s) || (/\bnuts?\b/i.test(s) && !/\btree[ -]?nuts?\b/i.test(s));
 // "Allium" without saying which one: treat like "nuts" — block, but say it is unspecified.
-const genericAllium = (s: string) => /\ballium\b/i.test(s) && !/\b(garlic|onions?|scallions?|chives?|shallots?|leeks?|negi)\b/i.test(s);
+const genericAllium = (s: string) => /\ballium\b/i.test(s) && !/\b(garlic|onions?|scallions?|chives?|shallots?|leeks?|negi|ajos?|cebollas?)\b/i.test(s);
 // Bar descriptions (cocktails, wine tasting notes) talk about flavour — "honey", "butter" — not ingredients.
 const recipeText = (item: MenuItem) => [...item.ingredients, ...(item.content_type === 'cocktails' || item.content_type === 'wine' ? [] : [item.description])].join('\n');
 function matches(text: string, allergy: string) {
@@ -64,7 +100,7 @@ function matches(text: string, allergy: string) {
 }
 // The badge code for one allergen note, from the same list the Allergy check uses.
 export function allergenCode(note: string): string {
-  if (/^\s*(none|no allergens?)\s*$/i.test(note)) return 'NONE';
+  if (NONE.test(normalize(note))) return 'NONE';
   const text = normalize(note);
   for (const [name, code] of CODES) if (definitions.find(([label]) => label === name)![1].test(text)) return code;
   return genericNuts(note) ? 'NUT' : 'NOTE';
@@ -78,7 +114,7 @@ export function menuAllergies(items: MenuItem[]): string[] {
       if (genericNuts(note)) { labels.add('Tree nuts'); labels.add('Peanuts'); }
       if (!found.length && !genericNuts(note)) {
         const custom = note.replace(/\([^)]*\)/g, '').replace(/\bCC\b/gi, '').trim();
-        if (custom && !/^(none|unknown|not provided|n\/a)$/i.test(custom)) labels.add(custom.charAt(0).toUpperCase() + custom.slice(1));
+        if (custom && !/^(none|unknown|not provided|n\/a)$/i.test(custom) && !NONE.test(normalize(custom))) labels.add(custom.charAt(0).toUpperCase() + custom.slice(1));
       }
     }
     // Explicit recipe mentions also appear as filter choices, even if notes omit them.
@@ -106,7 +142,7 @@ export function assessAllergy(item: MenuItem, allergy: string): AllergyResult {
   if ((allergy === 'Tree nuts' || allergy === 'Peanuts') && genericNuts(recipeText(item))) { reasons.push('Recipe mentions nuts; nut type needs confirmation.'); ingredient = true; }
   if (reasons.length && ingredient) return { status: 'avoid', reasons };
   // A manager ticking "No allergens" writes an explicit note. That is a checked record, not a blank one.
-  const cleared = item.allergens.some(n => /^\s*(none|no allergens?)\s*$/i.test(n));
+  const cleared = item.allergens.some(n => NONE.test(normalize(n)));
   const incomplete = !cleared && (!item.allergens.length || !item.ingredients.length || /not provided|unknown|not available|missing/i.test(item.ingredients.join(' ')) || item.allergens.some(n => /unknown|not provided|not available|missing/i.test(n)));
   // An incomplete record outranks a known cross-contact note: we cannot see what else is in the dish.
   if (incomplete) {
