@@ -80,6 +80,13 @@ export function allergenCode(note: string): string {
   for (const [name, code] of CODES) if (definitions.find(([label]) => label === name)![1].test(text)) return code;
   return genericNuts(note) ? 'NUT' : 'NOTE';
 }
+// Every code a note names, for the event guests' check: "Togarashi" is sesame AND chile, "nuts" could be either kind.
+export function allergenCodes(note: string): string[] {
+  if (isNone(note)) return [];
+  const text = normalize(note);
+  const codes = CODES.filter(([name]) => definitions.find(([label]) => label === name)![1].test(text)).map(([, code]) => code);
+  return [...new Set(genericNuts(note) ? [...codes, 'NUT', 'PNT'] : codes)];
+}
 export function menuAllergies(items: MenuItem[]): string[] {
   const labels = new Set<string>();
   for (const item of items) {
