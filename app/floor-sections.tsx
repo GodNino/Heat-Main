@@ -208,6 +208,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   }, []);
   // When this screen last saved the sections: a live refresh right after it could bring back the rows from before.
   const lastSave = useRef(0);
+  const saving = useRef<Promise<void>>(Promise.resolve());
   const more = useRef<HTMLDetailsElement>(null);
   // Zoom: a step of ZOOMS (FIT = the whole floor at the card's width; below it the floor shrinks and sits centred). Zoomed in, the map grows taller (up to 60% of the screen, never
   // shorter than the whole floor) and scrolls both ways: drag with a mouse or a finger, pinch, or Ctrl + scroll. A small overview shows the part in view.
@@ -392,11 +393,18 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     if (!supabase || !layout) return;
     setError(""); setSaved("");
     lastSave.current = Date.now();
-    const {data: who} = await supabase.auth.getUser();
-    const rows = toRows(layout, next);
-    const res = await supabase.from("floor_plans").upsert({restaurant_id: restaurantId, service_date: day, service, rows, updated_by: who.user?.id, updated_at: new Date().toISOString()}, {onConflict: "restaurant_id,service_date,service"});
-    lastSave.current = Date.now();
-    if (res.error) setError(explain(res.error)); else setSaved(postedAt ? "Saved. The team sees the change in My shift." : "Saved. The team sees it once you send it.");
+    // Quick taps on tables save one after another, so an older tap never lands on top of a newer one.
+    const before = saving.current;
+    let done = () => {};
+    saving.current = new Promise<void>(ok => { done = ok; });
+    await before;
+    try {
+      const {data: who} = await supabase.auth.getUser();
+      const rows = toRows(layout, next);
+      const res = await supabase.from("floor_plans").upsert({restaurant_id: restaurantId, service_date: day, service, rows, updated_by: who.user?.id, updated_at: new Date().toISOString()}, {onConflict: "restaurant_id,service_date,service"});
+      lastSave.current = Date.now();
+      if (res.error) setError(explain(res.error)); else setSaved(postedAt ? "Saved. The team sees the change in My shift." : "Saved. The team sees it once you send it.");
+    } finally { done(); }
   }
 
   // Send: the sections show in each person's My shift and everyone named in them gets a notification.
@@ -452,8 +460,8 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const choose = (key: string) => { setFocus(null); setDrawing(new Set()); setSaved(""); setConfirming(null); setPostOthers(false); setSelected(x => x === key ? null : key);
     window.setTimeout(() => document.querySelector(".tn-card")?.scrollIntoView({block: "nearest", behavior: "smooth"}), 60); };
 
-  // A free table goes into the section being drawn. A table already in a section
-  // opens that section. The bar and the host
+  // A free table goes into the section being drawn, or into the section that's open. A table in another section
+  // opens that section (take it off there first to use it here). The bar and the host
   // stand are only there to find your way.
   function tapTable(id: string) {
     setSaved("");
@@ -461,7 +469,16 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     if (!t || isFixture(t)) return;
     setFocus(null);
     const own = sectionOf(id);
-    if (own) { setDrawing(new Set()); setConfirming(null); setSelected(x => x === String(own.n) ? null : String(own.n)); return; }
+    // A section is open: its own table comes off, a free one is added. Without its last table there would be no
+    // section left, so that asks to delete it instead.
+    const open = !drawing.size && current && !isPost(current) ? current : null;
+    if (open && (own === open || !own)) {
+      if (own && open.tables.length === 1) { setConfirming(open.n); return; }
+      setConfirming(null);
+      void save(sections.map(x => x === open ? {...x, tables: own ? x.tables.filter(t => t !== id) : [...x.tables, id]} : x));
+      return;
+    }
+    if (own) { setDrawing(new Set()); setConfirming(null); setSelected(String(own.n)); return; }
     setDrawing(d => { const next = new Set(d); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
   // A new section takes the tables being drawn; when a server without a section is open, it's theirs.
@@ -584,7 +601,8 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const total = layout ? layout.tables.filter(t => !isFixture(t)).length : 0;
 
   // Sections: the map, and beside it (under it on a phone) the card that's open, then who has no section yet,
-  // tonight's sections and the runners. Free tables make a new section; a section's table opens it.
+  // tonight's sections and the runners. Free tables make a new section; a section's table opens it, and while it's
+  // open a tap takes a table off or adds a free one.
   const jobsLineOf = (userId: string) => {
     const mine = sidework?.given(userId) ?? [];
     if (!sidework) return null;
@@ -659,7 +677,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     if (current && !isPost(current)) return <div className="tn-card" role="dialog" aria-label={`Section ${current.n}`}>
       {close}
       <h3 className="tn-card-title"><span className={`tn-n tone-${sectionTone(current.n)}`} data-no-translate>{current.n}</span><span>{`Section ${current.n}`}</span></h3>
-      <p className="muted text-xs"><span>Tables</span>{" "}<span data-no-translate>{tablesOf(current)}</span></p>
+      <p className="muted text-xs"><span>Tables</span>{" "}<span data-no-translate>{tablesOf(current)}</span><br /><span>Tap a table on the map to take it off or add it.</span></p>
       {serverChips(current)}
       {saChips(current)}
       {confirming === current.n
