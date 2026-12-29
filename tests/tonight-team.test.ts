@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byTableNumber, freeTablesText, jobsByPhase, jobsLine, progressOf, sectionTone, SECTION_TONES, tagText } from "../lib/tonight-team.ts";
+import { WHOLE_FLOOR, sasOf, byTableNumber, freeTablesText, jobsByPhase, jobsLine, progressOf, sectionTone, SECTION_TONES, tagText } from "../lib/tonight-team.ts";
 
 test("each section gets its own colour, and section 8 starts the colours again", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(sectionTone), [1, 2, 3, 4, 5, 6, 7]);
@@ -43,4 +43,11 @@ test("tables in no section, in words", () => {
   assert.equal(freeTablesText(["51"]), "Table 51 isn't in any section.");
   assert.equal(freeTablesText(["51", "52"]), "Tables 51 and 52 aren't in any section.");
   assert.equal(freeTablesText(["50", "51", "52"]), "Tables 50, 51 and 52 aren't in any section.");
+});
+
+test("a server's S.A.s: their section's, then the whole floor's, each once", () => {
+  const ana = {id: "a", name: "Ana"}, luis = {id: "l", name: "Luis"};
+  assert.deepEqual(sasOf([], [{section: "1", sa: [luis]}, {section: WHOLE_FLOOR, sa: [ana]}]), [ana]);
+  assert.deepEqual(sasOf([luis], [{section: "1", sa: [luis]}, {section: WHOLE_FLOOR, sa: [ana, luis]}]), [luis, ana]);
+  assert.deepEqual(sasOf([luis], [{section: "Hot runner", sa: [ana]}]), [luis], "runner posts don't count");
 });

@@ -301,7 +301,7 @@ export function FloorTable({rows, highlight}: {rows: FloorRow[]; highlight?: str
   return <div className="floor-table readonly mt-3" role="table" aria-label="Floor plan">
     <div className="floor-head" role="row"><span role="columnheader">Section</span><span role="columnheader">Server</span><span role="columnheader">S.A.</span><span role="columnheader">Running side work</span></div>
     {rows.map((row, i) => <div key={i} role="row" className={`floor-row${highlight && (row.server_id === highlight || row.sa.some(h => h.id === highlight)) ? " me" : ""}`}>
-      <span role="cell"><b>{row.section}</b></span><span role="cell">{row.server_name || "Team member"}</span><span role="cell">{helpers(row.sa) || "—"}</span><span role="cell">{row.task}</span>
+      <span role="cell"><b>{row.section}</b></span><span role="cell">{row.server_name || (row.server_id ? "Team member" : "—")}</span><span role="cell">{helpers(row.sa) || "—"}</span><span role="cell">{row.task}</span>
     </div>)}
   </div>;
 }

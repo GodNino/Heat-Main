@@ -47,3 +47,11 @@ export function freeTablesText(labels: string[]) {
   if (labels.length === 1) return `Table ${labels[0]} isn't in any section.`;
   return `Tables ${labels.slice(0, -1).join(", ")} and ${labels.at(-1)} aren't in any section.`;
 }
+
+/** The row of the floor plan for S.A.s who help every section. */
+export const WHOLE_FLOOR = "Whole floor";
+/** A server's S.A.s: the ones in their section, then the ones on the whole floor. */
+export function sasOf<T extends {id: string}>(own: T[], rows: {section: string; sa: T[]}[]) {
+  const all = rows.filter(r => r.section === WHOLE_FLOOR).flatMap(r => r.sa);
+  return [...own, ...all.filter(h => !own.some(o => o.id === h.id))];
+}

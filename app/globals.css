@@ -7808,3 +7808,7 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-solo.tn-with-sum > .tn-panel { grid-column:2; grid-row:1; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-solo.tn-with-sum > .tn-sum { grid-column:2; }
 }
+
+/* "Whole floor", the first row of Sections tonight (Dec 29). To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-n-all { background:var(--c-surface); border:1.5px solid var(--c-line-5); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-sum-btn[aria-pressed="true"] { background:var(--c-surface-hover); }

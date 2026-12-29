@@ -4,6 +4,7 @@
 // and the side work sent from Tonight (051). Nothing sent for today means no card.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { sasOf } from "@/lib/tonight-team";
 import { FloorTable, defaultService, helpers, localDate, type FloorRow } from "./floor-plan";
 
 type Plan = {service: string; rows: FloorRow[]; posted_at?: string | null};
@@ -45,8 +46,10 @@ export function useMyShift(restaurantId: string, given?: string) {
   const service = order.find(s => plans.some(p => p.service === s && p.rows.some(r => r.server_id === userId || r.sa.some(h => h.id === userId)))
     || mine.some(m => shifts.find(x => x.id === m.shift_id)?.label === s)) ?? null;
   const plan = service ? plans.find(p => p.service === service) : undefined;
-  const row = plan?.rows.find(r => r.server_id === userId || r.sa.some(h => h.id === userId));
-  const asServer = row?.server_id === userId;
+  const mineRow = plan?.rows.find(r => r.server_id === userId || r.sa.some(h => h.id === userId));
+  const asServer = mineRow?.server_id === userId;
+  // A server also sees the S.A.s who help the whole floor.
+  const row = mineRow && asServer ? {...mineRow, sa: sasOf(mineRow.sa, plan?.rows ?? [])} : mineRow;
   const sectionsAsSA = plan?.rows.filter(r => r.sa.some(h => h.id === userId)).map(r => r.section).filter(Boolean) ?? [];
   const jobs = service ? mine.filter(m => shifts.find(x => x.id === m.shift_id)?.label === service) : [];
   // The section line people read first: "Section 3", "Sections 2/3" for an S.A., or "No section".
@@ -67,7 +70,7 @@ export function MyShiftCard({restaurantId, userId: given, onOpen}: {restaurantId
     {row && <div className="my-shift-floor">
       <b>{section}</b>
       {asServer && row.where && <span className="muted" data-no-translate>{row.where}</span>}
-      <span className="muted">{asServer ? (row.sa.length ? `S.A.: ${helpers(row.sa)}` : "No S.A. assigned") : `Server: ${row.server_name || "Team member"}`}</span>
+      {(asServer || row.server_id || row.server_name) && <span className="muted">{asServer ? (row.sa.length ? `S.A.: ${helpers(row.sa)}` : "No S.A. assigned") : `Server: ${row.server_name || "Team member"}`}</span>}
     </div>}
     <div className="my-shift-phases">
       {opening.length > 0 && <div><small className="muted">Opening</small>{opening.map((j, i) => <p key={i}>{j.title}{j.done_at ? " ✓" : ""}</p>)}</div>}

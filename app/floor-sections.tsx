@@ -15,7 +15,7 @@
 import { TrainingTag, useTraining } from "./training";
 import { inTraining } from "@/lib/training";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Check, Copy, MessageCircle, Minus, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Copy, MessageCircle, Minus, MoreHorizontal, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
@@ -23,7 +23,7 @@ import { SideworkBoard } from "./sidework-board";
 import { isKitchen } from "@/lib/schedule";
 import { untilText } from "@/lib/sidework-times";
 import { closers, isServer, roleOf, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
-import { byTableNumber, firstName, freeTablesText, PHASES, progressOf, sectionTone, tagText } from "@/lib/tonight-team";
+import { WHOLE_FLOOR, byTableNumber, firstName, freeTablesText, PHASES, progressOf, sectionTone, tagText } from "@/lib/tonight-team";
 import { useLiveTable } from "./live";
 import { localDate, type FloorRow } from "./floor-plan";
 import { DownloadSheet } from "./sheet-download";
@@ -48,8 +48,11 @@ type Person = {id: string; name: string};
 // A section on the map (n is its number) or a post without tables (n is 0, name says what it is).
 type Section = {n: number; name: string; tables: string[]; server: Person | null; sas: Person[]};
 
-const POSTS = ["Hot runner", "Cold runner"];
+// WHOLE_FLOOR is an S.A. who helps every section (a quiet morning with one or two S.A.s): one row for the night
+// instead of a name in each section, so sections drawn later are covered too.
+const POSTS = [WHOLE_FLOOR, "Hot runner", "Cold runner"];
 const isPost = (s: Section) => s.n === 0;
+const isFloor = (s: Section) => isPost(s) && s.name === WHOLE_FLOOR;
 // Half the width and half the height of each shape.
 const dims = (shape: Table["shape"]): [number, number] => shape === "c" ? [15, 15] : shape === "r" ? [26, 26] : shape === "w" ? [50, 28] : shape === "bar" ? [110, 22] : shape === "host" ? [36, 20] : [30, 30];
 const dimsOf = (t: Pick<Table, "shape" | "turned">): [number, number] => { const [w, h] = dims(t.shape); return t.turned ? [h, w] : [w, h]; };
@@ -485,7 +488,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   async function createSection() {
     if (!drawing.size) return;
     const taken = [...drawing];
-    const next = sections.map(s => ({...s, tables: s.tables.filter(t => !drawing.has(t))})).filter(s => isPost(s) || s.tables.length);
+    const next = sections.map(s => ({...s, tables: s.tables.filter(t => !drawing.has(t)), sas: isFloor(s) ? s.sas.filter(h => !drawingSAs.some(x => x.id === h.id)) : s.sas})).filter(s => isPost(s) || s.tables.length);
     next.push({n: nextNumber, name: "", tables: taken, server: pickedServer ? {id: pickedServer.user_id, name: nameOf(pickedServer)} : null, sas: drawingSAs});
     next.sort((a, b) => (isPost(a) ? 1 : 0) - (isPost(b) ? 1 : 0) || a.n - b.n);
     setDrawing(new Set()); setSelected(null);
@@ -501,8 +504,12 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     await save(sections.map(x => x === s ? {...x, server: p} : p && x.server?.id === p.id ? {...x, server: null} : x));
   }
   const toggleDrawingSA = (p: Person) => setDrawingSAs(list => list.some(h => h.id === p.id) ? list.filter(h => h.id !== p.id) : [...list, p]);
+  // An S.A. helps the whole floor or their own sections, not both: picking one takes them off the other. A runner
+  // post is separate.
   async function toggleSA(s: Section, p: Person) {
-    await save(sections.map(x => x === s ? {...x, sas: x.sas.some(h => h.id === p.id) ? x.sas.filter(h => h.id !== p.id) : [...x.sas, p]} : x));
+    const on = !s.sas.some(h => h.id === p.id);
+    await save(sections.map(x => x === s ? {...x, sas: on ? [...x.sas, p] : x.sas.filter(h => h.id !== p.id)}
+      : on && (isFloor(s) ? !isPost(x) : !isPost(s) && isFloor(x)) ? {...x, sas: x.sas.filter(h => h.id !== p.id)} : x));
   }
 
   async function saveMap(next: FloorLayout) {
@@ -617,7 +624,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     return [...(ns.length ? [`${ns.length > 1 ? "Sections" : "Section"} ${ns.join("/")}`] : []), ...list.filter(isPost).map(x => x.name)]; };
   // The S.A.s of a section (each tap is saved), or of the section being drawn (null: kept until it's created).
   const saChips = (s: Section | null) => <div className="fs-people">
-    <span className="fs-plabel">{sas.length ? "S.A. (one can cover two sections)" : "S.A."}</span>
+    <span className="fs-plabel">{sas.length && !(s && isFloor(s)) ? "S.A. (one can cover two sections)" : "S.A."}</span>
     <div className="fs-chips">
       {sas.map(p => { const theirs = placeText(covers(p.user_id).filter(x => x !== s)), who = {id: p.user_id, name: nameOf(p)};
         const on = (s ? s.sas : drawingSAs).some(h => h.id === p.user_id);
@@ -689,6 +696,12 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
         : <div className="fs-actions tn-card-foot"><button type="button" className="btn secondary" onClick={() => setConfirming(current.n)}><Trash2 size={14} aria-hidden="true" />{`Delete section ${current.n}`}</button>
             <button type="button" className="btn secondary" onClick={closeCard}>Done</button></div>}
     </div>;
+    if (current && isFloor(current)) return <div className="tn-card" role="dialog" aria-label={WHOLE_FLOOR}>
+      {close}<h3 className="tn-card-title"><span>{WHOLE_FLOOR}</span></h3>
+      <p className="muted text-xs">For a quiet shift: these S.A.s help every section.</p>
+      {saChips(current)}
+      <div className="fs-actions tn-card-foot"><span /><button type="button" className="btn secondary" onClick={closeCard}>Done</button></div>
+    </div>;
     if (current && isPost(current)) return <div className="tn-card" role="dialog" aria-label={current.name}>
       {close}<h3 className="tn-card-title"><span>{current.name}</span></h3>{postChips(current)}
     </div>;
@@ -729,7 +742,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const runnerList = <div className="tn-sum-group">
     <div className="tn-sum-head"><p className="section-chip">Runners</p></div>
     <div className="fs-chips">
-      {sections.filter(isPost).map(s => <button key={keyOf(s)} type="button" className="fs-chip" aria-pressed={selected === keyOf(s)} onClick={() => choose(keyOf(s))}>
+      {sections.filter(x => isPost(x) && !isFloor(x)).map(s => <button key={keyOf(s)} type="button" className="fs-chip" aria-pressed={selected === keyOf(s)} onClick={() => choose(keyOf(s))}>
         <span>{s.name}</span>{s.sas.length ? <small data-no-translate>{s.sas.map(h => h.name).join(", ")}</small> : <small>Nobody yet</small>}</button>)}
     </div>
   </div>;
@@ -782,6 +795,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     setFocus(null); setDrawing(new Set()); setConfirming(null); setSelected(String(s.n));
     window.setTimeout(() => document.querySelector(".tn-card")?.scrollIntoView({block: "nearest", behavior: "smooth"}), 60);
   };
+  const floorPost = sections.find(isFloor);
   const noServer = onMap.filter(s => !s.server);
   const freeLabels = layout ? layout.tables.filter(t => !isFixture(t) && !sectionOf(t.id)).map(t => t.label || t.group || "").filter(Boolean).sort(byTableNumber) : [];
   const summary = <aside className="tn-sum" aria-label="Sections tonight">
@@ -795,6 +809,14 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     {onMap.length > 0 && <><div className="tn-sum-head"><p className="section-chip">Sections tonight</p><span className="tn-space" />
       {live ? <span className="tn-live"><i aria-hidden="true" /><span>Live</span></span> : sidework && <span className="muted text-xs">Side work done</span>}</div>
     <ul className="tn-sum-rows">
+      {floorPost && (sas.length > 0 || floorPost.sas.length > 0) && <li className="tn-sum-row">
+        <button type="button" className="tn-sum-btn" aria-pressed={selected === keyOf(floorPost)} onClick={() => choose(keyOf(floorPost))}>
+          <span className="tn-n tn-n-all" aria-hidden="true"><Users size={14} /></span>
+          <span className="tn-sum-who"><span className="tn-sum-name"><b>{WHOLE_FLOOR}</b></span>
+            {floorPost.sas.length ? floorPost.sas.map(h => <span key={h.id} className="tn-sum-name tn-sum-helper"><b data-no-translate>{h.name || "Team member"}</b><small>S.A.</small>{closerTag(h.id)}</span>)
+              : <span className="muted">One or two S.A.s for everyone? Pick them here.</span>}</span>
+          {floorPost.sas.length > 0 && progressView(floorPost.sas.flatMap(h => jobsOfPerson(h.id)))}
+        </button></li>}
       {onMap.slice().sort((a, b) => a.n - b.n).map(s => {
         const open = focus === s.n, crew = crewOf(s);
         const jobs = crew.flatMap(p => jobsOfPerson(p.id));
@@ -805,7 +827,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
               <span className="tn-sum-name">{s.server ? <b data-no-translate>{nameOf(s.server)}</b> : <b>Pick-up</b>}{s.server && <small>Server</small>}{s.server && closerTag(s.server.id)}
               </span>
               {s.sas.length ? s.sas.map(h => <span key={h.id} className="tn-sum-name tn-sum-helper"><b data-no-translate>{h.name || "Team member"}</b><small>S.A.</small>{closerTag(h.id)}</span>)
-                : <span className="tn-sum-sa muted">No S.A.</span>}
+                : <span className="tn-sum-sa muted">{floorPost?.sas.length ? "S.A.: whole floor" : "No S.A."}</span>}
               <small className="tn-sum-tables" data-no-translate>{tablesOf(s).split(", ").join(" · ")}</small>
             </span>
             {progressView(jobs)}
