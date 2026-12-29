@@ -7775,3 +7775,11 @@ html.qz-open { overflow:hidden; }
 /* Dish card in the middle of the page (Dec 29): pages line up on the left, which left half the screen empty here.
    Undo: delete this block. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .workspace-main > .mx-auto.item-detail:has(> .dish-card) { margin-left:auto; margin-right:auto; }
+
+/* Schedule on a phone (Dec 29 fix): the block above hides the toolbar's buttons on a phone and shows the compact
+   week card instead, but its ".sched-actions > .btn" selector also hid the Save / Add shift / Add training button
+   inside the add-and-edit forms, so a manager on a phone couldn't save a shift. Show the form buttons again; the
+   toolbar ones (not inside .sched-form) stay hidden. To undo, revert the commit that added this block. */
+@media (max-width: 760px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sched-form .sched-actions > .btn { display:inline-flex !important; }
+}
