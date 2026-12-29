@@ -1571,7 +1571,7 @@ export type SideworkSheetInput = {
   /** Whether tonight's side work has been sent to the team. */
   sent: boolean;
   /** Before service, During service, After close: each with its usual time ("by 5:00") and its jobs. */
-  phases: { title: string; time: string; jobs: { title: string; time: string; who: string[]; done: boolean; tonightOnly: boolean }[] }[];
+  phases: { title: string; time: string; jobs: { title: string; time: string; who: string[]; done: boolean; tonightOnly: boolean; reminder?: boolean }[] }[];
 };
 
 /**
@@ -1606,9 +1606,9 @@ export function plainSideworkSheet(input: SideworkSheetInput, header: SheetHeade
       const height = Math.max(rows.length, who.length) * LEAD + 9;
       if (sheet.y + height > BOTTOM) { sheet.next(); head(); }
       const top = sheet.y + 4.5;
-      // The box: empty to tick, filled when the job is already done in HEAT.
-      sheet.pdf.stroke(LEFT + 2, top + 2, 10, 10, BLACK, 1);
-      if (job.done) sheet.rect(LEFT + 4.5, top + 4.5, 5, 5, BLACK);
+      // The box: empty to tick, filled when the job is already done in HEAT. A During reminder has none.
+      if (!job.reminder) sheet.pdf.stroke(LEFT + 2, top + 2, 10, 10, BLACK, 1);
+      if (job.done && !job.reminder) sheet.rect(LEFT + 4.5, top + 4.5, 5, 5, BLACK);
       rows.forEach((row, i) => sheet.put(row, COL.job, top + i * LEAD, 'regular', SIZE));
       if (tag) {
         const x = COL.job + measure(rows[rows.length - 1], 'regular', SIZE) + 6;
@@ -1617,7 +1617,7 @@ export function plainSideworkSheet(input: SideworkSheetInput, header: SheetHeade
         sheet.put(tag, x + 5, y + 1.8, 'bold', 7, BLACK, 0.5);
       }
       who.forEach((row, i) => sheet.put(row, COL.who, top + i * LEAD, job.who.length ? 'regular' : 'oblique', SIZE, job.who.length ? BLACK : MUTED));
-      sheet.hair(top + LEAD - 1, BLACK, COL.initials, LEFT + WIDTH - COL.initials, 0.6);
+      if (!job.reminder) sheet.hair(top + LEAD - 1, BLACK, COL.initials, LEFT + WIDTH - COL.initials, 0.6);
       sheet.y += height;
       sheet.hair(sheet.y, HAIR);
     }

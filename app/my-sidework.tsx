@@ -3,12 +3,14 @@
 // Before service (due half an hour before the doors open), During service, After close. A banner on top
 // counts down to the doors and says what's left. Tap the circle to finish a job; tap its name to see its
 // steps. Ticking the last step finishes the job too, so there is no separate "done" button.
+// During service is different: it's something to keep an eye on the whole shift, so it's a reminder with a bell. It
+// has no check and doesn't count in what's left (Gaby, Dec 2026).
 //
 // It reads the same rows as always: today's sent side work (checklist_shifts, not drafts) and this person's
 // jobs in it (checklist_assignments). The section comes from the floor plan (useMyShift), the doors' time
 // from Services (078).
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Bell, Check, ChevronDown, ChevronRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { readServices, serviceAt, type ServiceSettings } from "@/lib/services";
 import { PHASE_TITLES, doorsOpenIn, isLate, opensAt, ownTime, phaseNow, phaseTime, realSteps } from "@/lib/sidework-times";
@@ -99,7 +101,9 @@ export function MySidework({restaurantId}: {restaurantId: string}) {
   const current = phaseNow(opens, now, true);
   // A job given by hand for the day (no part of the shift) is something to do before service.
   const phaseOf = (j: Job): Phase => j.phase ?? "opening";
-  const left = mine.filter(j => !j.done_at);
+  // Only what can be finished counts: before service and after close.
+  const reminders = mine.filter(j => phaseOf(j) === "during");
+  const left = mine.filter(j => !j.done_at && phaseOf(j) !== "during");
   const openingLeft = left.filter(j => phaseOf(j) === "opening").length;
 
   function patch(id: string, change: Partial<Job>) { setJobs(list => list.map(j => j.id === id ? {...j, ...change} : j)); }
@@ -133,10 +137,12 @@ export function MySidework({restaurantId}: {restaurantId: string}) {
   </div>;
 
   const countdown = doorsOpenIn(opens, now);
-  const allDone = !left.length;
-  const head = allDone ? `All done${first ? `, ${first}` : ""}. Nice work.` : countdown || `${left.length} ${left.length === 1 ? "job" : "jobs"} left`;
+  const allDone = !left.length && mine.length > reminders.length;
+  const serving = !countdown && current === "during" && !openingLeft;
+  const jobsLeft = `${left.length} ${left.length === 1 ? "job" : "jobs"} left`;
+  const head = allDone ? `All done${first ? `, ${first}` : ""}. Nice work.` : countdown || (serving || !left.length ? "Service is on" : jobsLeft);
   const sub = [
-    allDone ? `Your side work for ${service} is finished.` : countdown ? `${openingLeft} opening ${openingLeft === 1 ? "job" : "jobs"} left` : "",
+    allDone ? reminders.length ? "Keep an eye on your reminders." : `Your side work for ${service} is finished.` : serving && left.length ? jobsLeft : countdown && mine.length > reminders.length ? `${openingLeft} opening ${openingLeft === 1 ? "job" : "jobs"} left` : "",
     floor.row ? floor.section : "",
     floor.row && floor.asServer && floor.row.sa.length ? `S.A.: ${helpers(floor.row.sa)}` : "",
   ].filter(Boolean);
@@ -153,19 +159,25 @@ export function MySidework({restaurantId}: {restaurantId: string}) {
     {PHASE_TITLES.map(([phase, title]) => {
       const group = mine.filter(j => phaseOf(j) === phase).sort((a, b) => a.sort_order - b.sort_order);
       if (!group.length) return null;
-      const groupLeft = group.filter(j => !j.done_at).length;
-      const isNow = current === phase && groupLeft > 0;
+      const reminder = phase === "during";
+      const groupLeft = reminder ? 0 : group.filter(j => !j.done_at).length;
+      const isNow = current === phase && (reminder || groupLeft > 0);
       const later = current === "opening" && phase !== "opening";
       const time = phaseTime(phase, opens);
       return <section key={phase} className={`msw-group${isNow ? " now" : ""}${later ? " later" : ""}`} aria-label={title}>
         <div className="msw-head">
           <b>{isNow ? `${title} · now` : title}</b>
-          <span className="msw-time">{[time, groupLeft ? `${group.length - groupLeft} of ${group.length}` : ""].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && " · "}<span>{part}</span></span>)}</span>
-          {!groupLeft && <span className="today-pill ok">Done</span>}
+          <span className="msw-time">{[reminder ? "" : time, reminder ? "All shift" : groupLeft ? `${group.length - groupLeft} of ${group.length}` : ""].filter(Boolean).map((part, i) => <span key={part}>{i > 0 && " · "}<span>{part}</span></span>)}</span>
+          {!reminder && !groupLeft && <span className="today-pill ok">Done</span>}
         </div>
         {group.map(job => {
           const steps = realSteps(job.title, job.steps);
           const expanded = open === job.id;
+          if (reminder) return <div key={job.id} className="msw-job msw-remind">
+            <span className="msw-bell" aria-hidden="true"><Bell size={14} /></span>
+            <span className="min-w-0 flex-1"><span className="msw-title" data-no-translate>{job.title}</span>
+              {steps.length ? <small data-no-translate>{steps.join(" · ")}</small> : <small>Keep an eye on it the whole shift</small>}</span>
+          </div>;
           const dueBy = job.job_id ? dueBys[job.job_id] : null;
           const late = isLate(phaseOf(job), !!job.done_at, opens, now, true, dueBy);
           const detail = job.done_at ? `Done ${clock(job.done_at)}` : [ownTime(phaseOf(job), opens, dueBy), steps.length ? `${job.steps_done.length} of ${steps.length} steps` : ""].filter(Boolean).join(" · ");

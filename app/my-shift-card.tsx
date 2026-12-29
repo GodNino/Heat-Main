@@ -74,7 +74,7 @@ export function MyShiftCard({restaurantId, userId: given, onOpen}: {restaurantId
     </div>}
     <div className="my-shift-phases">
       {opening.length > 0 && <div><small className="muted">Opening</small>{opening.map((j, i) => <p key={i}>{j.title}{j.done_at ? " ✓" : ""}</p>)}</div>}
-      {(during.length > 0 || (asServer && row?.task)) && <div><small className="muted">During the shift</small>{asServer && row?.task && <p>{row.task}</p>}{during.map((j, i) => <p key={i}>{j.title}{j.done_at ? " ✓" : ""}</p>)}</div>}
+      {(during.length > 0 || (asServer && row?.task)) && <div><small className="muted">During the shift</small>{asServer && row?.task && <p>{row.task}</p>}{during.map((j, i) => <p key={i}>{j.title}</p>)}</div>}
       {closing.length > 0 && <div><small className="muted">Closing</small>{closing.map((j, i) => <p key={i}>{j.title}{j.done_at ? " ✓" : ""}</p>)}</div>}
     </div>
     <div className="my-shift-links">

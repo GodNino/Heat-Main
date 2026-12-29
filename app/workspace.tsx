@@ -2242,7 +2242,7 @@ function Workspace({
       case "time_off_decided": openSchedule("mytimeoff"); break;
       case "preshift_posted": navigate("preshift"); break;
       case "urgent_report": openPastReports(); break;
-      case "sidework_posted": navigate("checklists"); break;
+      case "sidework_posted": case "sidework_during": case "sidework_approve": navigate("checklists"); break;
       default: navigate("home");
     }
   // navigate and the openers are plain functions remade each render; the link is what matters here.

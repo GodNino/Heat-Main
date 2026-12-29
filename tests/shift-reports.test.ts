@@ -47,6 +47,8 @@ test("shift reports are pre-filled, kept to managers, and reach the right inboxe
     const shift = (await rows<{id: string}>("insert into public.checklist_shifts(restaurant_id,status,created_by) values($1,'posted',$2) returning id", [miami, uid(1)]))[0].id;
     await db.query("insert into public.checklist_floor(shift_id,restaurant_id,user_id) values($1,$2,$3)", [shift, miami, uid(4)]);
     await db.query("insert into public.checklist_assignments(shift_id,restaurant_id,title,done_at) values($1,$2,'Close the bar',now()),($1,$2,'Mop the kitchen',null)", [shift, miami]);
+    // A During service reminder has no check, and a job the manager removed isn't owed: neither counts (105).
+    await db.query("insert into public.checklist_assignments(shift_id,restaurant_id,title,phase,removed_at) values($1,$2,'Coffee station','during',null),($1,$2,'Roll-ups','closing',now())", [shift, miami]);
     await db.query("insert into public.shift_report_recipients(restaurant_id,email,added_by) values($1,'investor@osaka.test',$2)", [miami, uid(1)]);
 
     // The floor manager sees what HEAT already knows, and submits.

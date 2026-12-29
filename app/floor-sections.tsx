@@ -15,14 +15,14 @@
 import { TrainingTag, useTraining } from "./training";
 import { inTraining } from "@/lib/training";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Check, Copy, MessageCircle, Minus, MoreHorizontal, Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { Bell, Check, Copy, MessageCircle, Minus, MoreHorizontal, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
 import { SideworkBoard } from "./sidework-board";
 import { isKitchen } from "@/lib/schedule";
 import { untilText } from "@/lib/sidework-times";
-import { closers, isServer, roleOf, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
+import { closers, nightRole, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
 import { WHOLE_FLOOR, swapServer, byTableNumber, firstName, freeTablesText, PHASES, progressOf, sectionTone, tagText } from "@/lib/tonight-team";
 import { useLiveTable } from "./live";
 import { localDate, type FloorRow } from "./floor-plan";
@@ -157,8 +157,15 @@ export type TonightSidework = {
   extras: Record<string, string | null>;
   // How many jobs there are tonight in all.
   total: number;
-  // Side work given on this screen that isn't sent yet.
+  // Side work ready on this screen that isn't approved and posted yet.
   waiting: boolean;
+  // Tonight or later: a night that's over is only looked at.
+  upcoming: boolean;
+  // When it was posted ("4:12 PM"), or "".
+  postedAt: string;
+  // The manager changed what HEAT prepared; startOver goes back to that.
+  changed: boolean;
+  startOver: () => void;
   // One sentence about side work for the line under the screen ("4 of 9 jobs named, not sent yet.").
   status: string;
   // Said after it when some jobs in Setup have no time of the shift, so they are not on the board, or "".
@@ -166,7 +173,7 @@ export type TonightSidework = {
   send: () => Promise<boolean>;
 };
 
-export function FloorSections({menuSlot, restaurantId, day, service, people, roles = {}, onOpenSchedule, onMessage, toolbar, sidework, view: shownView, onView}: {menuSlot: HTMLElement | null; restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; onMessage?: (userId: string) => void; toolbar?: ReactNode; sidework?: TonightSidework; view?: "sidework" | "sections"; onView?: (v: "sidework" | "sections") => void}) {
+export function FloorSections({menuSlot, restaurantId, day, service, people, roles = {}, onOpenSchedule, onOpenSetup, onMessage, toolbar, sidework, view: shownView, onView}: {menuSlot: HTMLElement | null; restaurantId: string; day: string; service: string; people: OnShift[]; roles?: SideRoles; onOpenSchedule?: () => void; onOpenSetup?: () => void; onMessage?: (userId: string) => void; toolbar?: ReactNode; sidework?: TonightSidework; view?: "sidework" | "sections"; onView?: (v: "sidework" | "sections") => void}) {
   // New hires in training (089): a tag by their name tonight.
   const {training} = useTraining(restaurantId);
   const [layout, setLayout] = useState<FloorLayout | null>(null);
@@ -375,9 +382,8 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     return () => document.removeEventListener("keydown", esc);
   }, [menu]);
 
-  // Runners are their own group here, not S.A.s: the usual names used to count "runner" as an S.A. (Gaby, Dec 2026).
-  // A restaurant that saved its own S.A. positions in Schedule settings still decides for itself.
-  const roleHere = useCallback((position: string) => !roles.sa_positions && /runner/i.test(position) && !isServer(position) ? null : roleOf(position, roles), [roles]);
+  // Runners are their own group here, not S.A.s (nightRole).
+  const roleHere = useCallback((position: string) => nightRole(position, roles), [roles]);
   const servers = useMemo(() => people.filter(p => roleHere(p.shift_position) === "server").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roleHere]);
   const sas = useMemo(() => people.filter(p => roleHere(p.shift_position) === "sa").sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roleHere]);
   // Runners on tonight who aren't servers or S.A.s: they can be given side work too.
@@ -426,14 +432,22 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
 
   const onMap = sections.filter(s => !isPost(s));
   const sectionsWaiting = !postedAt && onMap.length > 0;
-  const sideworkWaiting = !!sidework?.waiting;
-  // One Send for the whole night: the sections (if not sent yet) and the side work given since the last send.
-  async function sendAll() {
+  // On Sections: send the sections only, never side work nobody approved yet.
+  async function sendFloor() {
     if (sending) return;
     setSending(true); setError(""); setSaved("");
-    const ok = (sectionsWaiting ? await sendSections() : true) && (sideworkWaiting && sidework ? await sidework.send() : true);
+    const ok = await sendSections();
     setSending(false);
-    if (ok) setSaved("Sent. Everyone sees their section and side work on their phone and gets a notification.");
+    if (ok) setSaved("Sent. Everyone sees their section on their phone and gets a notification.");
+  }
+  // On Side work: the manager approved it. The sections go with it when they're drawn and not sent yet.
+  async function approve() {
+    if (sending || !sidework) return;
+    setSending(true); setError(""); setSaved("");
+    const both = sectionsWaiting;
+    const ok = await sidework.send() && (both ? await sendSections() : true);
+    setSending(false);
+    if (ok) setSaved(both ? "Posted. Everyone sees their section and side work on their phone and gets a notification." : "Posted. Everyone sees their side work on their phone and gets a notification.");
   }
 
   // Copy the sections from the same service a week ago; people not working tonight are left out.
@@ -529,7 +543,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
       {sidework && sidework.total > 0 && people.length > 0 && <button type="button" className="btn secondary" onClick={() => void copySidework()}>{`Copy last ${weekdayName}`}</button>}
       {layout && <button type="button" className="btn secondary" onClick={() => void copyLastWeek()}>Copy sections from a week ago</button>}
       {sidework && sidework.total > 0 && <DownloadSheet variant="button" buttonLabel="Print side work" busyLabel="Preparing the side work" label="Download tonight's side work to print" build={printSidework} />}
-      {printable && <DownloadSheet variant="button" buttonLabel="Print sections" busyLabel="Preparing the sections" label="Download tonight's sections to print" build={printSections} />}
+      {printable && <DownloadSheet variant="button" buttonLabel="Print the floor plan" busyLabel="Preparing the sections" label="Download tonight's sections to print" build={printSections} />}
       <button type="button" className="btn secondary" onClick={() => {setSaved(""); setEditing(true);}}>{layout ? "Edit map" : "Create the floor map"}</button>
     </div>
   </details>, menuSlot);
@@ -541,9 +555,9 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     <span className="tn-space" />
     {sidework && !loading && <div className="tn-show" role="group" aria-label="Show">
       <button type="button" aria-pressed={view === "sidework"} onClick={() => { setView("sidework"); setSaved(""); setDrawing(new Set()); setSelected(null); }}>Side work</button>
-      <button type="button" aria-pressed={view !== "sidework"} onClick={() => { setView("sections"); setSaved(""); setMenu(null); }}>Sections</button>
+      <button type="button" aria-pressed={view !== "sidework"} onClick={() => { setView("sections"); setSaved(""); setMenu(null); }}>Floor plan</button>
     </div>}
-    {(sectionsWaiting || sideworkWaiting) && !drawing.size && <button type="button" className="btn" disabled={sending} onClick={() => void sendAll()}>{sending ? "Sending…" : "Send to the team"}</button>}
+    {sectionsWaiting && !drawing.size && (view !== "sidework" || !sidework) && <button type="button" className="btn" disabled={sending} onClick={() => void sendFloor()}>{sending ? "Sending…" : "Send the floor plan"}</button>}
   </div>;
 
   // Tonight's side work on paper, to pin up by the station: every job by part of the shift, who has it, a box.
@@ -562,11 +576,25 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
         title, time: phaseTime(phase, opens),
         jobs: sidework.cards.filter(c => c.phase === phase).map(c => {
           const holders = sidework.holders(c.key);
-          return {title: c.title, time: ownTime(c.phase, opens, c.dueBy), who: holders.map(h => names.get(h.user_id) ?? "Team member"),
+          return {title: c.title, reminder: c.phase === "during", time: ownTime(c.phase, opens, c.dueBy), who: holders.map(h => names.get(h.user_id) ?? "Team member"),
             done: holders.length > 0 && holders.every(h => h.done), tonightOnly: !!c.oneOff};
         }),
       })),
     }, {restaurant});
+  };
+
+  // Everyone on tonight by role with where they are and their side work, for the printed sheet; nothing when there's
+  // no side work (then it's only the map and the list).
+  const crewToPrint = () => {
+    if (!sidework) return undefined;
+    const did = (id: string, phase: Phase) => sidework.given(id).filter(j => j.phase === phase).map(j => j.title);
+    const row = (p: OnShift) => {
+      const own = sectionOfServer(p.user_id);
+      return {n: own?.n ?? null, name: nameOf(p), place: own ? whereOf(layout!, own.tables) : roleLine(p), before: did(p.user_id, "opening"), during: did(p.user_id, "during"), after: did(p.user_id, "closing")};
+    };
+    const list = ([["Servers", servers], ["S.A.s", sas], ["Runners", runners], ["Also on tonight", [...extras, ...others].filter(p => sidework.given(p.user_id).length)]] as [string, OnShift[]][])
+      .map(([title, group]) => ({title, people: [...group].sort((a, b) => rankOf(a) - rankOf(b) || nameOf(a).localeCompare(nameOf(b))).map(row)})).filter(g => g.people.length);
+    return list.some(g => g.people.some(p => p.before.length || p.during.length || p.after.length)) ? list : undefined;
   };
 
   // The sheet to pin up on the floor: the map with each section, and the list of who works what.
@@ -595,6 +623,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
       tags,
       sections: onMap.map(s => ({n: s.n, server: s.server?.name ?? "Pick-up", sas: s.sas.map(h => h.name), where: whereOf(layout, s.tables)})),
       helpers: [...helpers.values()].map(h => ({name: h.name, covers: h.covers.join("/")})),
+      crew: crewToPrint(),
     }, {restaurant});
   };
 
@@ -767,6 +796,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   // person's jobs. Then the runners. It stays up to date on its own (096).
   const today = day === localDate();
   const phaseName = (phase: Phase) => PHASE_TITLES.find(([x]) => x === phase)?.[1] ?? "";
+  // During is a reminder for the whole shift: it's listed, but it has no check and doesn't count.
   const jobsOfPerson = (id: string) => !sidework ? [] : sidework.given(id).map(j => {
     const h = sidework.holders(j.key).find(x => x.user_id === id);
     const done = !!h?.done;
@@ -781,7 +811,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     return [phaseName(j.phase), j.done ? "" : ownTime(j.phase, sidework?.opens ?? null, j.dueBy)].filter(Boolean);
   };
   const progressView = (jobs: PersonJob[]) => {
-    const p = progressOf(jobs);
+    const p = progressOf(jobs.filter(j => j.phase !== "during"));
     if (!sidework) return null;
     if (!p.total) return <span className="tn-sum-prog muted">No side work</span>;
     if (!sidework.sent) return <span className="tn-sum-prog muted">{p.total === 1 ? "1 job · not sent" : `${p.total} jobs · not sent`}</span>;
@@ -832,12 +862,12 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
             {progressView(jobs)}
           </button>
           {open && <div className="tn-sum-detail">
-            {crew.map(p => { const mine = jobsOfPerson(p.id), pr = progressOf(mine);
+            {crew.map(p => { const mine = jobsOfPerson(p.id), pr = progressOf(mine.filter(j => j.phase !== "during"));
               return <div key={p.id} className="tn-sum-person">
                 <div className="tn-sum-phead"><span><b data-no-translate>{p.name || "Team member"}</b>{" · "}<span>{p.role}</span></span>
                   {sidework?.sent && pr.total > 0 && <span className={pr.late ? "late" : pr.done === pr.total ? "ok" : ""}>{`${pr.done} of ${pr.total}`}</span>}</div>
                 {mine.length ? mine.map(j => <div key={j.key} className="tn-sum-job">
-                  <span className={`tn-sum-dot${j.done ? " done" : j.late ? " late" : j.stepsDone ? " half" : ""}`} aria-hidden="true">{j.done && <Check size={11} />}</span>
+                  <span className={`tn-sum-dot${j.phase === "during" ? " tn-sum-bell" : j.done ? " done" : j.late ? " late" : j.stepsDone ? " half" : ""}`} aria-hidden="true">{j.phase === "during" ? <Bell size={12} /> : j.done && <Check size={11} />}</span>
                   <span className="tn-sum-title" data-no-translate>{j.title}</span>
                   <span className={`tn-sum-when${j.late ? " late" : ""}`}>{whenOf(j).map((w, i) => <span key={i}>{i ? " · " : ""}{w}</span>)}</span>
                 </div>) : <p className="muted text-sm">No side work yet</p>}
@@ -909,7 +939,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     if (!sidework) return;
     setSaved(""); setMenu(null);
     const n = await sidework.copyLastWeek();
-    setSaved(n ? `${n} ${n === 1 ? "job" : "jobs"} copied from last ${weekdayName}. Look them over, then send.` : `No side work from last ${weekdayName} to copy.`);
+    setSaved(n ? `${n} ${n === 1 ? "job" : "jobs"} copied from last ${weekdayName}. Look them over, then approve.` : `No side work from last ${weekdayName} to copy.`);
   }
   const roleLine = (p: OnShift) => {
     if (roleHere(p.shift_position) === "server") { const s = sectionOfServer(p.user_id); return s ? `Section ${s.n}` : "Server"; }
@@ -939,7 +969,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const swGrid = sidework ? !people.length ? <section className="swb-card tn-sw" aria-label="Side work">
     <p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
     {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}
-  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} extras={extras} others={others} badge={badgeOf} where={roleLine} rank={rankOf} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} sendShowing={(sectionsWaiting || sideworkWaiting) && !drawing.size} /> : null;
+  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} extras={extras} others={others} badge={badgeOf} where={roleLine} rank={rankOf} closerTag={closerTag} nameOf={nameOf} today={day === localDate()} sections={sectionsWaiting ? onMap.length : 0} sending={sending} onApprove={() => void approve()} onOpenSetup={onOpenSetup} /> : null;
 
   const status = [saved || (postedAt ? `Sections sent at ${clock(postedAt)}. Changes go out as you make them.` : onMap.length ? "Sections are saved. The team sees them once you send." : ""), sidework?.status || sidework?.note || ""].filter(Boolean);
   const note = sidework?.status ? sidework.note : "";

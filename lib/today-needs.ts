@@ -76,7 +76,7 @@ export function needsFrom(f: Facts, now: Date): Need[] {
     const side = s.side === "none" || s.side === "started", sections = s.sections === false;
     if (side || sections) first.push({key: "sidework", action: "Open",
       title: side && sections ? "Side work and sections not sent" : side ? "Side work not sent" : "Sections not sent",
-      sub: s.side === "started" ? "Started, not sent yet" : side ? `Give out the jobs for ${meal}` : `${plural(s.servers, "server", "servers")} and ${plural(s.sas, "S.A.", "S.A.s")} for ${meal}`});
+      sub: s.side === "started" ? "Started, not sent yet" : side ? `Ready for you to approve for ${meal}` : `${plural(s.servers, "server", "servers")} and ${plural(s.sas, "S.A.", "S.A.s")} for ${meal}`});
   }
   if (f.released) first.push({key: "released", title: plural(f.released, "shift nobody has taken", "shifts nobody has taken"), sub: "Someone gave it up and it's still open", action: "Find someone"});
   for (const e of f.events) if (e.unread && Date.parse(e.starts_at) > now.getTime()) { const at = new Date(e.starts_at); first.push({key: "events",

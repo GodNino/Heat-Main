@@ -81,7 +81,7 @@ export function Today({restaurantId, jobs, onOpenSaved, onSavedJobsChanged, onDe
       }
       setShifts(list);
       if (list.length) {
-        const found = await supabase.from("checklist_assignments").select(ASSIGNMENT_COLUMNS).in("shift_id", list.map(s => s.id)).is("removed_at", null).order("sort_order");
+        const found = await supabase.from("checklist_assignments").select(ASSIGNMENT_COLUMNS).in("shift_id", list.map(s => s.id)).or("phase.is.null,phase.neq.during").is("removed_at", null).order("sort_order");
         if (found.error) throw found.error;
         setItems((found.data ?? []) as Assignment[]);
       } else setItems([]);

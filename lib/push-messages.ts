@@ -138,3 +138,25 @@ export function studyDueMessage(lang: string, place: string, dishes: string[]) {
     url: "/app", tag: "study_due",
   };
 }
+
+/** When the doors open: what each person keeps an eye on the whole shift (app/api/sidework-alerts). It's a reminder,
+ *  nothing to check off. notes: the job's own steps from Setup, when it has any. */
+export function shiftReminderMessage(lang: string, jobs: string[], notes: string[]) {
+  const es = lang === "es";
+  return {
+    title: `${es ? "Tu estación" : "Your station"}: ${jobs.join(", ")}`,
+    body: notes.length ? `${es ? "Durante todo el turno" : "The whole shift"}: ${notes.slice(0, 3).join(", ")}.` : es ? "Mantenla lista durante todo el turno." : "Keep an eye on it the whole shift.",
+    url: "/app", tag: "sidework_during",
+  };
+}
+
+/** Two hours before the doors, when the side work HEAT prepared isn't approved yet: to the managers. */
+export function approveSideworkMessage(lang: string, place: string, service: string) {
+  const es = lang === "es";
+  const meal = es ? ({Lunch: "almuerzo", Brunch: "brunch", Dinner: "cena"} as Record<string, string>)[service] ?? service : service.toLowerCase();
+  return {
+    title: es ? "Falta aprobar el side work" : "Side work to approve",
+    body: es ? `El side work de ${meal} en ${place || "HEAT"} está listo. El equipo no lo ve hasta que lo apruebes.` : `The ${meal} side work at ${place || "HEAT"} is ready. The team doesn't see it until you approve it.`,
+    url: "/app", tag: "sidework_approve",
+  };
+}

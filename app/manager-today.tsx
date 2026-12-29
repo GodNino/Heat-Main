@@ -254,7 +254,7 @@ export function TodayPlan({restaurantId, items, onOpenSchedule}: {restaurantId: 
           const s = await db.from("checklist_shifts").select("id").eq("restaurant_id", restaurantId).eq("shift_date", today);
           if (s.error) return null;
           if (!s.data?.length) return [] as DayJob[];
-          const a = await db.from("checklist_assignments").select("job_id,user_id,done_at").in("shift_id", s.data.map(r => r.id as string)).is("removed_at", null);
+          const a = await db.from("checklist_assignments").select("job_id,user_id,done_at").in("shift_id", s.data.map(r => r.id as string)).or("phase.is.null,phase.neq.during").is("removed_at", null);
           if (a.error) return null;
           const rows = (a.data ?? []) as {job_id: string | null; user_id: string | null; done_at: string | null}[];
           const ids = [...new Set(rows.map(r => r.job_id).filter((x): x is string => !!x))];

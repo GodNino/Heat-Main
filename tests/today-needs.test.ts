@@ -69,7 +69,7 @@ test("nobody on the schedule leads the list, unless you're closed", () => {
 
 test("side work and sections are one line, and say which is missing", () => {
   const of = (sections: boolean | null, side: "sent" | "started" | "none" | null) => needsFrom({...calm, service: {...service!, sections, side}}, at(16)).map(n => [n.title, n.sub]);
-  assert.deepEqual(of(false, "none"), [["Side work and sections not sent", "Give out the jobs for dinner"]]);
+  assert.deepEqual(of(false, "none"), [["Side work and sections not sent", "Ready for you to approve for dinner"]]);
   assert.deepEqual(of(true, "started"), [["Side work not sent", "Started, not sent yet"]]);
   assert.deepEqual(of(false, "sent"), [["Sections not sent", "1 server and 1 S.A. for dinner"]]);
   assert.deepEqual(of(true, "sent"), []);
