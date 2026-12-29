@@ -420,7 +420,7 @@ export function Events({restaurantId, restaurantName, userId, canManage, items}:
     const print = async () => eventSheet({
       name: open.name, startsAt: open.starts_at, day: day(open.starts_at), time: `${hour(open.starts_at)} – ${hour(open.ends_at)}`,
       guests: open.guests, room: open.room, contact: open.contact, serviceStyle: open.service_style, status: STATUS[open.status], version: open.version,
-      menu: open.menu.map(c => ({course: c.course, time: c.time, items: c.items.map(d => ({name: d.name, qty: d.qty, codes: (itemFor(d)?.allergens ?? []).map(allergenCode).filter(x => x !== "NOTE")}))})),
+      menu: open.menu.map(c => ({course: c.course, time: c.time, items: c.items.map(d => ({name: d.name, qty: d.qty, codes: [...new Set((itemFor(d)?.allergens ?? []).flatMap(n => allergenCode(n) === "NONE" ? ["NONE"] : allergenCodes(n)))]}))})),
       allergies: open.allergies.map(a => ({...a, code: allergenCode(a.what)})), timeline: open.timeline, bar: open.bar, setup: open.setup,
       team: open.staff.map(id => `${nameOf(id)}${roleOf(id) ? `, ${roleOf(id)}` : ""}`), notes: open.notes, kitchen, updated: open.updated_at,
     }, {restaurant: restaurantName});
