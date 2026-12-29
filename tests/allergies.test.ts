@@ -90,3 +90,18 @@ test('allergens written in Spanish are matched, with and without accents', () =>
   assert.equal(assessAllergy(dish(['Frutos secos']), 'Tree nuts').status, 'avoid');
   assert.equal(assessAllergy(dish(['Frutos secos']), 'Peanuts').status, 'avoid');
 });
+
+test('Spanish: group words, plurals and the phrases that only look like an allergen', () => {
+  const words: [string, string[]][] = [
+    ['Shellfish', ['Crustáceos', 'Moluscos', 'Frutos del mar', 'Cangrejos', 'Langostas', 'Pulpos', 'Jaibas', 'Conchas', 'Mejillones', 'Vieiras']],
+    ['Fish', ['Pescados', 'Corvina', 'Lenguado', 'Atunes', 'Anchoveta', 'Dorada']],
+    ['Tree nuts', ['Pecanas', 'Castañas', 'Marañón', 'Piñón']],
+    ['Gluten', ['Harinas']], ['Garlic', ['Ajos', 'Aliáceas']], ['Onion', ['Cebollines', 'Cebollino', 'Cebolletas', 'Aliáceas']],
+  ];
+  for (const [allergy, notes] of words) for (const note of notes) assert.equal(assessAllergy(dish([note]), allergy).status, 'avoid', `${note} should block ${allergy}`);
+  assert.equal(assessAllergy(dish(['Pescado'], ['wasabi leche de tigre']), 'Dairy').status, 'no-match');
+  assert.equal(assessAllergy(dish(['Pescado'], ['leche de tigre', 'leche']), 'Dairy').status, 'avoid');
+  assert.equal(assessAllergy(dish(['Leche'], ['Nuez moscada']), 'Tree nuts').status, 'no-match');
+  assert.equal(assessAllergy(dish(['Leche'], ['vanilla cookie biscoff dorada, butter']), 'Fish').status, 'no-match');
+  assert.equal(assessAllergy(dish(['Leche'], ['Arroz', 'Dorada']), 'Fish').status, 'avoid');
+});

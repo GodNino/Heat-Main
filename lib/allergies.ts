@@ -6,26 +6,28 @@ import type { MenuItem } from './menu.ts';
 // Each pattern carries English AND Spanish words: notes are written in whichever
 // language the restaurant uses, and the text is accent-stripped (normalize) before
 // it is matched, so Spanish terms are spelled here without accents (atun, jamon…).
+// Not allergens: "leche de tigre" is ceviche marinade, "nuez moscada" is nutmeg, and "dorada" inside a
+// sentence means golden, so it only counts as the fish when it is the whole note or ingredient.
 const definitions: [string, RegExp][] = [
-  ['Tree nuts', /\b(tree[ -]?nuts?|almonds?|cashews?|walnuts?|pecans?|pistachios?|hazelnuts?|macadamias?|brazil nuts?|pine nuts?|nuez|nueces|almendras?|anacardos?|maranon|castanas? de caju|pistachos?|avellanas?|pinones?|nuez de nogal)\b/i],
-  ['Peanuts', /\b(peanuts?|groundnuts?|mani|manies|cacahuates?|cacahuetes?)\b/i],
-  ['Fish', /\b(fin ?fish|fish|whitefish|salmon|tuna|hamachi|hondashi|bonito|anchov\w*|sea bass|black cod|pescado|pescados|atun|anchoas?|boquerones?|lubina|bacalao|merluza|dorada|trucha)\b/i],
-  ['Shellfish', /\b(shellfish|shrimp|prawns?|lobster|crab|scallops?|clams?|mussels?|oysters?|squid|octopus|marisco|mariscos|camaron|camarones|gambas?|langosta|langostinos?|cangrejo|jaiba|vieiras?|almejas?|mejillon|mejillones|ostras?|ostiones?|calamar|calamares|pulpo)\b/i],
-  ['Dairy', /\b(dairy|milk|butter|cream|cheese|yogurt|lacteo|lacteos|leche|mantequilla|crema|nata|queso|quesos|yogur|yogures)\b/i],
+  ['Tree nuts', /\b(tree[ -]?nuts?|almonds?|cashews?|walnuts?|pecans?|pistachios?|hazelnuts?|macadamias?|brazil nuts?|pine nuts?|nuez(?! moscada)|nueces|almendras?|anacardos?|maranon|maranones|castanas?|pecanas?|pistachos?|avellanas?|pinon|pinones)\b/i],
+  ['Peanuts', /\b(peanuts?|groundnuts?|mani|manies|manis|cacahuates?|cacahuetes?)\b/i],
+  ['Fish', /\b(fin ?fish|fish|whitefish|salmon|tuna|hamachi|hondashi|bonito|anchov\w*|sea bass|black cod|pescados?|salmones|atun|atunes|anchoas?|anchovetas?|boqueron|boquerones|sardinas?|lubinas?|corvinas?|lenguados?|bacalao|merluzas?|truchas?)\b|^\s*doradas?\s*$/im],
+  ['Shellfish', /\b(shellfish|shrimp|prawns?|lobster|crab|scallops?|clams?|mussels?|oysters?|squid|octopus|mariscos?|frutos? del? mar|crustaceos?|moluscos?|camaron|camarones|gambas?|langostas?|langostinos?|cangrejos?|centollas?|jaibas?|conchas?|vieiras?|almejas?|mejillon|mejillones|choros?|ostras?|ostion|ostiones|calamar|calamares|pulpos?)\b/i],
+  ['Dairy', /\b(dairy|milk|butter|cream|cheese|yogurt|lacteos?|leche(?! de tigre)|mantequilla|cremas?|nata|quesos?|yogur|yogures)\b/i],
   ['Egg', /\b(eggs?|mayonnaise|mayo|kewpie|huevo|huevos|mayonesa)\b/i],
-  ['Gluten', /\b(gluten|wheat|barley|rye|flour|panko|trigo|cebada|centeno|harina|pan rallado)\b/i],
+  ['Gluten', /\b(gluten|wheat|barley|rye|flour|panko|trigo|cebada|centeno|harinas?|pan rallado)\b/i],
   ['Soy', /\b(soy|soya|soja|soybeans?|tofu|edamame|miso|tamari)\b/i],
   ['Sesame', /\b(sesame|tahini|sesamo|ajonjoli)\b/i],
-  ['Allium', /\b(allium|garlic|onions?|scallions?|chives?|shallots?|leeks?|negi|ajo|cebollas?|cebollin|cebolleta|cebollino|chalotas?|puerros?)\b/i],
+  ['Allium', /\b(allium|garlic|onions?|scallions?|chives?|shallots?|leeks?|negi|aliaceas?|ajos?|cebollas?|cebollin|cebollines|cebolletas?|cebollinos?|chalotas?|puerros?)\b/i],
   // Garlic and Onion stay specific. A note that only says "allium" is handled by
   // genericAllium below, the same way "nuts" is handled for tree nuts vs peanuts.
-  ['Garlic', /\b(garlic|ajo)\b/i],
-  ['Onion', /\b(onions?|scallions?|shallots?|leeks?|negi|cebollas?|cebollin|cebolleta|chalotas?|puerros?)\b/i],
+  ['Garlic', /\b(garlic|ajos?)\b/i],
+  ['Onion', /\b(onions?|scallions?|shallots?|leeks?|negi|cebollas?|cebollin|cebollines|cebolletas?|cebollinos?|chalotas?|puerros?)\b/i],
   ['Mushroom / truffle', /\b(mushrooms?|truffles?|shiitake|shitake|hongo|hongos|setas?|champinon|champinones|trufa|trufas)\b/i],
   ['Sunflower', /\b(sunflower|girasol)\b/i],
   ['Coconut', /\b(coconut|coco)\b/i],
   ['Mustard', /\b(mustard|mostaza)\b/i],
-  ['Avocado', /\b(avocado|aguacate|palta)\b/i],
+  ['Avocado', /\b(avocado|aguacates?|paltas?)\b/i],
   ['Cilantro', /\b(cilantro|culantro)\b/i],
   ['Ginger', /\b(ginger|jengibre)\b/i],
   ['Nightshade', /\b(nightshades?|solanaceas?)\b/i],
@@ -63,7 +65,7 @@ const tidy = (s: string) => s.replace(/\s*[,;]?\s*\bmodifiable\b\s*[,;]?\s*/gi, 
 // "Nuts" or "frutos secos" without saying which: block both tree nuts and peanuts, unspecified.
 const genericNuts = (s: string) => /\b(nuts?|frutos secos)\b/i.test(s) && !/\btree[ -]?nuts?\b/i.test(s);
 // "Allium" without saying which one: treat like "nuts" — block, but say it is unspecified.
-const genericAllium = (s: string) => /\ballium\b/i.test(s) && !/\b(garlic|onions?|scallions?|chives?|shallots?|leeks?|negi|ajo|cebollas?|cebollin|cebolleta|chalotas?|puerros?)\b/i.test(s);
+const genericAllium = (s: string) => /\b(allium|ali[aá]ceas?)\b/i.test(s) && !/\b(garlic|onions?|scallions?|chives?|shallots?|leeks?|negi|ajos?|cebollas?|cebollin|cebollines|cebolletas?|cebollinos?|chalotas?|puerros?)\b/i.test(s);
 // Bar descriptions (cocktails, wine tasting notes) talk about flavour — "honey", "butter" — not ingredients.
 const recipeText = (item: MenuItem) => [...item.ingredients, ...(item.content_type === 'cocktails' || item.content_type === 'wine' ? [] : [item.description])].join('\n');
 function matches(text: string, allergy: string) {
