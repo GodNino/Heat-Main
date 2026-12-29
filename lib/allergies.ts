@@ -6,6 +6,7 @@ import type { MenuItem } from './menu.ts';
 // Each pattern carries English AND Spanish words: notes are written in whichever
 // language the restaurant uses, and the text is accent-stripped (normalize) before
 // it is matched, so Spanish terms are spelled here without accents (atun, jamon…).
+// Sauces and blends count for what they are usually made with: ponzu has soy sauce, togarashi has sesame seeds.
 // Not allergens: "leche de tigre" is ceviche marinade, "nuez moscada" is nutmeg, and "dorada" inside a
 // sentence means golden, so it only counts as the fish when it is the whole note or ingredient.
 const definitions: [string, RegExp][] = [
@@ -16,8 +17,8 @@ const definitions: [string, RegExp][] = [
   ['Dairy', /\b(dairy|milk|butter|cream|cheese|yogurt|lacteos?|leche(?! de tigre)|mantequilla|cremas?|nata|quesos?|yogur|yogures)\b/i],
   ['Egg', /\b(eggs?|mayonnaise|mayo|kewpie|huevo|huevos|mayonesa)\b/i],
   ['Gluten', /\b(gluten|wheat|barley|rye|flour|panko|trigo|cebada|centeno|harinas?|pan rallado)\b/i],
-  ['Soy', /\b(soy|soya|soja|soybeans?|tofu|edamame|miso|tamari)\b/i],
-  ['Sesame', /\b(sesame|tahini|sesamo|ajonjoli)\b/i],
+  ['Soy', /\b(soy|soya|soja|soybeans?|tofu|edamame|miso|tamari|ponzu)\b/i],
+  ['Sesame', /\b(sesame|tahini|sesamo|ajonjoli|togarashi)\b/i],
   ['Allium', /\b(allium|garlic|onions?|scallions?|chives?|shallots?|leeks?|negi|aliaceas?|ajos?|cebollas?|cebollin|cebollines|cebolletas?|cebollinos?|chalotas?|puerros?)\b/i],
   // Garlic and Onion stay specific. A note that only says "allium" is handled by
   // genericAllium below, the same way "nuts" is handled for tree nuts vs peanuts.

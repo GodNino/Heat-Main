@@ -105,3 +105,10 @@ test('Spanish: group words, plurals and the phrases that only look like an aller
   assert.equal(assessAllergy(dish(['Leche'], ['vanilla cookie biscoff dorada, butter']), 'Fish').status, 'no-match');
   assert.equal(assessAllergy(dish(['Leche'], ['Arroz', 'Dorada']), 'Fish').status, 'avoid');
 });
+
+test('ponzu counts as soy and togarashi as sesame, in the ingredients or in a note', () => {
+  assert.equal(assessAllergy(dish(['Fish'], ['Truffle ponzu']), 'Soy').status, 'avoid');
+  assert.equal(assessAllergy(dish(['Fish'], ['Togarashi']), 'Sesame').status, 'avoid');
+  assert.equal(assessAllergy(dish(['Fish'], ['Togarashi']), 'Capsaicin / peppers').status, 'avoid', 'still a chile blend');
+  assert.equal(assessAllergy(dish(['Fish'], ['Lime']), 'Soy').status, 'no-match');
+});
