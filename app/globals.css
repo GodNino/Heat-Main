@@ -7926,3 +7926,4 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-option[aria-pressed="true"] { opacity:1; cursor:default; background:var(--c-surface-hover); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-status p.swk-bad { color:var(--c-fail); font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-floor { font-size:13px; } :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-floor b { font-weight:600; }

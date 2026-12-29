@@ -549,7 +549,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
       {sidework && sidework.total > 0 && people.length > 0 && <button type="button" className="btn secondary" onClick={() => void copySidework()}>{`Copy last ${weekdayName}`}</button>}
       {layout && <button type="button" className="btn secondary" onClick={() => void copyLastWeek()}>Copy sections from a week ago</button>}
       {sidework && sidework.total > 0 && <DownloadSheet variant="button" buttonLabel="Print side work" busyLabel="Preparing the side work" label="Download tonight's side work to print" build={printSidework} />}
-      {printable && <DownloadSheet variant="button" buttonLabel="Print the floor plan" busyLabel="Preparing the sections" label="Download tonight's sections to print" build={printSections} />}
+      {printable && <DownloadSheet variant="button" buttonLabel="Print the floor plan" busyLabel="Preparing the floor plan" label="Download tonight's floor plan to print" build={printSections} />}
       <button type="button" className="btn secondary" onClick={() => {setSaved(""); setEditing(true);}}>{layout ? "Edit map" : "Create the floor map"}</button>
     </div>
   </details>, menuSlot);
@@ -589,20 +589,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     }, {restaurant});
   };
 
-  // Everyone on tonight by role with where they are and their side work, for the printed sheet; nothing when there's
-  // no side work (then it's only the map and the list).
-  const crewToPrint = () => {
-    if (!sidework) return undefined;
-    const did = (id: string, phase: Phase) => sidework.given(id).filter(j => j.phase === phase).map(j => j.title);
-    const row = (p: OnShift) => {
-      const own = sectionOfServer(p.user_id);
-      return {n: own?.n ?? null, name: nameOf(p), place: own ? whereOf(layout!, own.tables) : roleLine(p), before: did(p.user_id, "opening"), during: did(p.user_id, "during"), after: did(p.user_id, "closing")};
-    };
-    const list = ([["Servers", servers], ["S.A.s", sas], ["Runners", runners], ["Also on tonight", [...extras, ...others].filter(p => sidework.given(p.user_id).length)]] as [string, OnShift[]][])
-      .map(([title, group]) => ({title, people: [...group].sort((a, b) => rankOf(a) - rankOf(b) || nameOf(a).localeCompare(nameOf(b))).map(row)})).filter(g => g.people.length);
-    return list.some(g => g.people.some(p => p.before.length || p.during.length || p.after.length)) ? list : undefined;
-  };
-
+  const posts = sections.filter(x => isPost(x) && !isFloor(x));
   // The sheet to pin up on the floor: the map with each section, and the list of who works what.
   const printSections = async () => {
     if (!layout) throw new Error("This restaurant has no floor map yet.");
@@ -610,7 +597,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     const restaurant = (named?.data as {name: string} | null)?.name ?? "";
     const title = `${new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"})} · ${service}`;
     const helpers = new Map<string, {name: string; covers: string[]}>();
-    for (const s of sections) for (const h of s.sas) {
+    for (const s of sections.filter(x => !isPost(x) || isFloor(x))) for (const h of s.sas) {
       const entry = helpers.get(h.id) ?? {name: h.name || "Team member", covers: []};
       entry.covers.push(isPost(s) ? s.name : String(s.n));
       helpers.set(h.id, entry);
@@ -629,7 +616,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
       tags,
       sections: onMap.map(s => ({n: s.n, server: s.server?.name ?? "Pick-up", sas: s.sas.map(h => h.name), where: whereOf(layout, s.tables)})),
       helpers: [...helpers.values()].map(h => ({name: h.name, covers: h.covers.join("/")})),
-      crew: crewToPrint(),
+      runners: posts.flatMap(x => x.sas.map(h => ({name: h.name || "Team member", covers: x.name}))),
     }, {restaurant});
   };
 
@@ -701,7 +688,6 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const cardKey = drawing.size ? "new" : selected ?? "";
   const picks = picking?.key === cardKey ? picking.what : null;
   const names = (list: Person[]) => list.length ? list.map(h => <span key={h.id} className="fe-person"><b data-no-translate>{h.name || "Team member"}</b>{closerTag(h.id)}</span>) : <span className="muted">Nobody yet</span>;
-  const posts = sections.filter(x => isPost(x) && !isFloor(x));
 
   // The card takes the list's place: one section (or the one being drawn), the whole floor, the runners, or someone
   // who isn't on the map yet. Names to pick from only show after Change.
@@ -777,7 +763,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
       {!people.length && onOpenSchedule && <button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button>}
     </div>
   </div>;
-  const strip = layout && <div className="tn-strip"><span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span></div>;
+  const strip = layout && <div className="tn-strip">{!!floorPost?.sas.length && <span className="fe-floor"><span className="muted">S.A.s on the whole floor:</span>{" "}<b data-no-translate>{floorPost.sas.map(h => firstName(h.name) || "Team member").join(", ")}</b></span>}<span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span></div>;
 
   // The tags on the map (the printed sheet places its tags the same way).
   const tags = (() => {
@@ -785,7 +771,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     const placed: [number, number, number, number][] = [];
     const f = narrow ? 24 : 14, h = Math.round(f * 1.7);
     return onMap.map(s => ({s, ts: s.tables.map(id => layout.tables.find(t => t.id === id)).filter((t): t is Table => !!t)})).filter(x => x.ts.length).map(({s, ts}) => {
-      const text = tagText(s.n, s.server ? s.server.name || "Team member" : null, []);
+      const text = tagText(s.n, s.server ? s.server.name || "Team member" : null, s.sas.map(x => x.name));
       const w = Math.round(text.length * f * 0.58 + f * 1.4);
       const others = layout.tables.filter(t => !s.tables.includes(t.id) && !isFixture(t));
       const [x, y] = tagAbove(layout, ts, w, h, placed) ?? placeTag(layout, ts, w, placed, others);

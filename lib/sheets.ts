@@ -282,8 +282,8 @@ export function laborSheet(input: LaborSheetInput, context: SheetContext): Print
 
 export function sectionsSheet(input: SectionsSheetInput, context: SheetContext): PrintedSheet {
   return {
-    filename: `${slug(context.restaurant)}-sections-${input.day}-${slug(input.service)}.pdf`,
-    bytes: plainSectionsSheet(input, header(context, "Sections")),
+    filename: `${slug(context.restaurant)}-floor-plan-${input.day}-${slug(input.service)}.pdf`,
+    bytes: plainSectionsSheet(input, header(context, "Floor plan")),
   };
 }
 

@@ -1586,11 +1586,23 @@ export function plainSideworkSheet(input: SideworkSheetInput, header: SheetHeade
   const COL = { job: LEFT + 22, who: LEFT + 290, initials: LEFT + 420 };
   const phases = input.phases.filter(phase => phase.jobs.length);
   if (!phases.length) sheet.body(say('No side work tonight.'));
+  const cells = (job: SideworkSheetInput['phases'][number]['jobs'][number]) => {
+    const tag = job.tonightOnly ? say('JUST TONIGHT') : '';
+    const tagW = tag ? measure(tag, 'bold', 7) + tag.length * 0.5 + 10 : 0;
+    const rows = wrap(job.time ? `${job.title} · ${say(job.time)}` : job.title, 'regular', SIZE, COL.who - COL.job - 12 - (tagW ? tagW + 6 : 0));
+    const who = wrap(job.who.join(', ') || say('Nobody yet'), job.who.length ? 'regular' : 'oblique', SIZE, (job.reminder ? LEFT + WIDTH : COL.initials) - COL.who - 12);
+    return { tag, tagW, rows, who, lines: Math.max(rows.length, who.length) };
+  };
+  // Rows get shorter on a full night so it stays on one page. When even the shortest won't fit, it takes two pages.
+  const jobs = phases.flatMap(phase => phase.jobs);
+  const spare = (gap: number) => (BOTTOM - 1 - sheet.y - phases.length * (35 + gap) - (LEAD + 4) - jobs.reduce((n, job) => n + cells(job).lines, 0) * LEAD) / Math.max(1, jobs.length);
+  const roomy = spare(14) >= 9 || spare(8) < 2.5;
+  const gap = roomy ? 14 : 8, pad = roomy ? 9 : Math.min(9, spare(8));
   for (const phase of phases) {
     const head = () => {
       sheet.band(say(phase.title).toUpperCase(), CHARCOAL, WHITE, say(phase.time).toUpperCase());
       sheet.y += 4;
-      for (const [label, x] of [['JOB', COL.job], ['WHO', COL.who], ['INITIALS', COL.initials]] as const) sheet.put(say(label), x, sheet.y, 'bold', 7.5, MUTED, 0.7);
+      for (const [label, x] of [['JOB', COL.job], ['WHO', COL.who], ['INITIALS', COL.initials]] as const) if (label !== 'INITIALS' || phase.jobs.some(job => !job.reminder)) sheet.put(say(label), x, sheet.y, 'bold', 7.5, MUTED, 0.7);
       sheet.y += 12;
       sheet.hair(sheet.y, BLACK, LEFT, WIDTH, 0.8);
       sheet.y += 1;
@@ -1598,14 +1610,10 @@ export function plainSideworkSheet(input: SideworkSheetInput, header: SheetHeade
     sheet.need(18 + 17 + LEAD + 10);
     head();
     for (const job of phase.jobs) {
-      const name = job.time ? `${job.title} · ${say(job.time)}` : job.title;
-      const tag = job.tonightOnly ? say('JUST TONIGHT') : '';
-      const tagW = tag ? measure(tag, 'bold', 7) + tag.length * 0.5 + 10 : 0;
-      const rows = wrap(name, 'regular', SIZE, COL.who - COL.job - 12 - (tagW ? tagW + 6 : 0));
-      const who = wrap(job.who.join(', ') || say('Nobody yet'), job.who.length ? 'regular' : 'oblique', SIZE, COL.initials - COL.who - 12);
-      const height = Math.max(rows.length, who.length) * LEAD + 9;
+      const { tag, tagW, rows, who, lines } = cells(job);
+      const height = lines * LEAD + pad;
       if (sheet.y + height > BOTTOM) { sheet.next(); head(); }
-      const top = sheet.y + 4.5;
+      const top = sheet.y + pad / 2;
       // The box: empty to tick, filled when the job is already done in HEAT. A During reminder has none.
       if (!job.reminder) sheet.pdf.stroke(LEFT + 2, top + 2, 10, 10, BLACK, 1);
       if (job.done && !job.reminder) sheet.rect(LEFT + 4.5, top + 4.5, 5, 5, BLACK);
@@ -1621,7 +1629,7 @@ export function plainSideworkSheet(input: SideworkSheetInput, header: SheetHeade
       sheet.y += height;
       sheet.hair(sheet.y, HAIR);
     }
-    sheet.y += 14;
+    sheet.y += gap;
   }
   sheet.need(LEAD + 4);
   sheet.body(say("Ticking it on paper doesn't record it in HEAT. Tick it on your phone too."), 'oblique', MUTED);
