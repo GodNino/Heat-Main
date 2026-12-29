@@ -1,8 +1,8 @@
 "use client";
 // Tonight: one screen for the night, with two views. Sections is the floor map, each section's tables in its
 // own soft colour (tables in no section stay grey). Tap free tables and a card opens for the new section, or tap a
-// section's table and the same card opens beside it: its server, its S.A.s and Delete, all in one place. An S.A. can cover two sections ("1/2"). Under the
-// map, a thin line names who isn't on it yet and the posts without tables (hot and cold runner). One Send
+// section's table and the same card opens beside it: its server, its S.A.s and Delete, all in one place. An S.A. can cover two sections ("1/2"). Beside
+// the map: who isn't on it yet, tonight's sections, and the posts without tables (hot and cold runner). One Send
 // gives the team both the sections and the side work.
 // The map zooms (− 100% + in its head, pinch, or Ctrl + scroll) from 50% (smaller, centred) to 300%; drag to move.
 // On a phone the whole floor fits the screen width and the card sits under the map, covering nothing.
@@ -448,7 +448,8 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const pickedServer = selected?.startsWith("srv-") ? servers.find(p => `srv-${p.user_id}` === selected) ?? null : null;
   const pickedSA = selected?.startsWith("sa-") ? [...sas, ...runners].find(p => `sa-${p.user_id}` === selected) ?? null : null;
   const nameOf = (p: {name: string}) => p.name || "Team member";
-  const choose = (key: string) => { setFocus(null); setDrawing(new Set()); setSaved(""); setConfirming(null); setPostOthers(false); setSelected(x => x === key ? null : key); };
+  const choose = (key: string) => { setFocus(null); setDrawing(new Set()); setSaved(""); setConfirming(null); setPostOthers(false); setSelected(x => x === key ? null : key);
+    window.setTimeout(() => document.querySelector(".tn-card")?.scrollIntoView({block: "nearest", behavior: "smooth"}), 60); };
 
   // A free table goes into the section being drawn. A table already in a section can't be picked again:
   // tapping it opens its section instead (delete that section to draw its tables again). The bar and the host
@@ -582,7 +583,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const total = layout ? layout.tables.filter(t => !isFixture(t)).length : 0;
 
   // Sections: the map is the whole screen. Tap a table in a section and a small card opens next to it to
-  // change its server and S.A.s or delete it. Tap free tables and the same card makes the new section. Under the map, a thin line names the servers and S.A.s not on it yet and the runners.
+  // change its server and S.A.s or delete it. Tap free tables and the same card makes the new section. Beside the map: who has no section yet, tonight's sections and the runners.
   const [stageW, stageH] = layout ? [layout.width, layout.height] : [1, 1];
   // Where the card goes, in % of the map: beside the tables (left of them when they're on the right half).
   const anchorOf = (ids: string[]): CSSProperties => {
@@ -696,29 +697,33 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     return null;
   })();
 
-  // Under the map: who isn't on it yet, and the runners. Tap a server, then tables; tap an S.A. or a runner to place them.
+  // Beside the map (under it on a phone): who isn't on it yet, and the runners. Tap a server, then tables; tap an S.A. or a runner to place them.
   const unplacedSAs = sas.filter(p => !covers(p.user_id).length);
-  const strip = <div className="tn-strip">
-    <div>
-      <p className="fs-plabel">No section yet</p>
-      <div className="fs-chips">
-        {freeServers.map(p => <button key={p.user_id} type="button" className="fs-chip" aria-pressed={pickedServer?.user_id === p.user_id} onClick={() => choose(`srv-${p.user_id}`)}>
-          <span data-no-translate>{nameOf(p)}</span>{closing.has(p.user_id) && <small>Closes</small>}</button>)}
-        {unplacedSAs.map(p => <button key={p.user_id} type="button" className="fs-chip" aria-pressed={pickedSA?.user_id === p.user_id} onClick={() => choose(`sa-${p.user_id}`)}>
-          <span data-no-translate>{nameOf(p)}</span><small>S.A.</small></button>)}
-        {!freeServers.length && !unplacedSAs.length && <span className="muted text-sm">{people.length ? "Everyone is on the map." : "Nobody on the published schedule for this service yet."}</span>}
-        {!people.length && onOpenSchedule && <button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button>}
-      </div>
+  // While a section is being drawn, a tap on a name picks them for it instead of dropping the tables.
+  const pickWaiting = (p: OnShift, sa: boolean) => {
+    if (!drawing.size) choose(`${sa ? "sa" : "srv"}-${p.user_id}`);
+    else if (sa) toggleDrawingSA({id: p.user_id, name: nameOf(p)});
+    else setSelected(x => x === `srv-${p.user_id}` ? null : `srv-${p.user_id}`);
+  };
+  const waitingList = <div className="tn-sum-group">
+    <div className="tn-sum-head"><p className="section-chip">No section yet</p></div>
+    <div className="fs-chips">
+      {freeServers.map(p => <button key={p.user_id} type="button" className="fs-chip" aria-pressed={pickedServer?.user_id === p.user_id} onClick={() => pickWaiting(p, false)}>
+        <span data-no-translate>{nameOf(p)}</span><small>Server</small>{closing.has(p.user_id) && <small>Closes</small>}</button>)}
+      {unplacedSAs.map(p => <button key={p.user_id} type="button" className="fs-chip" aria-pressed={drawing.size ? drawingSAs.some(h => h.id === p.user_id) : pickedSA?.user_id === p.user_id} onClick={() => pickWaiting(p, true)}>
+        <span data-no-translate>{nameOf(p)}</span><small>S.A.</small></button>)}
+      {!freeServers.length && !unplacedSAs.length && <span className="muted text-sm">{people.length ? "Everyone is on the map." : "Nobody on the published schedule for this service yet."}</span>}
+      {!people.length && onOpenSchedule && <button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button>}
     </div>
-    <div>
-      <p className="fs-plabel">Runners</p>
-      <div className="fs-chips">
-        {sections.filter(isPost).map(s => <button key={keyOf(s)} type="button" className="fs-chip" aria-pressed={selected === keyOf(s)} onClick={() => choose(keyOf(s))}>
-          <span>{s.name}</span><small data-no-translate>{s.sas.map(h => h.name).join(", ")}</small>{!s.sas.length && <small>Nobody yet</small>}</button>)}
-      </div>
-    </div>
-    {layout && <span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span>}
   </div>;
+  const runnerList = <div className="tn-sum-group">
+    <div className="tn-sum-head"><p className="section-chip">Runners</p></div>
+    <div className="fs-chips">
+      {sections.filter(isPost).map(s => <button key={keyOf(s)} type="button" className="fs-chip" aria-pressed={selected === keyOf(s)} onClick={() => choose(keyOf(s))}>
+        <span>{s.name}</span>{s.sas.length ? <small data-no-translate>{s.sas.map(h => h.name).join(", ")}</small> : <small>Nobody yet</small>}</button>)}
+    </div>
+  </div>;
+  const strip = layout && <div className="tn-strip"><span className="tn-legend"><span className="tn-free-dot" aria-hidden="true" /><span>Not in a section</span><span className="muted">{`${free} of ${total} tables`}</span></span></div>;
 
   // The tags on the map (the printed sheet places its tags the same way).
   const tags = (() => {
@@ -735,9 +740,9 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     });
   })();
 
-  // Tonight's summary beside the map (under it on a phone): what's left to sort out, then each section with its
-  // server, S.A.s, tables and how their side work is going; tap one to see each person's jobs. Then the S.A.s and
-  // who they help. It stays up to date on its own (096).
+  // Tonight's summary beside the map (under it on a phone): what's left to sort out and who has no section yet,
+  // then each section with its server, S.A.s, tables and how their side work is going; tap one to see each
+  // person's jobs. Then the runners. It stays up to date on its own (096).
   const today = day === localDate();
   const phaseName = (phase: Phase) => PHASE_TITLES.find(([x]) => x === phase)?.[1] ?? "";
   const jobsOfPerson = (id: string) => !sidework ? [] : sidework.given(id).map(j => {
@@ -769,14 +774,15 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   };
   const noServer = onMap.filter(s => !s.server);
   const freeLabels = layout ? layout.tables.filter(t => !isFixture(t) && !sectionOf(t.id)).map(t => t.label || t.group || "").filter(Boolean).sort(byTableNumber) : [];
-  const summary = onMap.length > 0 && <aside className="tn-sum" aria-label="Sections tonight">
-    {(noServer.length > 0 || freeLabels.length > 0) && <div className="tn-sum-alerts">
+  const summary = <aside className="tn-sum" aria-label="Sections tonight">
+    {onMap.length > 0 && (noServer.length > 0 || freeLabels.length > 0) && <div className="tn-sum-alerts">
       {noServer.map(s => <button key={s.n} type="button" className="tn-sum-alert" onClick={() => changeSection(s)}>
         <span className="tn-sum-x" aria-hidden="true">!</span><span>{`Section ${s.n} has no server. Tap to pick one.`}</span></button>)}
       {freeLabels.length > 0 && <p className="tn-sum-alert"><span className="tn-sum-x" aria-hidden="true">!</span>
         <span>{freeLabels.length > 6 ? `${freeLabels.length} tables aren't in any section.` : freeTablesText(freeLabels)}</span></p>}
     </div>}
-    <div className="tn-sum-head"><p className="section-chip">Sections tonight</p><span className="tn-space" />
+    {waitingList}
+    {onMap.length > 0 && <><div className="tn-sum-head"><p className="section-chip">Sections tonight</p><span className="tn-space" />
       {live ? <span className="tn-live"><i aria-hidden="true" /><span>Live</span></span> : sidework && <span className="muted text-xs">Side work done</span>}</div>
     <ul className="tn-sum-rows">
       {onMap.slice().sort((a, b) => a.n - b.n).map(s => {
@@ -786,8 +792,10 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
           <button type="button" className="tn-sum-btn" aria-expanded={open} onClick={() => { setSelected(null); setConfirming(null); setDrawing(new Set()); setFocus(open ? null : s.n); }}>
             <span className={`tn-n tone-${sectionTone(s.n)}`} data-no-translate>{s.n}</span>
             <span className="tn-sum-who">
-              <span className="tn-sum-name">{s.server ? <b data-no-translate>{nameOf(s.server)}</b> : <b>Pick-up</b>}{s.server && closerTag(s.server.id)}
-                {s.sas.length ? <span className="tn-sum-sa muted" data-no-translate>{`+ ${s.sas.map(h => firstName(h.name) || "Team member").join(", ")}`}</span> : <span className="tn-sum-sa muted">No S.A.</span>}</span>
+              <span className="tn-sum-name">{s.server ? <b data-no-translate>{nameOf(s.server)}</b> : <b>Pick-up</b>}{s.server && <small>Server</small>}{s.server && closerTag(s.server.id)}
+              </span>
+              {s.sas.length ? s.sas.map(h => <span key={h.id} className="tn-sum-name tn-sum-helper"><b data-no-translate>{h.name || "Team member"}</b><small>S.A.</small>{closerTag(h.id)}</span>)
+                : <span className="tn-sum-sa muted">No S.A.</span>}
               <small className="tn-sum-tables" data-no-translate>{tablesOf(s).split(", ").join(" · ")}</small>
             </span>
             {progressView(jobs)}
@@ -813,16 +821,8 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
         </li>;
       })}
     </ul>
-    {sas.length > 0 && <>
-      <div className="tn-sum-head"><p className="section-chip">Assistants (S.A.)</p></div>
-      <ul className="tn-sum-sas">
-        {sas.map(p => { const c = covers(p.user_id);
-          return <li key={p.user_id}><b data-no-translate>{nameOf(p)}</b>
-            {c.length ? c.map(x => isPost(x) ? <span key={keyOf(x)} className="tn-sum-pill">{x.name}</span>
-              : <span key={keyOf(x)} className={`tn-sum-pill tone-${sectionTone(x.n)}`} data-no-translate>{`${x.n} · ${x.server ? firstName(x.server.name) || "Team member" : "Pick-up"}`}</span>)
-              : <span className="muted text-sm">No section yet</span>}</li>; })}
-      </ul>
     </>}
+    {runnerList}
   </aside>;
 
   const map = <section className={`swb-card fs-map tn-map${zoom > FIT ? " tn-zoomed" : ""}`} aria-label="Floor map">
