@@ -1,9 +1,10 @@
 "use client";
 // Tonight: one screen for the night, with two views. Sections is the floor map, each section's tables in its
 // own soft colour (tables in no section stay grey). Tap free tables and a card opens for the new section, or tap a
-// section's table and the same card opens beside it: its server, its S.A.s and Delete, all in one place. An S.A. can cover two sections ("1/2"). Beside
+// section's table and the same card opens: its server, its S.A.s and Delete, all in one place. An S.A. can cover two sections ("1/2"). Beside
 // the map: who isn't on it yet, tonight's sections, and the posts without tables (hot and cold runner). One Send
 // gives the team both the sections and the side work.
+// The card opens beside the map, never on top of it (under it where there's one column).
 // The map zooms (− 100% + in its head, pinch, or Ctrl + scroll) from 50% (smaller, centred) to 300%; drag to move.
 // On a phone the whole floor fits the screen width and the card sits under the map, covering nothing.
 // Side work has its own view (app/sidework-board.tsx): each job once, in the order of the shift, with who has it
@@ -451,8 +452,8 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const choose = (key: string) => { setFocus(null); setDrawing(new Set()); setSaved(""); setConfirming(null); setPostOthers(false); setSelected(x => x === key ? null : key);
     window.setTimeout(() => document.querySelector(".tn-card")?.scrollIntoView({block: "nearest", behavior: "smooth"}), 60); };
 
-  // A free table goes into the section being drawn. A table already in a section can't be picked again:
-  // tapping it opens its section instead (delete that section to draw its tables again). The bar and the host
+  // A free table goes into the section being drawn. A table already in a section
+  // opens that section. The bar and the host
   // stand are only there to find your way.
   function tapTable(id: string) {
     setSaved("");
@@ -470,7 +471,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     const next = sections.map(s => ({...s, tables: s.tables.filter(t => !drawing.has(t))})).filter(s => isPost(s) || s.tables.length);
     next.push({n: nextNumber, name: "", tables: taken, server: pickedServer ? {id: pickedServer.user_id, name: nameOf(pickedServer)} : null, sas: drawingSAs});
     next.sort((a, b) => (isPost(a) ? 1 : 0) - (isPost(b) ? 1 : 0) || a.n - b.n);
-    setDrawing(new Set()); setSelected(String(nextNumber));
+    setDrawing(new Set()); setSelected(null);
     await save(next);
   }
   async function deleteSection(s: Section) {
@@ -582,17 +583,8 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const free = layout ? layout.tables.filter(t => !isFixture(t) && !sectionOf(t.id)).length : 0;
   const total = layout ? layout.tables.filter(t => !isFixture(t)).length : 0;
 
-  // Sections: the map is the whole screen. Tap a table in a section and a small card opens next to it to
-  // change its server and S.A.s or delete it. Tap free tables and the same card makes the new section. Beside the map: who has no section yet, tonight's sections and the runners.
-  const [stageW, stageH] = layout ? [layout.width, layout.height] : [1, 1];
-  // Where the card goes, in % of the map: beside the tables (left of them when they're on the right half).
-  const anchorOf = (ids: string[]): CSSProperties => {
-    const ts = ids.map(id => layout?.tables.find(t => t.id === id)).filter((t): t is Table => !!t);
-    if (!ts.length) return {right: "16px", top: "16px"};
-    const minX = Math.min(...ts.map(t => t.x - dimsOf(t)[0])), maxX = Math.max(...ts.map(t => t.x + dimsOf(t)[0]));
-    const top = `${Math.min(40, Math.max(0, (Math.min(...ts.map(t => t.y - dimsOf(t)[1])) / stageH) * 100))}%`;
-    return (minX + maxX) / 2 > stageW / 2 ? {right: `${((stageW - minX + 16) / stageW) * 100}%`, top} : {left: `${((maxX + 16) / stageW) * 100}%`, top};
-  };
+  // Sections: the map, and beside it (under it on a phone) the card that's open, then who has no section yet,
+  // tonight's sections and the runners. Free tables make a new section; a section's table opens it.
   const jobsLineOf = (userId: string) => {
     const mine = sidework?.given(userId) ?? [];
     if (!sidework) return null;
@@ -655,7 +647,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const card = (() => {
     if (!layout) return null;
     const close = <button type="button" className="tn-card-x" aria-label="Close" onClick={closeCard}><X size={16} aria-hidden="true" /></button>;
-    if (drawing.size) return <div className="tn-card tn-card-inline" role="dialog" aria-label={`New section ${nextNumber}`}>
+    if (drawing.size) return <div className="tn-card" role="dialog" aria-label={`New section ${nextNumber}`}>
       {close}
       <h3 className="tn-card-title"><span className={`tn-n tone-${sectionTone(nextNumber)}`} data-no-translate>{nextNumber}</span><span>{`New section ${nextNumber}`}</span></h3>
       <p className="muted text-xs"><span>Tables</span>{" "}<span data-no-translate>{whereOf(layout, [...drawing])}</span></p>
@@ -664,7 +656,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
       <div className="fs-actions tn-card-foot"><button type="button" className="btn secondary" onClick={closeCard}><Trash2 size={14} aria-hidden="true" />Discard</button>
         <button type="button" className="btn" onClick={() => void createSection()}>{`Create section ${nextNumber}`}</button></div>
     </div>;
-    if (current && !isPost(current)) return <div className="tn-card" style={anchorOf(current.tables)} role="dialog" aria-label={`Section ${current.n}`}>
+    if (current && !isPost(current)) return <div className="tn-card" role="dialog" aria-label={`Section ${current.n}`}>
       {close}
       <h3 className="tn-card-title"><span className={`tn-n tone-${sectionTone(current.n)}`} data-no-translate>{current.n}</span><span>{`Section ${current.n}`}</span></h3>
       <p className="muted text-xs"><span>Tables</span>{" "}<span data-no-translate>{tablesOf(current)}</span></p>
@@ -679,10 +671,10 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
         : <div className="fs-actions tn-card-foot"><button type="button" className="btn secondary" onClick={() => setConfirming(current.n)}><Trash2 size={14} aria-hidden="true" />{`Delete section ${current.n}`}</button>
             <button type="button" className="btn secondary" onClick={closeCard}>Done</button></div>}
     </div>;
-    if (current && isPost(current)) return <div className="tn-card" style={anchorOf([])} role="dialog" aria-label={current.name}>
+    if (current && isPost(current)) return <div className="tn-card" role="dialog" aria-label={current.name}>
       {close}<h3 className="tn-card-title"><span>{current.name}</span></h3>{postChips(current)}
     </div>;
-    if (pickedSA) return <div className="tn-card" style={anchorOf([])} role="dialog" aria-label={nameOf(pickedSA)}>
+    if (pickedSA) return <div className="tn-card" role="dialog" aria-label={nameOf(pickedSA)}>
       {close}<h3 className="tn-card-title"><span data-no-translate>{nameOf(pickedSA)}</span>{closerTag(pickedSA.user_id)}</h3>
       {jobsLineOf(pickedSA.user_id)}
       <div className="fs-people">
@@ -867,9 +859,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
         {zoom > FIT && <span className="tn-mini" aria-hidden="true" style={{aspectRatio: `${layout.width} / ${layout.height}`}}>
           <i style={{left: `${seen.l * 100}%`, top: `${seen.t * 100}%`, width: `${Math.min(1, seen.w) * 100}%`, height: `${Math.min(1, seen.h) * 100}%`}} /></span>}
         </div>
-        {!drawing.size && card}
       </div>
-      {drawing.size > 0 && card}
     </> : <><p className="muted text-sm">This restaurant has no floor map yet. Place your tables once, then you draw tonight&apos;s sections on it here.</p>
       <div><button type="button" className="btn secondary" onClick={() => setEditing(true)}>Create the floor map</button></div></>}
     {strip}
@@ -918,7 +908,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   return <div className="tn">
     {bar(!!layout)}
     <Notice text={error} error />
-    {showSidework ? swGrid : <div className={`tn-grid tn-solo${summary ? " tn-with-sum" : ""}`}>{map}{summary}</div>}
+    {showSidework ? swGrid : <div className={`tn-grid tn-solo${summary ? " tn-with-sum" : ""}`}>{map}{card && <div className="tn-panel">{card}</div>}{summary}</div>}
     {status.map((line, i) => <p key={line} className="muted mt-3 text-xs"><span>{line}</span>{note && i === status.length - 1 && <>{" "}<span>{note}</span></>}</p>)}
   </div>;
 }
