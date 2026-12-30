@@ -14,10 +14,10 @@ export function sideworkNeeds(sidework: TonightSidework, servers: OnShift[], sas
   const {cards} = sidework;
   if (!cards.length || !sidework.upcoming) return [];
   const empty = ([["server", "Servers", servers], ["sa", "S.A.s", sas]] as [Role, string, OnShift[]][]).filter(([, , list]) => list.length)
-    .flatMap(([role, title]) => (["opening", "closing"] as Phase[]).filter(phase => !cards.some(c => c.phase === phase && !c.oneOff && (c.who === role || c.who === "both")))
+    .flatMap(([role, title]) => (["opening", "closing"] as Phase[]).filter(phase => !cards.some(c => c.phase === phase && !c.oneOff && c.who.includes(role)))
       .map(phase => ({key: `${role}-${phase}`, text: `${title} have no ${phase === "opening" ? "before service" : "closing"} jobs`, act: onOpenSetup && {label: "Add them", run: onOpenSetup}})));
   const free = cards.filter(c => !sidework.holders(c.key).length);
-  const canTake = free.filter(c => !c.oneOff && (c.who === "both" ? servers.length + sas.length > 0 : c.who === "sa" ? sas.length > 0 : servers.length > 0)).length;
+  const canTake = free.filter(c => !c.oneOff && c.takers.length).length;
   return [...empty, ...(free.length ? [{key: "free", text: free.length === 1 ? "1 job isn’t taken yet" : `${free.length} jobs aren’t taken yet`, act: canTake ? {label: "Hand out for me", run: onHandOut} : undefined}] : [])];
 }
 
@@ -39,10 +39,14 @@ export function NightBox({sidework, needs, sectionsWaiting, sectionsPosted, fill
   const tally = (phase: Phase, word: string) => { const list = finish.filter(c => c.phase === phase); return list.length ? [`${word}: ${list.filter(c => isDone(c.key)).length} of ${list.length} done`] : []; };
   const late = sent ? finish.filter(c => isLate(c.phase, isDone(c.key), sidework!.opens, now, today, c.dueBy)).length : 0;
 
+  // Every job taken off, to give them from zero.
+  const zero = !!sidework && sidework.upcoming && !sent && !waiting && sidework.changed && sidework.cards.length > 0;
+
   const count = needs.length === 1 ? "1 thing to look at before you post." : `${needs.length} things to look at before you post.`;
   const title = filled ? filled.n === 1 ? "HEAT filled in 1 section" : `HEAT filled in ${filled.n} sections`
     : sent ? (today && doorsOpenIn(sidework!.opens, now)) || "Side work is posted"
     : waiting ? needs.length ? "Almost ready" : "Ready to post"
+    : zero ? "Nobody has a job yet"
     : sectionsWaiting ? "The floor plan is ready"
     : sectionsPosted ? "The floor plan is posted"
     : sidework && !sidework.upcoming ? "No side work was posted" : "Nothing to post yet";
@@ -50,6 +54,7 @@ export function NightBox({sidework, needs, sectionsWaiting, sectionsPosted, fill
     : sent ? <>{[...tally("opening", "Before"), ...tally("closing", "After")].map(t => <span key={t}><span>{t}</span>{" · "}</span>)}
         {late > 0 && <><span className="nb-late">{`${late} late`}</span>{" · "}</>}<span>{`Posted at ${sidework!.postedAt}`}</span></>
     : waiting ? <span>{needs.length ? count : sectionsWaiting ? "It posts the side work and the floor plan together." : "The team sees nothing until you approve."}</span>
+    : zero ? <span>Tap a job to give it to somebody. The team sees nothing until you approve.</span>
     : sectionsWaiting ? <span>The team sees nothing until you post it.</span>
     : sectionsPosted ? <span>{`Posted at ${sectionsPosted}`}</span> : null;
   return <section className="nb" aria-label="Ready to post">
@@ -57,9 +62,10 @@ export function NightBox({sidework, needs, sectionsWaiting, sectionsPosted, fill
       <div className="nb-text"><h2 className="nb-title">{title}</h2>{under && <p className="nb-under">{under}</p>}</div>
       <div className="nb-actions">
         {filled && <button type="button" className="btn secondary" disabled={busy} onClick={onUndo}>Undo</button>}
-        {!filled && sidework?.changed && <button type="button" className="btn secondary" disabled={busy} onClick={sidework.startOver}>Start over</button>}
+        {!filled && sidework?.changed && (sidework.undoClear ? <button type="button" className="btn secondary" disabled={busy} onClick={sidework.undoClear}>Undo</button>
+          : <button type="button" className="btn secondary" disabled={busy} onClick={sidework.startOver}>Back to HEAT’s plan</button>)}
         {!quiet && (waiting ? <button type="button" className="btn" disabled={busy} onClick={onApprove}>{busy ? "Posting…" : "Approve and post"}</button>
-          : sectionsWaiting ? <button type="button" className="btn" disabled={busy} onClick={onSendFloor}>{busy ? "Posting…" : "Post the floor plan"}</button> : null)}
+          : sectionsWaiting ? <button type="button" className={zero ? "btn secondary" : "btn"} disabled={busy} onClick={onSendFloor}>{busy ? "Posting…" : "Post the floor plan"}</button> : null)}
       </div>
     </div>
     {needs.length > 0 && <ul className="nb-needs">{needs.map(n => <li key={n.key}><span className="nb-mark" aria-hidden="true">!</span><b>{n.text}</b>

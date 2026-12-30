@@ -13,7 +13,7 @@ import { worksService, type ServiceSettings, type Services } from "./services.ts
 export type Phase = "opening" | "during" | "closing";
 export type Role = "server" | "sa";
 export type Who = "one" | "all" | "closer";
-export type RuledJob = {id: string; name: string; group_name: string; steps: string[]; sort_order: number; phase: Phase | null; role: Role | null; who: Who; days: number[]; due_by?: string | null};
+export type RuledJob = {id: string; name: string; group_name: string; steps: string[]; sort_order: number; phase: Phase | null; role: Role | null; who: Who; days: number[]; due_by?: string | null; positions?: string[] | null};
 export type OnShift = {user_id: string; name: string; shift_position: string; starts_at: string};
 export type PlannedJob = {job: RuledJob; user_id: string | null; phase: Phase};
 // A job someone was given on an earlier day (checklist_assignments), for the rotation.
@@ -37,6 +37,18 @@ export const roleOf = (position: string, roles: SideRoles = {}): Role | null => 
 // settings still decides for itself.
 export const nightRole = (position: string, roles: SideRoles = {}): Role | null =>
   !roles.sa_positions && /runner/i.test(position) && !isServer(position) ? null : roleOf(position, roles);
+
+// Who a job is for (106): "server", "sa", "runner", "host", or another position's name in small letters.
+/** A position's own key. Food runner, runner… are one; host, hostess, hosts are one. */
+export const positionKey = (position: string) => /runner/i.test(position) ? "runner" : /^\s*host(ess)?(es|s)?\s*$/i.test(position) ? "host" : position.trim().toLowerCase();
+/** The job's list; without one, its role, and a During reminder is for servers and S.A.s. A job given by hand: nobody. */
+export const jobFor = (job: Pick<RuledJob, "phase" | "role" | "positions">): string[] =>
+  !job.phase ? [] : job.positions?.length ? job.positions : job.phase === "during" ? ["server", "sa"] : job.role ? [job.role] : [];
+/** Can someone in this position do it? "server" and "sa" are whoever the restaurant counts as one. */
+export const canDo = (list: string[], position: string, roles: SideRoles = {}) => {
+  const role = nightRole(position, roles);
+  return (!!role && list.includes(role)) || list.includes(positionKey(position));
+};
 
 // Lunch is anything starting before 4pm; the rest is dinner.
 // dinnerStarts is the restaurant's own hour (schedule_settings.dinner_starts, 063); 4pm unless set.
@@ -157,14 +169,15 @@ export function planRunning(tasks: string[], servers: {user_id: string}[], day: 
 
 // Tonight's side work, ready for the manager to approve (Dec 2026): everyone gets something before service,
 // something to keep an eye on during it and something after close, and not what they had the last few days.
-//   * Before and after: each role's own jobs. Nobody gets a second one before everyone has one.
-//   * During is a reminder for the whole shift, not a job to finish: everyone gets one, so when there are more
-//     people than reminders the list starts again from the top.
+//   * Before and after: each job goes to one person in the positions it's for. Nobody gets a second one before everyone
+//     who can do it has one.
+//   * During is a reminder for the whole shift, not a job to finish: everyone who has one for their
+//     position gets one, so when there are more people than reminders the list starts again from the top.
 //   * "Everyone" and "closer" jobs (Setup) work as they always did.
 // The same day, people and history always give the same answer, so nothing has to be saved until it's approved.
-export type NightJob = {key: string; phase: Phase; who: Role | "both"; rule?: Who};
+export type NightJob = {key: string; phase: Phase; for: string[]; rule?: Who};
 export type NightGiven = {key: string; user_id: string};
-export function planNight(jobs: NightJob[], servers: OnShift[], sas: OnShift[], day: string, history: (NightGiven & {day: string})[] = []): NightGiven[] {
+export function planNight(jobs: NightJob[], people: OnShift[], day: string, history: (NightGiven & {day: string})[] = [], roles: SideRoles = {}): NightGiven[] {
   const today = dayNumber(day);
   const lastDid = new Map<string, number>();
   for (const h of history) {
@@ -178,7 +191,8 @@ export function planNight(jobs: NightJob[], servers: OnShift[], sas: OnShift[], 
     given.push({key, user_id});
     count.set(user_id, (count.get(user_id) ?? 0) + 1);
   };
-  const deal = (list: NightJob[], people: OnShift[], everyoneGetsOne: boolean) => {
+  // busy: how many each person already has in this part of the shift, when jobs for different positions overlap.
+  const deal = (list: NightJob[], people: OnShift[], everyoneGetsOne: boolean, busy?: (id: string) => number) => {
     if (!list.length || !people.length) return;
     const team = [...people].sort((a, b) => a.name.localeCompare(b.name) || a.user_id.localeCompare(b.user_id));
     const one: NightJob[] = [];
@@ -194,17 +208,33 @@ export function planNight(jobs: NightJob[], servers: OnShift[], sas: OnShift[], 
     // recently they had this job. The tiny last part moves the list one person along each day.
     const cost = dealt.map((job, t) => Array.from({length: n * slots}, (_, c) => {
       const p = team[c % n], ago = today - (lastDid.get(`${job.key}|${p.user_id}`) ?? -Infinity);
-      return 1000 * Math.floor(c / n) + 10 * (count.get(p.user_id) ?? 0) + Math.max(0, 8 - ago) + 1e-4 * ((((c % n) - (t + today)) % n + n) % n);
+      return 1000 * (Math.floor(c / n) + (busy?.(p.user_id) ?? 0)) + 10 * (count.get(p.user_id) ?? 0) + Math.max(0, 8 - ago) + 1e-4 * ((((c % n) - (t + today)) % n + n) % n);
     }));
     matchJobs(cost).forEach((c, t) => give(dealt[t].key, team[c % n].user_id));
   };
   for (const phase of ["opening", "during", "closing"] as Phase[]) {
-    const here = jobs.filter(j => j.phase === phase);
-    if (phase === "during") deal(here, [...servers, ...sas], true);
-    else {
-      deal(here.filter(j => j.who === "server"), servers, false);
-      deal(here.filter(j => j.who === "sa"), sas, false);
-      deal(here.filter(j => j.who === "both"), [...servers, ...sas], false);
+    const here = jobs.filter(j => j.phase === phase && j.for.length);
+    // Jobs that the same people can do are dealt together: first the ones fewest people can do.
+    const pools = new Map<string, {list: NightJob[]; team: OnShift[]}>();
+    for (const job of here) {
+      const team = people.filter(p => canDo(job.for, p.shift_position, roles)), id = team.map(p => p.user_id).sort().join("|");
+      const pool = pools.get(id) ?? {list: [], team};
+      pool.list.push(job);
+      pools.set(id, pool);
+    }
+    const inOrder = [...pools.values()].filter(p => p.team.length).sort((a, b) => a.team.length - b.team.length);
+    const overlap = inOrder.some((a, i) => inOrder.slice(i + 1).some(b => a.team.some(p => b.team.includes(p))));
+    const keys = new Set(here.map(j => j.key));
+    const busy = overlap ? (id: string) => given.filter(g => g.user_id === id && keys.has(g.key)).length : undefined;
+    for (const {list, team} of inOrder) deal(list, team, phase === "during" && !overlap, busy);
+    if (phase !== "during" || !overlap) continue;
+    // Whoever still has no reminder shares the one the fewest people have, not what they had lately.
+    for (const p of [...people].sort((a, b) => a.name.localeCompare(b.name) || a.user_id.localeCompare(b.user_id))) {
+      if (busy!(p.user_id)) continue;
+      const can = here.filter(j => (j.rule ?? "one") === "one" && canDo(j.for, p.shift_position, roles));
+      const cost = (j: NightJob) => 10 * given.filter(g => g.key === j.key).length + Math.max(0, 8 - (today - (lastDid.get(`${j.key}|${p.user_id}`) ?? -Infinity)));
+      const best = [...can].sort((a, b) => cost(a) - cost(b))[0];
+      if (best) give(best.key, p.user_id);
     }
   }
   return given;

@@ -8040,3 +8040,17 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root .tone-8 { --sec-fill:var(--sec-8-fill); --sec-line:var(--sec-8-line); --sec-ink:var(--sec-8-ink); }
 :root:root:root:root:root:root:root:root .tone-9 { --sec-fill:var(--sec-9-fill); --sec-line:var(--sec-9-line); --sec-ink:var(--sec-9-ink); }
 :root:root:root:root:root:root:root:root .tone-10 { --sec-fill:var(--sec-10-fill); --sec-line:var(--sec-10-line); --sec-ink:var(--sec-10-ink); }
+
+/* Side work for any position (Dec 29): "Clear all jobs" sits in the empty corner of the table (on a phone, on its own line
+   above the names), and the box asking first opens under it. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-clear { position:relative; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-clear .swj-pick { font-weight:400; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-parts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:start; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-part { display:flex; gap:8px; margin:0 0 14px; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-part b { font-weight:600; color:var(--c-text); }
+@media (max-width: 700px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-parts { grid-template-columns:minmax(0,1fr); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row.sn-head:has(.sn-clear button) { display:flex; min-height:0; padding:14px 16px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row.sn-head > span:not(.sn-clear) { display:none; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row.sn-head:has(.sn-clear button) + .sn-group .sn-role { border-top:1px solid var(--c-line-5); border-radius:0; }
+}

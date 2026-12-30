@@ -18,12 +18,13 @@ import { Check, ChevronLeft, ChevronRight, Copy, Footprints, MessageCircle, Minu
 import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { Notice } from "./ui";
+import { whoLabel, type WhoOption } from "@/lib/sidework-who";
 import { SideworkBoard } from "./sidework-board";
 import { NightBox, sideworkNeeds, type Need } from "./night-box";
 import { sectionShapes } from "@/lib/section-shapes";
 import { isKitchen } from "@/lib/schedule";
 import { untilText } from "@/lib/sidework-times";
-import { closers, nightRole, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
+import { closers, nightRole, positionKey, type OnShift, type Phase, type Role, type SideRoles } from "@/lib/sidework-plan";
 import { WHOLE_FLOOR, swapServer, byTableNumber, fillServers, firstName, listNumbers, nextSection, renumber, SECTION_TONES, sectionTone, tagText } from "@/lib/tonight-team";
 import { useLiveTable } from "./live";
 import { localDate, type FloorRow } from "./floor-plan";
@@ -146,7 +147,8 @@ function fromRows(rows: FloorRow[]): Section[] {
 // dueBy: a Before service job's own Due by time from Setup ("17:30:00", 082), or none.
 export type TonightJob = {key: string; title: string; phase: Phase; dueBy?: string | null};
 // One job on tonight's board: who can do it (servers, S.A.s or both) and how many steps it has.
-export type BoardJob = TonightJob & {who: "server" | "sa" | "both"; steps: number; oneOff?: boolean};
+// who: the positions it's for (lib/sidework-plan.ts, jobFor). takers: everybody on tonight in one of them.
+export type BoardJob = TonightJob & {who: string[]; takers: string[]; steps: number; oneOff?: boolean};
 // One person on a job, and how far they are (after sending).
 export type BoardHolder = {user_id: string; done: boolean; stepsDone: number};
 export type TonightSidework = {
@@ -159,13 +161,10 @@ export type TonightSidework = {
   sent: boolean;
   // When the doors open for this service and day, in minutes after midnight (Services, 078), or null.
   opens: number | null;
-  jobsFor: (userId: string) => TonightJob[];
   given: (userId: string) => TonightJob[];
   // Give a job or take it off. A job they already started or finished is only taken off with remove: then
   // it's kept for the record as removed by this manager (082) and drops off their list.
   toggle: (job: TonightJob, userId: string, remove?: boolean) => Promise<void>;
-  // The jobs nobody has yet, and who can do each: servers, S.A.s or both (during the shift).
-  open: (TonightJob & {who: "server" | "sa" | "both"})[];
   // Give tonight's free jobs to whoever had them on the same service a week ago, if they work tonight.
   // Says how many were given.
   copyLastWeek: () => Promise<number>;
@@ -173,8 +172,10 @@ export type TonightSidework = {
   // got what, so the board can undo it.
   handOut: () => Promise<{key: string; user_id: string}[]>;
   // Make a new job for this part of the shift and give it to them: just tonight (not saved anywhere), or every
-  // day (saved in Setup for "role"). Says what went wrong, or "" when it worked.
-  addJob: (title: string, phase: Phase, userId: string, keep?: {role: Role}) => Promise<string>;
+  // day (saved in Setup for "who"). Says what went wrong, or "" when it worked.
+  addJob: (title: string, phase: Phase, userId: string, keep?: {who: string[]}) => Promise<string>;
+  // Who a new job can be for: every front-of-house position here.
+  whoOptions: WhoOption[];
   // People who don't usually get side work but are on for now (Team › Side work, 081): user id → last day, or
   // null for always. Only those on for this day.
   extras: Record<string, string | null>;
@@ -189,6 +190,10 @@ export type TonightSidework = {
   // The manager changed what HEAT prepared; startOver goes back to that.
   changed: boolean;
   startOver: () => void;
+  // Takes every job off everybody, to give them from zero. Once posted, jobs already started stay. undoClear is there
+  // right after, until a job is given.
+  clearAll: () => Promise<boolean>;
+  undoClear?: () => void;
   send: () => Promise<boolean>;
 };
 
@@ -415,7 +420,11 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const notUsual = useMemo(() => people.filter(p => !roleHere(p.shift_position) && !/runner/i.test(p.shift_position) && !isKitchen(p.shift_position, {kitchen_positions: kitchenList}))
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name)), [people, roleHere, kitchenList]);
   const extraIds = sidework?.extras ?? {};
-  const extras = notUsual.filter(p => p.user_id in extraIds), others = notUsual.filter(p => !(p.user_id in extraIds));
+  // Hosts, bartenders… with a job of their own in Setup are a group like servers.
+  const ownJobs = new Set((sidework?.cards ?? []).filter(c => !c.oneOff).flatMap(c => c.takers));
+  const groups = [...new Set(notUsual.filter(p => ownJobs.has(p.user_id)).map(p => positionKey(p.shift_position)))]
+    .map(key => ({title: whoLabel(key, notUsual.map(p => p.shift_position)), list: notUsual.filter(p => ownJobs.has(p.user_id) && positionKey(p.shift_position) === key)}));
+  const extras = notUsual.filter(p => !ownJobs.has(p.user_id) && p.user_id in extraIds), others = notUsual.filter(p => !ownJobs.has(p.user_id) && !(p.user_id in extraIds));
   const closing = useMemo(() => new Set([...closers(servers), ...closers(sas)]), [servers, sas]);
 
   async function save(next: Section[]) {
@@ -871,6 +880,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     if (!roleHere(p.shift_position)) {
       if (/runner/i.test(p.shift_position)) { const posts = covers(p.user_id).filter(isPost).map(s => s.name); return posts.length ? posts.join(" · ") : "Runner"; }
       const until = untilText(sidework?.extras[p.user_id]);
+      if (ownJobs.has(p.user_id)) return until;
       return until ? `${p.shift_position} · ${until}` : p.shift_position;
     }
     // "Sections 1 and 2 · Hot runner": where they help, then any runner post (side work list, Dec 2026).
@@ -900,7 +910,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   const swGrid = sidework ? !people.length ? <section className="swb-card tn-sw" aria-label="Side work">
     <p className="muted text-sm">Nobody on the published schedule for this service yet.</p>
     {onOpenSchedule && <div><button type="button" className="btn secondary" onClick={onOpenSchedule}>Open the schedule</button></div>}
-  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} extras={extras} others={others} badge={badgeOf} bar={barOf} where={roleLine} rank={rankOf} closes={id => closing.has(id)} tag={training1} nameOf={nameOf} today={day === localDate()} onOpenSetup={onOpenSetup} /> : null;
+  </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} groups={groups} extras={extras} others={others} badge={badgeOf} bar={barOf} where={roleLine} rank={rankOf} closes={id => closing.has(id)} tag={training1} nameOf={nameOf} today={day === localDate()} onOpenSetup={onOpenSetup} /> : null;
 
   // What's missing before posting, each with the button that fixes it: the floor plan first, then side work.
   const handOut = async () => { if (!sidework) return; const n = new Set((await sidework.handOut()).map(g => g.key)).size; if (n) setSaved(`${n} ${n === 1 ? "job" : "jobs"} handed out.`); };
