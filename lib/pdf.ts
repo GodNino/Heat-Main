@@ -295,6 +295,12 @@ export class Pdf {
       (gray ? "0 g\n" : "");
   }
 
+  /** Text turned a quarter to read from the bottom up; x is its baseline, y where it starts. */
+  textUp(value: string, x: number, y: number, weight: Weight, size: number, gray: Ink = 0): void {
+    if (!value) return;
+    this.current += `BT ${fillInk(gray)} /${FACE_NAME[weight]} ${n2(size)} Tf 0 1 -1 0 ${n2(x)} ${n2(this.height - y)} Tm ${pdfString(value)} Tj ET\n0 g\n`;
+  }
+
   fill(x: number, y: number, w: number, h: number, gray: Ink): void {
     this.current += `${fillInk(gray)} ${n2(x)} ${n2(this.height - y - h)} ${n2(w)} ${n2(h)} re f 0 g\n`;
   }
