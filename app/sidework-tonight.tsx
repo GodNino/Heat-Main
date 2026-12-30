@@ -70,8 +70,6 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
   const [shiftId, setShiftId] = useState<string | null>(null);
   const [sentAt, setSentAt] = useState<string | null>(null);
   const [sent, setSent] = useState<Sent[]>([]);
-  // Sent tonight even if every job was removed since (082): the board stays in its sent state.
-  const [anySent, setAnySent] = useState(false);
   // What the manager changed on this screen before approving; null while nobody has a job.
   const [draft, setDraft] = useState<Line[] | null>(null);
   // Who had which job the last few days, so tonight's is different.
@@ -142,9 +140,9 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
         given = (a.data ?? []) as Sent[];
       }
       // A removed job (082) stays in the table for the record, but not on tonight's board.
-      setSent(given.filter(g => !g.removed_at));
+      given = given.filter(g => !g.removed_at);
+      setSent(given);
       setSentAt(given.length ? shiftRow?.posted_at ?? null : null);
-      setAnySent(given.length > 0);
       // Not posted yet: bring back what the manager changed here before, without anyone taken off the schedule since.
       const on = new Set(((people.data ?? []) as Working[]).map(p => p.user_id));
       const kept = given.length ? null : readDraft(draftKey(restaurantId, day, service));
@@ -169,8 +167,7 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
     const kept = given.filter(g => !g.removed_at);
     setShiftId(row.id);
     setSent(now => JSON.stringify(now) === JSON.stringify(kept) ? now : kept);
-    setSentAt(given.length ? row.posted_at : null);
-    setAnySent(given.length > 0);
+    setSentAt(kept.length ? row.posted_at : null);
   }, [restaurantId, day, service, shiftId, loading]);
   useLiveTable("checklist_assignments", restaurantId, () => void refreshSent());
   useEffect(() => {
@@ -196,7 +193,7 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
 
   // Side work and the floor plan are front of house only: nobody from the kitchen shows here (Gaby, Dec 29).
   const people = useMemo(() => peopleIn(service, working, roles).filter(p => isFOH(p.shift_position, roles)), [working, service, roles]);
-  const isSent = sent.length > 0 || anySent;
+  const isSent = sent.length > 0;
   // Keep the unsent draft in the tab as it changes, so navigating away and back doesn't lose it.
   useEffect(() => {
     const key = draftKey(restaurantId, day, service);
