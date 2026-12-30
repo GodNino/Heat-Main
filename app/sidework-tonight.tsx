@@ -2,7 +2,7 @@
 // Tonight: one screen for the night (app/floor-sections.tsx draws it). This file owns the day and service,
 // and the side work: who does which job before, during and after service.
 //
-// HEAT prepares the side work every day (planNight: everyone on tonight gets something, and not what they had the
+// HEAT fills in the side work when the manager asks (planNight: everyone on tonight gets something, and not what they had the
 // last few days). The manager looks it over, changes what they want and approves it. Until then it is only on this
 // screen and nobody on the team sees it. Approving gives every job to its people, the same assignments side work
 // has always used (checklist_assignments, one row per person on a job), so each person's phone shows theirs.
@@ -30,7 +30,7 @@ type Card = {key: string; title: string; phase: Phase; jobId: string | null; run
 
 // What a manager changed before approving is kept in the tab, per shift, so leaving the screen and coming back
 // doesn't lose it (nothing goes to the team until it's approved). Cleared once it is posted. Nothing kept (null)
-// means the manager hasn't changed anything, and the screen shows what HEAT prepared.
+// means nobody has a job yet: every night starts empty, for the manager to fill or to ask HEAT to (Gaby, Dec 29).
 const draftKey = (rid: string, day: string, service: string) => `heat-sidework:${rid}:${day}:${service}`;
 const readDraft = (key: string): Line[] | null => {
   try {
@@ -72,7 +72,7 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
   const [sent, setSent] = useState<Sent[]>([]);
   // Sent tonight even if every job was removed since (082): the board stays in its sent state.
   const [anySent, setAnySent] = useState(false);
-  // What the manager changed on this screen before approving; null while it's still as HEAT prepared it.
+  // What the manager changed on this screen before approving; null while nobody has a job.
   const [draft, setDraft] = useState<Line[] | null>(null);
   // Who had which job the last few days, so tonight's is different.
   const [history, setHistory] = useState<{key: string; user_id: string; day: string}[]>([]);
@@ -203,9 +203,9 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
     if (!loading && !isSent && draftOf.current === key) writeDraft(key, draft);
   }, [draft, isSent, loading, restaurantId, day, service]);
   const weekday = weekdayOf(day);
-  // Today or later: a night that's over isn't prepared.
+  // Today or later: a night that's over is only looked at.
   const upcoming = day >= localDate();
-  // What HEAT prepared for this shift: the saved jobs for each role on this weekday and the running list.
+  // What HEAT would give out this shift, for Fill in for me: the saved jobs for each role on this weekday and the running list.
   const prepared = useMemo<Line[]>(() => {
     if (loading || !rolesReady || isSent || !upcoming) return [];
     const ready = jobs.filter(j => jobFor(j).length && (!j.days?.length || j.days.includes(weekday)))
@@ -221,9 +221,9 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
   }, [loading, rolesReady, isSent, upcoming, jobs, running, people, roles, day, weekday, history]);
   const lines: Line[] = isSent
     ? sent.filter(s => s.user_id).map(s => ({key: s.id, title: s.title, user_id: s.user_id!, phase: s.phase, jobId: s.job_id, started: !!s.done_at || s.steps_done.length > 0}))
-    : draft ?? prepared;
+    : draft ?? [];
   // A change by the manager starts from what's on screen.
-  const edit = (change: (now: Line[]) => Line[]) => setDraft(d => change(d ?? prepared));
+  const edit = (change: (now: Line[]) => Line[]) => setDraft(d => change(d ?? []));
 
   // A job given without its saved job (typed for tonight, or from the running list) goes by its name. The reminders that
   // became saved jobs (106) are found by it, so a night posted before that shows each one once.
@@ -271,7 +271,7 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
   }
 
   // Copy from the same service a week ago: each job goes to whoever had it then, if they work tonight. Not posted
-  // yet, it takes the place of what HEAT prepared; once posted, only the jobs still free are given.
+  // yet, it takes the place of what's on screen; once posted, only the jobs still free are given.
   async function copyLastWeek() {
     if (!supabase) return 0;
     setError("");
@@ -367,6 +367,15 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
     return "";
   }
 
+  // Fill in for me. On an empty night HEAT gives everything out (planNight: something for everyone, not what they had
+  // lately). With some jobs given already, only the free ones are. Says how many it gave.
+  async function fillIn() {
+    if (isSent || lines.length) return new Set((await handOut()).map(g => g.key)).size;
+    setCleared(null);
+    if (prepared.length) setDraft(prepared);
+    return new Set(prepared.map(keyOfLine)).size;
+  }
+
   // Hand out: every job nobody has yet goes to someone on tonight who can do it, the way Setup says. A job
   // for everyone goes to everybody it is for, a closer job to whoever closes, and any other job to whoever
   // has the fewest jobs so far (not last week's person when someone else fits). It's given like any tap, so
@@ -395,13 +404,13 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
   // or finished stays with them (the board asks first and says so).
   async function clearAll() {
     setError("");
-    if (!isSent) { setCleared({key: draftKey(restaurantId, day, service), lines: draft}); setDraft([]); return true; }
+    if (!isSent) { setCleared({key: draftKey(restaurantId, day, service), lines: draft}); setDraft(null); return true; }
     const free = sent.filter(s => !s.done_at && !s.steps_done.length).map(s => s.id);
     if (!free.length) return true;
     const gone = await supabase!.from("checklist_assignments").delete().in("id", free).is("done_at", null);
     if (gone.error) { setError(explain(gone.error)); return false; }
-    // Nothing left with anybody: it's a night to approve again, still empty instead of prepared by HEAT.
-    if (free.length === sent.length) { writeDraft(draftKey(restaurantId, day, service), []); setDraft([]); }
+    // Nothing left with anybody: it's a night to fill and approve again.
+    if (free.length === sent.length) { writeDraft(draftKey(restaurantId, day, service), null); setDraft(null); }
     await load(true);
     return true;
   }
@@ -431,13 +440,11 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
     waiting: !isSent && upcoming && lines.length > 0,
     upcoming,
     postedAt: isSent && sentAt ? clock(sentAt) : "",
-    changed: !isSent && draft !== null,
-    startOver: () => { setCleared(null); setDraft(null); },
     whoOptions: whoOptions(roles, working.map(p => p.shift_position)),
     clearAll,
     undoClear: !isSent && cleared?.key === draftKey(restaurantId, day, service) ? () => { setDraft(cleared.lines); setCleared(null); } : undefined,
     copyLastWeek,
-    handOut,
+    fillIn,
     addJob,
     send,
   };

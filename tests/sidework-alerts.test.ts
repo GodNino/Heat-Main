@@ -41,7 +41,7 @@ test("the words", () => {
   assert.deepEqual([shiftReminderMessage("en", ["Coffee station"], []).title, shiftReminderMessage("en", ["Coffee station"], []).body], ["Your station: Coffee station", "Keep an eye on it the whole shift."]);
   assert.equal(shiftReminderMessage("en", ["Coffee station"], ["Machine clean", "Milk full"]).body, "The whole shift: Machine clean, Milk full.");
   assert.match(shiftReminderMessage("es", ["Coffee station"], []).title, /^Tu estación/);
-  assert.match(approveSideworkMessage("en", "Osaka", "Dinner").body, /^The dinner side work at Osaka is ready\./);
+  assert.match(approveSideworkMessage("en", "Osaka", "Dinner").body, /^The dinner side work at Osaka isn't posted yet\./);
   assert.match(approveSideworkMessage("es", "Osaka", "Lunch").body, /almuerzo en Osaka/);
 });
 
