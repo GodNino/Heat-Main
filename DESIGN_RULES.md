@@ -20,6 +20,8 @@ Source: HEAT UI/UX Style Guide v2 plus the changes agreed since. If a rule here 
 | --- | --- |
 | Buttons | 30 px tall, 12 px text, weight 600, fully rounded. One size everywhere. Primary = cobalt (the main colour), no outline; other buttons have a thin outline. Only ONE primary button per screen. Importance is colour, never size. |
 | Chips and filters | 30 px tall, 12 px text. The selected chip is dark with white letters. |
+| Text tabs | The main parts of a screen (Side work, Floor plan, Setup, History): 14 px, 600, in one row 44 px tall with a thin line under it and a 3 px dark line under the chosen one. No pills. The day and service sit at the end of the row, 30 px (on a phone: a second row). |
+| What's missing | One box above the work: a 20 px bold title, one muted sentence, the screen's one cobalt button. Under it, one line for each thing missing: a small red !, what it is in bold, and the button that fixes it. Never a stack of red bars. |
 | Rows and options | Expandable rows, Words rows and quiz answers: 36 px tall, 13 px text. |
 | Section names | Dark chip, white bold uppercase, 26 px tall, 11 px text (Standards, Our story). Our story chips carry a small lime dot. Inside cards use a bold dark label. |
 | Text boxes | 40 px tall, 14 px text, thin light outline (`--c-line-5`), 14 px corners. Long boxes start at two lines and grow with their text. Label: 12 px, 600, muted, 4 px above. On a touch screen the box being typed in goes to 16 px, because iPhones zoom the page below that. |
@@ -48,7 +50,7 @@ Known, intentional exceptions: the round arrows that move between dishes are rou
 - Dark: main #6E8EFF (text on it dark), page #0C111C, surface #131A28, line #283246, text #EEF2F8, muted #98A3B8, pass #5CCB8A, fail #FF6A52.
 - Allergens: lime #C7F23A with dark text, the same in light and dark. Allergen boxes reset the main colour back to lime, so a lime token inside them stays lime.
 - Every screen must work in light AND dark, with the same layout. Only token values change.
-- Section colours (agreed Dec 2026, Tonight): each floor section has its own soft colour, `--sec-1` … `--sec-7` (purple, teal, coral, blue, amber, pink, green; section 8 starts again), with a fill, a line and an ink value for light and dark. Use them only to tell sections apart (tables on the map, the section number in Tonight's team). Tables in no section stay faint grey. Never use them for buttons or selection: that stays cobalt and dark.
+- Section colours (agreed Dec 2026, Tonight): each floor section has its own soft colour, `--sec-1` … `--sec-7` (purple, teal, coral, blue, amber, pink, green; section 8 starts again), with a fill, a line and an ink value for light and dark. Use them only to tell sections apart. On the map each section is one soft area behind its tables, like a marker (the line colour at 17%), with white tables and dark numbers. In a list it is a solid round number, and in the side work table a 4 px bar down the side of the person's row. The same section keeps its colour in all three. Something without a server is red text. Tables in no section stay faint grey. Never use them for buttons or selection: that stays cobalt and dark.
 
 ## Cards
 

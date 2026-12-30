@@ -7927,3 +7927,107 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-status p.swk-bad { color:var(--c-fail); font-weight:600; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-floor { font-size:13px; } :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-floor b { font-weight:600; }
+
+/* Side work, the new look (Dec 29, mockups night-look-1..4): one row of text tabs with the day and service at its end, one
+   box to approve, the map painted like a marker, one list of sections, and the table with each section's colour down the side.
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 14px; margin-top:14px; border-bottom:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-navtabs { display:flex; gap:20px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-navtabs button { position:relative; width:auto; height:44px; min-height:44px; padding:0; border:0; border-radius:0; background:none; box-shadow:none; color:var(--c-muted); font-size:14px; font-weight:600; white-space:nowrap; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-navtabs button:hover { color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-navtabs button[aria-pressed="true"] { color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-navtabs button[aria-pressed="true"]::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:3px; border-radius:3px 3px 0 0; background:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-navtabs button:focus-visible { outline:2px solid var(--c-text); outline-offset:-2px; border-radius:6px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav-end { display:flex; align-items:center; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav-end:empty { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav-end.sw-nav-end.sw-nav-end .day-pill.day-pill.day-pill { width:auto; flex:none; height:30px; min-height:30px; border:1px solid var(--c-line-5); border-radius:999px; font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav-end .category-tabs { display:flex; gap:0; margin:0; padding:2px; height:30px; border:1px solid var(--c-line-5); border-radius:999px; background:var(--c-surface); overflow:visible; -webkit-mask-image:none; mask-image:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav-end .category-tabs button { height:24px; min-height:24px; padding:0 12px; border:0; border-radius:999px; background:transparent; color:var(--c-muted); font-size:12px; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav-end .category-tabs button[aria-pressed="true"] { background:var(--c-text); color:var(--c-bg); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tonight { margin-top:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn { display:grid; gap:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn > .sn, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn > .tn-grid, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn > .tn-sw { margin-top:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb { display:grid; gap:14px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-top { display:flex; flex-wrap:wrap; align-items:center; gap:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-text { flex:1 1 280px; min-width:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-title { margin:0; font-size:20px; font-weight:700; line-height:1.3; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-under { margin:0; font-size:14px; line-height:1.4; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-late { color:var(--c-fail); font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-actions { display:flex; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-actions:empty { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-needs { list-style:none; margin:0; padding:0 16px; border:1px solid var(--c-line-5); border-radius:16px; background:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-needs li { display:flex; align-items:center; gap:12px; min-height:48px; padding:8px 0; font-size:14px; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-needs li + li { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-needs b { flex:1; min-width:0; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-needs .btn { flex:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-mark { display:grid; place-items:center; flex:none; width:20px; height:20px; border-radius:50%; background:var(--c-fail); color:var(--c-surface); font-size:12px; font-weight:700; }
+
+/* The map */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-area { fill:var(--sec-line); fill-opacity:.17; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-area.fs-dim, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-num.fs-dim { opacity:.35; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table.in rect, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table.in circle { fill:var(--c-surface); stroke:var(--sec-line); stroke-width:1.5; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table.in > text { fill:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table.in.sel rect, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table.in.sel circle { fill:var(--c-surface); stroke:var(--sec-line); stroke-width:3; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table.in.sel > text { fill:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table.free rect, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table.free circle { fill:var(--c-surface); stroke:var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-tag.none rect { fill:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-num circle { fill:var(--sec-line); stroke:var(--c-surface); stroke-width:3; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-num text { fill:var(--c-surface); font-family:"IBM Plex Sans", system-ui, sans-serif; font-size:24px; font-weight:700; text-anchor:middle; dominant-baseline:central; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-num, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-tag { pointer-events:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-foot p { flex:1 1 220px; margin:0; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-foot .tn-zoom-btn, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-foot .tn-zoom-pct { border-color:var(--c-line-5); background:transparent; color:var(--c-text); }
+
+@media (min-width: 1000px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-solo.tn-with-sum { grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr); }
+}
+
+/* The list of sections */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-list .tn-n { flex:none; border-color:var(--sec-line); background:var(--sec-line); color:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-title .tn-n { border-color:var(--sec-line); background:var(--sec-line); color:var(--c-surface); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-list .fe-icon { border:1px solid var(--c-line-5); background:var(--c-surface-2); color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-none { color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-more .fe-row { border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fe-more:first-child .fe-row:first-child { border-top:0; }
+
+/* The table */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-table { padding:0 16px; overflow:visible; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-head { min-height:52px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row { padding:6px 0 6px 14px; min-height:52px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-head.sn-row { padding-block:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row::before { content:""; position:absolute; left:-16px; top:0; bottom:0; width:4px; background:var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row.sn-bar::before { background:var(--sn-bar); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row.sn-head::before { display:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-group:last-child .sn-row:last-child::before { border-bottom-left-radius:12px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-who b { font-size:15px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-who small { line-height:1.35; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-role { position:relative; flex-wrap:wrap; gap:4px 14px; min-height:36px; padding:4px 16px 4px 30px; font-size:13px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-role > b { font-weight:700; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-all { display:inline-flex; align-items:center; gap:4px; width:auto; height:auto; min-height:28px; margin:0; padding:2px 8px; border:0; border-radius:8px; background:none; box-shadow:none; color:var(--c-muted); font-size:13px; font-weight:400; text-align:left; cursor:pointer; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-all b { font-weight:600; color:var(--c-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-all:hover, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-all[aria-expanded="true"] { background:var(--c-surface-hover); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-all small { font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-all small.late { color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-plus { display:grid; place-items:center; width:26px; height:26px; min-height:26px; padding:0; border:1px solid var(--c-line-5); border-radius:50%; background:transparent; box-shadow:none; color:var(--c-muted); cursor:pointer; position:relative; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-plus::after { content:""; position:absolute; inset:-9px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-plus:hover { border-color:var(--c-text); color:var(--c-text); }
+@media (max-width: 700px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav { border-bottom:0; gap:14px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-navtabs { flex:1 0 100%; justify-content:space-between; gap:14px; border-bottom:1px solid var(--c-line-5); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav-end { width:100%; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav-end.sw-nav-end.sw-nav-end .day-pill.day-pill.day-pill { flex:1; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-text { flex-basis:100%; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-actions { width:100%; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-actions .btn { flex:1; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row { padding:12px 0 12px 14px; gap:4px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row.sn-head { display:none; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-who > span { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-who b { margin:0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-who small { font-size:13px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-cell { grid-template-columns:60px minmax(0,1fr); padding-left:0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-cell { align-items:start; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-lab { font-size:13px; line-height:30px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .tn-map .fs-scroll { padding:0 4px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-group:nth-child(2) .sn-role { border-top:0; border-radius:16px 16px 0 0; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table text { font-size:24px; }
+}
