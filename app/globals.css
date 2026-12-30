@@ -8080,3 +8080,10 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root small.sn-note { display:flex; align-items:center; gap:4px; color:var(--c-heat-text); }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-needs + .nb-notes { margin-top:14px; }
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted p, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted > div > span { font-weight:400; text-decoration:none; }
+
+/* Side work tabs on a narrow computer window (Dec 29): the line stays under the tabs, and the day and service go in their
+   own row below, as on a phone. To undo, revert the commit that added this block. */
+@media (min-width:761px) and (max-width:1100px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-nav { border-bottom:0; gap:14px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sw-navtabs { flex:1 0 100%; border-bottom:1px solid var(--c-line-5); }
+}
