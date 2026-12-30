@@ -18,6 +18,7 @@ import { DayPill } from "./day-pill";
 import { FloorSections, type TonightJob, type TonightSidework } from "./floor-sections";
 import { notify } from "./notifications";
 import { useLiveTable } from "./live";
+import { createPortal } from "react-dom";
 
 type Sent = {id: string; title: string; user_id: string | null; phase: Phase; done_at: string | null; job_id: string | null; steps_done: number[]; removed_at?: string | null};
 // One person on one job: saved (key is its row id) or only on this screen (key starts with "draft-").
@@ -50,7 +51,7 @@ const daysBefore = (day: string, n: number) => { const d = new Date(`${day}T12:0
 const JOB_COLUMNS = "id, name, group_name, steps, sort_order, phase, role, who, days, due_by";
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
 
-export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, menuSlot}: {restaurantId: string; onOpenSetup?: () => void; menuSlot: HTMLElement | null; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
+export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, menuSlot, barSlot, view, onView, onMapping}: {barSlot: HTMLElement | null; view: "sidework" | "sections"; onView: (v: "sidework" | "sections") => void; onMapping?: (on: boolean) => void; restaurantId: string; onOpenSetup?: () => void; menuSlot: HTMLElement | null; onOpenSchedule?: () => void; onMessage?: (userId: string) => void}) {
   const [day, setDay] = useState(localDate);
   const [service, setService] = useState<string>(defaultService);
   // Once the manager taps a service chip, the screen stops picking one for them.
@@ -73,8 +74,6 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
   // The restaurant's own positions and services are in: the plan waits for them, so it never shows one and then another.
   const [rolesReady, setRolesReady] = useState(false);
   const [loading, setLoading] = useState(true);
-  // Side work or Sections: kept here so changing the day or service doesn't jump back to side work.
-  const [view, setView] = useState<"sidework" | "sections">("sidework");
   const [error, setError] = useState("");
   // Who had each job on the same service a week ago, for the suggestion in the picker.
   const [lastWeek, setLastWeek] = useState<Record<string, string[]>>({});
@@ -242,7 +241,6 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
     if (!byKey.has(key)) byKey.set(key, {key, title: l.title, phase: l.phase, jobId: l.jobId, oneOff: !l.jobId});
   }
   const allCards = [...byKey.values()];
-  const unruled = jobs.filter(j => !j.phase).length;
 
   // Give a job to a person; a job can have several people and a person several jobs.
   // savedJob: a job made a moment ago, not in this render's list yet.
@@ -425,8 +423,6 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
     postedAt: isSent && sentAt ? clock(sentAt) : "",
     changed: !isSent && draft !== null,
     startOver: () => setDraft(null),
-    status: isSent && sentAt ? `Side work posted at ${clock(sentAt)}. Changes go out as you make them.` : "",
-    note: unruled ? `${unruled} ${unruled === 1 ? "job has" : "jobs have"} no time yet: set it in Setup.` : "",
     copyLastWeek,
     handOut,
     addJob,
@@ -440,9 +436,10 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
     </div>
   </>;
 
-  return <div className="tonight mt-4">
+  return <div className="tonight">
     <Notice text={error} error />
-    {loading || !rolesReady ? <><div className="tn-bar">{toolbar}</div><p className="muted py-6" role="status">Loading tonight…</p></>
-      : <FloorSections menuSlot={menuSlot} restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} onOpenSetup={onOpenSetup} onMessage={onMessage} toolbar={toolbar} sidework={sidework} view={view} onView={setView} />}
+    {barSlot && createPortal(toolbar, barSlot)}
+    {loading || !rolesReady ? <p className="muted py-6" role="status">Loading tonight…</p>
+      : <FloorSections menuSlot={menuSlot} restaurantId={restaurantId} day={day} service={service} people={people} roles={roles} onOpenSchedule={onOpenSchedule} onOpenSetup={onOpenSetup} onMessage={onMessage} onMapping={onMapping} sidework={sidework} view={view} onView={onView} />}
   </div>;
 }

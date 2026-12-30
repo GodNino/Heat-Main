@@ -26,7 +26,9 @@ type Tab = "tonight" | "setup" | "today" | "history";
 
 const EMPTY: Draft = {name: "", steps: [""], phase: "", role: "server", who: "one", days: [], dueBy: ""};
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const TABS: Array<[Tab, string]> = [["tonight", "Tonight"], ["setup", "Setup"], ["history", "History"]];
+// One row of tabs: the night's two views, then what sits behind them (Dec 2026, mockup night-look).
+type View = "sidework" | "sections";
+const TABS: Array<[Tab, View | null, string]> = [["tonight", "sidework", "Side work"], ["tonight", "sections", "Floor plan"], ["setup", null, "Setup"], ["history", null, "History"]];
 // Setup lists the jobs in the order of a shift, the same three parts the team sees on Side work.
 const GROUPS: Array<{phase: Phase; title: string; hint: string}> = [
   {phase: "opening", title: "Before service", hint: "Due half an hour before the doors open, or at the time you set on the job."},
@@ -42,6 +44,11 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
   const [tab, setTab] = useState<Tab>("tonight");
   // Where Tonight puts its … menu: beside the title, on the right.
   const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
+  // The night's view, and where it puts its day and service: at the end of the row of tabs.
+  const [view, setView] = useState<View>("sidework");
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
+  // Edit map is open: the tabs are put away.
+  const [mapping, setMapping] = useState(false);
   // Setup's running side work lists, and the one open in its editor (a list, or "new").
   const [lists, setLists] = useState<SideworkList[]>([]);
   const [editingList, setEditingList] = useState<SideworkList | "new" | null>(null);
@@ -128,7 +135,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
           <Field label="Name"><input id="job-name" maxLength={80} value={draft.name} onChange={e => setDraft({...draft, name: e.target.value})} placeholder="Silverware" required /></Field>
           <div className="field"><label id="job-when-label">When</label>
             <div className="category-tabs" role="group" aria-labelledby="job-when-label">{WHEN.map(([value, label]) => <button key={label} type="button" aria-pressed={draft.phase === value} onClick={() => setDraft({...draft, phase: value})}>{label}</button>)}</div>
-            <p className="muted mt-1 text-xs">{draft.phase === "opening" ? "Done before the doors open." : draft.phase === "during" ? "A reminder for the whole shift. It has no check." : draft.phase === "closing" ? "After close." : "Not on Tonight. You give it for a day."}</p>
+            <p className="muted mt-1 text-xs">{draft.phase === "opening" ? "Done before the doors open." : draft.phase === "during" ? "A reminder for the whole shift. It has no check." : draft.phase === "closing" ? "After close." : "Not handed out on its own. You give it for a day."}</p>
           </div>
           {draft.phase === "opening" && <div className="field"><label htmlFor="job-due">Due by</label>
             <div className="job-due"><TimePill id="job-due" label="Due by" value={draft.dueBy} blank="No time" step={5} onChange={dueBy => setDraft({...draft, dueBy})} />
@@ -168,16 +175,19 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
       inlineAction
       action={<span className="sw-menu-slot" ref={setMenuSlot} />}
     />
-    {!editingList && !(tab === "today" && deep) && <div className="category-tabs sw-tabs" role="group" aria-label="Side work">
-      {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => {setTab(key); setError(""); setMessage("");}}>{label}</button>)}
+    {!editingList && !(tab === "today" && deep) && !(tab === "tonight" && mapping) && <div className="sw-nav">
+      <div className="sw-navtabs" role="group" aria-label="Side work">
+        {TABS.map(([key, night, label]) => <button key={label} type="button" aria-pressed={tab === key && (!night || view === night)} onClick={() => {setTab(key); if (night) setView(night); setError(""); setMessage("");}}>{label}</button>)}
+      </div>
+      <div className="sw-nav-end" ref={setBarSlot} />
     </div>}
     <div><Notice text={error} error /><Notice text={message} /></div>
-    {tab === "tonight" && <Tonight menuSlot={menuSlot} restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} onOpenSetup={() => setTab("setup")} onMessage={onMessage} />}
+    {tab === "tonight" && <Tonight menuSlot={menuSlot} barSlot={barSlot} view={view} onView={setView} onMapping={setMapping} restaurantId={restaurantId} onOpenSchedule={onOpenSchedule} onOpenSetup={() => setTab("setup")} onMessage={onMessage} />}
     {tab === "today" && <Today restaurantId={restaurantId} jobs={rows} onOpenSaved={() => setTab("setup")} onSavedJobsChanged={() => void load()} onDeep={setDeep} />}
     {tab === "history" && <History restaurantId={restaurantId} />}
     {tab === "setup" && editingList && <SideworkLists restaurantId={restaurantId} lists={lists} initial={editingList} onBack={() => {setEditingList(null); void load();}} />}
     {tab === "setup" && !editingList && (loading ? <p className="muted py-6" role="status">Loading jobs…</p> : <div className={`mt-4${panel ? " setup-split" : ""}`}><div className="setup-list">
-      <p className="muted mb-4 text-sm">Write the jobs once. HEAT hands them out every day, different for each person, and you approve them on Tonight.</p>
+      <p className="muted mb-4 text-sm">Write the jobs once. HEAT hands them out every day, different for each person, and you approve them in Side work.</p>
       {/* One group per part of the shift, side by side on a computer, each with its own New job. */}
       <div className="setup-groups">{GROUPS.map(group => {
         const list = sorted.filter(row => row.phase === group.phase && row.role);

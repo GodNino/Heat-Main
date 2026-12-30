@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WHOLE_FLOOR, sasOf, swapServer, byTableNumber, freeTablesText, jobsByPhase, jobsLine, progressOf, sectionTone, SECTION_TONES, tagText } from "../lib/tonight-team.ts";
+import { WHOLE_FLOOR, sasOf, swapServer, byTableNumber, freeTablesText, jobsByPhase, jobsLine, progressOf, sectionTone, SECTION_TONES, tagText, fillServers, listNumbers, nextSection, renumber} from "../lib/tonight-team.ts";
 
 test("each section gets its own colour, and section 8 starts the colours again", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(sectionTone), [1, 2, 3, 4, 5, 6, 7]);
@@ -28,7 +28,7 @@ test("side work under a name is grouped by part of the shift, in shift order", (
 
 test("a section's tag on the map: number, server's first name, then each S.A.", () => {
   assert.equal(tagText(1, "Ana Ruiz", ["Luis Pérez"]), "1 · Ana + Luis");
-  assert.equal(tagText(4, null, []), "4 · Pick-up");
+  assert.equal(tagText(4, null, []), "4 · No server");
   assert.equal(tagText(2, "Carlos", ["Luis Pérez", "Sam"]), "2 · Carlos + Luis + Sam");
   assert.equal(tagText(3, " ", []), "3 · Team member");
 });
@@ -60,4 +60,20 @@ test("changing a section's server: two sections trade, a free server just takes 
   assert.deepEqual(servers(swapServer([one, two, open], one, sam)), ["s", "l", null], "a free server");
   assert.deepEqual(servers(swapServer([one, two, open], one, null)), [null, "l", null], "Pick-up");
   assert.deepEqual(servers(swapServer([one, two, open], open, ana)), [null, "l", "a"], "from Pick-up, the server moves");
+});
+
+test("HEAT fills empty sections with the servers who have none, biggest sections first, and moves nobody", () => {
+  const plan = [{n: 2, server: {id: "l"}, tables: ["a"]}, {n: 3, server: null, tables: ["b", "c"]}, {n: 4, server: null, tables: ["d", "e", "f"]}, {n: 5, server: null, tables: ["g"]}, {n: 0, server: null, tables: []}];
+  const {sections, placed} = fillServers<{id: string}, (typeof plan)[number]>(plan, [{id: "g"}, {id: "s"}]);
+  assert.deepEqual(sections.map(s => s.server?.id ?? null), ["l", "g", "s", null, null]);
+  assert.deepEqual(placed, ["g", "s"]);
+  assert.deepEqual(fillServers<{id: string}, (typeof plan)[number]>(plan, []).placed, []);
+});
+
+test("sections count 1, 2, 3 with no gaps, and a new one takes the first free number", () => {
+  assert.deepEqual(renumber([{n: 6}, {n: 2}, {n: 0}, {n: 4}]).map(s => s.n), [3, 1, 0, 2]);
+  assert.equal(nextSection([1, 2, 4]), 3);
+  assert.equal(nextSection([]), 1);
+  assert.equal(listNumbers([4]), "4");
+  assert.equal(listNumbers([3, 4, 5]), "3, 4 and 5");
 });

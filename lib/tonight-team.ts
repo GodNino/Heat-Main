@@ -31,9 +31,9 @@ export const jobsLine = (jobs: {phase: Phase; title: string}[]) => jobsByPhase(j
 /** The first name, for the short labels on the map ("Ana Ruiz" → "Ana"). */
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 
-/** A section's tag on the map: "1 · Ana + Luis", "4 · Pick-up", "2 · Carlos + Luis + Sam". */
+/** A section's tag on the map: "1 · Ana + Luis", "4 · No server", "2 · Carlos + Luis + Sam". */
 export function tagText(n: number, server: string | null, sas: string[]) {
-  return [`${n} · ${server ? firstName(server) || "Team member" : "Pick-up"}`, ...sas.map(s => firstName(s) || "Team member")].join(" + ");
+  return [`${n} · ${server ? firstName(server) || "Team member" : "No server"}`, ...sas.map(s => firstName(s) || "Team member")].join(" + ");
 }
 
 /** How a section's side work is going: jobs done, jobs in all, and how many are late. */
@@ -61,3 +61,23 @@ export function sasOf<T extends {id: string}>(own: T[], rows: {section: string; 
 export function swapServer<T extends {id: string}, S extends {server: T | null}>(sections: S[], s: S, p: T | null): S[] {
   return sections.map(x => x === s ? {...x, server: p} : p && x.server?.id === p.id ? {...x, server: s.server} : x);
 }
+
+/** Put the servers who have no section into the sections with no server: the sections with most tables first (when there
+ *  are more sections than servers), each server in the order given. Nobody already placed moves. */
+export function fillServers<T extends {id: string}, S extends {n: number; server: T | null; tables: string[]}>(sections: S[], waiting: T[]): {sections: S[]; placed: string[]} {
+  const empty = sections.filter(s => s.n > 0 && !s.server).sort((a, b) => b.tables.length - a.tables.length || a.n - b.n)
+    .slice(0, waiting.length).sort((a, b) => a.n - b.n);
+  return {sections: sections.map(s => { const i = empty.indexOf(s); return i < 0 ? s : {...s, server: waiting[i]}; }), placed: empty.map((_, i) => waiting[i].id)};
+}
+
+/** Number the sections 1, 2, 3… in the order they had, with no gaps (posts, n 0, stay as they are). */
+export function renumber<S extends {n: number}>(sections: S[]): S[] {
+  const order = sections.filter(s => s.n > 0).map(s => s.n).sort((a, b) => a - b);
+  return sections.map(s => s.n > 0 ? {...s, n: order.indexOf(s.n) + 1} : s);
+}
+
+/** The number for a new section: the first one nobody uses. */
+export function nextSection(used: number[]) { let n = 1; while (used.includes(n)) n++; return n; }
+
+/** "4", "4 and 5", "3, 4 and 5". */
+export const listNumbers = (ns: number[]) => ns.length < 2 ? ns.join("") : `${ns.slice(0, -1).join(", ")} and ${ns.at(-1)}`;
