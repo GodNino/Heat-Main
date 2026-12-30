@@ -22,7 +22,7 @@ import { notify } from "./notifications";
 import { useLiveTable } from "./live";
 import { createPortal } from "react-dom";
 
-type Sent = {id: string; title: string; user_id: string | null; phase: Phase; done_at: string | null; job_id: string | null; steps_done: number[]; removed_at?: string | null};
+type Sent = {id: string; title: string; user_id: string | null; phase: Phase; done_at: string | null; job_id: string | null; steps_done: number[]; note?: string; removed_at?: string | null};
 // One person on one job: saved (key is its row id) or only on this screen (key starts with "draft-").
 type Line = {key: string; title: string; user_id: string; phase: Phase; jobId: string | null; started?: boolean};
 // A job someone can be given: a saved job for their role and weekday, or a job only the assignments still name.
@@ -137,7 +137,7 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
       setShiftId(shiftRow?.id ?? null);
       let given: Sent[] = [];
       if (shiftRow) {
-        const a = await supabase.from("checklist_assignments").select("id, title, user_id, phase, done_at, job_id, steps_done, removed_at").eq("shift_id", shiftRow.id).not("phase", "is", null).order("sort_order");
+        const a = await supabase.from("checklist_assignments").select("id, title, user_id, phase, done_at, job_id, steps_done, note, removed_at").eq("shift_id", shiftRow.id).not("phase", "is", null).order("sort_order");
         if (a.error) throw a.error;
         given = (a.data ?? []) as Sent[];
       }
@@ -163,7 +163,7 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
     const shift = await supabase.from("checklist_shifts").select("id, posted_at").eq("restaurant_id", restaurantId).eq("shift_date", day).eq("label", service).maybeSingle();
     const row = shift.data as {id: string; posted_at: string | null} | null;
     if (shift.error || !row || (row.id !== shiftId && draftNow.current)) return;
-    const a = await supabase.from("checklist_assignments").select("id, title, user_id, phase, done_at, job_id, steps_done, removed_at").eq("shift_id", row.id).not("phase", "is", null).order("sort_order");
+    const a = await supabase.from("checklist_assignments").select("id, title, user_id, phase, done_at, job_id, steps_done, note, removed_at").eq("shift_id", row.id).not("phase", "is", null).order("sort_order");
     if (a.error) return;
     const given = (a.data ?? []) as Sent[];
     const kept = given.filter(g => !g.removed_at);
@@ -423,7 +423,7 @@ export function Tonight({restaurantId, onOpenSchedule, onOpenSetup, onMessage, m
       .sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase)),
     holders: key => lines.filter(l => keyOfLine(l) === key).map(l => {
       const row = sent.find(r => r.id === l.key);
-      return {user_id: l.user_id, done: !!row?.done_at, stepsDone: row?.steps_done.length ?? 0};
+      return {user_id: l.user_id, done: !!row?.done_at, stepsDone: row?.steps_done.length ?? 0, note: row?.note?.trim() ?? ""};
     }),
     lastWeek: key => [...new Set([...(lastWeek[key] ?? []), ...(lastWeek[`title-${byKey.get(key)?.title}`] ?? [])])],
     extras: Object.fromEntries(Object.entries(extraPeople).filter(([, until]) => extraOn(until, day))),

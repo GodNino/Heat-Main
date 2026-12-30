@@ -1294,6 +1294,7 @@ const PHRASES: Record<string, string> = {
   "Your jobs for this shift, in order: before service, during, after close. Tap the circle when a job is done.": "Tus tareas de este turno, en orden: antes del servicio, durante y después del cierre. Toca el círculo cuando termines una.",
   "You don’t have side work today": "Hoy no tienes side work", "Nothing was given to you for today’s service.": "No te dieron nada para el servicio de hoy.",
   "Your manager will post today’s side work here. You’ll get a notification.": "Tu manager publicará aquí el side work de hoy. Te llegará una notificación.",
+  "Note for your manager": "Nota para tu manager", "Your manager can see this": "Tu manager puede ver esto", "Notes from the team": "Notas del equipo",
   "Add a note for my manager": "Agregar una nota para mi manager", "Edit my note for the manager": "Editar mi nota para el manager",
   "Save note": "Guardar nota", "Nobody is on the schedule for tonight yet.": "Todavía no hay nadie en el horario de hoy.", "Side work isn’t ready yet.": "El side work todavía no está listo.",
   // ── Side work for anyone on tonight (Dec 14) ──

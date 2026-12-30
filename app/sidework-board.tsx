@@ -8,7 +8,7 @@
 // in a role has is said once, beside the role. Before and After are jobs to finish, so once posted each shows how far it
 // is. During is a reminder for the whole shift: it never has a check, isn't late and isn't counted.
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { Check, MessageSquare, Plus, Trash2, X } from "lucide-react";
 import { positionKey, type OnShift, type Phase } from "@/lib/sidework-plan";
 import { PHASE_TITLES, isLate, ownTime, phaseTime } from "@/lib/sidework-times";
 import type { BoardJob, TonightSidework } from "./floor-sections";
@@ -158,7 +158,8 @@ export function SideworkBoard({sidework, servers, sas, runners = [], groups = []
       {sent && !reminder && <span className={`swj-state${done ? " done" : late ? " late" : h?.stepsDone ? " started" : ""}`} aria-label={done ? "Done" : late ? "Late" : h?.stepsDone ? "Started" : "Not started"}>{done && <Check size={12} strokeWidth={3} aria-hidden="true" />}</span>}
       <span className="min-w-0"><span className="sn-title" data-no-translate>{c.title}</span>
         {detail.length > 0 && <small className={late ? "late" : ""}>{detail.map((d, i) => <span key={d}>{i > 0 && " · "}<span>{d}</span></span>)}</small>}
-        {mates.length > 0 && <small><span>Shared with</span>{" "}<span data-no-translate>{mates.join(", ")}</span></small>}</span>
+        {mates.length > 0 && <small><span>Shared with</span>{" "}<span data-no-translate>{mates.join(", ")}</span></small>}
+        {h?.note && <small className="sn-note"><MessageSquare size={12} aria-hidden="true" /><span>Note</span></small>}</span>
     </button>;
   };
   // The jobs everybody in a group has, said once beside the group's name.

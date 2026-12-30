@@ -3,7 +3,7 @@
 // fixes it) and the one main button. Approve and post sends the side work and the floor plan together; until then the
 // team sees nothing (mockup night-look, Dec 2026).
 import { useEffect, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { MessageSquare, X } from "lucide-react";
 import type { OnShift, Phase, Role } from "@/lib/sidework-plan";
 import { doorsOpenIn, isLate } from "@/lib/sidework-times";
 import type { TonightSidework } from "./floor-sections";
@@ -23,8 +23,8 @@ export function sideworkNeeds(sidework: TonightSidework, servers: OnShift[], sas
   return [...empty, ...(free.length ? [{key: "free", text: free.length === 1 ? "1 job isn’t taken yet" : `${free.length} jobs aren’t taken yet`, act: canTake ? {label: "Fill in the rest", run: onFill} : undefined}] : [])];
 }
 
-export function NightBox({view, onFillJobs, sidework, needs, sectionsWaiting, sectionsPosted, filled, today, busy, quiet, onApprove, onSendFloor, onUndo}: {
-  view: "sidework" | "sections"; onFillJobs: () => void; sidework?: TonightSidework; needs: Need[];
+export function NightBox({view, nameOf, onFillJobs, sidework, needs, sectionsWaiting, sectionsPosted, filled, today, busy, quiet, onApprove, onSendFloor, onUndo}: {
+  view: "sidework" | "sections"; nameOf: (id: string) => string; onFillJobs: () => void; sidework?: TonightSidework; needs: Need[];
   // The floor plan is drawn and not posted yet; or when it was posted ("4:12 PM"), or "".
   sectionsWaiting: boolean; sectionsPosted: string;
   // HEAT just filled in this many sections (0: it didn't); the sentence says what's still missing.
@@ -44,6 +44,8 @@ export function NightBox({view, onFillJobs, sidework, needs, sectionsWaiting, se
   // How every night starts on Side work: nobody has a job. The floor plan's own line and button are in its tab.
   const zero = view === "sidework" && !!sidework && sidework.upcoming && !sent && !waiting && sidework.cards.length > 0;
   const missing = zero ? [] : needs;
+  // What the team wrote for the manager on their jobs tonight, said here so it isn't only in History.
+  const notes = view === "sidework" && sidework && sent ? sidework.cards.flatMap(c => sidework.holders(c.key).filter(h => h.note).map(h => ({key: `${c.key}-${h.user_id}`, who: h.user_id, job: c.title, text: h.note}))) : [];
   // Clear all jobs on a night that's posted: the team has them, so it asks first. What somebody started stays with them.
   const [clearing, setClearing] = useState(false), [taking, setTaking] = useState(false);
   const canClear = view === "sidework" && !!sidework && sidework.upcoming && sidework.cards.some(c => sidework.holders(c.key).length);
@@ -85,6 +87,8 @@ export function NightBox({view, onFillJobs, sidework, needs, sectionsWaiting, se
     </div>
     {missing.length > 0 && <ul className="nb-needs">{missing.map(n => <li key={n.key}><span className="nb-mark" aria-hidden="true">!</span><b>{n.text}</b>
       {n.act && <button type="button" className="btn secondary" disabled={busy} onClick={n.act.run}>{n.act.label}</button>}</li>)}</ul>}
+    {notes.length > 0 && <ul className="nb-needs nb-notes" aria-label="Notes from the team">{notes.map(n => <li key={n.key}><MessageSquare size={16} aria-hidden="true" />
+      <div data-no-translate><b>{nameOf(n.who)}</b><span>{` · ${n.job}`}</span><p>{n.text}</p></div></li>)}</ul>}
     {clearing && <div className="swk"><div className="swj-backdrop" onClick={() => setClearing(false)} aria-hidden="true" />
       <div className="swj-pick" role="dialog" aria-label="Clear all jobs">
         <div className="swj-pick-head"><b>Clear all jobs?</b><button type="button" className="swj-x" aria-label="Close" onClick={() => setClearing(false)}><X size={16} aria-hidden="true" /></button></div>

@@ -150,7 +150,8 @@ export type TonightJob = {key: string; title: string; phase: Phase; dueBy?: stri
 // who: the positions it's for (lib/sidework-plan.ts, jobFor). takers: everybody on tonight in one of them.
 export type BoardJob = TonightJob & {who: string[]; takers: string[]; steps: number; oneOff?: boolean};
 // One person on a job, and how far they are (after sending).
-export type BoardHolder = {user_id: string; done: boolean; stepsDone: number};
+// note: what they wrote for the manager about this job (app/my-sidework.tsx), or "".
+export type BoardHolder = {user_id: string; done: boolean; stepsDone: number; note: string};
 export type TonightSidework = {
   // Every job tonight, in the order of the shift and of Setup.
   cards: BoardJob[];
@@ -924,7 +925,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   return <div className="tn">
     {menuButton(!!layout)}
     <Notice text={error} error /><Notice text={saved} />
-    {(people.length > 0 || sectionsWaiting) && <NightBox view={view} onFillJobs={() => void fillJobs()} sidework={sidework} needs={justFilled ? [] : needs} filled={justFilled} sectionsWaiting={sectionsWaiting} sectionsPosted={postedAt && onMap.length ? clock(postedAt) : ""}
+    {(people.length > 0 || sectionsWaiting) && <NightBox view={view} nameOf={id => { const p = people.find(x => x.user_id === id); return p ? nameOf(p) : "Team member"; }} onFillJobs={() => void fillJobs()} sidework={sidework} needs={justFilled ? [] : needs} filled={justFilled} sectionsWaiting={sectionsWaiting} sectionsPosted={postedAt && onMap.length ? clock(postedAt) : ""}
       today={day === localDate()} busy={sending} quiet={drawing.size > 0} onApprove={() => void approve()} onSendFloor={() => void sendFloor()} onUndo={() => void undoFill()} />}
     {showSidework ? swGrid : <div className="tn-grid tn-solo tn-with-sum">{map}{card ? <div className="tn-panel">{card}</div> : summary}</div>}
   </div>;

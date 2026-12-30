@@ -10,7 +10,7 @@
 // jobs in it (checklist_assignments). The section comes from the floor plan (useMyShift), the doors' time
 // from Services (078).
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bell, Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Bell, Check, ChevronDown, ChevronRight, MessageSquare } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { readServices, serviceAt, type ServiceSettings } from "@/lib/services";
 import { PHASE_TITLES, doorsOpenIn, isLate, opensAt, ownTime, phaseNow, phaseTime, realSteps } from "@/lib/sidework-times";
@@ -113,17 +113,32 @@ export function MySidework({restaurantId}: {restaurantId: string}) {
     patch(job.id, {done_at: finished ? new Date().toISOString() : null, note});
     const result = await supabase!.rpc("checklist_finish_job", {aid: job.id, finished, job_note: note});
     if (result.error) { setError(result.error.message); await load(true); }
+    return !result.error;
   }
+  // A finished job shows every step checked, also when it was finished with its circle. Taking one back opens the job
+  // again with only that step missing.
+  async function reopen(job: Job, step: number) {
+    const all = realSteps(job.title, job.steps).map((_, i) => i + 1);
+    if (!await finish(job, false)) return;
+    patch(job.id, {steps_done: all.filter(n => n !== step)});
+    const calls = [...all.filter(n => n !== step && !job.steps_done.includes(n)).map(n => ({step: n, ticked: true})), ...(job.steps_done.includes(step) ? [{step, ticked: false}] : [])];
+    for (const call of calls) {
+      const result = await supabase!.rpc("checklist_tick_step", {aid: job.id, ...call});
+      if (result.error) { setError(result.error.message); await load(true); return; }
+    }
+  }
+  async function saveNote(job: Job) { if (await finish(job, !!job.done_at)) closeNote(job.id); }
+  function closeNote(id: string) { setNoting(n => { const next = {...n}; delete next[id]; return next; }); }
   async function tick(job: Job, step: number, on: boolean) {
+    if (job.done_at) return reopen(job, step);
     setError("");
     const done = on ? [...job.steps_done, step].sort((a, b) => a - b) : job.steps_done.filter(n => n !== step);
     patch(job.id, {steps_done: done});
     const result = await supabase!.rpc("checklist_tick_step", {aid: job.id, step, ticked: on});
     if (result.error) { setError(result.error.message); await load(true); return; }
-    // The last step finishes the job; taking a step back off a finished job opens it again.
+    // The last step finishes the job.
     const steps = realSteps(job.title, job.steps);
-    if (on && !job.done_at && steps.every((_, i) => done.includes(i + 1))) await finish({...job, steps_done: done}, true);
-    if (!on && job.done_at) await finish({...job, steps_done: done}, false);
+    if (on && steps.every((_, i) => done.includes(i + 1))) await finish({...job, steps_done: done}, true);
   }
 
   if (loading) return <p className="muted py-6" role="status">Loading…</p>;
@@ -193,17 +208,22 @@ export function MySidework({restaurantId}: {restaurantId: string}) {
             </div>
             {expanded && <div className="msw-steps">
               {steps.map((step, i) => {
-                const on = job.steps_done.includes(i + 1);
+                const on = !!job.done_at || job.steps_done.includes(i + 1);
                 return <button key={i} type="button" role="checkbox" aria-checked={on} className={`msw-step${on ? " on" : ""}`} onClick={() => void tick(job, i + 1, !on)}>
                   <span className="msw-box" aria-hidden="true">{on && <Check size={12} strokeWidth={3} />}</span><span data-no-translate>{step}</span>
                 </button>;
               })}
-              {noting[job.id] === undefined
-                ? <button type="button" className="msw-link" onClick={() => setNoting({...noting, [job.id]: job.note})}>{job.note ? "Edit my note for the manager" : "Add a note for my manager"}</button>
-                : <div className="msw-note">
-                  <input aria-label="A note for your manager" maxLength={300} value={noting[job.id]} onChange={e => setNoting({...noting, [job.id]: e.target.value})} placeholder="A note for your manager" />
-                  <button type="button" className="btn secondary" onClick={async () => { await finish(job, !!job.done_at); setNoting(n => { const next = {...n}; delete next[job.id]; return next; }); }}>Save note</button>
-                </div>}
+              {noting[job.id] !== undefined ? <div className="msw-note">
+                  <label htmlFor={`note-${job.id}`}>Note for your manager</label>
+                  <textarea id={`note-${job.id}`} rows={2} maxLength={300} autoFocus value={noting[job.id]} onChange={e => setNoting({...noting, [job.id]: e.target.value})} />
+                  <div className="msw-note-foot"><button type="button" className="btn secondary" onClick={() => closeNote(job.id)}>Cancel</button>
+                    <button type="button" className="btn secondary" onClick={() => void saveNote(job)}>Save note</button></div>
+                </div>
+                : job.note.trim() ? <div className="msw-noted">
+                  <div><span>Your manager can see this</span><button type="button" className="msw-link" aria-label="Edit my note for the manager" onClick={() => setNoting({...noting, [job.id]: job.note})}>Edit</button></div>
+                  <p data-no-translate>{job.note}</p>
+                </div>
+                : <button type="button" className="msw-link msw-add" onClick={() => setNoting({...noting, [job.id]: ""})}><MessageSquare size={16} aria-hidden="true" /><span>Add a note for my manager</span></button>}
             </div>}
           </div>;
         })}

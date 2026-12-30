@@ -8057,3 +8057,26 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-cell { grid-template-columns:76px minmax(0,1fr); }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-lab { white-space:nowrap; }
 }
+
+/* My side work: the steps and the note for the manager (Dec 29, mockup steps-new). Steps in regular letters with room
+   between them, the box beside the first line; the note in a full box, and once saved it stays in sight. On the
+   manager's Side work the notes are listed on top (nb-notes) and marked on the job (sn-note).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-time { font-family:inherit; font-weight:400; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-steps { margin:0 0 14px 40px; padding:0; border-radius:0; background:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-step { align-items:flex-start; gap:10px; min-height:36px; padding:8px 0; border-top:0; font-size:14px; font-weight:400; line-height:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-step.on span:last-child { text-decoration:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-add { display:flex; align-items:center; gap:12px; min-height:44px; padding-left:2px; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-note { display:block; margin-top:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-note label { display:block; margin-bottom:4px; font-size:12px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-note textarea { display:block; width:100%; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-note-foot { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted { margin-top:8px; padding:8px 14px 10px; border:1px solid var(--c-line-5); border-radius:14px; font-size:14px; line-height:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted > div { display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted p, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-notes p { margin:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-notes svg, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-note svg { flex:none; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-notes li > div { flex:1; min-width:0; line-height:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-notes li span { color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root small.sn-note { display:flex; align-items:center; gap:4px; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-needs + .nb-notes { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted p, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted > div > span { font-weight:400; text-decoration:none; }
