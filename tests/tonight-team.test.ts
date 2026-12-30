@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { WHOLE_FLOOR, sasOf, swapServer, byTableNumber, freeTablesText, jobsByPhase, jobsLine, progressOf, sectionTone, SECTION_TONES, tagText, fillServers, listNumbers, nextSection, renumber} from "../lib/tonight-team.ts";
 
-test("each section gets its own colour, and section 8 starts the colours again", () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(sectionTone), [1, 2, 3, 4, 5, 6, 7]);
+test("each section gets its own colour, and section 11 starts the colours again", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(sectionTone), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.equal(sectionTone(SECTION_TONES + 1), 1);
-  assert.equal(sectionTone(15), 1);
+  assert.equal(sectionTone(21), 1);
   assert.equal(sectionTone(0), 1, "a broken number still gets a colour");
 });
 

@@ -613,33 +613,18 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   };
 
   const posts = sections.filter(x => isPost(x) && !isFloor(x));
-  // The sheet to pin up on the floor: the map with each section, and the list of who works what.
+  // The sheet to pin up on the floor: the map with each section and its people, then the runners (lib/sections-sheet.ts).
   const printSections = async () => {
     if (!layout) throw new Error("This restaurant has no floor map yet.");
     const named = await supabase?.from("restaurants").select("name").eq("id", restaurantId).maybeSingle();
     const restaurant = (named?.data as {name: string} | null)?.name ?? "";
     const title = `${new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"})} · ${service}`;
-    const helpers = new Map<string, {name: string; covers: string[]}>();
-    for (const s of sections.filter(x => !isPost(x) || isFloor(x))) for (const h of s.sas) {
-      const entry = helpers.get(h.id) ?? {name: h.name || "Team member", covers: []};
-      entry.covers.push(isPost(s) ? s.name : String(s.n));
-      helpers.set(h.id, entry);
-    }
-    // Each section's tag on the printed map, in the free spot nearest its tables.
-    const placed: [number, number, number, number][] = [];
-    const tags = onMap.map(s => ({s, ts: s.tables.map(id => layout.tables.find(t => t.id === id)).filter((t): t is Table => !!t)})).filter(x => x.ts.length).map(({s, ts}) => {
-      const others = layout.tables.filter(t => !s.tables.includes(t.id) && !isFixture(t));
-      const w = (s.server?.name ?? "Pick-up").length * 8 + 44, spot = placeTag(layout, ts, w, placed, others);
-      placed.push([spot[0] - w / 2 - 4, spot[1] - 17, spot[0] + w / 2 + 4, spot[1] + 17]);
-      return {n: s.n, name: s.server?.name ?? "Pick-up", x: spot[0], y: spot[1]};
-    });
     return sectionsSheet({
       title, day, service, width: layout.width, height: layout.height,
       tables: layout.tables.map(t => { const [hw, hh] = dimsOf(t); return {label: isFixture(t) ? (t.label || (t.shape === "bar" ? "BAR" : "HOST")) : t.label, x: t.x, y: t.y, round: isRound(t), hw, hh, section: sectionOf(t.id)?.n ?? null, fixture: isFixture(t)}; }),
-      tags,
-      sections: onMap.map(s => ({n: s.n, server: s.server?.name ?? "Pick-up", sas: s.sas.map(h => h.name), where: whereOf(layout, s.tables)})),
-      helpers: [...helpers.values()].map(h => ({name: h.name, covers: h.covers.join("/")})),
-      runners: posts.flatMap(x => x.sas.map(h => ({name: h.name || "Team member", covers: x.name}))),
+      sections: onMap.map(s => ({n: s.n, server: s.server ? s.server.name || "Team member" : null, sas: s.sas.map(h => h.name || "Team member")})),
+      wholeFloor: sections.find(isFloor)?.sas.map(h => h.name || "Team member") ?? [],
+      runners: posts.map(x => ({post: x.name, names: x.sas.map(h => h.name || "Team member")})),
     }, {restaurant});
   };
 

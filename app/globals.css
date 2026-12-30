@@ -8031,3 +8031,12 @@ html.qz-open { overflow:hidden; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-group:nth-child(2) .sn-role { border-top:0; border-radius:16px 16px 0 0; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fs-table text { font-size:24px; }
 }
+
+/* Three more section colours (Dec 29): 8 slate, 9 violet, 10 cyan, so ten sections each have their own; the 11th starts again.
+   The printed floor plan uses the light "line" values (lib/sections-sheet.ts). To undo, revert the commit that added this block. */
+:root { --sec-8-fill:#242C3A; --sec-8-line:#B6C2D4; --sec-8-ink:#D5DDE9; --sec-9-fill:#3F1149; --sec-9-line:#DD8CEB; --sec-9-ink:#EDC0F5; --sec-10-fill:#06333D; --sec-10-line:#5CC8E0; --sec-10-ink:#A6E2EF; }
+:root[data-theme="light"] { --sec-8-fill:#EEF1F6; --sec-8-line:#475467; --sec-8-ink:#344054; --sec-9-fill:#F7EAFA; --sec-9-line:#8E24AA; --sec-9-ink:#6A1B80; --sec-10-fill:#E3F4F8; --sec-10-line:#0A7C94; --sec-10-ink:#075B6D; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --sec-8-fill:#EEF1F6; --sec-8-line:#475467; --sec-8-ink:#344054; --sec-9-fill:#F7EAFA; --sec-9-line:#8E24AA; --sec-9-ink:#6A1B80; --sec-10-fill:#E3F4F8; --sec-10-line:#0A7C94; --sec-10-ink:#075B6D; } }
+:root:root:root:root:root:root:root:root .tone-8 { --sec-fill:var(--sec-8-fill); --sec-line:var(--sec-8-line); --sec-ink:var(--sec-8-ink); }
+:root:root:root:root:root:root:root:root .tone-9 { --sec-fill:var(--sec-9-fill); --sec-line:var(--sec-9-line); --sec-ink:var(--sec-9-ink); }
+:root:root:root:root:root:root:root:root .tone-10 { --sec-fill:var(--sec-10-fill); --sec-line:var(--sec-10-line); --sec-ink:var(--sec-10-ink); }
