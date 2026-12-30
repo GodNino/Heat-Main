@@ -150,13 +150,13 @@ export function shiftReminderMessage(lang: string, jobs: string[], notes: string
   };
 }
 
-/** Two hours before the doors, when the side work HEAT prepared isn't approved yet: to the managers. */
+/** Two hours before the doors, when the side work isn't posted yet: to the managers. */
 export function approveSideworkMessage(lang: string, place: string, service: string) {
   const es = lang === "es";
   const meal = es ? ({Lunch: "almuerzo", Brunch: "brunch", Dinner: "cena"} as Record<string, string>)[service] ?? service : service.toLowerCase();
   return {
-    title: es ? "Falta aprobar el side work" : "Side work to approve",
-    body: es ? `El side work de ${meal} en ${place || "HEAT"} está listo. El equipo no lo ve hasta que lo apruebes.` : `The ${meal} side work at ${place || "HEAT"} is ready. The team doesn't see it until you approve it.`,
+    title: es ? "Falta publicar el side work" : "Side work isn't posted",
+    body: es ? `El side work de ${meal} en ${place || "HEAT"} todavía no está publicado. Da las tareas en Side work, o deja que HEAT las reparta.` : `The ${meal} side work at ${place || "HEAT"} isn't posted yet. Give the jobs in Side work, or let HEAT fill them in.`,
     url: "/app", tag: "sidework_approve",
   };
 }

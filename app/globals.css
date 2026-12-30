@@ -8041,16 +8041,42 @@ html.qz-open { overflow:hidden; }
 :root:root:root:root:root:root:root:root .tone-9 { --sec-fill:var(--sec-9-fill); --sec-line:var(--sec-9-line); --sec-ink:var(--sec-9-ink); }
 :root:root:root:root:root:root:root:root .tone-10 { --sec-fill:var(--sec-10-fill); --sec-line:var(--sec-10-line); --sec-ink:var(--sec-10-ink); }
 
-/* Side work for any position (Dec 29): "Clear all jobs" sits in the empty corner of the table (on a phone, on its own line
-   above the names), and the box asking first opens under it. To undo, revert the commit that added this block. */
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-clear { position:relative; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-clear .swj-pick { font-weight:400; color:var(--c-text); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-parts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:start; }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-part { display:flex; gap:8px; margin:0 0 14px; font-size:13px; color:var(--c-muted); }
-:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-part b { font-weight:600; color:var(--c-text); }
-@media (max-width: 700px) {
-  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-free-parts { grid-template-columns:minmax(0,1fr); }
-  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row.sn-head:has(.sn-clear button) { display:flex; min-height:0; padding:14px 16px; }
-  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row.sn-head > span:not(.sn-clear) { display:none; }
-  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-row.sn-head:has(.sn-clear button) + .sn-group .sn-role { border-top:1px solid var(--c-line-5); border-radius:0; }
+/* Side work: the list to give jobs (Dec 29). Each line is one job: tap to give; tap again for the two small icons at its
+   right (keep, remove). How many they have and Done stay at the bottom while the list scrolls. To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-pickrow { display:flex; align-items:center; gap:8px; border-top:1px solid var(--c-line-5); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-pickjob { flex:1; min-width:0; display:flex; align-items:center; gap:14px; min-height:44px; height:auto; padding:4px 0; border:0; border-radius:0; background:none; box-shadow:none; color:var(--c-text); font-size:14px; font-weight:400; text-align:left; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-pickjob b { display:block; font-weight:600; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-pickjob small { display:block; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-pickjob .sn-mark.off { border-color:var(--c-line-3); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-ask { flex:none; display:flex; gap:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-icon { position:relative; display:grid; place-items:center; width:30px; height:30px; min-height:0; padding:0; border:1px solid var(--c-line-3); border-radius:999px; background:var(--c-surface); color:var(--c-text); box-shadow:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-icon::after { content:""; position:absolute; inset:-7px -4px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-icon.danger { border-color:var(--c-fail); color:var(--c-fail); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-pickfoot { display:flex; align-items:center; justify-content:space-between; gap:14px; position:sticky; bottom:-16px; margin:0 -16px -16px; padding:14px 16px 16px; border-top:1px solid var(--c-line-5); background:var(--c-surface); font-size:14px; }
+@media (max-width:760px) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-cell { grid-template-columns:76px minmax(0,1fr); }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-lab { white-space:nowrap; }
 }
+
+/* My side work: the steps and the note for the manager (Dec 29, mockup steps-new). Steps in regular letters with room
+   between them, the box beside the first line; the note in a full box, and once saved it stays in sight. On the
+   manager's Side work the notes are listed on top (nb-notes) and marked on the job (sn-note).
+   To undo, revert the commit that added this block. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-time { font-family:inherit; font-weight:400; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-steps { margin:0 0 14px 40px; padding:0; border-radius:0; background:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-step { align-items:flex-start; gap:10px; min-height:36px; padding:8px 0; border-top:0; font-size:14px; font-weight:400; line-height:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-step.on span:last-child { text-decoration:none; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-add { display:flex; align-items:center; gap:12px; min-height:44px; padding-left:2px; font-size:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-note { display:block; margin-top:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-note label { display:block; margin-bottom:4px; font-size:12px; font-weight:600; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-note textarea { display:block; width:100%; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-note-foot { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted { margin-top:8px; padding:8px 14px 10px; border:1px solid var(--c-line-5); border-radius:14px; font-size:14px; line-height:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted > div { display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:12px; color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted p, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-notes p { margin:0; overflow-wrap:anywhere; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-notes svg, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sn-note svg { flex:none; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-notes li > div { flex:1; min-width:0; line-height:20px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-notes li span { color:var(--c-muted); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root small.sn-note { display:flex; align-items:center; gap:4px; color:var(--c-heat-text); }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .nb-needs + .nb-notes { margin-top:14px; }
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted p, :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .msw-noted > div > span { font-weight:400; text-decoration:none; }

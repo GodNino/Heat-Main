@@ -150,7 +150,8 @@ export type TonightJob = {key: string; title: string; phase: Phase; dueBy?: stri
 // who: the positions it's for (lib/sidework-plan.ts, jobFor). takers: everybody on tonight in one of them.
 export type BoardJob = TonightJob & {who: string[]; takers: string[]; steps: number; oneOff?: boolean};
 // One person on a job, and how far they are (after sending).
-export type BoardHolder = {user_id: string; done: boolean; stepsDone: number};
+// note: what they wrote for the manager about this job (app/my-sidework.tsx), or "".
+export type BoardHolder = {user_id: string; done: boolean; stepsDone: number; note: string};
 export type TonightSidework = {
   // Every job tonight, in the order of the shift and of Setup.
   cards: BoardJob[];
@@ -170,7 +171,7 @@ export type TonightSidework = {
   copyLastWeek: () => Promise<number>;
   // Give every free job to someone on tonight who can do it, following Setup (fewest jobs first). Says who
   // got what, so the board can undo it.
-  handOut: () => Promise<{key: string; user_id: string}[]>;
+  fillIn: () => Promise<number>;
   // Make a new job for this part of the shift and give it to them: just tonight (not saved anywhere), or every
   // day (saved in Setup for "who"). Says what went wrong, or "" when it worked.
   addJob: (title: string, phase: Phase, userId: string, keep?: {who: string[]}) => Promise<string>;
@@ -187,9 +188,6 @@ export type TonightSidework = {
   upcoming: boolean;
   // When it was posted ("4:12 PM"), or "".
   postedAt: string;
-  // The manager changed what HEAT prepared; startOver goes back to that.
-  changed: boolean;
-  startOver: () => void;
   // Takes every job off everybody, to give them from zero. Once posted, jobs already started stay. undoClear is there
   // right after, until a job is given.
   clearAll: () => Promise<boolean>;
@@ -913,7 +911,7 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
   </section> : <SideworkBoard sidework={sidework} servers={servers} sas={sas} runners={runners} groups={groups} extras={extras} others={others} badge={badgeOf} bar={barOf} where={roleLine} rank={rankOf} closes={id => closing.has(id)} tag={training1} nameOf={nameOf} today={day === localDate()} onOpenSetup={onOpenSetup} /> : null;
 
   // What's missing before posting, each with the button that fixes it: the floor plan first, then side work.
-  const handOut = async () => { if (!sidework) return; const n = new Set((await sidework.handOut()).map(g => g.key)).size; if (n) setSaved(`${n} ${n === 1 ? "job" : "jobs"} handed out.`); };
+  const fillJobs = async () => { if (!sidework) return; setSaved(""); const n = await sidework.fillIn(); if (n) setSaved(`HEAT filled in ${n} ${n === 1 ? "job" : "jobs"}. Look them over.`); };
   const upcoming = sidework?.upcoming ?? true;
   const numbers = listNumbers(noServer.map(s => s.n));
   const floorNeeds: Need[] = !layout || !upcoming || !servers.length ? [] : !onMap.length
@@ -921,13 +919,13 @@ export function FloorSections({menuSlot, restaurantId, day, service, people, rol
     : [...(noServer.length ? [{key: "server", text: noServer.length === 1 ? `Section ${numbers} has no server` : `Sections ${numbers} have no server`,
         act: freeServers.length ? {label: "Fill in for me", run: () => void fillIn()} : {label: "Pick one", run: () => { setView("sections"); choose(keyOf(noServer[0])); setPicking({key: keyOf(noServer[0]), what: "server"}); }}}] : []),
       ...(freeServers.length > noServer.length ? [{key: "waiting", text: freeServers.length === 1 ? "1 server has no section" : `${freeServers.length} servers have no section`, act: {label: "Place them", run: () => { setView("sections"); setDrawing(new Set()); setSelected("waiting"); }}}] : [])];
-  const needs = people.length ? [...floorNeeds, ...(sidework ? sideworkNeeds(sidework, servers, sas, onOpenSetup, () => void handOut()) : [])] : [];
+  const needs = people.length ? [...floorNeeds, ...(sidework ? sideworkNeeds(sidework, servers, sas, onOpenSetup, () => void fillJobs()) : [])] : [];
   const justFilled = filled.length > 0 && view !== "sidework" ? {n: filled.length, left: noServer.length ? noServer.length === 1 ? `Section ${numbers} still has no server.` : `Sections ${numbers} still have no server.` : ""} : null;
   const showSidework = view === "sidework" && !!sidework;
   return <div className="tn">
     {menuButton(!!layout)}
     <Notice text={error} error /><Notice text={saved} />
-    {(people.length > 0 || sectionsWaiting) && <NightBox sidework={sidework} needs={justFilled ? [] : needs} filled={justFilled} sectionsWaiting={sectionsWaiting} sectionsPosted={postedAt && onMap.length ? clock(postedAt) : ""}
+    {(people.length > 0 || sectionsWaiting) && <NightBox view={view} nameOf={id => { const p = people.find(x => x.user_id === id); return p ? nameOf(p) : "Team member"; }} onFillJobs={() => void fillJobs()} sidework={sidework} needs={justFilled ? [] : needs} filled={justFilled} sectionsWaiting={sectionsWaiting} sectionsPosted={postedAt && onMap.length ? clock(postedAt) : ""}
       today={day === localDate()} busy={sending} quiet={drawing.size > 0} onApprove={() => void approve()} onSendFloor={() => void sendFloor()} onUndo={() => void undoFill()} />}
     {showSidework ? swGrid : <div className="tn-grid tn-solo tn-with-sum">{map}{card ? <div className="tn-panel">{card}</div> : summary}</div>}
   </div>;

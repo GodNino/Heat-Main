@@ -39,7 +39,7 @@ const GROUPS: Array<{phase: Phase; title: string; hint: string}> = [
 ];
 const WHEN: Array<[Phase | "", string]> = [["opening", "Before service"], ["during", "During"], ["closing", "After close"], ["", "By hand"]];
 // Who gets it when several people can do it. Some jobs were saved as Everybody long ago and nothing on screen said so.
-const SHARES: Array<[Who, string, string]> = [["one", "One person", "HEAT gives it to one of them each day, taking turns."], ["all", "Everybody", "Every one of them gets it, every time."], ["closer", "Whoever closes", "The last to come in that day. Two people coming in last share it."]];
+const SHARES: Array<[Who, string, string]> = [["one", "One person", "When HEAT fills in, one of them gets it, taking turns."], ["all", "Everybody", "When HEAT fills in, every one of them gets it."], ["closer", "Whoever closes", "The last to come in that day. Two people coming in last share it."]];
 // Under each job: whose it is, which days, and how many steps.
 const whoText = (row: Job, names: string[]) => { const list = jobFor({phase: row.phase ?? null, role: row.role ?? null, positions: row.positions});
   // Each word on its own, so Spanish reads it too.
@@ -226,7 +226,7 @@ export function Checklists({restaurantId, canManage, onOpenSchedule, onMessage}:
     {tab === "history" && <History restaurantId={restaurantId} />}
     {tab === "setup" && editingList && <SideworkLists restaurantId={restaurantId} lists={lists} initial={editingList} onBack={() => {setEditingList(null); void load();}} />}
     {tab === "setup" && !editingList && (loading ? <p className="muted py-6" role="status">Loading jobs…</p> : <div className={`mt-4${panel ? " setup-split" : ""}`}><div className="setup-list">
-      <p className="muted mb-4 text-sm">Write the jobs once. HEAT hands them out every day, different for each person, and you approve them in Side work.</p>
+      <p className="muted mb-4 text-sm">Write the jobs once. They are in Side work every day, for you to give or for HEAT to fill in.</p>
       {/* One group per part of the shift, side by side on a computer, each with its own New job. */}
       <div className="setup-groups">{GROUPS.map(group => {
         const list = sorted.filter(row => row.phase === group.phase && row.role);
