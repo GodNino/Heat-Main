@@ -39,11 +39,11 @@ begin
   if src is null then raise exception 'There is no restaurant called Osaka - Miami.'; end if;
   select id into owner from auth.users where lower(email) = lower(owner_email);
   if owner is null then raise exception 'Write the owner''s email: nobody has that account.'; end if;
-  if exists (select 1 from public.restaurants where name = 'Osaka - Miami (Sandbox)') then
+  if exists (select 1 from public.restaurants where name = 'Sandbox - Osaka Miami') then
     raise exception 'The sandbox is already there. Run osaka-sandbox-cleanup.sql first to start again.';
   end if;
   today := (now() at time zone tz)::date;
-  insert into public.restaurants(id, owner_id, name) values (rid, owner, 'Osaka - Miami (Sandbox)');
+  insert into public.restaurants(id, owner_id, name) values (rid, owner, 'Sandbox - Osaka Miami');
   -- The quiz builder and a few checks ask who is doing this: for this script, the new restaurant's owner.
   perform set_config('request.jwt.claim.sub', owner::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub', owner, 'role', 'authenticated')::text, true);
@@ -66,7 +66,8 @@ begin
       'photo_path', case when coalesce(x.photo_path, '') = '' then x.photo_path else rid::text || substr(x.photo_path, 37) end))).* from public.story_topics x where restaurant_id = src;
   insert into public.checklist_jobs select (jsonb_populate_record(x, jsonb_build_object('restaurant_id', rid, 'id', gen_random_uuid(), 'created_by', owner))).* from public.checklist_jobs x where restaurant_id = src and not archived;
   insert into public.running_sidework_lists select (jsonb_populate_record(x, jsonb_build_object('restaurant_id', rid, 'id', gen_random_uuid(), 'created_by', owner))).* from public.running_sidework_lists x where restaurant_id = src;
-  insert into public.floor_maps select (jsonb_populate_record(x, jsonb_build_object('restaurant_id', rid, 'updated_by', owner))).* from public.floor_maps x where restaurant_id = src;
+  -- Without the tracing photo behind the map: that file belongs to the real restaurant.
+  insert into public.floor_maps select (jsonb_populate_record(x, jsonb_build_object('restaurant_id', rid, 'updated_by', owner, 'layout', x.layout - 'background'))).* from public.floor_maps x where restaurant_id = src;
   insert into public.schedule_settings select (jsonb_populate_record(x, jsonb_build_object('restaurant_id', rid, 'updated_by', owner))).* from public.schedule_settings x where restaurant_id = src;
 
   -- The team: accounts with no password and no mailbox. Nobody here can change anything, so no report is emailed to them.
@@ -101,7 +102,8 @@ begin
       where s.restaurant_id = rid and (s.starts_at at time zone tz)::date = d and (s.starts_at at time zone tz)::time >= '16:00';
     n := least(coalesce(cardinality(servers), 0), 5);
 
-    -- Dinner's sections: the map's tables in number order, shared out among tonight's servers.
+    -- Dinner's sections: the map's tables in number order, shared out among tonight's servers. The bar and the
+    -- host stand aren't tables, and the last four stay free, so there is room to give someone new a section.
     if n > 0 then
       select jsonb_agg(jsonb_build_object('section', part::text, 'where', wh, 'tables', tabs, 'task', '',
           'server_id', servers[part], 'server_name', names[array_position(ids, servers[part])],
@@ -111,6 +113,10 @@ begin
       from (select part, jsonb_agg(id order by place) tabs, left(string_agg(coalesce(nullif(label, ''), id), ', ' order by place), 200) wh
             from (select t->>'id' id, t->>'label' label, row_number() over w place, ntile(n) over w part
                   from public.floor_maps m, jsonb_array_elements(m.layout->'tables') t where m.restaurant_id = rid
+                    and coalesce(t->>'shape', '') not in ('bar', 'host') and t->>'id' not in (
+                      select f->>'id' from public.floor_maps g, jsonb_array_elements(g.layout->'tables') f
+                      where g.restaurant_id = rid and f->>'group' is null and coalesce(f->>'shape', '') not in ('bar', 'host')
+                      order by length(f->>'id') desc, f->>'id' desc limit 4)
                   window w as (order by (t->>'group') is not null, length(t->>'id'), t->>'id')) x group by part) y;
       if plan is not null then
         insert into public.floor_plans(restaurant_id, service_date, service, rows, updated_by, posted_at)

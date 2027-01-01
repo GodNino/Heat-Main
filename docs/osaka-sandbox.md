@@ -1,6 +1,6 @@
 # The Osaka sandbox
 
-A second restaurant, "Osaka - Miami (Sandbox)", where the restaurant's managers can use HEAT for real without touching
+A second restaurant, "Sandbox - Osaka Miami", where the restaurant's managers can use HEAT for real without touching
 Osaka - Miami. It is a normal restaurant: invitations, emails, chat, files and AI all work.
 
 ## Set it up
@@ -9,8 +9,8 @@ Osaka - Miami. It is a normal restaurant: invitations, emails, chat, files and A
    Osaka - Miami.
 2. Copy the photos: deploy the function below in Supabase (Edge Functions), open its address once and check that
    `failed` is 0. Then replace its code with `Deno.serve(() => new Response("Closed", {status: 410}));`.
-3. As the owner, open Team > Invite and invite each manager. When they have joined, open their name and choose what they
-   can change.
+3. As the owner, open Team > Invite and invite each manager by email, with the position Manager. When they have joined,
+   open their name and choose what they can change.
 
 ## What is real and what is made up
 
@@ -18,9 +18,20 @@ Dishes, photos, allergens, quizzes, words, standards, story, side work jobs and 
 their shifts, results, reports and sales are made up. Anything the managers do there is real for the sandbox: if they
 invite someone, that person gets the invitation.
 
+The guided tour opens by itself the first time each person comes in, with something to try on every screen. It changes
+when they get access, and Settings > Take the tour opens it again.
+
+Good to know:
+
+- Someone who is also in the real Osaka - Miami has both in the menu, and HEAT opens the one they used last. Tell them
+  to check the name at the top before they post: what they do in the other one is real.
+- The order of a manager's Dashboard cards belongs to the person, so changing it here changes it in the real one too.
+
 ## Remove it
 
-Run `supabase/osaka-sandbox-cleanup.sql`, then delete the sandbox's folder in Storage > menu-photos.
+Note the sandbox's id (`select id from restaurants where name = 'Sandbox - Osaka Miami'`), run
+`supabase/osaka-sandbox-cleanup.sql`, then delete the folder with that id in Storage: menu-photos, menu-videos and
+restaurant-files.
 
 ## The photo copier
 
@@ -32,9 +43,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 Deno.serve(async () => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const places = await db.from("restaurants").select("id, name").in("name", ["Osaka - Miami", "Osaka - Miami (Sandbox)"]);
+  const places = await db.from("restaurants").select("id, name").in("name", ["Osaka - Miami", "Sandbox - Osaka Miami"]);
   const from = places.data?.filter((r) => r.name === "Osaka - Miami") ?? [];
-  const to = places.data?.filter((r) => r.name === "Osaka - Miami (Sandbox)") ?? [];
+  const to = places.data?.filter((r) => r.name === "Sandbox - Osaka Miami") ?? [];
   if (from.length !== 1 || to.length !== 1) return Response.json({ error: "The sandbox isn't there yet." }, { status: 409 });
   const [source, target] = [from[0].id as string, to[0].id as string];
   const paths = new Set<string>();
