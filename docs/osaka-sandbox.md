@@ -7,8 +7,8 @@ Osaka - Miami. It is a normal restaurant: invitations, emails, chat, files and A
 
 1. In `supabase/osaka-sandbox.sql`, write the owner's email (someone with a HEAT account) and run it once. It only reads
    Osaka - Miami.
-2. Copy the photos: deploy the function below in Supabase (Edge Functions), open its address once and check that
-   `failed` is 0. Then replace its code with `Deno.serve(() => new Response("Closed", {status: 410}));`.
+2. Copy the photos: write a one-time key in the function below, deploy it in Supabase (Edge Functions) without the JWT
+   check, open its address once with `?key=` and that key, and check that `failed` is 0. Then replace its code with `Deno.serve(() => new Response("Closed", {status: 410}));`.
 3. As the owner, open Team > Invite and invite each manager by email, with the position Manager. When they have joined,
    open their name and choose what they can change.
 
@@ -37,11 +37,14 @@ restaurant-files.
 
 ```ts
 // One job: put the photos the Osaka sandbox uses inside the sandbox's own folder, copied from Osaka - Miami's.
-// It takes no input, never changes or deletes an original, and copying twice does nothing, so opening it again is
+// It needs the one-time key, never changes or deletes an original, and copying twice does nothing, so opening it again is
 // harmless. Replace it with the closed version once every photo is there.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-Deno.serve(async () => {
+const KEY = "WRITE-A-LONG-RANDOM-KEY";
+
+Deno.serve(async (request) => {
+  if (new URL(request.url).searchParams.get("key") !== KEY) return new Response("Closed", { status: 403 });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const places = await db.from("restaurants").select("id, name").in("name", ["Osaka - Miami", "Sandbox - Osaka Miami"]);
   const from = places.data?.filter((r) => r.name === "Osaka - Miami") ?? [];
