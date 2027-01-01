@@ -41,3 +41,11 @@ export function mayOpen(view: string, isOwner: boolean, access: readonly string[
   const needs = NEEDS[view];
   return !needs || needs.some(area => access.includes(area));
 }
+
+/** The restaurant someone used last, kept on this device: opening HEAT again goes back to it, not to their oldest one. */
+export function readLastRestaurant(user: string): string {
+  try { return localStorage.getItem(`heat-last-restaurant:${user}`) ?? ""; } catch { return ""; }
+}
+export function saveLastRestaurant(user: string, restaurant: string) {
+  try { localStorage.setItem(`heat-last-restaurant:${user}`, restaurant); } catch { /* private mode: the first one opens, as before */ }
+}

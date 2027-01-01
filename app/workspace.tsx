@@ -118,7 +118,7 @@ import { LastNightCard, NeedsYou, TodayData, TodayPlan, TodayTop, TonightCard, t
 const VIEWS = ["tostudy", "home", "library", "allergy", "review", "progress", "team", "preshift", "words", "standards", "story", "library-settings", "checklists", "locations", "dashboard", "reports", "schedule", "tutor", "assistant", "chat", "events", "files", "binder", "dashboard-edit", "account"] as const;
 type View = (typeof VIEWS)[number];
 import { supabase } from "@/lib/supabase";
-import { clearLastScreen, mayOpen, readLastScreen, saveLastScreen } from "@/lib/last-screen";
+import { clearLastScreen, mayOpen, readLastRestaurant, readLastScreen, saveLastRestaurant, saveLastScreen } from "@/lib/last-screen";
 import { useNotificationLinks, type NotificationLink } from "./notification-link";
 import { TeamNotices } from "./team-notices";
 import { BinderBar, BinderHome, binderName, useBinderCounts, type BinderOpen, type BinderPart } from "./binder";
@@ -1943,7 +1943,7 @@ function Workspace({
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   // Where this tab was before a reload (lib/last-screen.ts); a fresh start has nothing kept and opens on Home.
   const [lastScreen] = useState(() => readLastScreen(user.id));
-  const [selected, setSelected] = useState(lastScreen?.restaurant ?? "");
+  const [selected, setSelected] = useState(() => lastScreen?.restaurant || readLastRestaurant(user.id));
   const [items, setItems] = useState<MenuItem[]>([]);
   const [archivedItems, setArchivedItems] = useState<MenuItem[]>([]);
   const [detailItem, setDetailItem] = useState<MenuItem | null>(null);
@@ -2318,7 +2318,9 @@ function Workspace({
     if (!sameRestaurant || !mayOpen(lastScreen.view, isOwner, access)) setView(now => (now === lastScreen?.view ? "home" : now));
   }, [restaurant?.id, isOwner, access, accessFor, lastScreen]);
   useEffect(() => {
-    if (restaurant) saveLastScreen({user: user.id, restaurant: restaurant.id, view, type: contentType, side: wordsSide});
+    if (!restaurant) return;
+    saveLastScreen({user: user.id, restaurant: restaurant.id, view, type: contentType, side: wordsSide});
+    saveLastRestaurant(user.id, restaurant.id);
   }, [user.id, restaurant?.id, view, contentType, wordsSide]);
   // The manager home, its eyebrow and the employee-view preview belong to whoever runs the
   // content library. Somebody who only holds Pre-shift is a server with one extra tab, and
