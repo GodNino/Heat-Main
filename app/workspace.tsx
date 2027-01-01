@@ -93,7 +93,8 @@ import { AccountScreen } from "./account";
 import { AcceptBox, AcceptTerms, acceptedAtSignup } from "./accept-terms";
 import { shownCards, type TodayCardKey } from "@/lib/dashboard-layout";
 import { BrandDashboard, ManagerDashboard } from "./dashboards";
-import { Tour, tourSeen, tourSteps } from "./tour";
+import { Tour, tourKind, tourSeen } from "./tour";
+import { tourSteps } from "@/lib/tour-steps";
 import { ShiftReports } from "./shift-report";
 import { LanguageSwitch, currentLang, setLang, useLang } from "./language";
 import { translateText } from "@/lib/i18n-es";
@@ -2276,17 +2277,11 @@ function Workspace({
   const polledUnread = useChatUnread(restaurant?.id, view === "chat");
   const [liveUnread, setLiveUnread] = useState<number | null>(null);
   const chatUnread = view === "chat" && liveUnread !== null ? liveUnread : polledUnread;
-  const tourOffered = useRef(false);
   // The language chosen on another device comes along with the account.
   useEffect(() => {
     const saved = user.user_metadata?.heat_lang;
     if ((saved === "es" || saved === "en") && saved !== currentLang()) setLang(saved, false);
   }, [user]);
-  useEffect(() => {
-    if (tourOffered.current || loading || creating || !restaurant || tourSeen(user)) return;
-    tourOffered.current = true;
-    setTouring(true);
-  }, [loading, creating, restaurant, user]);
   // Access is per person, not a rank: holding an area means "can change things here".
   // The owner holds every area and has no stored access to take away.
   const [access, setAccess] = useState<string[]>([]);
@@ -2304,6 +2299,15 @@ function Workspace({
     });
     return () => {live = false;};
   }, [restaurant?.id, isOwner]);
+  // Once per tour (team, manager, sandbox), and only when this person's access is known, so a manager gets theirs.
+  const tour = tourKind(isOwner || access.length > 0, restaurant?.name ?? "");
+  const tourOffered = useRef("");
+  useEffect(() => {
+    if (loading || creating || !restaurant || (!isOwner && accessFor !== restaurant.id)) return;
+    if (tourOffered.current === tour || tourSeen(user, tour)) return;
+    tourOffered.current = tour;
+    setTouring(true);
+  }, [loading, creating, restaurant, isOwner, accessFor, tour, user]);
   // After a reload: keep the screen only if this is still the same restaurant and this person may still open it.
   const screenChecked = useRef(!lastScreen);
   useEffect(() => {
@@ -2626,10 +2630,13 @@ function Workspace({
       )}
       {/* A mode you can forget is a mode that bites. While the preview is on it says so across
         the top, and the way out is the bar itself. */}
-      {/* The manager tour needs the screens it visits: the owner, or someone holding menu, pre-shift and team. */}
+      {/* Each person's tour holds only the screens they can open. */}
       {touring && restaurant && <Tour
+        key={employeeView ? "preview" : tour}
+        user={user}
+        kind={employeeView ? tourKind(false, restaurant.name) : tour}
         steps={tourSteps({
-          manager: isOwner || ["library", "preshift", "team"].every(area => access.includes(area)),
+          access: employeeView ? [] : isOwner ? ACCESS_AREAS.map(area => area.key) : access,
           demo: !!user.is_anonymous,
           restaurantName: restaurant.name,
         })}
