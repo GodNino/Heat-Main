@@ -2093,6 +2093,9 @@ function Workspace({
     setQuizItem(null); setAdding(false); setEditing(undefined); setCreating(false); setNavOpen(false); setViewingMember(null);
     setError(""); setMessage(""); setScheduleTab(null); setReportsTab(null); setPreshiftEdit(false); setTutorCard(null); setOpenPage(null); setChatStart(""); setBinderTerm("");
   }
+  // Going in or out of "Preview as a server" starts at Home: a server has no Dashboard or Team, so staying on
+  // one of those left the screen empty.
+  function previewAsServer(on: boolean) { navigate("home"); setEmployeeView(on); }
   // The Binder (app/binder.tsx): Our story, Standards and the Glossary behind one menu entry. Each part keeps
   // its own view, so links from readings and notifications still land in the right place.
   const [wordsSide, setWordsSide] = useState<"words" | "guides">(lastScreen?.side === "guides" ? "guides" : "words");
@@ -2634,7 +2637,7 @@ function Workspace({
         onClose={() => setTouring(false)}
         onFinishLink={async href => {if (user.is_anonymous) await supabase?.auth.signOut(); window.location.href = href;}}
       />}
-      {employeeView && <button type="button" className="preview-bar" onClick={() => setEmployeeView(false)}>
+      {employeeView && <button type="button" className="preview-bar" onClick={() => previewAsServer(false)}>
         <BookOpen size={15} aria-hidden="true" />
         <span>Previewing as a server</span>
         <span className="preview-bar-exit">Back to your view</span>
@@ -2735,7 +2738,7 @@ function Workspace({
                 {can("library") && <button type="button" className={`category-nav ${here("locations") ? "active" : ""}`} aria-current={here("locations") ? "page" : undefined} onClick={() => navigate("locations")}>Locations</button>}
                 {/* Owners only, and never while previewing as a server: a server can't create a restaurant. */}
                 {canCreate && <button type="button" className={`category-nav ${creating ? "active" : ""}`} onClick={() => { setCreating(true); setNavOpen(false); setAdding(false); setEditing(undefined); }}>Create restaurant</button>}
-                {manages && <button type="button" className={`category-nav ${employeeView ? "active" : ""}`} aria-pressed={employeeView} onClick={() => {setEmployeeView(!employeeView); setCreating(false); setNavOpen(false);}}>
+                {manages && <button type="button" className={`category-nav ${employeeView ? "active" : ""}`} aria-pressed={employeeView} onClick={() => previewAsServer(!employeeView)}>
                   {employeeView ? "Back to your view" : "Preview as a server"}
                 </button>}
                 {restaurant && <button type="button" data-tour="tour-button" className="category-nav" onClick={() => {setNavOpen(false); setTouring(true);}}>Take the tour</button>}
