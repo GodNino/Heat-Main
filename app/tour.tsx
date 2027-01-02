@@ -5,11 +5,13 @@
 //
 // Each step can move the app to a screen and point at one thing on it. The highlight never blocks
 // the page: someone who wants to try "Add menu item" right there can, and Next still works after.
-// A step whose target isn't on screen (a phone with the menu folded away, an empty library) simply
-// shows its card in the middle instead.
+// The highlight covers everything the step talks about and the card goes around it, never on top
+// (lib/tour-place.ts). A step whose target isn't there (an empty library) points at the whole screen, and
+// one about the side menu, folded away on a phone, points at the button that opens it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { User } from "@supabase/supabase-js";
+import { cardWidths, placeTour, type Box, type Place } from "@/lib/tour-place";
 import { SANDBOX, tourSteps, type TourStep, type TourView } from "@/lib/tour-steps";
 
 export type { TourView };
@@ -38,7 +40,22 @@ async function rememberTourSeen(user: User, kind: string) {
   try { await supabase?.auth.updateUser({data: {heat_tours: {...savedTours(user), [kind]: TOUR_VERSION}}}); } catch {}
 }
 
-type Box = {top: number; left: number; width: number; height: number};
+const SCREEN = ".workspace-main > section";
+
+/** What the step points at: the first of its targets that is on the page, all of its matches together. */
+function findTarget(step: TourStep, settled: boolean): {box: Box; els: HTMLElement[]; menu: boolean} | null {
+  const wanted = [step.target ?? []].flat();
+  const menu = wanted.some(selector => selector.startsWith("#workspace-navigation"));
+  const spare = menu ? [".nav-toggle"] : settled && step.view ? [SCREEN] : [];
+  for (const selector of [...wanted, ...spare]) {
+    const els = [...document.querySelectorAll<HTMLElement>(selector)].filter(el => el.offsetWidth > 0 && el.offsetHeight > 0);
+    if (!els.length) continue;
+    const all = els.map(el => el.getBoundingClientRect());
+    const top = Math.min(...all.map(r => r.top)), left = Math.min(...all.map(r => r.left));
+    return {els, menu: menu && selector !== ".nav-toggle", box: {top, left, width: Math.max(...all.map(r => r.right)) - left, height: Math.max(...all.map(r => r.bottom)) - top}};
+  }
+  return null;
+}
 
 export function Tour({user, kind, steps, onGo, onClose, onFinishLink}: {
   user: User;
@@ -50,8 +67,7 @@ export function Tour({user, kind, steps, onGo, onClose, onFinishLink}: {
 }) {
   // Someone who closes the tour to try something comes back to the same step.
   const [index, setIndex] = useState(() => Math.max(0, steps.findIndex(s => s.title === read(placeKey(user, kind)))));
-  const [box, setBox] = useState<Box | null>(null);
-  const [cardHeight, setCardHeight] = useState(220);
+  const [place, setPlace] = useState<Place | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const step = steps[index];
   const last = index === steps.length - 1;
@@ -62,46 +78,75 @@ export function Tour({user, kind, steps, onGo, onClose, onFinishLink}: {
     onClose();
   }, [onClose, user, kind, last, step.title]);
 
-  // Move the app to the step's screen, then wait for its target to appear (screens load their data
-  // first). Up to a second and a half; after that the card simply shows in the middle.
+  // Put the highlight and the card where they belong on this screen, now. The card is measured at both of its
+  // widths, because the place it gets depends on how tall it comes out.
+  const arrange = useCallback((settled: boolean) => {
+    const el = card.current;
+    if (!el) return null;
+    const found = step.target || step.view ? findTarget(step, settled) : null;
+    const W = window.innerWidth, H = window.innerHeight, widths = cardWidths({width: W, height: H});
+    const measure = (width: number, side: string) => {el.style.width = `${width}px`; el.dataset.side = side; return {width, height: el.offsetHeight};};
+    const inBar = found?.els[0].closest(".app-header");
+    let next: Place;
+    if (found) next = placeTour({
+      screen: {width: W, height: H}, target: found.box, menu: found.menu,
+      header: inBar ? 0 : Math.max(0, document.querySelector(".app-header")?.getBoundingClientRect().bottom ?? 0),
+      beside: measure(widths.beside, "beside"), dock: measure(widths.dock, "dock"),
+    });
+    else {
+      const size = measure(widths.middle, "middle");
+      next = {side: "middle", spot: null, card: {width: size.width, left: (W - size.width) / 2, top: Math.max(16, (H - size.height) / 2)}};
+    }
+    el.style.width = `${next.card.width}px`; el.dataset.side = next.side;
+    setPlace(now => JSON.stringify(now) === JSON.stringify(next) ? now : next);
+    return found && {...found, side: next.side};
+  }, [step]);
+
+  // Move the app to the step's screen, open the tab it talks about, and bring its target into view. Screens load
+  // their data first, so it keeps looking, and scrolls again while the target is still growing, unless the person
+  // has already taken over. After that the highlight just follows its target.
   useEffect(() => {
     if (step.view) onGo(step.view);
-    setBox(null);
-    if (!step.target) return;
-    let tries = 0, timer = 0, live = true;
-    const find = () => {
-      if (!live) return;
-      const el = document.querySelector<HTMLElement>(step.target!);
-      const rect = el?.getBoundingClientRect();
-      if (el && rect && rect.width > 0 && rect.height > 0) {
-        el.scrollIntoView({block: "center", behavior: "instant" as ScrollBehavior});
-        const r = el.getBoundingClientRect();
-        setBox({top: r.top, left: r.left, width: r.width, height: r.height});
-      } else if (++tries < 15) {
-        timer = window.setTimeout(find, 100);
+    const started = Date.now();
+    let pressed = !step.press, theirs = false, shown = "";
+    const look = () => {
+      const age = Date.now() - started;
+      if (!pressed) {
+        const tab = document.querySelector<HTMLElement>(step.press!);
+        if (tab) {pressed = true; if (tab.getAttribute("aria-pressed") !== "true") tab.click();}
       }
+      const found = arrange(age > 1500);
+      if (!found || theirs || age > 3000) return;
+      const key = `${found.els[0].className} ${Math.round(found.box.height)}`;
+      if (key === shown) return;
+      shown = key;
+      // To the middle of the screen; when that leaves no room for the card around it, up to the top, under the bar
+      // if the bar stays.
+      const el = found.els[0], bar = document.querySelector<HTMLElement>(".app-header");
+      const to = (block: ScrollLogicalPosition) => {el.scrollIntoView({block, behavior: "instant" as ScrollBehavior}); return arrange(age > 1500);};
+      if (found.menu) el.scrollTop = 0;
+      if (found.box.height < window.innerHeight * .45 && to("center")?.side !== "dock") return;
+      const margin = el.style.scrollMarginTop;
+      el.style.scrollMarginTop = `${10 + (bar && /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.offsetHeight : 0)}px`;
+      to("start");
+      el.style.scrollMarginTop = margin;
     };
-    timer = window.setTimeout(find, 60);
-    return () => {live = false; window.clearTimeout(timer);};
+    const follow = () => {arrange(Date.now() - started > 1500);};
+    const takeOver = (event: Event) => {if (!card.current?.contains(event.target as Node)) theirs = true;};
+    const first = window.setTimeout(look, 60), timer = window.setInterval(look, 250);
+    window.addEventListener("resize", follow);
+    window.addEventListener("scroll", follow, true);
+    for (const kind of ["wheel", "touchstart", "pointerdown"]) window.addEventListener(kind, takeOver, {passive: true});
+    return () => {
+      window.clearTimeout(first); window.clearInterval(timer);
+      window.removeEventListener("resize", follow); window.removeEventListener("scroll", follow, true);
+      for (const kind of ["wheel", "touchstart", "pointerdown"]) window.removeEventListener(kind, takeOver);
+    };
     // Each step moves the app once; onGo changing identity on re-render must not move it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
+  useLayoutEffect(() => { arrange(false); }, [arrange]);
 
-  // Keep the highlight on its target while the page scrolls, changes size or finishes loading and moves it.
-  useEffect(() => {
-    if (!step.target) return;
-    const follow = () => {
-      const r = document.querySelector<HTMLElement>(step.target!)?.getBoundingClientRect();
-      if (r && r.width > 0) setBox(now => now && now.top === r.top && now.left === r.left && now.width === r.width && now.height === r.height ? now
-        : {top: r.top, left: r.left, width: r.width, height: r.height});
-    };
-    const timer = window.setInterval(follow, 400);
-    window.addEventListener("resize", follow);
-    window.addEventListener("scroll", follow, true);
-    return () => {window.clearInterval(timer); window.removeEventListener("resize", follow); window.removeEventListener("scroll", follow, true);};
-  }, [step.target]);
-
-  useLayoutEffect(() => { if (card.current) setCardHeight(card.current.offsetHeight); }, [index, box]);
   // Only on a new step: someone trying the screen behind keeps their place while it moves.
   useEffect(() => { card.current?.focus(); }, [index]);
 
@@ -115,25 +160,9 @@ export function Tour({user, kind, steps, onGo, onClose, onFinishLink}: {
     return () => window.removeEventListener("keydown", keys);
   }, [close, index, last]);
 
-  // Below the target when it fits, else above it, else beside it. Something taller than that keeps its top in
-  // sight, with the card at the bottom of the screen. Centred when there is no target.
-  const gap = 12, pad = 6;
-  const width = typeof window === "undefined" ? 360 : Math.min(360, window.innerWidth - 32);
-  let position: React.CSSProperties = {top: "50%", left: "50%", transform: "translate(-50%, -50%)"};
-  if (box && typeof window !== "undefined") {
-    const bottom = window.innerHeight - 16 - cardHeight;
-    const below = box.top + box.height + pad + gap, above = box.top - pad - gap - cardHeight, beside = box.left + box.width + pad + gap;
-    const fits = below <= bottom || above >= 16;
-    const top = below <= bottom ? below : above >= 16 ? above : Math.max(16, bottom);
-    const left = !fits && beside + width <= window.innerWidth - 16 ? beside : Math.min(Math.max(16, box.left), window.innerWidth - width - 16);
-    position = {top, left};
-  }
-
   return <div className="tour-layer" role="presentation">
-    {box
-      ? <div className="tour-spotlight" style={{top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2}} />
-      : <div className="tour-backdrop" />}
-    <div ref={card} className="tour-card" style={{...position, width}} role="dialog" aria-modal="false" aria-labelledby="tour-title" aria-describedby="tour-body" tabIndex={-1}>
+    {place?.spot ? <div className="tour-spotlight" style={place.spot} /> : <div className="tour-backdrop" />}
+    <div ref={card} className="tour-card" data-side={place?.side} style={place?.card ?? {visibility: "hidden"}} role="dialog" aria-modal="false" aria-labelledby="tour-title" aria-describedby="tour-body" tabIndex={-1}>
       <p className="eyebrow muted">Tour · {index + 1} of {steps.length}</p>
       <h2 id="tour-title" className="mt-2 text-lg font-semibold">{step.title}</h2>
       <p id="tour-body" className="muted mt-2 text-sm">{step.body}</p>
