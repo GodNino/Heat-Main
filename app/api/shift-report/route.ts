@@ -33,7 +33,8 @@ export async function POST(request: Request) {
     db.rpc("shift_report_recipients", {report_id: reportId}),
   ]);
   if (people.error) return Response.json({error: "That report isn't available to you."}, {status: 403});
-  const to = ((people.data ?? []) as {email: string}[]).map(row => row.email);
+  // The made-up people of a sandbox have no mailbox (.invalid): mailing them would only bounce.
+  const to = ((people.data ?? []) as {email: string}[]).map(row => row.email).filter(email => !email.endsWith(".invalid"));
   if (!to.length) return Response.json({sent: 0, configured: true});
   // Demo kitchens never email, and the same report isn't emailed twice within a few minutes (066).
   if (!(await claimRequest(db, "report_email", reportId))) {

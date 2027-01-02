@@ -23,8 +23,8 @@ export function useMyShift(restaurantId: string, given?: string) {
   useEffect(() => {
     if (!supabase || !userId) return;
     let live = true;
-    const today = localDate();
-    void (async () => {
+    const load = async () => {
+      const today = localDate();
       const [floor, posted] = await Promise.all([
         supabase!.from("floor_plans").select("service, rows, posted_at").eq("restaurant_id", restaurantId).eq("service_date", today),
         supabase!.from("checklist_shifts").select("id, label").eq("restaurant_id", restaurantId).eq("shift_date", today).neq("status", "draft"),
@@ -32,13 +32,20 @@ export function useMyShift(restaurantId: string, given?: string) {
       const ids = ((posted.data ?? []) as Shift[]).map(s => s.id);
       const jobs = ids.length ? await supabase!.from("checklist_assignments").select("title, phase, done_at, shift_id").in("shift_id", ids).eq("user_id", userId).is("removed_at", null).not("phase", "is", null).order("sort_order") : {data: []};
       if (!live) return;
+      // Offline for a moment: keep what is on screen instead of clearing it.
+      if (floor.error || posted.error || ("error" in jobs && jobs.error)) { setReady(true); return; }
       // Sections drawn on the floor map (059) show only once the manager has sent them.
       setPlans(((floor.data ?? []) as Plan[]).map(p => p.posted_at ? p : {...p, rows: p.rows.filter(r => !r.tables)}));
       setShifts((posted.data ?? []) as Shift[]);
       setMine((jobs.data ?? []) as Mine[]);
       setReady(true);
-    })();
-    return () => { live = false; };
+    };
+    void load();
+    // A section or a job the manager gives during the shift shows up by itself, like the rest of Home.
+    const refresh = () => { if (document.visibilityState === "visible") void load(); };
+    const timer = window.setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { live = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [restaurantId, userId]);
 
   // The service this person is on: the one where they have a row or jobs, tonight's first.

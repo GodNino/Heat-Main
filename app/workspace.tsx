@@ -93,7 +93,8 @@ import { AccountScreen } from "./account";
 import { AcceptBox, AcceptTerms, acceptedAtSignup } from "./accept-terms";
 import { shownCards, type TodayCardKey } from "@/lib/dashboard-layout";
 import { BrandDashboard, ManagerDashboard } from "./dashboards";
-import { Tour, tourSeen, tourSteps } from "./tour";
+import { Tour, tourKind, tourSeen } from "./tour";
+import { tourSteps } from "@/lib/tour-steps";
 import { ShiftReports } from "./shift-report";
 import { LanguageSwitch, currentLang, setLang, useLang } from "./language";
 import { translateText } from "@/lib/i18n-es";
@@ -117,7 +118,7 @@ import { LastNightCard, NeedsYou, TodayData, TodayPlan, TodayTop, TonightCard, t
 const VIEWS = ["tostudy", "home", "library", "allergy", "review", "progress", "team", "preshift", "words", "standards", "story", "library-settings", "checklists", "locations", "dashboard", "reports", "schedule", "tutor", "assistant", "chat", "events", "files", "binder", "dashboard-edit", "account"] as const;
 type View = (typeof VIEWS)[number];
 import { supabase } from "@/lib/supabase";
-import { clearLastScreen, mayOpen, readLastScreen, saveLastScreen } from "@/lib/last-screen";
+import { clearLastScreen, mayOpen, readLastRestaurant, readLastScreen, saveLastRestaurant, saveLastScreen } from "@/lib/last-screen";
 import { useNotificationLinks, type NotificationLink } from "./notification-link";
 import { TeamNotices } from "./team-notices";
 import { BinderBar, BinderHome, binderName, useBinderCounts, type BinderOpen, type BinderPart } from "./binder";
@@ -1942,7 +1943,7 @@ function Workspace({
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   // Where this tab was before a reload (lib/last-screen.ts); a fresh start has nothing kept and opens on Home.
   const [lastScreen] = useState(() => readLastScreen(user.id));
-  const [selected, setSelected] = useState(lastScreen?.restaurant ?? "");
+  const [selected, setSelected] = useState(() => lastScreen?.restaurant || readLastRestaurant(user.id));
   const [items, setItems] = useState<MenuItem[]>([]);
   const [archivedItems, setArchivedItems] = useState<MenuItem[]>([]);
   const [detailItem, setDetailItem] = useState<MenuItem | null>(null);
@@ -2093,6 +2094,9 @@ function Workspace({
     setQuizItem(null); setAdding(false); setEditing(undefined); setCreating(false); setNavOpen(false); setViewingMember(null);
     setError(""); setMessage(""); setScheduleTab(null); setReportsTab(null); setPreshiftEdit(false); setTutorCard(null); setOpenPage(null); setChatStart(""); setBinderTerm("");
   }
+  // Going in or out of "Preview as a server" starts at Home: a server has no Dashboard or Team, so staying on
+  // one of those left the screen empty.
+  function previewAsServer(on: boolean) { navigate("home"); setEmployeeView(on); }
   // The Binder (app/binder.tsx): Our story, Standards and the Glossary behind one menu entry. Each part keeps
   // its own view, so links from readings and notifications still land in the right place.
   const [wordsSide, setWordsSide] = useState<"words" | "guides">(lastScreen?.side === "guides" ? "guides" : "words");
@@ -2273,17 +2277,11 @@ function Workspace({
   const polledUnread = useChatUnread(restaurant?.id, view === "chat");
   const [liveUnread, setLiveUnread] = useState<number | null>(null);
   const chatUnread = view === "chat" && liveUnread !== null ? liveUnread : polledUnread;
-  const tourOffered = useRef(false);
   // The language chosen on another device comes along with the account.
   useEffect(() => {
     const saved = user.user_metadata?.heat_lang;
     if ((saved === "es" || saved === "en") && saved !== currentLang()) setLang(saved, false);
   }, [user]);
-  useEffect(() => {
-    if (tourOffered.current || loading || creating || !restaurant || tourSeen(user)) return;
-    tourOffered.current = true;
-    setTouring(true);
-  }, [loading, creating, restaurant, user]);
   // Access is per person, not a rank: holding an area means "can change things here".
   // The owner holds every area and has no stored access to take away.
   const [access, setAccess] = useState<string[]>([]);
@@ -2301,6 +2299,15 @@ function Workspace({
     });
     return () => {live = false;};
   }, [restaurant?.id, isOwner]);
+  // Once per tour (team, manager, sandbox), and only when this person's access is known, so a manager gets theirs.
+  const tour = tourKind(isOwner || access.length > 0, restaurant?.name ?? "");
+  const tourOffered = useRef("");
+  useEffect(() => {
+    if (loading || creating || !restaurant || (!isOwner && accessFor !== restaurant.id)) return;
+    if (tourOffered.current === tour || tourSeen(user, tour)) return;
+    tourOffered.current = tour;
+    setTouring(true);
+  }, [loading, creating, restaurant, isOwner, accessFor, tour, user]);
   // After a reload: keep the screen only if this is still the same restaurant and this person may still open it.
   const screenChecked = useRef(!lastScreen);
   useEffect(() => {
@@ -2311,7 +2318,9 @@ function Workspace({
     if (!sameRestaurant || !mayOpen(lastScreen.view, isOwner, access)) setView(now => (now === lastScreen?.view ? "home" : now));
   }, [restaurant?.id, isOwner, access, accessFor, lastScreen]);
   useEffect(() => {
-    if (restaurant) saveLastScreen({user: user.id, restaurant: restaurant.id, view, type: contentType, side: wordsSide});
+    if (!restaurant) return;
+    saveLastScreen({user: user.id, restaurant: restaurant.id, view, type: contentType, side: wordsSide});
+    saveLastRestaurant(user.id, restaurant.id);
   }, [user.id, restaurant?.id, view, contentType, wordsSide]);
   // The manager home, its eyebrow and the employee-view preview belong to whoever runs the
   // content library. Somebody who only holds Pre-shift is a server with one extra tab, and
@@ -2623,10 +2632,13 @@ function Workspace({
       )}
       {/* A mode you can forget is a mode that bites. While the preview is on it says so across
         the top, and the way out is the bar itself. */}
-      {/* The manager tour needs the screens it visits: the owner, or someone holding menu, pre-shift and team. */}
+      {/* Each person's tour holds only the screens they can open. */}
       {touring && restaurant && <Tour
+        key={employeeView ? "preview" : tour}
+        user={user}
+        kind={employeeView ? tourKind(false, restaurant.name) : tour}
         steps={tourSteps({
-          manager: isOwner || ["library", "preshift", "team"].every(area => access.includes(area)),
+          access: employeeView ? [] : isOwner ? ACCESS_AREAS.map(area => area.key) : access,
           demo: !!user.is_anonymous,
           restaurantName: restaurant.name,
         })}
@@ -2634,7 +2646,7 @@ function Workspace({
         onClose={() => setTouring(false)}
         onFinishLink={async href => {if (user.is_anonymous) await supabase?.auth.signOut(); window.location.href = href;}}
       />}
-      {employeeView && <button type="button" className="preview-bar" onClick={() => setEmployeeView(false)}>
+      {employeeView && <button type="button" className="preview-bar" onClick={() => previewAsServer(false)}>
         <BookOpen size={15} aria-hidden="true" />
         <span>Previewing as a server</span>
         <span className="preview-bar-exit">Back to your view</span>
@@ -2735,7 +2747,7 @@ function Workspace({
                 {can("library") && <button type="button" className={`category-nav ${here("locations") ? "active" : ""}`} aria-current={here("locations") ? "page" : undefined} onClick={() => navigate("locations")}>Locations</button>}
                 {/* Owners only, and never while previewing as a server: a server can't create a restaurant. */}
                 {canCreate && <button type="button" className={`category-nav ${creating ? "active" : ""}`} onClick={() => { setCreating(true); setNavOpen(false); setAdding(false); setEditing(undefined); }}>Create restaurant</button>}
-                {manages && <button type="button" className={`category-nav ${employeeView ? "active" : ""}`} aria-pressed={employeeView} onClick={() => {setEmployeeView(!employeeView); setCreating(false); setNavOpen(false);}}>
+                {manages && <button type="button" className={`category-nav ${employeeView ? "active" : ""}`} aria-pressed={employeeView} onClick={() => previewAsServer(!employeeView)}>
                   {employeeView ? "Back to your view" : "Preview as a server"}
                 </button>}
                 {restaurant && <button type="button" data-tour="tour-button" className="category-nav" onClick={() => {setNavOpen(false); setTouring(true);}}>Take the tour</button>}
